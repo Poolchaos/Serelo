@@ -6,24 +6,33 @@ A production-grade content generation platform that eliminates AI hallucinations
 
 ## 🎯 Project Status
 
-**Current Phase:** Feature 1 Complete - Authentication Foundation
+**Current Phase:** Feature 2 Complete - MongoDB Schema & Project CRUD
 **Version:** 1.0.0 (MVP Development)
 
 ### ✅ Completed Features
-- JWT-based authentication (email/password)
-- User registration and login
-- Token refresh flow
-- Protected API endpoints
-- MongoDB integration
-- Docker Compose development environment
-- Comprehensive test suite
+- **Feature 1:** Authentication Foundation
+  - JWT-based authentication (email/password)
+  - User registration and login
+  - Token refresh flow
+  - Protected API endpoints
+  
+- **Feature 2:** MongoDB Schema & Project CRUD
+  - Complete database schema (6 collections)
+  - Project CRUD with ownership validation
+  - Compound indexes for performance
+  - User isolation and security
+  - 20 comprehensive tests
+
+- **Infrastructure:**
+  - MongoDB integration with Motor (async)
+  - Docker Compose development environment
+  - 31/31 tests passing
 
 ### 📋 Upcoming Features
-- Project & source management
-- File upload/parsing (DOCX, PDF, MD, CSV)
-- Single & bulk post generation
-- SEO metadata generation
-- Internal linking & URL validation
+- **Feature 3:** File upload/parsing (DOCX, PDF, MD, CSV)
+- **Feature 4:** Single & bulk post generation
+- **Feature 5:** SEO metadata generation
+- **Feature 6:** Internal linking & URL validation
 - Originality checks (SimHash/Copyscape)
 
 ---
@@ -142,23 +151,97 @@ Response: 200 OK
 }
 ```
 
+### 📁 Project Management
+
+#### Create Project
+```bash
+POST /api/v1/projects
+Authorization: Bearer <access_token>
+Content-Type: application/json
+
+{
+  "name": "My SaaS Blog",
+  "description": "Technical blog for our SaaS product"
+}
+
+Response: 201 Created
+{
+  "id": "507f1f77bcf86cd799439011",
+  "user_id": "507f1f77bcf86cd799439012",
+  "name": "My SaaS Blog",
+  "description": "Technical blog for our SaaS product",
+  "created_at": "2025-10-08T12:00:00.000000",
+  "updated_at": "2025-10-08T12:00:00.000000"
+}
+```
+
+#### List Projects
+```bash
+GET /api/v1/projects
+Authorization: Bearer <access_token>
+
+Response: 200 OK
+{
+  "projects": [
+    {
+      "id": "507f1f77bcf86cd799439011",
+      "user_id": "507f1f77bcf86cd799439012",
+      "name": "My SaaS Blog",
+      "description": "Technical blog",
+      "created_at": "2025-10-08T12:00:00.000000",
+      "updated_at": "2025-10-08T12:00:00.000000"
+    }
+  ],
+  "total": 1
+}
+```
+
+#### Get Project
+```bash
+GET /api/v1/projects/{project_id}
+Authorization: Bearer <access_token>
+
+Response: 200 OK
+{
+  "id": "507f1f77bcf86cd799439011",
+  "user_id": "507f1f77bcf86cd799439012",
+  "name": "My SaaS Blog",
+  "description": "Technical blog",
+  "created_at": "2025-10-08T12:00:00.000000",
+  "updated_at": "2025-10-08T12:00:00.000000"
+}
+```
+
+#### Delete Project
+```bash
+DELETE /api/v1/projects/{project_id}
+Authorization: Bearer <access_token>
+
+Response: 200 OK
+{
+  "message": "Project deleted successfully",
+  "deleted_id": "507f1f77bcf86cd799439011"
+}
+```
+
 ---
 
 ## 🧪 Running Tests
 
 ### Run All Tests
 ```powershell
-docker-compose exec api pytest
+docker exec artemis_api pytest
 ```
 
-### Run with Coverage
+### Run with Verbose Output
 ```powershell
-docker-compose exec api pytest --cov=app --cov-report=html
+docker exec artemis_api pytest -v
 ```
 
 ### Run Specific Test File
 ```powershell
-docker-compose exec api pytest tests/test_auth.py -v
+docker exec artemis_api pytest tests/test_auth.py -v
+docker exec artemis_api pytest tests/test_projects.py -v
 ```
 
 ---

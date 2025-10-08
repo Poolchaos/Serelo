@@ -74,16 +74,29 @@ async def _create_indexes() -> None:
     # Users collection indexes
     await db.users.create_index("email", unique=True)
 
-    # Projects collection indexes (for future use)
-    # await db.projects.create_index([("userId", 1), ("created_at", -1)])
+    # Projects collection indexes
+    await db.projects.create_index([("userId", 1), ("createdAt", -1)])
+    await db.projects.create_index("name")
 
-    # Posts collection indexes (for future use)
-    # await db.posts.create_index([("projectId", 1), ("created_at", -1)])
-    # await db.posts.create_index("slug")
+    # Sources collection indexes
+    await db.sources.create_index([("projectId", 1), ("createdAt", -1)])
+    await db.sources.create_index("userId")
+
+    # Posts collection indexes
+    await db.posts.create_index([("projectId", 1), ("createdAt", -1)])
+    await db.posts.create_index("userId")
+    await db.posts.create_index("slug")
+
+    # Link checks collection indexes
+    await db.link_checks.create_index("url", unique=True)
+    await db.link_checks.create_index("lastChecked")
+
+    # Jobs collection indexes
+    await db.jobs.create_index([("userId", 1), ("createdAt", -1)])
+    await db.jobs.create_index("celeryTaskId")
+    await db.jobs.create_index("status")
 
     print("✅ Database indexes created")
-
-
 async def check_database_health() -> bool:
     """Check if database connection is healthy.
 

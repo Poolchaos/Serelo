@@ -4,7 +4,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api.v1 import auth, users
+from app.api.v1 import auth, users, projects
 from app.core.config import settings
 from app.db.mongodb import connect_to_mongo, close_mongo_connection, check_database_health
 
@@ -45,6 +45,7 @@ app.add_middleware(
 # Include API routers
 app.include_router(auth.router, prefix="/api/v1")
 app.include_router(users.router, prefix="/api/v1")
+app.include_router(projects.router, prefix="/api/v1")
 
 
 @app.get(

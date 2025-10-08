@@ -152,17 +152,17 @@ async def test_token_refresh(client: AsyncClient, test_user_data):
     await client.post("/api/v1/auth/register", json=test_user_data)
     login_response = await client.post("/api/v1/auth/login", json=test_user_data)
     tokens = login_response.json()
-    
+
     # Add a small delay to ensure new token has different expiry
     import asyncio
     await asyncio.sleep(1)
-    
+
     # Refresh token
     response = await client.post(
         "/api/v1/auth/refresh",
         json={"refresh_token": tokens["refresh_token"]}
     )
-    
+
     assert response.status_code == 200
     data = response.json()
     assert "access_token" in data

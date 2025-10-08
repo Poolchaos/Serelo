@@ -19,8 +19,19 @@ ERROR_STRINGS = {
     "INTERNAL_SERVER_ERROR": "An unexpected error occurred. Please try again later",
     "NOT_FOUND": "Resource not found",
     "VALIDATION_ERROR": "Invalid request data",
+    "PROJECT_NOT_FOUND": "Project not found or you don't have access to it",
+    "UNAUTHORIZED_ACCESS": "You don't have permission to access this resource",
 }
 
 SUCCESS_STRINGS = {
     "OPERATION_SUCCESS": "Operation completed successfully",
+    "PROJECT_CREATED": "Project created successfully",
+    "PROJECT_UPDATED": "Project updated successfully",
+    "PROJECT_DELETED": "Project deleted successfully",
+}
+
+PROJECT_STRINGS = {
+    "NAME_REQUIRED": "Project name is required",
+    "NAME_TOO_LONG": "Project name cannot exceed 200 characters",
+    "DESCRIPTION_TOO_LONG": "Project description cannot exceed 1000 characters",
 }

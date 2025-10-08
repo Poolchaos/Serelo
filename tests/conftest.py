@@ -24,6 +24,14 @@ def event_loop() -> Generator:
     loop.close()
 
 
+@pytest.fixture(scope="session", autouse=True)
+async def close_db_at_session_end():
+    """Close database connection at the end of the test session."""
+    yield
+    # Teardown: close the connection after all tests
+    await close_mongo_connection()
+
+
 @pytest.fixture(scope="function")
 async def test_db():
     """Set up test database and clean up after each test."""
@@ -35,9 +43,10 @@ async def test_db():
     # Clean up: drop all collections after each test
     db = get_database()
     await db.users.delete_many({})
+    await db.projects.delete_many({})
 
-    # Close connection
-    await close_mongo_connection()
+    # Note: We don't close the connection here because other fixtures
+    # may still need it. Connection will be closed at session end.
 
 
 @pytest.fixture
