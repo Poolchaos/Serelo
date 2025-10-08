@@ -12,7 +12,7 @@ from app.db.mongodb import connect_to_mongo, close_mongo_connection, check_datab
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """Application lifespan manager for startup and shutdown events.
-    
+
     Handles database connection initialization on startup and cleanup on shutdown.
     """
     # Startup
@@ -68,17 +68,17 @@ app.include_router(users.router, prefix="/api/v1")
 )
 async def health_check():
     """Check the health status of the API and its dependencies.
-    
+
     Returns:
         Dictionary with overall status and individual service health checks
     """
     mongodb_healthy = await check_database_health()
-    
+
     # TODO: Add Redis health check when Celery integration is complete
     redis_healthy = False
-    
+
     status = "healthy" if mongodb_healthy else "degraded"
-    
+
     return {
         "status": status,
         "mongodb": mongodb_healthy,
@@ -93,7 +93,7 @@ async def health_check():
 )
 async def root():
     """Root endpoint providing basic API information.
-    
+
     Returns:
         Welcome message and API documentation links
     """

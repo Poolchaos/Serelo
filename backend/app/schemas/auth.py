@@ -5,10 +5,10 @@ from typing import Optional
 
 class RegisterRequest(BaseModel):
     """Request schema for user registration."""
-    
+
     email: EmailStr
     password: str = Field(..., min_length=8)
-    
+
     @field_validator("password")
     @classmethod
     def validate_password(cls, v: str) -> str:
@@ -16,7 +16,7 @@ class RegisterRequest(BaseModel):
         if len(v) < 8:
             raise ValueError("Password must be at least 8 characters long")
         return v
-    
+
     class Config:
         json_schema_extra = {
             "example": {
@@ -28,10 +28,10 @@ class RegisterRequest(BaseModel):
 
 class RegisterResponse(BaseModel):
     """Response schema for successful registration."""
-    
+
     message: str
     user_id: str
-    
+
     class Config:
         json_schema_extra = {
             "example": {
@@ -43,10 +43,10 @@ class RegisterResponse(BaseModel):
 
 class LoginRequest(BaseModel):
     """Request schema for user login."""
-    
+
     email: EmailStr
     password: str
-    
+
     class Config:
         json_schema_extra = {
             "example": {
@@ -58,11 +58,11 @@ class LoginRequest(BaseModel):
 
 class TokenResponse(BaseModel):
     """Response schema for successful authentication."""
-    
+
     access_token: str
     refresh_token: str
     token_type: str = "bearer"
-    
+
     class Config:
         json_schema_extra = {
             "example": {
@@ -75,9 +75,9 @@ class TokenResponse(BaseModel):
 
 class RefreshTokenRequest(BaseModel):
     """Request schema for token refresh."""
-    
+
     refresh_token: str
-    
+
     class Config:
         json_schema_extra = {
             "example": {
@@ -88,9 +88,9 @@ class RefreshTokenRequest(BaseModel):
 
 class ErrorResponse(BaseModel):
     """Standard error response schema."""
-    
+
     detail: dict[str, str]
-    
+
     class Config:
         json_schema_extra = {
             "example": {

@@ -38,21 +38,21 @@ security = HTTPBearer()
 )
 async def register(request: RegisterRequest) -> RegisterResponse:
     """Register a new user account.
-    
+
     Creates a new user with the provided email and password. The password is
     securely hashed using bcrypt before storage.
-    
+
     Args:
         request: Registration request containing email and password
-        
+
     Returns:
         RegisterResponse with success message and user ID
-        
+
     Raises:
         HTTPException: If email already exists (400)
     """
     db = get_database()
-    
+
     # Check if user already exists
     existing_user = await db.users.find_one({"email": request.email})
     if existing_user:
@@ -63,7 +63,7 @@ async def register(request: RegisterRequest) -> RegisterResponse:
                 "message": AUTH_STRINGS["EMAIL_EXISTS"],
             },
         )
-    
+
     # Create new user
     user = UserInDB(
         email=request.email,
@@ -72,10 +72,10 @@ async def register(request: RegisterRequest) -> RegisterResponse:
         created_at=datetime.utcnow(),
         updated_at=datetime.utcnow(),
     )
-    
+
     # Insert into database
     result = await db.users.insert_one(user.model_dump(by_alias=True, exclude={"id"}))
-    
+
     return RegisterResponse(
         message=AUTH_STRINGS["REGISTER_SUCCESS"],
         user_id=str(result.inserted_id),
@@ -92,21 +92,21 @@ async def register(request: RegisterRequest) -> RegisterResponse:
 )
 async def login(request: LoginRequest) -> TokenResponse:
     """Authenticate a user and return JWT tokens.
-    
+
     Validates credentials and returns both an access token (short-lived)
     and a refresh token (long-lived) for subsequent authentication.
-    
+
     Args:
         request: Login request containing email and password
-        
+
     Returns:
         TokenResponse with access and refresh tokens
-        
+
     Raises:
         HTTPException: If credentials are invalid (401)
     """
     db = get_database()
-    
+
     # Find user by email
     user_doc = await db.users.find_one({"email": request.email})
     if not user_doc:
@@ -117,7 +117,7 @@ async def login(request: LoginRequest) -> TokenResponse:
                 "message": AUTH_STRINGS["LOGIN_FAILED"],
             },
         )
-    
+
     # Verify password
     if not verify_password(request.password, user_doc["hashed_password"]):
         raise HTTPException(
@@ -127,12 +127,12 @@ async def login(request: LoginRequest) -> TokenResponse:
                 "message": AUTH_STRINGS["LOGIN_FAILED"],
             },
         )
-    
+
     # Create tokens
     token_data = {"sub": str(user_doc["_id"]), "email": user_doc["email"]}
     access_token = create_access_token(token_data)
     refresh_token = create_refresh_token(token_data)
-    
+
     return TokenResponse(
         access_token=access_token,
         refresh_token=refresh_token,
@@ -149,21 +149,21 @@ async def login(request: LoginRequest) -> TokenResponse:
 )
 async def refresh_token(request: RefreshTokenRequest) -> TokenResponse:
     """Obtain a new access token using a refresh token.
-    
+
     Validates the refresh token and issues a new access token if valid.
-    
+
     Args:
         request: Refresh token request
-        
+
     Returns:
         TokenResponse with new access token and same refresh token
-        
+
     Raises:
         HTTPException: If refresh token is invalid or expired (401)
     """
     # Decode and validate refresh token
     payload = decode_token(request.refresh_token)
-    
+
     if not payload or payload.get("type") != "refresh":
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -172,11 +172,11 @@ async def refresh_token(request: RefreshTokenRequest) -> TokenResponse:
                 "message": AUTH_STRINGS["INVALID_REFRESH_TOKEN"],
             },
         )
-    
+
     # Create new access token
     token_data = {"sub": payload["sub"], "email": payload["email"]}
     new_access_token = create_access_token(token_data)
-    
+
     return TokenResponse(
         access_token=new_access_token,
         refresh_token=request.refresh_token,

@@ -18,19 +18,19 @@ async def get_current_user(
     credentials: Annotated[HTTPAuthorizationCredentials, Depends(security)]
 ) -> dict:
     """Dependency to get current authenticated user from JWT token.
-    
+
     Args:
         credentials: HTTP Bearer token from Authorization header
-        
+
     Returns:
         User document from database
-        
+
     Raises:
         HTTPException: If token is invalid or user not found (401)
     """
     token = credentials.credentials
     payload = decode_token(token)
-    
+
     if not payload or payload.get("type") != "access":
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -39,7 +39,7 @@ async def get_current_user(
                 "message": AUTH_STRINGS["TOKEN_INVALID"],
             },
         )
-    
+
     user_id = payload.get("sub")
     if not user_id:
         raise HTTPException(
@@ -49,11 +49,11 @@ async def get_current_user(
                 "message": AUTH_STRINGS["UNAUTHORIZED"],
             },
         )
-    
+
     # Fetch user from database
     db = get_database()
     user_doc = await db.users.find_one({"_id": ObjectId(user_id)})
-    
+
     if not user_doc:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -62,7 +62,7 @@ async def get_current_user(
                 "message": AUTH_STRINGS["UNAUTHORIZED"],
             },
         )
-    
+
     return user_doc
 
 
@@ -78,12 +78,12 @@ async def get_me(
     current_user: Annotated[dict, Depends(get_current_user)]
 ) -> UserResponse:
     """Get the authenticated user's profile information.
-    
+
     Requires a valid JWT access token in the Authorization header.
-    
+
     Args:
         current_user: Current authenticated user (injected by dependency)
-        
+
     Returns:
         UserResponse with user profile data
     """

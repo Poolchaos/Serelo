@@ -29,13 +29,13 @@ async def test_db():
     """Set up test database and clean up after each test."""
     # Connect to test database
     await connect_to_mongo()
-    
+
     yield
-    
+
     # Clean up: drop all collections after each test
     db = get_database()
     await db.users.delete_many({})
-    
+
     # Close connection
     await close_mongo_connection()
 

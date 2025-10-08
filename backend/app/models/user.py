@@ -8,7 +8,7 @@ from bson import ObjectId
 
 class PyObjectId(ObjectId):
     """Custom ObjectId type for Pydantic."""
-    
+
     @classmethod
     def __get_validators__(cls):
         yield cls.validate
@@ -26,14 +26,14 @@ class PyObjectId(ObjectId):
 
 class User(BaseModel):
     """User model representing a user account in the system."""
-    
+
     id: Optional[PyObjectId] = Field(default=None, alias="_id")
     email: EmailStr
     hashed_password: str
     plan: str = "free"  # "free" | "starter" | "pro"
     created_at: datetime = Field(default_factory=datetime.utcnow)
     updated_at: datetime = Field(default_factory=datetime.utcnow)
-    
+
     class Config:
         populate_by_name = True
         arbitrary_types_allowed = True
@@ -55,12 +55,12 @@ class UserInDB(User):
 
 class UserResponse(BaseModel):
     """User response model (excludes sensitive data)."""
-    
+
     id: str
     email: EmailStr
     plan: str
     created_at: datetime
-    
+
     class Config:
         json_schema_extra = {
             "example": {

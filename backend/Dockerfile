@@ -11,8 +11,10 @@ RUN apt-get update && apt-get install -y \
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
-# Copy application code
-COPY . .
+# Copy application code and tests
+COPY app/ ./app/
+COPY pyproject.toml .
+COPY verify_setup.py .
 
 # Expose port
 EXPOSE 8000
