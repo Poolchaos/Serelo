@@ -1,0 +1,105 @@
+"""Main FastAPI application entry point."""
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+from app.api.v1 import auth, users
+from app.core.config import settings
+from app.db.mongodb import connect_to_mongo, close_mongo_connection, check_database_health
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """Application lifespan manager for startup and shutdown events.
+    
+    Handles database connection initialization on startup and cleanup on shutdown.
+    """
+    # Startup
+    print("🚀 Starting Artemis Post Generator API...")
+    await connect_to_mongo()
+    yield
+    # Shutdown
+    print("🛑 Shutting down Artemis Post Generator API...")
+    await close_mongo_connection()
+
+
+app = FastAPI(
+    title="Artemis Post Generator API",
+    description="World-class, SEO-driven content automation with verifiable accuracy",
+    version="1.0.0",
+    lifespan=lifespan,
+    docs_url="/docs",
+    redoc_url="/redoc",
+)
+
+# CORS middleware configuration
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],  # TODO: Configure specific origins for production
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+# Include API routers
+app.include_router(auth.router, prefix="/api/v1")
+app.include_router(users.router, prefix="/api/v1")
+
+
+@app.get(
+    "/health",
+    tags=["Health"],
+    summary="Health check endpoint",
+    responses={
+        200: {
+            "description": "Service is healthy",
+            "content": {
+                "application/json": {
+                    "example": {
+                        "status": "healthy",
+                        "mongodb": True,
+                        "redis": False,
+                    }
+                }
+            },
+        }
+    },
+)
+async def health_check():
+    """Check the health status of the API and its dependencies.
+    
+    Returns:
+        Dictionary with overall status and individual service health checks
+    """
+    mongodb_healthy = await check_database_health()
+    
+    # TODO: Add Redis health check when Celery integration is complete
+    redis_healthy = False
+    
+    status = "healthy" if mongodb_healthy else "degraded"
+    
+    return {
+        "status": status,
+        "mongodb": mongodb_healthy,
+        "redis": redis_healthy,
+    }
+
+
+@app.get(
+    "/",
+    tags=["Root"],
+    summary="API root endpoint",
+)
+async def root():
+    """Root endpoint providing basic API information.
+    
+    Returns:
+        Welcome message and API documentation links
+    """
+    return {
+        "message": "Artemis Post Generator API",
+        "version": "1.0.0",
+        "docs": "/docs",
+        "health": "/health",
+    }

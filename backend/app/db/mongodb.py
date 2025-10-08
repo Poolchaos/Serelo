@@ -1,0 +1,102 @@
+"""MongoDB async client setup and database utilities."""
+from typing import Optional
+
+from motor.motor_asyncio import AsyncIOMotorClient, AsyncIOMotorDatabase
+from pymongo.errors import ServerSelectionTimeoutError
+
+from app.core.config import settings
+
+# Global database client and database instances
+_client: Optional[AsyncIOMotorClient] = None
+_database: Optional[AsyncIOMotorDatabase] = None
+
+
+async def connect_to_mongo() -> None:
+    """Establish connection to MongoDB.
+    
+    Called during application startup to initialize the database connection.
+    """
+    global _client, _database
+    
+    try:
+        _client = AsyncIOMotorClient(
+            settings.MONGODB_URL,
+            serverSelectionTimeoutMS=5000
+        )
+        
+        # Verify connection by pinging the server
+        await _client.admin.command("ping")
+        
+        _database = _client[settings.MONGODB_DB_NAME]
+        
+        # Create indexes
+        await _create_indexes()
+        
+        print(f"✅ Connected to MongoDB: {settings.MONGODB_DB_NAME}")
+    except ServerSelectionTimeoutError as e:
+        print(f"❌ Failed to connect to MongoDB: {e}")
+        raise
+
+
+async def close_mongo_connection() -> None:
+    """Close MongoDB connection.
+    
+    Called during application shutdown to cleanly close the database connection.
+    """
+    global _client
+    
+    if _client:
+        _client.close()
+        print("✅ Closed MongoDB connection")
+
+
+def get_database() -> AsyncIOMotorDatabase:
+    """Get the MongoDB database instance.
+    
+    Returns:
+        AsyncIOMotorDatabase instance
+        
+    Raises:
+        RuntimeError: If database is not initialized
+    """
+    if _database is None:
+        raise RuntimeError("Database not initialized. Call connect_to_mongo() first.")
+    return _database
+
+
+async def _create_indexes() -> None:
+    """Create database indexes for optimal query performance.
+    
+    This ensures efficient lookups for common queries.
+    """
+    db = get_database()
+    
+    # Users collection indexes
+    await db.users.create_index("email", unique=True)
+    
+    # Projects collection indexes (for future use)
+    # await db.projects.create_index([("userId", 1), ("created_at", -1)])
+    
+    # Posts collection indexes (for future use)
+    # await db.posts.create_index([("projectId", 1), ("created_at", -1)])
+    # await db.posts.create_index("slug")
+    
+    print("✅ Database indexes created")
+
+
+async def check_database_health() -> bool:
+    """Check if database connection is healthy.
+    
+    Returns:
+        True if database is accessible, False otherwise
+    """
+    global _client
+    
+    if _client is None:
+        return False
+    
+    try:
+        await _client.admin.command("ping")
+        return True
+    except Exception:
+        return False
