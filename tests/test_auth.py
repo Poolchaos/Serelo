@@ -134,7 +134,9 @@ async def test_me_endpoint_authorized(client: AsyncClient, test_user_data):
     assert data["email"] == test_user_data["email"]
     assert data["plan"] == "free"
     assert "id" in data
-    assert "created_at" in data
+    assert "createdAt" in data
+    assert "totalProjects" in data  # New fields from UserProfileResponse
+    assert "storageUsedMb" in data
 
 
 @pytest.mark.asyncio

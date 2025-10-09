@@ -14,14 +14,7 @@ from app.db.mongodb import connect_to_mongo, close_mongo_connection, get_databas
 
 # Set test environment
 os.environ["JWT_SECRET_KEY"] = "test_secret_key_for_testing_only"
-
-
-@pytest.fixture(scope="session")
-def event_loop() -> Generator:
-    """Create event loop for async tests."""
-    loop = asyncio.get_event_loop_policy().new_event_loop()
-    yield loop
-    loop.close()
+os.environ["CELERY_TASK_ALWAYS_EAGER"] = "True"  # Run Celery tasks synchronously in tests
 
 
 @pytest.fixture(scope="session", autouse=True)

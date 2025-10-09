@@ -104,13 +104,21 @@ def _update_job_status(
     result: Optional[Dict[str, Any]] = None
 ):
     """Helper function to update job status in MongoDB."""
+    from datetime import datetime
+
     db = _get_mongo_db()
-    update_data: Dict[str, Any] = {"status": status.value}
+    update_data: Dict[str, Any] = {
+        "status": status.value,
+        "updatedAt": datetime.utcnow()
+    }
 
     if error_message is not None:
         update_data["errorMessage"] = error_message
     if result is not None:
         update_data["result"] = result
+
+    if status == JobStatus.COMPLETED:
+        update_data["completedAt"] = datetime.utcnow()
 
     db.jobs.update_one(
         {"_id": ObjectId(job_id)},

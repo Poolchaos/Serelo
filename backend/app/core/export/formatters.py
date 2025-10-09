@@ -7,13 +7,13 @@ import yaml
 def format_post_as_markdown(post: Dict[str, Any]) -> str:
     """
     Format post as Markdown with YAML frontmatter.
-    
+
     Args:
         post: Post document from database
-        
+
     Returns:
         Markdown string with YAML frontmatter
-        
+
     Example Output:
         ---
         title: "Post Title"
@@ -25,9 +25,9 @@ def format_post_as_markdown(post: Dict[str, Any]) -> str:
         metaDescription: "SEO description"
         keywords: ["keyword1", "keyword2"]
         ---
-        
+
         # Post Title
-        
+
         Post content here...
     """
     # Build frontmatter dictionary
@@ -38,7 +38,7 @@ def format_post_as_markdown(post: Dict[str, Any]) -> str:
         "updatedAt": post.get("updatedAt", datetime.utcnow()).isoformat() if isinstance(post.get("updatedAt"), datetime) else post.get("updatedAt"),
         "wordCount": post.get("wordCount", 0),
     }
-    
+
     # Add SEO metadata if present
     seo = post.get("seoMetadata", {})
     if seo:
@@ -50,7 +50,7 @@ def format_post_as_markdown(post: Dict[str, Any]) -> str:
             frontmatter["metaDescription"] = seo["metaDescription"]
         if seo.get("keywords"):
             frontmatter["keywords"] = seo["keywords"]
-    
+
     # Add generation config if present (for reference)
     if post.get("generationConfig"):
         gen_config = post["generationConfig"]
@@ -59,30 +59,30 @@ def format_post_as_markdown(post: Dict[str, Any]) -> str:
             "voice": gen_config.get("voice"),
             "sourceCount": len(gen_config.get("sourceIds", [])),
         }
-    
+
     # Convert frontmatter to YAML
     yaml_frontmatter = yaml.dump(frontmatter, default_flow_style=False, sort_keys=False)
-    
+
     # Get post body
     body = post.get("bodyMd", "")
-    
+
     # Combine frontmatter and body
     markdown = f"---\n{yaml_frontmatter}---\n\n{body}"
-    
+
     return markdown
 
 
 def format_post_as_html(post: Dict[str, Any], template: str) -> str:
     """
     Format post as HTML using provided template.
-    
+
     Args:
         post: Post document from database
         template: HTML template string with placeholders
-        
+
     Returns:
         Rendered HTML string
-        
+
     Template Placeholders:
         {{title}} - Post title
         {{content}} - Post content (Markdown converted to HTML)
@@ -94,17 +94,17 @@ def format_post_as_html(post: Dict[str, Any], template: str) -> str:
         {{slug}} - URL slug
     """
     import markdown
-    
+
     # Convert Markdown body to HTML
     body_md = post.get("bodyMd", "")
     body_html = markdown.markdown(
         body_md,
         extensions=['extra', 'codehilite', 'tables', 'fenced_code']
     )
-    
+
     # Extract metadata
     seo = post.get("seoMetadata", {})
-    
+
     # Build replacement dictionary
     replacements = {
         "{{title}}": post.get("title", "Untitled"),
@@ -117,22 +117,22 @@ def format_post_as_html(post: Dict[str, Any], template: str) -> str:
         "{{slug}}": seo.get("slug", ""),
         "{{status}}": post.get("status", "draft"),
     }
-    
+
     # Replace all placeholders
     html = template
     for placeholder, value in replacements.items():
         html = html.replace(placeholder, value)
-    
+
     return html
 
 
 def sanitize_filename(filename: str) -> str:
     """
     Sanitize filename for safe filesystem operations.
-    
+
     Args:
         filename: Original filename
-        
+
     Returns:
         Sanitized filename (alphanumeric, hyphens, underscores only)
     """
