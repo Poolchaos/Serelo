@@ -35,3 +35,17 @@ PROJECT_STRINGS = {
     "NAME_TOO_LONG": "Project name cannot exceed 200 characters",
     "DESCRIPTION_TOO_LONG": "Project description cannot exceed 1000 characters",
 }
+
+SOURCE_STRINGS = {
+    "UPLOAD_SUCCESS": "Source file uploaded successfully",
+    "FILE_REQUIRED": "File is required",
+    "FILE_TOO_LARGE": "File size exceeds maximum allowed (20MB)",
+    "INVALID_FILE_TYPE": "Unsupported file type. Allowed types: DOCX, PDF, MD, CSV",
+    "SOURCE_NOT_FOUND": "Source file not found or you don't have access to it",
+    "SOURCE_DELETED": "Source file deleted successfully",
+    "UPLOAD_FAILED": "File upload failed. Please try again",
+    "S3_DELETE_FAILED": "Failed to delete file from storage",
+    "PARSING_FAILED_IMAGE_PDF": "Parsing failed. This PDF appears to be image-based and contains no selectable text. Please try a different file.",
+    "PARSING_FAILED_CORRUPTED": "Parsing failed. The file appears to be corrupted or unreadable.",
+    "PARSING_FAILED_GENERIC": "Parsing failed. Please check the file format and try again.",
+}

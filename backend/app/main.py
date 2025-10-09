@@ -4,8 +4,9 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api.v1 import auth, users, projects
+from app.api.v1 import auth, users, projects, sources
 from app.core.config import settings
+from app.core.s3 import s3_client
 from app.db.mongodb import connect_to_mongo, close_mongo_connection, check_database_health
 
 
@@ -18,6 +19,15 @@ async def lifespan(app: FastAPI):
     # Startup
     print("🚀 Starting Artemis Post Generator API...")
     await connect_to_mongo()
+
+    # Initialize S3/MinIO bucket
+    print("📦 Initializing S3/MinIO storage...")
+    try:
+        await s3_client.ensure_bucket_exists()
+        print(f"✅ S3 bucket '{s3_client.bucket_name}' ready")
+    except Exception as e:
+        print(f"⚠️  Warning: Failed to initialize S3 bucket: {e}")
+
     yield
     # Shutdown
     print("🛑 Shutting down Artemis Post Generator API...")
@@ -46,6 +56,7 @@ app.add_middleware(
 app.include_router(auth.router, prefix="/api/v1")
 app.include_router(users.router, prefix="/api/v1")
 app.include_router(projects.router, prefix="/api/v1")
+app.include_router(sources.router, prefix="/api/v1")
 
 
 @app.get(

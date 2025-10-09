@@ -6,33 +6,43 @@ A production-grade content generation platform that eliminates AI hallucinations
 
 ## 🎯 Project Status
 
-**Current Phase:** Feature 2 Complete - MongoDB Schema & Project CRUD
+**Current Phase:** Release 0.3 Complete - Source File Management
 **Version:** 1.0.0 (MVP Development)
 
 ### ✅ Completed Features
-- **Feature 1:** Authentication Foundation
+- **Release 0.1:** Authentication Foundation
   - JWT-based authentication (email/password)
   - User registration and login
   - Token refresh flow
   - Protected API endpoints
-  
-- **Feature 2:** MongoDB Schema & Project CRUD
+
+- **Release 0.2:** MongoDB Schema & Project CRUD
   - Complete database schema (6 collections)
   - Project CRUD with ownership validation
   - Compound indexes for performance
   - User isolation and security
   - 20 comprehensive tests
 
+- **Release 0.3:** Source File Management
+  - S3/MinIO integration for file storage
+  - File upload (DOCX, PDF, MD, CSV)
+  - Source listing with filtering
+  - Source retrieval and deletion
+  - Ownership-based access control
+  - 20 comprehensive tests
+
 - **Infrastructure:**
   - MongoDB integration with Motor (async)
+  - MinIO/S3 for object storage
   - Docker Compose development environment
-  - 31/31 tests passing
+  - 51/51 tests passing
 
 ### 📋 Upcoming Features
-- **Feature 3:** File upload/parsing (DOCX, PDF, MD, CSV)
-- **Feature 4:** Single & bulk post generation
-- **Feature 5:** SEO metadata generation
-- **Feature 6:** Internal linking & URL validation
+- **Release 0.4:** Document Parsing Engine (Celery async workers)
+- **Release 0.5:** Single Post Generation (MVP Core)
+- **Release 1.0:** Billing & Public Launch
+- SEO metadata generation
+- Internal linking & URL validation
 - Originality checks (SimHash/Copyscape)
 
 ---
@@ -224,6 +234,96 @@ Response: 200 OK
 }
 ```
 
+### 📄 Source File Management
+
+#### Upload Source File
+```bash
+POST /api/v1/sources/projects/{project_id}/sources
+Authorization: Bearer <access_token>
+Content-Type: multipart/form-data
+
+file=@document.pdf
+
+Response: 201 Created
+{
+  "id": "507f1f77bcf86cd799439012",
+  "project_id": "507f1f77bcf86cd799439011",
+  "user_id": "507f1f77bcf86cd799439013",
+  "filename": "document.pdf",
+  "file_type": "pdf",
+  "file_size": 1048576,
+  "s3_key": "sources/507f.../abc123-document.pdf",
+  "status": "uploaded",
+  "created_at": "2025-10-09T10:30:00Z"
+}
+```
+
+**Supported File Types:** DOCX, PDF, Markdown (.md), CSV
+**Max File Size:** 20MB
+
+#### List Project Sources
+```bash
+GET /api/v1/sources/projects/{project_id}/sources?status=uploaded&file_type=pdf
+Authorization: Bearer <access_token>
+
+Response: 200 OK
+{
+  "sources": [
+    {
+      "id": "507f1f77bcf86cd799439012",
+      "project_id": "507f1f77bcf86cd799439011",
+      "user_id": "507f1f77bcf86cd799439013",
+      "filename": "document.pdf",
+      "file_type": "pdf",
+      "file_size": 1048576,
+      "s3_key": "sources/507f.../abc123-document.pdf",
+      "status": "uploaded",
+      "parsed_text": null,
+      "error_message": null,
+      "created_at": "2025-10-09T10:30:00Z"
+    }
+  ],
+  "total": 1
+}
+```
+
+**Query Filters:**
+- `status`: uploaded, parsing, parsed, failed
+- `file_type`: docx, pdf, markdown, csv
+
+#### Get Source Details
+```bash
+GET /api/v1/sources/sources/{source_id}
+Authorization: Bearer <access_token>
+
+Response: 200 OK
+{
+  "id": "507f1f77bcf86cd799439012",
+  "project_id": "507f1f77bcf86cd799439011",
+  "user_id": "507f1f77bcf86cd799439013",
+  "filename": "document.pdf",
+  "file_type": "pdf",
+  "file_size": 1048576,
+  "s3_key": "sources/507f.../abc123-document.pdf",
+  "status": "parsed",
+  "parsed_text": "Extracted text content...",
+  "error_message": null,
+  "created_at": "2025-10-09T10:30:00Z"
+}
+```
+
+#### Delete Source
+```bash
+DELETE /api/v1/sources/sources/{source_id}
+Authorization: Bearer <access_token>
+
+Response: 200 OK
+{
+  "message": "Source file deleted successfully",
+  "deleted_id": "507f1f77bcf86cd799439012"
+}
+```
+
 ---
 
 ## 🧪 Running Tests
@@ -242,7 +342,15 @@ docker exec artemis_api pytest -v
 ```powershell
 docker exec artemis_api pytest tests/test_auth.py -v
 docker exec artemis_api pytest tests/test_projects.py -v
+docker exec artemis_api pytest tests/test_sources.py -v
 ```
+
+### Test Summary
+- **Total Tests:** 51
+  - Authentication: 11 tests
+  - Projects: 20 tests
+  - Sources: 20 tests
+- **Status:** ✅ All passing
 
 ---
 

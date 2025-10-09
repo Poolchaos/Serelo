@@ -2,9 +2,9 @@
 
 ## MongoDB Schema Design & Project CRUD
 
-**Status:** ✅ Complete  
-**Date:** October 8, 2025  
-**Tests:** 31/31 passing (11 auth + 20 project)  
+**Status:** ✅ Complete
+**Date:** October 8, 2025
+**Tests:** 31/31 passing (11 auth + 20 project)
 **Duration:** Iterative implementation with comprehensive testing
 
 ---
@@ -53,7 +53,7 @@ Feature 2 establishes the MongoDB database schema and implements full CRUD opera
   "updatedAt": datetime
 }
 ```
-**Indexes:** 
+**Indexes:**
 - `userId + createdAt` (listing user projects chronologically)
 - `name` (search/filtering)
 
@@ -88,7 +88,7 @@ Feature 2 establishes the MongoDB database schema and implements full CRUD opera
   "slug": str (unique),
   "bodyMd": str,
   "wordCount": int,
-  
+
   # Embedded SEO Data
   "seo": {
     "metaDescription": str,
@@ -96,7 +96,7 @@ Feature 2 establishes the MongoDB database schema and implements full CRUD opera
     "twitterJson": dict,
     "schemaJson": dict
   },
-  
+
   # Embedded Links Array
   "links": [
     {
@@ -106,7 +106,7 @@ Feature 2 establishes the MongoDB database schema and implements full CRUD opera
       "statusCode": int
     }
   ],
-  
+
   # Version History
   "versions": [
     {
@@ -116,11 +116,11 @@ Feature 2 establishes the MongoDB database schema and implements full CRUD opera
       "modelVersion": str
     }
   ],
-  
+
   # Generation Metadata
   "generationPrompt": str,
   "modelVersion": str,
-  
+
   "createdAt": datetime,
   "updatedAt": datetime
 }
@@ -386,7 +386,7 @@ Separated authenticated clients into distinct fixtures to avoid shared state.
 ### Challenge 1: Pydantic v2 Alias Serialization
 **Issue:** Pydantic models with `alias="userId"` serialized to camelCase in JSON responses, but tests expected snake_case.
 
-**Resolution:** 
+**Resolution:**
 - Removed aliases from response models
 - Used `response_model_by_alias=False` on FastAPI routes
 - Kept snake_case throughout for consistency

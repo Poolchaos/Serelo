@@ -44,6 +44,7 @@ async def test_db():
     db = get_database()
     await db.users.delete_many({})
     await db.projects.delete_many({})
+    await db.sources.delete_many({})
 
     # Note: We don't close the connection here because other fixtures
     # may still need it. Connection will be closed at session end.
@@ -63,3 +64,63 @@ def test_user_data():
         "email": "test@example.com",
         "password": "SecurePass123!",
     }
+
+
+@pytest.fixture
+async def authenticated_client(test_db) -> AsyncGenerator:
+    """Create an authenticated HTTP client for testing."""
+    async with AsyncClient(app=app, base_url="http://test") as ac:
+        # Register user
+        await ac.post(
+            "/api/v1/auth/register",
+            json={
+                "email": "test@example.com",
+                "password": "SecurePass123!",
+            },
+        )
+
+        # Login to get token
+        login_response = await ac.post(
+            "/api/v1/auth/login",
+            json={
+                "email": "test@example.com",
+                "password": "SecurePass123!",
+            },
+        )
+
+        token = login_response.json()["access_token"]
+        ac.headers.update({"Authorization": f"Bearer {token}"})
+
+        yield ac
+
+        await ac.aclose()
+
+
+@pytest.fixture
+async def second_user_client(test_db) -> AsyncGenerator:
+    """Create a second authenticated HTTP client for ownership testing."""
+    async with AsyncClient(app=app, base_url="http://test") as ac:
+        # Register second user
+        await ac.post(
+            "/api/v1/auth/register",
+            json={
+                "email": "second@example.com",
+                "password": "SecurePass456!",
+            },
+        )
+
+        # Login to get token
+        login_response = await ac.post(
+            "/api/v1/auth/login",
+            json={
+                "email": "second@example.com",
+                "password": "SecurePass456!",
+            },
+        )
+
+        token = login_response.json()["access_token"]
+        ac.headers.update({"Authorization": f"Bearer {token}"})
+
+        yield ac
+
+        await ac.aclose()

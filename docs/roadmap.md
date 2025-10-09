@@ -1,0 +1,830 @@
+# Artemis Post Generator - Product Roadmap
+
+> **ROADMAP PRINCIPLE**: This document represents the complete truth of all work done and planned. Completed work is never removed—only marked as DONE. This serves as both our planning document and our permanent record of progress.
+
+**Last Updated**: October 9, 2025
+**Methodology**: Scrum with incremental, releasable modules
+**North Star**: Deliver usable value to clients at each release milestone
+
+---
+
+## 🎯 Release Strategy
+
+Each release must be:
+1. **Independently Deployable** - Can go to production on its own
+2. **User-Testable** - Provides tangible value clients can experience
+3. **Revenue-Enabling** - Moves us closer to monetization (even if not billing yet)
+4. **Technically Sound** - Fully tested, documented, and maintained
+
+---
+
+## 📊 Current Status
+
+**Active Sprint**: Foundation Phase - Release 0.3 Complete
+**Next Release Target**: Release 0.4 - Document Parsing Engine
+**Production Status**: Pre-Alpha (Internal Testing Only)
+**Total Test Suite**: 51/51 tests passing (100% pass rate)
+
+---
+
+## 🚀 Release History & Roadmap
+
+### ✅ **Release 0.1: Authentication Foundation**
+**Status**: DONE ✓
+**Completed**: October 2025
+**Business Value**: Users can create accounts and securely log in
+**Client Impact**: Foundation for all future features - no visible product yet
+
+#### Features Delivered:
+- ✅ User registration with email/password
+- ✅ JWT-based authentication (15min access, 30day refresh tokens)
+- ✅ Login endpoint with token generation
+- ✅ Token refresh mechanism
+- ✅ Protected route middleware (`/me` endpoint)
+- ✅ Password hashing with bcrypt
+- ✅ MongoDB user collection with email uniqueness
+- ✅ 11 comprehensive integration tests
+- ✅ Docker Compose orchestration (FastAPI, MongoDB, Redis, MinIO)
+
+#### Technical Deliverables:
+- FastAPI 0.109.0 backend with async support
+- MongoDB 7.0 with Motor async driver
+- Pydantic v2 schemas for validation
+- pytest test suite with 100% pass rate
+- Development environment fully containerized
+
+#### Exit Criteria Met:
+- [x] Users can register new accounts
+- [x] Users can log in and receive JWT tokens
+- [x] Tokens can be refreshed before expiry
+- [x] Protected endpoints require valid authentication
+- [x] All authentication tests passing
+- [x] Git commit: "feat: Feature 1 - Authentication Foundation"
+
+---
+
+### ✅ **Release 0.2: Project Management & Data Schema**
+**Status**: DONE ✓
+**Completed**: October 2025
+**Business Value**: Users can organize their content work into projects
+**Client Impact**: First usable feature - clients can create/manage project workspaces
+
+#### Features Delivered:
+- ✅ Project CRUD API (Create, Read, List, Delete)
+- ✅ Complete MongoDB schema design for all future features
+- ✅ User ownership validation (users only see their own projects)
+- ✅ 5 Pydantic models: Project, Source, Post, LinkCheck, Job
+- ✅ Database indexes for performance (6 collections)
+- ✅ 20 project-specific integration tests
+- ✅ Security: Returns 404 (not 403) for unauthorized access
+- ✅ Comprehensive documentation with exit criteria
+
+#### Data Models Created:
+1. **Project** - Core organizational unit with userId ownership
+2. **Source** - File metadata with parsing status (ready for Release 0.3)
+3. **Post** - Generated content with embedded SEO and versioning
+4. **LinkCheck** - Global URL validation cache
+5. **Job** - Async task tracking for Celery workers
+
+#### API Endpoints:
+- `POST /api/v1/projects` - Create new project
+- `GET /api/v1/projects` - List user's projects (sorted by date)
+- `GET /api/v1/projects/{id}` - Get project details
+- `DELETE /api/v1/projects/{id}` - Delete project (with ownership check)
+
+#### Technical Achievements:
+- Resolved Pydantic v2 serialization issues (snake_case consistency)
+- Fixed MongoDB connection lifecycle in test suite
+- Implemented proper async fixture isolation
+- Total test suite: 31/31 passing (11 auth + 20 project)
+
+#### Exit Criteria Met:
+- [x] MongoDB collections defined with Pydantic models
+- [x] Compound indexes created for query performance
+- [x] API endpoints implement ownership validation
+- [x] Returns 404 for unauthorized access (security best practice)
+- [x] Comprehensive test coverage for CRUD + validation
+- [x] Documentation: FEATURE_2_CHECKLIST.md, FEATURE_2_SUMMARY.md
+- [x] Git commit: "feat: Feature 2 - MongoDB Schema Design & Project CRUD"
+
+---
+
+## 🎯 Planned Releases (In Priority Order)
+
+### ✅ **Release 0.3: Source File Management**
+**Status**: ✅ COMPLETE
+**Completed**: October 9, 2025
+**Business Value**: Users can upload and manage their source content
+**Client Impact**: Critical milestone - users can now feed content into the system
+
+#### Features Delivered:
+- ✅ File upload API with multipart/form-data support
+- ✅ S3/MinIO async storage integration for file persistence
+- ✅ File type validation (DOCX, PDF, Markdown, CSV)
+- ✅ File size limit enforced (20MB for all tiers - Free tier baseline)
+- ✅ Source file listing with filtering (status, file_type)
+- ✅ Source file deletion (with S3 cleanup)
+- ✅ UUID-based S3 key generation for collision prevention
+- ✅ Ownership-based access control (404 not 403 pattern)
+
+#### API Endpoints Delivered:
+- `POST /api/v1/sources/projects/{id}/sources` - Upload file to project
+- `GET /api/v1/sources/projects/{id}/sources` - List sources with filters
+- `GET /api/v1/sources/sources/{id}` - Get source details
+- `DELETE /api/v1/sources/sources/{id}` - Delete source (S3 + MongoDB)
+
+#### Technical Achievements:
+- MinIO async client (`miniopy-async 1.19`) with bucket initialization
+- Streaming file uploads with `BytesIO` (memory efficient)
+- S3 key format: `sources/{projectId}/{uuid}-{filename}`
+- MongoDB sources collection with compound index: `{ projectId, createdAt, userId }`
+- Security: Ownership validation returns 404 for unauthorized (not 403)
+- Error handling: Graceful S3 deletion failures (logs warning, continues)
+- Total test suite: 51/51 passing (11 auth + 20 project + 20 source)
+
+#### Exit Criteria Met:
+- [x] Users can upload supported file types (DOCX, PDF, MD, CSV) to a project
+- [x] Files are stored securely in MinIO with unique S3 keys (UUID-based)
+- [x] Source metadata saved to MongoDB (fileType, s3Key, fileSize, status, createdAt)
+- [x] Upload status tracking (uploaded → parsing → parsed → failed enum)
+- [x] File size limits enforced (20MB) based on plan constraints
+- [x] Users can list all sources in a project with filtering
+- [x] Users can delete sources (removes from S3 + MongoDB with error tolerance)
+- [x] Comprehensive tests for upload (9), listing (4), retrieval (3), deletion (4)
+- [x] Error handling for unsupported files, size limits, ownership violations
+- [x] Documentation: RELEASE_0.3_CHECKLIST.md, RELEASE_0.3_SUMMARY.md
+- [x] Git commit: "feat: Release 0.3 - Source File Management"
+
+#### Dependencies Resolved:
+- ✅ Project model exists (from Release 0.2)
+- ✅ Source model exists (from Release 0.2)
+- ✅ MinIO container running in Docker Compose
+- ✅ File upload endpoint implementation
+- ✅ MinIO bucket initialization on startup
+
+---
+
+### 📝 **Release 0.4: Document Parsing Engine**
+**Status**: NEXT UP - Ready to Start
+**Target**: TBD
+**Business Value**: Uploaded files are automatically converted to usable text
+**Client Impact**: Major UX improvement - system extracts content automatically
+
+#### Planned Features:
+- [ ] DOCX parsing (python-docx or docx2txt)
+- [ ] PDF text extraction (PyPDF2 or pdfplumber)
+- [ ] Markdown parsing (already text-based, minimal processing)
+- [ ] CSV parsing with column detection
+- [ ] Async parsing with Celery workers
+- [ ] Parsing status tracking (uploaded → parsing → parsed → failed)
+- [ ] Error handling for image-only PDFs, corrupted files
+- [ ] Parsed text storage in MongoDB (Source.parsedText field)
+- [ ] Character/word count calculation
+- [ ] Real-time job status updates via polling endpoint
+
+#### Acceptance Criteria:
+- [ ] DOCX files extract full text content
+- [ ] PDF files extract selectable text (error for image-only PDFs)
+- [ ] Markdown files stored as-is with minimal processing
+- [ ] CSV files parsed with column headers detected
+- [ ] Parsing happens asynchronously (doesn't block upload)
+- [ ] Job model tracks parsing progress (pending → running → completed/failed)
+- [ ] Failed parsing shows helpful error messages
+- [ ] Users can view parsed text preview
+- [ ] Tests cover each file type + error cases
+- [ ] Large files (10MB+) parse without timeout
+
+#### Technical Requirements:
+- Celery worker setup with Redis as message broker
+- Library integration: python-docx, PyPDF2/pdfplumber, pandas (CSV)
+- Text extraction with encoding detection
+- Job queue management with retry logic
+- Error classification (unsupported format, corrupted file, no text)
+
+#### Dependencies:
+- ✅ Source model with parsedText field (from Release 0.2)
+- ✅ Job model for async tracking (from Release 0.2)
+- ✅ Redis container running (from Release 0.1)
+- ⏳ Celery worker configuration
+- ⏳ Document parsing libraries installed
+
+---
+
+### 🎨 **Release 0.5: Single Post Generation (MVP)**
+**Status**: Backlog
+**Target**: TBD
+**Business Value**: CORE FEATURE - Users can generate their first AI-written post
+**Client Impact**: **FIRST REVENUE-READY RELEASE** - Demonstrates full product value
+
+#### Planned Features:
+- [ ] Post generation wizard API (topic/brief input)
+- [ ] Source selection for grounding (from parsed sources)
+- [ ] Voice/tone selection (Professional, Casual, Technical)
+- [ ] LLM integration (OpenAI GPT-4 or Claude)
+- [ ] Prompt engineering for source-grounded generation
+- [ ] Markdown output generation
+- [ ] Post storage with metadata (wordCount, generationPrompt)
+- [ ] Post listing and retrieval APIs
+- [ ] Post versioning (save generation history)
+- [ ] Generation credits consumption tracking
+- [ ] Plan limit enforcement (Free: 10/month, Starter: 150, Pro: 1000)
+
+#### Acceptance Criteria:
+- [ ] Users can input topic/brief for post generation
+- [ ] Users select which parsed sources to use (multi-select)
+- [ ] Users choose voice/tone from predefined options
+- [ ] LLM generates content grounded in selected sources
+- [ ] Generated post saved as Markdown in Post collection
+- [ ] Post metadata includes wordCount, createdAt, generationPrompt
+- [ ] Users can view generated posts in project
+- [ ] Generation consumes credits from user's plan
+- [ ] Hard limit prevents generation when credits exhausted
+- [ ] Tests cover generation, credit consumption, limit enforcement
+- [ ] Failed generation doesn't consume credits
+
+#### Technical Requirements:
+- OpenAI API integration with async support
+- Prompt template system for consistent generation
+- Token counting for cost management
+- Credit/quota tracking per user (new field on User model)
+- Monthly credit reset logic (webhook or scheduled job)
+- Generation job tracking (async like parsing)
+
+#### Dependencies:
+- ✅ Post model with all fields (from Release 0.2)
+- ✅ Source model with parsedText (from Release 0.4)
+- ✅ Job model for async tracking (from Release 0.2)
+- ⏳ LLM provider account and API key
+- ⏳ User credit tracking implementation
+- ⏳ Plan limits configuration
+
+---
+
+### 🔍 **Release 0.6: SEO Metadata Generation**
+**Status**: Backlog
+**Target**: TBD
+**Business Value**: Posts include professional SEO optimization automatically
+**Client Impact**: Differentiation from generic AI writers - professional-grade output
+
+#### Planned Features:
+- [ ] Auto-generated meta description (155-160 chars)
+- [ ] Open Graph metadata (ogTitle, ogDescription, ogImage URL)
+- [ ] Twitter Card metadata (card type, title, description)
+- [ ] Schema.org JSON-LD generation (Article schema)
+- [ ] Slug generation from title (URL-friendly)
+- [ ] Slug uniqueness validation within project
+- [ ] SEO score calculation (readability, keyword density)
+- [ ] Suggested improvements UI (optional)
+
+#### Acceptance Criteria:
+- [ ] Every generated post includes metaDescription
+- [ ] Open Graph fields populated (ogJson in Post model)
+- [ ] Twitter Card fields populated (twitterJson)
+- [ ] Schema.org Article JSON-LD generated (schemaJson)
+- [ ] Slugs are URL-safe, unique within project
+- [ ] SEO data embedded in Post document (denormalized)
+- [ ] Users can edit SEO metadata after generation
+- [ ] Tests verify all SEO fields populated correctly
+
+#### Technical Requirements:
+- Slug generation library (python-slugify)
+- SEO optimization algorithms (text analysis)
+- JSON schema validation for schema.org
+- Duplicate slug detection with compound index
+
+#### Dependencies:
+- ✅ Post model with SEO fields (from Release 0.2)
+- ✅ Post generation working (from Release 0.5)
+- ⏳ Slug uniqueness validation
+
+---
+
+### 🔗 **Release 0.7: Internal Link Graph**
+**Status**: Backlog
+**Target**: TBD
+**Business Value**: Automated internal linking improves SEO and content coherence
+**Client Impact**: Advanced feature that saves hours of manual linking work
+
+#### Planned Features:
+- [ ] Post-to-post linking suggestions based on content similarity
+- [ ] Manual link insertion by user
+- [ ] Link tracking in Post.links array
+- [ ] Link anchor text optimization
+- [ ] Internal link graph visualization (optional)
+- [ ] Broken internal link detection
+- [ ] Link recommendation API
+
+#### Acceptance Criteria:
+- [ ] System suggests relevant internal links during generation
+- [ ] Users can manually add internal links between posts
+- [ ] Links stored in Post.links array with metadata
+- [ ] Link graph updated when posts are deleted
+- [ ] Tests verify link suggestions, storage, cleanup
+
+#### Technical Requirements:
+- Content similarity algorithm (TF-IDF or embeddings)
+- Graph traversal for link recommendations
+- Cascade handling for deleted posts
+
+#### Dependencies:
+- ✅ Post model with links array (from Release 0.2)
+- ✅ Multiple posts exist (from Release 0.5)
+- ⏳ Similarity calculation implementation
+
+---
+
+### ✅ **Release 0.8: URL Validation & Link Health**
+**Status**: Backlog
+**Target**: TBD
+**Business Value**: Prevent broken external links - ensures content quality
+**Client Impact**: Professional reliability - no embarrassing 404 errors
+
+#### Planned Features:
+- [ ] External URL validation during generation
+- [ ] HTTP status code checking (200, 301, 404, etc.)
+- [ ] Redirect following to effectiveUrl
+- [ ] robots.txt compliance checking
+- [ ] Link validation cache (LinkCheck collection)
+- [ ] Batch URL validation API
+- [ ] Link health dashboard (optional)
+- [ ] Periodic re-validation of old links
+
+#### Acceptance Criteria:
+- [ ] External URLs validated before post finalization
+- [ ] Invalid URLs flagged with warnings
+- [ ] LinkCheck cache prevents redundant validations
+- [ ] Redirects followed and stored as effectiveUrl
+- [ ] robots.txt respected for validation requests
+- [ ] Plan limits enforced (Free: 30 URLs/post, Pro: 150)
+- [ ] Tests cover validation, caching, limit enforcement
+
+#### Technical Requirements:
+- HTTP client with redirect following (httpx)
+- robots.txt parser
+- Rate limiting for external requests
+- Cache TTL strategy (revalidate after 7-30 days)
+
+#### Dependencies:
+- ✅ LinkCheck model (from Release 0.2)
+- ✅ Post model with links (from Release 0.2)
+- ⏳ URL validation library integration
+
+---
+
+### 📊 **Release 0.9: Bulk Post Generation**
+**Status**: Backlog
+**Target**: TBD
+**Business Value**: Scale content production - generate dozens of posts at once
+**Client Impact**: **HIGH-VALUE FEATURE** - Agencies can generate hundreds of posts
+
+#### Planned Features:
+- [ ] CSV upload for bulk generation (columns: topic, sources, tone)
+- [ ] Bulk job creation and queuing
+- [ ] Job concurrency limits by plan (Free: 1, Starter: 3, Pro: 10)
+- [ ] Bulk job status tracking with progress percentage
+- [ ] Row-by-row results (success/failure per topic)
+- [ ] Partial success handling (some posts succeed, some fail)
+- [ ] Bulk results CSV export
+- [ ] Max job size enforcement (Free: 20 rows, Pro: 1000)
+
+#### Acceptance Criteria:
+- [ ] Users upload CSV with generation instructions
+- [ ] CSV parsed and validated (required columns present)
+- [ ] Bulk job created in Job collection
+- [ ] Posts generated asynchronously with concurrency limits
+- [ ] Job progress updates in real-time (0-100%)
+- [ ] Failed rows don't block successful rows
+- [ ] Results exportable as CSV with status per row
+- [ ] Plan limits enforced (credits, concurrency, max rows)
+- [ ] Tests cover CSV parsing, queuing, limits, partial failures
+
+#### Technical Requirements:
+- CSV parsing with pandas
+- Celery task group/chord for parallel execution
+- Job progress calculation (completed / total rows)
+- Result aggregation with per-row status
+
+#### Dependencies:
+- ✅ Job model with progress and resultPostIds (from Release 0.2)
+- ✅ Post generation working (from Release 0.5)
+- ✅ Celery workers configured (from Release 0.4)
+- ⏳ Bulk processing orchestration
+
+---
+
+### 🎨 **Release 0.10: Content Export & Formats**
+**Status**: Backlog
+**Target**: TBD
+**Business Value**: Users can extract generated content for use elsewhere
+**Client Impact**: Critical for non-Pro users without CMS integrations
+
+#### Planned Features:
+- [ ] Export single post as Markdown (.md)
+- [ ] Export single post as HTML (.html)
+- [ ] Export all project posts as ZIP
+- [ ] Export bulk results as CSV
+- [ ] Include SEO metadata in exports
+- [ ] Export with embedded media links (future: actual media)
+- [ ] Export history tracking (optional)
+
+#### Acceptance Criteria:
+- [ ] Users can download individual posts as .md
+- [ ] Users can download individual posts as .html
+- [ ] Users can download all project posts as ZIP
+- [ ] Bulk job results exportable as CSV
+- [ ] Exports include SEO metadata (frontmatter for .md)
+- [ ] Tests verify export formats, content accuracy
+
+#### Technical Requirements:
+- Markdown-to-HTML conversion library
+- ZIP file generation (in-memory for streaming)
+- YAML frontmatter for Markdown exports
+- Streaming responses for large exports
+
+#### Dependencies:
+- ✅ Post model with all content (from Release 0.5)
+- ✅ SEO metadata (from Release 0.6)
+- ⏳ Export format conversion libraries
+
+---
+
+### 💳 **Release 1.0: Subscription & Billing (MVP Launch)**
+**Status**: Backlog
+**Target**: TBD
+**Business Value**: **REVENUE GENERATION** - Begin charging customers
+**Client Impact**: **PUBLIC MVP LAUNCH** - First paying customers
+
+#### Planned Features:
+- [ ] Stripe integration for payment processing
+- [ ] Three pricing tiers (Free, Starter $29, Pro $99)
+- [ ] Self-service upgrade/downgrade via Stripe portal
+- [ ] Credit allocation per plan (10, 150, 1000 posts/month)
+- [ ] Monthly credit reset on billing anniversary
+- [ ] Subscription status tracking (trialing, active, past_due, canceled)
+- [ ] Webhook handlers for Stripe events
+- [ ] Plan limit enforcement across all features
+- [ ] Billing page in user dashboard
+- [ ] Invoice history and receipts
+
+#### Acceptance Criteria:
+- [ ] Users can subscribe to Starter or Pro plans
+- [ ] Stripe Customer Portal accessible from dashboard
+- [ ] Credits allocated based on active plan
+- [ ] Credits reset monthly on billing anniversary
+- [ ] Overages blocked with upgrade prompt
+- [ ] Webhooks handle payment success/failure/cancellation
+- [ ] Subscription status updated in real-time
+- [ ] Tests cover subscription lifecycle, webhooks, limits
+
+#### Technical Requirements:
+- Stripe SDK integration (stripe-python)
+- Webhook endpoint with signature verification
+- Subscription state machine (trialing → active → past_due → canceled)
+- Credit reset scheduled job (or webhook-based)
+- User model updates (subscriptionId, planTier, credits, billingCycle)
+
+#### Dependencies:
+- ✅ Plan limits defined (from planning docs)
+- ✅ Credit consumption working (from Release 0.5)
+- ⏳ Stripe account setup
+- ⏳ Subscription model implementation
+
+---
+
+### 📧 **Release 1.1: Transactional Emails**
+**Status**: Backlog
+**Target**: Post-MVP
+**Business Value**: Professional communication and user engagement
+**Client Impact**: Improved onboarding and retention
+
+#### Planned Features:
+- [ ] Email verification for new registrations
+- [ ] Welcome email after signup
+- [ ] Password reset email with secure link
+- [ ] Subscription confirmation email
+- [ ] Monthly invoice/receipt email
+- [ ] Payment failed warning email (dunning)
+- [ ] Subscription canceled confirmation
+- [ ] Email service integration (SendGrid, AWS SES, or Postmark)
+
+#### Acceptance Criteria:
+- [ ] New users receive verification email
+- [ ] Email links are time-limited (24-48 hours)
+- [ ] Password reset flow fully functional
+- [ ] Billing emails sent automatically via webhooks
+- [ ] All emails mobile-responsive and on-brand
+- [ ] Unsubscribe links included (where applicable)
+- [ ] Tests verify email queuing and template rendering
+
+#### Technical Requirements:
+- Email service provider integration
+- HTML email templates with plain text fallbacks
+- Secure token generation for verification links
+- Email queue with retry logic
+
+#### Dependencies:
+- ✅ User model with email field (from Release 0.1)
+- ✅ Subscription webhooks (from Release 1.0)
+- ⏳ Email service provider account
+- ⏳ Email template design
+
+---
+
+### 🔐 **Release 1.2: Email Verification & Password Reset**
+**Status**: Backlog
+**Target**: Post-MVP
+**Business Value**: Security and account recovery
+**Client Impact**: Standard expected features for SaaS
+
+#### Planned Features:
+- [ ] Email verification required before full access
+- [ ] Verification link generation and validation
+- [ ] Resend verification email option
+- [ ] Forgot password flow
+- [ ] Password reset link with expiration
+- [ ] Password strength requirements
+- [ ] Account lockout after failed attempts (optional)
+
+#### Acceptance Criteria:
+- [ ] New users must verify email before generating posts
+- [ ] Verification links expire after 48 hours
+- [ ] Users can request new verification email
+- [ ] Password reset links single-use and time-limited (1 hour)
+- [ ] New passwords meet strength requirements
+- [ ] Tests cover verification, reset, expiration, edge cases
+
+#### Technical Requirements:
+- Secure token generation (JWT or random UUID)
+- Token storage with expiration (Redis or MongoDB)
+- Email integration (from Release 1.1)
+
+#### Dependencies:
+- ✅ User model (from Release 0.1)
+- ✅ Transactional emails (from Release 1.1)
+- ⏳ Token generation and validation logic
+
+---
+
+### 📊 **Release 1.3: Analytics & Telemetry**
+**Status**: Backlog
+**Target**: Post-MVP
+**Business Value**: Data-driven decision making and optimization
+**Client Impact**: Invisible to users, critical for business
+
+#### Planned Features:
+- [ ] Event tracking integration (Segment, Mixpanel, or Amplitude)
+- [ ] Key events instrumented (signup, login, project created, post generated)
+- [ ] User behavior analytics dashboard
+- [ ] Conversion funnel tracking
+- [ ] Churn rate monitoring
+- [ ] Usage metrics per plan tier
+- [ ] A/B test framework (optional)
+
+#### Acceptance Criteria:
+- [ ] All critical events tracked with properties
+- [ ] Analytics dashboard shows KPIs (conversion, churn, usage)
+- [ ] Event data includes user context (planTier, createdAt)
+- [ ] Privacy policy updated to reflect data collection
+- [ ] Tests verify event emission (not actual analytics service)
+
+#### Technical Requirements:
+- Analytics SDK integration
+- Event schema documentation
+- Privacy-compliant data handling
+
+#### Dependencies:
+- ⏳ Analytics service account
+- ⏳ Privacy policy (from Release 1.4)
+
+---
+
+### ⚖️ **Release 1.4: Legal & Compliance**
+**Status**: Backlog
+**Target**: Pre-Public Launch
+**Business Value**: Legal protection and regulatory compliance
+**Client Impact**: Required for public launch (GDPR, CCPA)
+
+#### Planned Features:
+- [ ] Terms of Service page
+- [ ] Privacy Policy page
+- [ ] Cookie consent banner
+- [ ] Data retention policy implementation
+- [ ] Account deletion with data purge
+- [ ] GDPR compliance (data export, right to be forgotten)
+- [ ] CCPA compliance (data sharing disclosure)
+
+#### Acceptance Criteria:
+- [ ] T&S and Privacy Policy reviewed by legal counsel
+- [ ] Cookie banner shown on first visit
+- [ ] Users can download their data (GDPR)
+- [ ] Users can delete accounts and all data
+- [ ] Data retention policy enforced (delete after X days)
+- [ ] Compliance documentation complete
+
+#### Technical Requirements:
+- Cookie consent management
+- Data export API (all user data as JSON)
+- Account deletion cascade (remove all projects, posts, sources)
+- Scheduled job for data retention cleanup
+
+#### Dependencies:
+- ⏳ Legal counsel review
+- ⏳ Compliance checklist completion
+
+---
+
+### 🤝 **Release 2.0: Team & Agency Features**
+**Status**: Future
+**Target**: Post-1.0 (When customer demand validates)
+**Business Value**: Enterprise/Agency tier revenue unlock
+**Client Impact**: High-paying customers (agencies) can collaborate
+
+#### Planned Features:
+- [ ] Multi-user accounts with role-based access control
+- [ ] Roles: Owner, Editor, Writer (from authentication.md)
+- [ ] User invitation system
+- [ ] Per-project user assignments
+- [ ] Activity audit log
+- [ ] Team usage analytics dashboard
+- [ ] Organization-wide billing
+
+#### Acceptance Criteria:
+- [ ] Owners can invite users and assign roles
+- [ ] Editors have full CRUD on projects and posts
+- [ ] Writers limited to assigned projects only
+- [ ] All actions logged in audit trail
+- [ ] Billing consolidated at organization level
+- [ ] Tests cover all role permissions
+
+#### Dependencies:
+- ✅ Authentication system (from Release 0.1)
+- ⏳ RBAC implementation
+- ⏳ Organization model
+
+---
+
+### 🔌 **Release 2.1: WordPress Integration**
+**Status**: Future
+**Target**: Post-2.0 (Pro Plan Feature)
+**Business Value**: Massive differentiation - direct publishing
+**Client Impact**: Eliminates manual copy/paste - huge time saver
+
+#### Planned Features:
+- [ ] WordPress API OAuth integration
+- [ ] Direct post publishing to WordPress
+- [ ] Featured image support
+- [ ] Category/tag mapping
+- [ ] Custom field support
+- [ ] Draft vs. publish control
+- [ ] Update existing posts
+- [ ] WordPress site connection management
+
+#### Acceptance Criteria:
+- [ ] Pro users can connect WordPress site via OAuth
+- [ ] Generated posts publishable directly to WP
+- [ ] SEO metadata mapped to Yoast/RankMath fields
+- [ ] Images uploaded to WP media library
+- [ ] Connection status monitoring
+- [ ] Tests cover OAuth flow, publishing, error handling
+
+#### Dependencies:
+- ✅ Post model with SEO (from Release 0.6)
+- ✅ Pro plan exists (from Release 1.0)
+- ⏳ WordPress OAuth app setup
+- ⏳ WP REST API client
+
+---
+
+### 🔌 **Release 2.2: Additional CMS Integrations**
+**Status**: Future
+**Target**: Post-2.1
+**Business Value**: Expand addressable market beyond WordPress
+**Client Impact**: Support for Shopify, Webflow, Ghost, etc.
+
+#### Planned Features:
+- [ ] Shopify product description publishing
+- [ ] Webflow CMS item creation
+- [ ] Ghost publishing integration
+- [ ] Medium cross-posting
+- [ ] Generic webhook integration
+
+#### Dependencies:
+- ✅ WordPress integration pattern (from Release 2.1)
+- ⏳ CMS-specific OAuth/API clients
+
+---
+
+### 🔌 **Release 2.3: Public API & Zapier**
+**Status**: Future
+**Target**: Post-2.1 (Pro Plan Feature)
+**Business Value**: Ultimate flexibility - integrate with anything
+**Client Impact**: Power users can build custom workflows
+
+#### Planned Features:
+- [ ] RESTful Public API with documentation
+- [ ] API key generation and management
+- [ ] Rate limiting per plan
+- [ ] API usage analytics
+- [ ] Zapier integration
+- [ ] Webhooks for events (post generated, job completed)
+
+#### Acceptance Criteria:
+- [ ] API documented with OpenAPI/Swagger
+- [ ] API keys scoped to user accounts
+- [ ] Rate limits enforced (Free: none, Pro: 10k requests/month)
+- [ ] Zapier app published to marketplace
+- [ ] Tests cover API endpoints, auth, rate limiting
+
+#### Dependencies:
+- ✅ Core API exists (from all previous releases)
+- ⏳ API key model and middleware
+- ⏳ Zapier developer account
+
+---
+
+### 🎨 **Release 3.0: Advanced AI Features**
+**Status**: Future
+**Target**: Based on customer feedback
+**Business Value**: Premium feature differentiation
+**Client Impact**: Best-in-class AI quality
+
+#### Planned Features:
+- [ ] Multi-LLM support (GPT-4, Claude, Gemini)
+- [ ] Custom prompt templates
+- [ ] Tone/voice training on user examples
+- [ ] AI image generation for featured images
+- [ ] Content refresh/rewrite suggestions
+- [ ] Competitor content analysis
+- [ ] Copyscape integration for originality checking
+
+#### Dependencies:
+- ✅ Core generation working (from Release 0.5)
+- ⏳ Multi-LLM abstraction layer
+- ⏳ Custom prompt UI
+
+---
+
+## 📋 Sprint Planning Notes
+
+### Current Sprint Focus
+**Working On**: Planning Release 0.3 (Source File Management)
+**Blockers**: None
+**Next Decision Point**: Choose between finishing source management OR pivoting based on user feedback
+
+### Definition of Done (All Releases)
+- [ ] All acceptance criteria met
+- [ ] All tests passing (unit + integration)
+- [ ] Documentation complete (README, API docs)
+- [ ] Code reviewed and merged
+- [ ] Git commit with descriptive message
+- [ ] Manual QA in Docker environment
+- [ ] Stakeholder demo completed
+- [ ] Confirmed: "Ready to deploy to production?"
+
+### Technical Debt Log
+- [ ] **TD-001**: Consider switching from bcrypt to argon2 for password hashing (more secure)
+- [ ] **TD-002**: Add database migration system (Alembic or similar) before production
+- [ ] **TD-003**: Implement proper logging (structured logging with correlation IDs)
+- [ ] **TD-004**: Add health check endpoints for monitoring (`/health`, `/ready`)
+- [ ] **TD-005**: Set up CI/CD pipeline (GitHub Actions or similar)
+- [ ] **TD-006**: Add rate limiting middleware (protect against abuse)
+- [ ] **TD-007**: Implement request ID tracking across services
+- [ ] **TD-008**: Add OpenAPI documentation auto-generation refinement
+- [ ] **TD-009**: Consider API versioning strategy (currently /api/v1)
+- [ ] **TD-010**: MongoDB connection pool tuning for production load
+
+---
+
+## 🎯 Success Metrics by Release
+
+### Release 0.5 (First Revenue-Ready)
+- **Goal**: Validate core value proposition
+- **Metrics**: 10+ users generate 50+ posts total
+- **Go/No-Go**: If metric not hit, pivot or improve generation quality
+
+### Release 1.0 (MVP Launch)
+- **Goal**: First paying customers
+- **Metrics**: 5+ paid subscriptions ($145+ MRR)
+- **Go/No-Go**: If metric not hit in 30 days, revisit pricing/positioning
+
+### Release 1.3 (Analytics Live)
+- **Goal**: Data-driven optimization begins
+- **Metrics**: Full conversion funnel visible, churn < 10%
+
+### Release 2.0 (Team Features)
+- **Goal**: Enterprise revenue
+- **Metrics**: 3+ agency customers, $1000+ MRR from teams
+
+---
+
+## 📖 How to Use This Roadmap
+
+1. **For Planning**: Use the "Planned Features" lists to scope upcoming sprints
+2. **For Tracking**: Update "Status" fields and check off acceptance criteria as work completes
+3. **For Communication**: Share completed releases with stakeholders to show progress
+4. **For Prioritization**: Re-order releases based on customer feedback and business needs
+5. **For Accountability**: Never delete completed work - maintain full history
+
+---
+
+**Remember**: A shipped feature with 80% polish beats a perfect feature stuck in development. Ship, learn, iterate.
