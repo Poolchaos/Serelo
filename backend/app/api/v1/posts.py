@@ -696,3 +696,203 @@ async def get_post_versions(
 
     return version_responses
 
+
+# ============================================================================
+# EXPORT ENDPOINTS
+# ============================================================================
+
+@router.get("/{post_id}/export")
+async def export_post(
+    post_id: str,
+    format: str = Query(..., description="Export format: 'markdown' or 'html'"),
+    current_user: dict = Depends(get_current_user)
+):
+    """
+    Export post in specified format.
+    
+    Supports:
+    - markdown: Markdown with YAML frontmatter (.md file)
+    - html: Styled HTML with SEO meta tags (.html file)
+    
+    Returns downloadable file via streaming response.
+    """
+    from fastapi.responses import StreamingResponse
+    from io import BytesIO
+    from app.core.export import format_post_as_markdown, format_post_as_html, get_html_template
+    from app.core.export.formatters import sanitize_filename
+    
+    db = get_database()
+    
+    # Validate format
+    valid_formats = ["markdown", "html"]
+    if format.lower() not in valid_formats:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Invalid format. Must be one of: {', '.join(valid_formats)}"
+        )
+    
+    # Validate ObjectId
+    try:
+        post_oid = ObjectId(post_id)
+    except Exception:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Post not found"
+        )
+    
+    # Find post with ownership check (exclude deleted)
+    post = await db.posts.find_one({
+        "_id": post_oid,
+        "userId": ObjectId(current_user["_id"]),
+        "deletedAt": None
+    })
+    
+    if not post:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Post not found"
+        )
+    
+    # Generate content based on format
+    format_lower = format.lower()
+    
+    if format_lower == "markdown":
+        content = format_post_as_markdown(post)
+        media_type = "text/markdown"
+        extension = "md"
+    else:  # html
+        template = get_html_template()
+        content = format_post_as_html(post, template)
+        media_type = "text/html"
+        extension = "html"
+    
+    # Create filename from post title
+    title = post.get("title", "untitled")
+    safe_title = sanitize_filename(title)
+    filename = f"{safe_title}.{extension}"
+    
+    # Create streaming response
+    content_bytes = content.encode('utf-8')
+    stream = BytesIO(content_bytes)
+    
+    return StreamingResponse(
+        stream,
+        media_type=media_type,
+        headers={
+            "Content-Disposition": f'attachment; filename="{filename}"',
+            "Content-Length": str(len(content_bytes))
+        }
+    )
+
+
+@router.get("/projects/{project_id}/export")
+async def export_project_posts(
+    project_id: str,
+    format: str = Query("markdown", description="Export format: 'markdown' or 'html'"),
+    current_user: dict = Depends(get_current_user)
+):
+    """
+    Export all posts in a project as ZIP archive.
+    
+    Creates ZIP file containing all posts in specified format.
+    Files are named using post slugs or sanitized titles.
+    """
+    from fastapi.responses import StreamingResponse
+    from io import BytesIO
+    import zipfile
+    from app.core.export import format_post_as_markdown, format_post_as_html, get_html_template
+    from app.core.export.formatters import sanitize_filename
+    
+    db = get_database()
+    
+    # Validate format
+    valid_formats = ["markdown", "html"]
+    if format.lower() not in valid_formats:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Invalid format. Must be one of: {', '.join(valid_formats)}"
+        )
+    
+    # Validate ObjectId
+    try:
+        project_oid = ObjectId(project_id)
+    except Exception:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Project not found"
+        )
+    
+    # Verify project exists and user owns it
+    project = await db.projects.find_one({
+        "_id": project_oid,
+        "userId": ObjectId(current_user["_id"])
+    })
+    
+    if not project:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Project not found"
+        )
+    
+    # Get all non-deleted posts for this project
+    posts = await db.posts.find({
+        "projectId": project_oid,
+        "userId": ObjectId(current_user["_id"]),
+        "deletedAt": None
+    }).to_list(length=None)
+    
+    if not posts:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="No posts found in this project"
+        )
+    
+    # Create ZIP file in memory
+    zip_buffer = BytesIO()
+    
+    with zipfile.ZipFile(zip_buffer, 'w', zipfile.ZIP_DEFLATED) as zip_file:
+        format_lower = format.lower()
+        extension = "md" if format_lower == "markdown" else "html"
+        template = get_html_template() if format_lower == "html" else None
+        
+        # Add each post to ZIP
+        for post in posts:
+            # Generate content
+            if format_lower == "markdown":
+                content = format_post_as_markdown(post)
+            else:  # html
+                content = format_post_as_html(post, template)
+            
+            # Create filename
+            title = post.get("title", "untitled")
+            safe_title = sanitize_filename(title)
+            
+            # Use slug if available, otherwise sanitized title
+            seo = post.get("seoMetadata", {})
+            slug = seo.get("slug")
+            if slug:
+                filename = f"{slug}.{extension}"
+            else:
+                # Add post ID to prevent duplicates
+                post_id_short = str(post["_id"])[:8]
+                filename = f"{safe_title}-{post_id_short}.{extension}"
+            
+            # Add to ZIP
+            zip_file.writestr(filename, content)
+    
+    # Reset buffer position
+    zip_buffer.seek(0)
+    
+    # Create ZIP filename from project name
+    project_name = project.get("name", "project")
+    safe_project_name = sanitize_filename(project_name)
+    zip_filename = f"{safe_project_name}-posts.zip"
+    
+    return StreamingResponse(
+        zip_buffer,
+        media_type="application/zip",
+        headers={
+            "Content-Disposition": f'attachment; filename="{zip_filename}"'
+        }
+    )
+

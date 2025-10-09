@@ -1,6 +1,6 @@
 # Release 0.6: Post Management Enhancements
 
-**Release Date:** October 9, 2025  
+**Release Date:** October 9, 2025
 **Focus:** Complete CRUD operations for posts with version tracking, soft delete, and status workflow management
 
 ---
