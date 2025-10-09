@@ -45,6 +45,7 @@ async def test_db():
     await db.users.delete_many({})
     await db.projects.delete_many({})
     await db.sources.delete_many({})
+    await db.jobs.delete_many({})
 
     # Note: We don't close the connection here because other fixtures
     # may still need it. Connection will be closed at session end.
@@ -124,3 +125,31 @@ async def second_user_client(test_db) -> AsyncGenerator:
         yield ac
 
         await ac.aclose()
+
+
+@pytest.fixture
+async def test_project(authenticated_client):
+    """Create a test project for the authenticated user."""
+    response = await authenticated_client.post(
+        "/api/v1/projects",
+        json={
+            "name": "Test Project",
+            "description": "A test project for integration tests"
+        }
+    )
+    assert response.status_code == 201
+    return response.json()
+
+
+@pytest.fixture
+async def second_user_project(second_user_client):
+    """Create a test project for the second user."""
+    response = await second_user_client.post(
+        "/api/v1/projects",
+        json={
+            "name": "Second User Project",
+            "description": "A test project for the second user"
+        }
+    )
+    assert response.status_code == 201
+    return response.json()

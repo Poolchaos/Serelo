@@ -10,12 +10,14 @@ from app.core.s3 import s3_client
 from app.core.strings import SOURCE_STRINGS, ERROR_STRINGS
 from app.db.mongodb import get_database
 from app.models.source import SourceStatus, SourceType
+from app.models.job import JobType, JobStatus
 from app.schemas.source import (
     SourceDeleteResponse,
     SourceListResponse,
     SourceResponse,
     SourceUploadResponse,
 )
+from app.tasks.parsing import parse_document
 
 router = APIRouter(prefix="/sources", tags=["Sources"])
 
@@ -187,7 +189,38 @@ async def upload_source(
     result = await db.sources.insert_one(source_doc)
     source_id = str(result.inserted_id)
 
-    # TODO: Queue parsing job with Celery (Release 0.4)
+    # Create job for parsing
+    job_doc = {
+        "userId": ObjectId(current_user["_id"]),
+        "projectId": project_oid,
+        "jobType": JobType.DOCUMENT_PARSING.value,
+        "status": JobStatus.PENDING.value,
+        "celeryTaskId": None,
+        "progress": 0,
+        "totalItems": 1,
+        "completedItems": 0,
+        "result": None,
+        "resultPostIds": [],
+        "errorMessage": None,
+        "logs": [],
+        "createdAt": datetime.utcnow(),
+        "updatedAt": datetime.utcnow(),
+        "completedAt": None,
+    }
+    job_result = await db.jobs.insert_one(job_doc)
+    job_id = str(job_result.inserted_id)
+
+    # Enqueue parsing task with Celery
+    task = parse_document.apply_async(
+        args=[source_id, job_id, s3_key, file_type.value],
+        queue="parsing"
+    )
+
+    # Update job with Celery task ID
+    await db.jobs.update_one(
+        {"_id": job_result.inserted_id},
+        {"$set": {"celeryTaskId": task.id}}
+    )
 
     return SourceUploadResponse(
         id=source_id,
@@ -280,6 +313,7 @@ async def list_sources(
             s3_key=source["s3Key"],
             status=SourceStatus(source["status"]),
             parsed_text=source.get("parsedText"),
+            word_count=source.get("wordCount"),
             error_message=source.get("errorMessage"),
             created_at=source["createdAt"],
         )
@@ -343,6 +377,7 @@ async def get_source(
         s3_key=source["s3Key"],
         status=SourceStatus(source["status"]),
         parsed_text=source.get("parsedText"),
+        word_count=source.get("wordCount"),
         error_message=source.get("errorMessage"),
         created_at=source["createdAt"],
     )

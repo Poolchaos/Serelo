@@ -37,6 +37,7 @@ class Source(BaseModel):
     s3_key: str = Field(alias="s3Key")  # S3/MinIO object key
     status: SourceStatus = SourceStatus.UPLOADED
     parsed_text: Optional[str] = Field(default=None, alias="parsedText")
+    word_count: Optional[int] = Field(default=None, alias="wordCount")
     error_message: Optional[str] = Field(default=None, alias="errorMessage")
     created_at: datetime = Field(default_factory=datetime.utcnow, alias="createdAt")
 

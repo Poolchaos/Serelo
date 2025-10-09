@@ -6,7 +6,7 @@ A production-grade content generation platform that eliminates AI hallucinations
 
 ## 🎯 Project Status
 
-**Current Phase:** Release 0.3 Complete - Source File Management
+**Current Phase:** Release 0.4 Complete - Document Parsing Engine
 **Version:** 1.0.0 (MVP Development)
 
 ### ✅ Completed Features
@@ -31,14 +31,26 @@ A production-grade content generation platform that eliminates AI hallucinations
   - Ownership-based access control
   - 20 comprehensive tests
 
+- **Release 0.4:** Document Parsing Engine
+  - **Status:** ✅ Complete (January 2025)
+  - Celery async task processing with Redis
+  - PDF parsing (pypdf) with image-only detection
+  - DOCX parsing (python-docx)
+  - Markdown parsing with encoding detection (chardet)
+  - CSV parsing and summary generation (pandas)
+  - Job status tracking API (GET /jobs/{job_id})
+  - Word count extraction for all file types
+  - Dockerized Celery worker with retry logic
+  - 9 comprehensive integration tests
+
 - **Infrastructure:**
   - MongoDB integration with Motor (async)
   - MinIO/S3 for object storage
-  - Docker Compose development environment
-  - 51/51 tests passing
+  - Redis broker for Celery task queue
+  - Docker Compose development environment (5 services)
+  - 60/60 tests passing
 
 ### 📋 Upcoming Features
-- **Release 0.4:** Document Parsing Engine (Celery async workers)
 - **Release 0.5:** Single Post Generation (MVP Core)
 - **Release 1.0:** Billing & Public Launch
 - SEO metadata generation

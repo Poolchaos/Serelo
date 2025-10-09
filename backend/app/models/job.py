@@ -19,6 +19,7 @@ class JobStatus(str, Enum):
 
 class JobType(str, Enum):
     """Type of job."""
+    DOCUMENT_PARSING = "document_parsing"
     SINGLE_POST = "single_post"
     BULK_GENERATION = "bulk_generation"
     URL_VALIDATION = "url_validation"
@@ -40,6 +41,7 @@ class Job(BaseModel):
     completed_items: int = Field(default=0, alias="completedItems")
 
     # Results
+    result: Optional[dict] = Field(default=None)  # Generic result dict for any job type
     result_post_ids: List[str] = Field(default_factory=list, alias="resultPostIds")
     error_message: Optional[str] = Field(default=None, alias="errorMessage")
     logs: List[str] = Field(default_factory=list)

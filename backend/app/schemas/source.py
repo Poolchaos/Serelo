@@ -48,6 +48,7 @@ class SourceResponse(BaseModel):
     s3_key: str
     status: SourceStatus
     parsed_text: Optional[str] = None
+    word_count: Optional[int] = None
     error_message: Optional[str] = None
     created_at: datetime
 
@@ -63,6 +64,7 @@ class SourceResponse(BaseModel):
                 "s3_key": "sources/507f1f77bcf86cd799439012/abc123-research_paper.pdf",
                 "status": "parsed",
                 "parsed_text": "This is the extracted text from the PDF...",
+                "word_count": 1523,
                 "error_message": None,
                 "created_at": "2025-10-09T10:30:00Z"
             }
@@ -89,6 +91,7 @@ class SourceListResponse(BaseModel):
                         "s3_key": "sources/507f1f77bcf86cd799439012/abc123-research_paper.pdf",
                         "status": "parsed",
                         "parsed_text": "Extracted text...",
+                        "word_count": 1523,
                         "error_message": None,
                         "created_at": "2025-10-09T10:30:00Z"
                     }

@@ -49,3 +49,10 @@ SOURCE_STRINGS = {
     "PARSING_FAILED_CORRUPTED": "Parsing failed. The file appears to be corrupted or unreadable.",
     "PARSING_FAILED_GENERIC": "Parsing failed. Please check the file format and try again.",
 }
+
+JOB_STRINGS = {
+    "NOT_FOUND": "Job not found or you don't have access to it",
+    "STILL_RUNNING": "Job is still in progress",
+    "COMPLETED": "Job completed successfully",
+    "FAILED": "Job failed to complete",
+}

@@ -20,10 +20,10 @@ Each release must be:
 
 ## 📊 Current Status
 
-**Active Sprint**: Foundation Phase - Release 0.3 Complete
-**Next Release Target**: Release 0.4 - Document Parsing Engine
+**Active Sprint**: Foundation Phase - Release 0.4 Complete
+**Next Release Target**: Release 0.5 - Single Post Generation (MVP Core)
 **Production Status**: Pre-Alpha (Internal Testing Only)
-**Total Test Suite**: 51/51 tests passing (100% pass rate)
+**Total Test Suite**: 60/60 tests passing (100% pass rate)
 
 ---
 
@@ -164,7 +164,68 @@ Each release must be:
 
 ---
 
-### 📝 **Release 0.4: Document Parsing Engine**
+### ✅ **Release 0.4: Document Parsing Engine**
+**Status**: DONE ✓
+**Completed**: January 2025
+**Business Value**: Uploaded files are automatically converted to usable text
+**Client Impact**: Major UX improvement - system extracts content automatically, non-blocking uploads
+
+#### Features Delivered:
+- ✅ DOCX parsing (python-docx) - paragraph extraction
+- ✅ PDF text extraction (pypdf) with image-only PDF detection
+- ✅ Markdown parsing with encoding detection (chardet)
+- ✅ CSV parsing with pandas DataFrame summary generation
+- ✅ Async parsing with Celery workers and Redis broker
+- ✅ Parsing status tracking (uploaded → parsing → parsed → failed)
+- ✅ Error handling for corrupted files, image-only PDFs
+- ✅ Parsed text storage in MongoDB (Source.parsedText field)
+- ✅ Word count calculation for all file types
+- ✅ Job status API (GET /api/v1/jobs/{job_id}) for polling
+- ✅ Dockerized Celery worker with retry logic (3 attempts, exponential backoff)
+- ✅ 9 comprehensive integration tests
+
+#### Technical Achievements:
+- Celery 5.3.4 integrated with Redis message broker
+- Synchronous MongoDB/S3 clients for Celery workers (_get_mongo_db, _get_s3_client helpers)
+- Task routing to "parsing" queue with 5-minute timeout
+- Job model extended: DOCUMENT_PARSING type, result field with text preview
+- Source model extended: wordCount field
+- camelCase (MongoDB) ↔ snake_case (API) transformation in endpoints
+- 404 (not 403) for ownership violations (prevents enumeration)
+- Test file generation using reportlab and python-docx
+
+#### Acceptance Criteria Met:
+- [x] DOCX files extract full text content
+- [x] PDF files extract selectable text (error for image-only PDFs)
+- [x] Markdown files decoded with chardet
+- [x] CSV files parsed with column headers detected
+- [x] Parsing happens asynchronously (doesn't block upload)
+- [x] Job model tracks parsing progress (pending → running → completed/failed)
+- [x] Failed parsing shows helpful error messages
+- [x] Users can view parsed text in source response
+- [x] Tests cover each file type + error cases (corrupted file, ownership, concurrent)
+- [x] All 60 tests passing (no regression)
+
+#### Exit Criteria Met:
+- [x] All 4 file types (PDF, DOCX, MD, CSV) parse successfully
+- [x] Celery worker running in Docker container
+- [x] Job tracking endpoint working with polling
+- [x] Error handling covers corrupted files, insufficient text
+- [x] Word count calculated and stored
+- [x] Test suite expanded to 60 tests (9 new parsing tests)
+- [x] Documentation complete (RELEASE_0.4_CHECKLIST.md, RELEASE_0.4_SUMMARY.md)
+- [x] Git commit: "feat: Release 0.4 - Document Parsing Engine"
+
+#### Dependencies Resolved:
+- ✅ Source model with parsedText field (from Release 0.2)
+- ✅ Job model for async tracking (from Release 0.2)
+- ✅ Redis container running (from Release 0.1)
+- ✅ Celery worker configuration complete
+- ✅ Document parsing libraries installed (python-docx, pypdf, pandas, chardet, reportlab)
+
+---
+
+### 🎨 **Release 0.5: Single Post Generation (MVP)**
 **Status**: NEXT UP - Ready to Start
 **Target**: TBD
 **Business Value**: Uploaded files are automatically converted to usable text
