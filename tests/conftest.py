@@ -38,10 +38,11 @@ async def test_db():
     # Connect to test database
     await connect_to_mongo()
 
-    yield
+    # Get and yield the database
+    db = get_database()
+    yield db
 
     # Clean up: drop all collections after each test
-    db = get_database()
     await db.users.delete_many({})
     await db.projects.delete_many({})
     await db.sources.delete_many({})

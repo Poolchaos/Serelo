@@ -176,6 +176,10 @@ class OpenAIProvider(BaseLLMProvider):
 
             return response
 
+        except (LLMValidationError, LLMInsufficientDataError):
+            # Re-raise our own validation errors without wrapping
+            raise
+
         except RateLimitError as e:
             # Rate limit exceeded - always retryable with backoff
             logger.warning(f"OpenAI rate limit exceeded: {str(e)}")

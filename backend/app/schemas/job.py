@@ -10,27 +10,28 @@ class JobResponse(BaseModel):
     """Response model for job details."""
 
     id: str
-    user_id: str
-    project_id: Optional[str] = None
-    job_type: JobType
+    user_id: str = Field(alias="userId")
+    project_id: Optional[str] = Field(default=None, alias="projectId")
+    job_type: JobType = Field(alias="jobType")
     status: JobStatus
 
-    celery_task_id: Optional[str] = None
+    celery_task_id: Optional[str] = Field(default=None, alias="celeryTaskId")
     progress: int = 0
-    total_items: Optional[int] = None
-    completed_items: int = 0
+    total_items: Optional[int] = Field(default=None, alias="totalItems")
+    completed_items: int = Field(default=0, alias="completedItems")
 
     result: Optional[Dict[str, Any]] = None
-    result_post_ids: List[str] = Field(default_factory=list)
-    error_message: Optional[str] = None
+    result_post_ids: List[str] = Field(default_factory=list, alias="resultPostIds")
+    error_message: Optional[str] = Field(default=None, alias="errorMessage")
     logs: List[str] = Field(default_factory=list)
 
-    created_at: datetime
-    updated_at: datetime
-    completed_at: Optional[datetime] = None
+    created_at: datetime = Field(alias="createdAt")
+    updated_at: datetime = Field(alias="updatedAt")
+    completed_at: Optional[datetime] = Field(default=None, alias="completedAt")
 
     class Config:
         from_attributes = True
+        populate_by_name = True
         json_schema_extra = {
             "example": {
                 "id": "507f1f77bcf86cd799439011",

@@ -10,7 +10,7 @@ from app.core.strings import JOB_STRINGS
 router = APIRouter(prefix="/jobs", tags=["jobs"])
 
 
-@router.get("/{job_id}", response_model=JobResponse, response_model_by_alias=False)
+@router.get("/{job_id}", response_model=JobResponse, response_model_by_alias=True)
 async def get_job_status(
     job_id: str,
     current_user: dict = Depends(get_current_user)

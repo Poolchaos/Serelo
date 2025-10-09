@@ -50,10 +50,14 @@ class SEOData(BaseModel):
 
 
 class PostVersion(BaseModel):
-    """Embedded version history."""
-    version_num: int = Field(alias="versionNum")
-    diff: Optional[str] = None
+    """Embedded version history for edit tracking."""
+    version_num: int = Field(alias="versionNum")  # Sequential version number (1, 2, 3...)
+    title: Optional[str] = None  # Snapshot of title at this version
+    body_md: Optional[str] = Field(default=None, alias="bodyMd")  # Snapshot of body
+    seo_metadata: Optional[dict] = Field(default=None, alias="seoMetadata")  # Snapshot of SEO
+    changed_fields: List[str] = Field(default_factory=list, alias="changedFields")  # Which fields changed
     created_at: datetime = Field(default_factory=datetime.utcnow, alias="createdAt")
+    created_by: Optional[str] = Field(default=None, alias="createdBy")  # User who made the edit
 
     class Config:
         populate_by_name = True
@@ -131,6 +135,7 @@ class Post(BaseModel):
 
     created_at: datetime = Field(default_factory=datetime.utcnow, alias="createdAt")
     updated_at: datetime = Field(default_factory=datetime.utcnow, alias="updatedAt")
+    deleted_at: Optional[datetime] = Field(default=None, alias="deletedAt")  # Soft delete timestamp
 
     class Config:
         populate_by_name = True

@@ -1,8 +1,8 @@
 # Release 0.5 Technical Summary
 
-**Release:** 0.5 - Single Post Generation (MVP Core)  
-**Date:** October 9, 2025  
-**Feature Category:** AI Content Generation  
+**Release:** 0.5 - Single Post Generation (MVP Core)
+**Date:** October 9, 2025
+**Feature Category:** AI Content Generation
 **Status:** Production-Ready
 
 ---
@@ -190,7 +190,7 @@ The adapter pattern provides a provider-agnostic interface for LLM integrations.
 ```python
 class BaseLLMProvider(ABC):
     """Abstract base class enforcing consistent interface."""
-    
+
     @abstractmethod
     async def generate(
         self,
@@ -223,25 +223,25 @@ class OpenAIProvider(BaseLLMProvider):
             default_model=default_model,
         )
         self.client = AsyncOpenAI(api_key=api_key)  # Official SDK
-    
+
     async def generate(self, messages, temperature=0.7, ...):
         # Convert messages to OpenAI format
         openai_messages = [msg.to_openai() for msg in messages]
-        
+
         # Make async API call
         completion = await self.client.chat.completions.create(
             model=self.default_model,
             messages=openai_messages,
             temperature=temperature,
         )
-        
+
         # Extract response
         content = completion.choices[0].message.content
-        
+
         # Detect [NEEDS_INPUT] signal
         if self._detect_insufficient_data(content):
             raise LLMInsufficientDataError(provider=self.provider_name)
-        
+
         # Return standardized response
         return LLMResponse(
             content=content,
@@ -267,14 +267,14 @@ The provider translates OpenAI-specific exceptions to our custom hierarchy:
 def get_llm_provider(provider_name: str | None = None) -> BaseLLMProvider:
     """
     Factory function for provider instantiation.
-    
+
     Reads from environment:
     - OPENAI_API_KEY
     - OPENAI_DEFAULT_MODEL (default: gpt-4o-2024-05-13)
     - LLM_PROVIDER (default: openai)
     """
     provider = provider_name or os.getenv("LLM_PROVIDER", "openai")
-    
+
     if provider == "openai":
         api_key = os.getenv("OPENAI_API_KEY")
         if not api_key:
@@ -283,12 +283,12 @@ def get_llm_provider(provider_name: str | None = None) -> BaseLLMProvider:
                 provider="openai",
                 retryable=False,
             )
-        
+
         default_model = os.getenv("OPENAI_DEFAULT_MODEL", "gpt-4o-2024-05-13")
         return OpenAIProvider(api_key=api_key, default_model=default_model)
-    
+
     # Future: elif provider == "anthropic": ...
-    
+
     else:
         raise LLMProviderError(
             message=f"Unknown provider: {provider}",
@@ -580,7 +580,7 @@ def generate_post(
 ):
     """Main Celery task for 3-stage generation pipeline."""
     start_time = datetime.utcnow()
-    
+
     try:
         # Update job to RUNNING
         _update_job(job_id, {
@@ -588,25 +588,25 @@ def generate_post(
             "progress": 0,
         })
         _update_post(post_id, {"status": PostStatus.GENERATING.value})
-        
+
         # Initialize LLM provider
         provider = get_llm_provider()
-        
+
         # Load source content
         sources = _get_source_content(source_ids)
-        
+
         # Stage 1: Generate outline
         outline_result = _generate_outline(provider, topic, sources, voice)
         outline = outline_result["outline"]
-        
+
         # Stage 2: Draft sections
         sections_result = _generate_sections(provider, outline, sources, voice, job_id)
         content_blocks = sections_result["content_blocks"]
         full_draft = sections_result["full_draft"]
-        
+
         # Stage 3: Generate metadata
         metadata_result = _generate_metadata(provider, full_draft)
-        
+
         # Calculate statistics
         end_time = datetime.utcnow()
         generation_time = (end_time - start_time).total_seconds()
@@ -616,7 +616,7 @@ def generate_post(
             metadata_result["tokens"]["total"]
         )
         estimated_cost = # ... GPT-4o pricing calculation
-        
+
         # Update post with results
         _update_post(post_id, {
             "status": PostStatus.GENERATED.value,
@@ -635,7 +635,7 @@ def generate_post(
                 "estimatedCostUsd": estimated_cost,
             },
         })
-        
+
         # Mark job as COMPLETED
         _update_job(job_id, {
             "status": JobStatus.COMPLETED.value,
@@ -643,9 +643,9 @@ def generate_post(
             "completedAt": end_time,
             "result": {...},
         })
-        
+
         return {"status": "success", ...}
-    
+
     except LLMInsufficientDataError as e:
         # NOT retryable - user needs to add more sources
         _update_post(post_id, {"status": PostStatus.FAILED.value})
@@ -654,7 +654,7 @@ def generate_post(
             "errorMessage": "Source content insufficient. Add more sources.",
         })
         return {"status": "insufficient_data"}
-    
+
     except ValueError as e:
         # Validation errors - NOT retryable
         _update_post(post_id, {"status": PostStatus.FAILED.value})
@@ -663,7 +663,7 @@ def generate_post(
             "errorMessage": f"Validation error: {str(e)}",
         })
         return {"status": "validation_error"}
-    
+
     except Exception as e:
         # Unexpected errors - retry up to 2 times
         if self.request.retries < 2:
@@ -684,15 +684,15 @@ def generate_post(
 def _generate_outline(provider, topic, sources, voice):
     """Stage 1: Generate outline structure."""
     import asyncio
-    
+
     system = get_system_prompt()
     outline_prompt = get_outline_prompt(topic, sources, voice)
-    
+
     messages = [
         LLMMessage(role="system", content=system),
         LLMMessage(role="user", content=outline_prompt),
     ]
-    
+
     # Run async LLM call in sync Celery task
     loop = asyncio.new_event_loop()
     try:
@@ -701,18 +701,18 @@ def _generate_outline(provider, topic, sources, voice):
         )
     finally:
         loop.close()
-    
+
     # Parse JSON response
     outline = json.loads(response.content)
-    
+
     # Validate structure
     if "h1" not in outline or "sections" not in outline:
         raise ValueError("Outline missing required fields")
-    
+
     # Enforce max 10 H2 sections
     if len(outline["sections"]) > 10:
         outline["sections"] = outline["sections"][:10]
-    
+
     return {
         "outline": outline,
         "tokens": {
@@ -729,26 +729,26 @@ def _generate_outline(provider, topic, sources, voice):
 def _generate_sections(provider, outline, sources, voice, job_id):
     """Stage 2: Draft content for each section sequentially."""
     import asyncio
-    
+
     system = get_system_prompt()
     content_blocks = []
     full_draft_parts = []
     previous_context = None
-    
+
     # Calculate total sections for progress
     total_sections = 1 + len(outline["sections"])  # H1 + all H2s
     for sec in outline["sections"]:
         total_sections += len(sec.get("h3s", []))
-    
+
     section_num = 0
-    
+
     # Draft H1 introduction
     section_num += 1
     _update_job(job_id, {
         "progress": int((section_num / total_sections) * 70) + 10,
         "logs": [f"({section_num}/{total_sections}) Drafting Section: '{outline['h1']}'"]
     })
-    
+
     section_prompt = get_section_prompt(
         heading=outline["h1"],
         heading_level="H1",
@@ -756,12 +756,12 @@ def _generate_sections(provider, outline, sources, voice, job_id):
         voice=voice,
         previous_context=None,
     )
-    
+
     messages = [
         LLMMessage(role="system", content=system),
         LLMMessage(role="user", content=section_prompt),
     ]
-    
+
     loop = asyncio.new_event_loop()
     try:
         response = loop.run_until_complete(
@@ -769,7 +769,7 @@ def _generate_sections(provider, outline, sources, voice, job_id):
         )
     finally:
         loop.close()
-    
+
     h1_content = response.content.strip()
     content_blocks.append({
         "heading": outline["h1"],
@@ -778,18 +778,18 @@ def _generate_sections(provider, outline, sources, voice, job_id):
         "wordCount": len(h1_content.split()),
     })
     full_draft_parts.append(h1_content)
-    
+
     # Update context for next section (last 500 chars)
     previous_context = h1_content[-500:] if len(h1_content) > 500 else h1_content
-    
+
     # Draft each H2 section (and nested H3s)
     for section in outline["sections"]:
         # ... similar pattern for H2 and H3 sections ...
         # ... with per-section progress updates ...
         # ... and context continuity ...
-    
+
     full_draft = "\n\n".join(full_draft_parts)
-    
+
     return {
         "content_blocks": content_blocks,
         "full_draft": full_draft,
@@ -810,15 +810,15 @@ def _generate_sections(provider, outline, sources, voice, job_id):
 def _generate_metadata(provider, full_draft):
     """Stage 3: Generate SEO metadata."""
     import asyncio
-    
+
     system = get_system_prompt()
     metadata_prompt = get_metadata_prompt(full_draft)
-    
+
     messages = [
         LLMMessage(role="system", content=system),
         LLMMessage(role="user", content=metadata_prompt),
     ]
-    
+
     loop = asyncio.new_event_loop()
     try:
         response = loop.run_until_complete(
@@ -826,22 +826,22 @@ def _generate_metadata(provider, full_draft):
         )
     finally:
         loop.close()
-    
+
     # Parse JSON response
     metadata = json.loads(response.content)
-    
+
     # Validate required fields
     required = ["seo_title", "meta_description", "url_slug"]
     missing = [f for f in required if f not in metadata]
     if missing:
         raise ValueError(f"Metadata missing fields: {missing}")
-    
+
     # Validate character limits (soft warnings)
     if len(metadata["seo_title"]) > 70:
         logger.warning("SEO title exceeds 70 characters")
     if len(metadata["meta_description"]) > 165:
         logger.warning("Meta description exceeds 165 characters")
-    
+
     return {
         **metadata,
         "tokens": {...},
@@ -885,7 +885,7 @@ def _generate_metadata(provider, full_draft):
 ```python
 async def create_post_generation(request, current_user, db):
     user_id = current_user["_id"]
-    
+
     # 1. Validate project ownership
     project = await db.projects.find_one({
         "_id": ObjectId(request.project_id),
@@ -893,26 +893,26 @@ async def create_post_generation(request, current_user, db):
     })
     if not project:
         raise HTTPException(404, "Project not found or access denied")
-    
+
     # 2. Validate voice preset
     allowed_voices = ["Professional", "Casual", "Witty", "Technical"]
     if request.voice not in allowed_voices:
         raise HTTPException(400, f"Invalid voice. Allowed: {', '.join(allowed_voices)}")
-    
+
     # 3. Validate sources exist
     if not request.source_ids or len(request.source_ids) == 0:
         raise HTTPException(400, "At least one source must be provided")
-    
+
     # 4. Check sources belong to project and are parsed
     sources = await db.sources.find({
         "_id": {"$in": [ObjectId(sid) for sid in request.source_ids]},
         "projectId": ObjectId(request.project_id),
         "userId": user_id,
     }).to_list(length=None)
-    
+
     if len(sources) != len(request.source_ids):
         raise HTTPException(404, "One or more sources not found")
-    
+
     unparsed = [s for s in sources if s.get("status") != "parsed"]
     if unparsed:
         names = [s.get("fileName") for s in unparsed]
@@ -920,7 +920,7 @@ async def create_post_generation(request, current_user, db):
             400,
             f"Sources must be parsed before generation. Unparsed: {', '.join(names[:3])}"
         )
-    
+
     # 5. Create placeholder post
     post_doc = {
         "projectId": ObjectId(request.project_id),
@@ -936,7 +936,7 @@ async def create_post_generation(request, current_user, db):
     }
     post_result = await db.posts.insert_one(post_doc)
     post_id = str(post_result.inserted_id)
-    
+
     # 6. Create tracking job
     job_doc = {
         "userId": user_id,
@@ -947,19 +947,19 @@ async def create_post_generation(request, current_user, db):
     }
     job_result = await db.jobs.insert_one(job_doc)
     job_id = str(job_result.inserted_id)
-    
+
     # 7. Enqueue Celery task
     task = generate_post.apply_async(
         args=[post_id, job_id, request.source_ids, request.topic, request.voice],
         queue="generation",
     )
-    
+
     # 8. Update job with Celery task ID
     await db.jobs.update_one(
         {"_id": ObjectId(job_id)},
         {"$set": {"celeryTaskId": task.id}}
     )
-    
+
     return PostGenerateResponse(
         message="Post generation started. Poll /jobs/{jobId} for progress.",
         job_id=job_id,
@@ -1065,7 +1065,7 @@ async def create_post_generation(request, current_user, db):
 ```python
 async def list_project_posts(project_id, page, page_size, status_filter, current_user, db):
     user_id = current_user["_id"]
-    
+
     # Validate project ownership
     project = await db.projects.find_one({
         "_id": ObjectId(project_id),
@@ -1073,35 +1073,35 @@ async def list_project_posts(project_id, page, page_size, status_filter, current
     })
     if not project:
         raise HTTPException(404, "Project not found or access denied")
-    
+
     # Build query filter
     query_filter = {
         "projectId": ObjectId(project_id),
         "userId": user_id,
     }
-    
+
     if status_filter:
         valid_statuses = ["draft", "generating", "generated", ...]
         if status_filter.lower() not in valid_statuses:
             raise HTTPException(400, f"Invalid status. Allowed: {', '.join(valid_statuses)}")
         query_filter["status"] = status_filter.lower()
-    
+
     # Get total count
     total = await db.posts.count_documents(query_filter)
-    
+
     # Calculate pagination
     skip = (page - 1) * page_size
-    
+
     # Fetch posts (sorted by most recent first)
     posts = await db.posts.find(query_filter) \
         .sort("createdAt", -1) \
         .skip(skip) \
         .limit(page_size) \
         .to_list(length=page_size)
-    
+
     # Transform documents
     post_responses = [_transform_post_doc(post) for post in posts]
-    
+
     return PostListResponse(
         posts=post_responses,
         total=total,
@@ -1307,7 +1307,7 @@ async def test_generate_post_success_with_mock(authenticated_client, parsed_sour
     # Mock Celery task to avoid actual LLM calls
     with patch("app.api.v1.posts.generate_post") as mock_task:
         mock_task.apply_async.return_value = MagicMock(id="test-task-id")
-        
+
         response = await authenticated_client.post(
             "/api/v1/posts/generate",
             json={
@@ -1317,11 +1317,11 @@ async def test_generate_post_success_with_mock(authenticated_client, parsed_sour
                 "voice": "Professional",
             },
         )
-        
+
         assert response.status_code == 202
         assert "jobId" in response.json()
         assert "postId" in response.json()
-        
+
         # Verify task was enqueued
         mock_task.apply_async.assert_called_once()
 ```
@@ -1358,21 +1358,21 @@ async def test_generate_post_success_with_mock(authenticated_client, parsed_sour
 async def test_openai_provider_needs_input_detection():
     """Test [NEEDS_INPUT] signal detection raises LLMInsufficientDataError."""
     provider = OpenAIProvider(api_key="test-key", default_model="gpt-4o-2024-05-13")
-    
+
     # Mock response containing [NEEDS_INPUT] signal
     mock_completion = MagicMock()
     mock_completion.choices = [MagicMock(message=MagicMock(content="[NEEDS_INPUT]"))]
     mock_completion.usage = MagicMock(prompt_tokens=100, completion_tokens=5, total_tokens=105)
-    
+
     with patch.object(provider.client.chat.completions, "create", new_callable=AsyncMock) as mock_create:
         mock_create.return_value = mock_completion
-        
+
         messages = [LLMMessage(role="user", content="Generate content.")]
-        
+
         # Should raise LLMInsufficientDataError
         with pytest.raises(LLMInsufficientDataError) as exc_info:
             await provider.generate(messages)
-        
+
         assert exc_info.value.provider == "openai"
         assert not exc_info.value.retryable  # NOT retryable
 ```

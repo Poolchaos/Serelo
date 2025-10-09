@@ -1,8 +1,8 @@
 # Release 0.5 Exit Criteria Checklist
 
-**Release Version:** 0.5 - Single Post Generation (MVP Core)  
-**Status:** ✅ READY FOR COMMIT  
-**Date:** October 9, 2025  
+**Release Version:** 0.5 - Single Post Generation (MVP Core)
+**Status:** ✅ READY FOR COMMIT
+**Date:** October 9, 2025
 **Feature:** AI-powered post generation using OpenAI GPT-4o
 
 ---
@@ -300,8 +300,8 @@ Release 0.5 delivers the **first revenue-ready feature** - AI-powered content ge
 
 All exit criteria met. Ready for commit and deployment.
 
-**Estimated Cost:** ~$0.08 per 800-2000 word article  
-**Estimated Time:** 45-90 seconds per generation  
+**Estimated Cost:** ~$0.08 per 800-2000 word article
+**Estimated Time:** 45-90 seconds per generation
 **Test Coverage:** 84 total tests (60 existing + 24 new)
 
 **Next Step:** Create commit with comprehensive message and tag as v0.5.0

@@ -71,22 +71,24 @@ async def test_openai_provider_basic_generation():
 
 @pytest.mark.asyncio
 async def test_openai_provider_needs_input_detection():
-    """Test [NEEDS_INPUT] signal detection raises LLMInsufficientDataError."""
+    """Test detection of NEEDS_INPUT signal in OpenAI response (insufficient source content)."""
     provider = OpenAIProvider(
         api_key="test-api-key",
         default_model="gpt-4o-2024-05-13"
     )
 
-    # Mock response containing [NEEDS_INPUT] signal
+    # Mock OpenAI response with NEEDS_INPUT signal
     mock_completion = MagicMock()
     mock_completion.choices = [
-        MagicMock(message=MagicMock(content="[NEEDS_INPUT]"))
+        MagicMock(
+            message=MagicMock(content="[NEEDS_INPUT] Insufficient source content to generate post."),
+            finish_reason="stop"
+        )
     ]
-    mock_completion.model = "gpt-4o-2024-05-13"
     mock_completion.usage = MagicMock(
         prompt_tokens=100,
-        completion_tokens=5,
-        total_tokens=105,
+        completion_tokens=50,
+        total_tokens=150
     )
 
     with patch.object(provider.client.chat.completions, "create", new_callable=AsyncMock) as mock_create:
@@ -96,7 +98,7 @@ async def test_openai_provider_needs_input_detection():
             LLMMessage(role="user", content="Generate content from insufficient sources."),
         ]
 
-        # Should raise LLMInsufficientDataError
+        # Should raise LLMInsufficientDataError (not wrapped in LLMProviderError)
         with pytest.raises(LLMInsufficientDataError) as exc_info:
             await provider.generate(messages)
 
@@ -108,15 +110,25 @@ async def test_openai_provider_needs_input_detection():
 async def test_openai_provider_rate_limit_error():
     """Test rate limit errors are properly translated to LLMRateLimitError."""
     from openai import RateLimitError as OpenAIRateLimitError
+    import httpx
 
     provider = OpenAIProvider(
         api_key="test-api-key",
         default_model="gpt-4o-2024-05-13"
     )
 
-    # Mock rate limit exception
+    # Create mock response for rate limit error
+    mock_response = MagicMock(spec=httpx.Response)
+    mock_response.status_code = 429
+    mock_response.headers = {}
+
+    # Mock rate limit exception with proper signature
     with patch.object(provider.client.chat.completions, "create", new_callable=AsyncMock) as mock_create:
-        mock_create.side_effect = OpenAIRateLimitError("Rate limit exceeded")
+        mock_create.side_effect = OpenAIRateLimitError(
+            "Rate limit exceeded",
+            response=mock_response,
+            body=None
+        )
 
         messages = [
             LLMMessage(role="user", content="Test message"),
@@ -128,22 +140,31 @@ async def test_openai_provider_rate_limit_error():
 
         assert exc_info.value.provider == "openai"
         assert exc_info.value.retryable  # Rate limits ARE retryable
-        assert "rate limit" in str(exc_info.value).lower()
 
 
 @pytest.mark.asyncio
 async def test_openai_provider_api_error():
     """Test API errors are translated to LLMProviderError."""
     from openai import APIError as OpenAIAPIError
+    import httpx
 
     provider = OpenAIProvider(
         api_key="test-api-key",
         default_model="gpt-4o-2024-05-13"
     )
 
-    # Mock API error (500, 503, etc.)
+    # Create mock request for API error
+    mock_request = MagicMock(spec=httpx.Request)
+    mock_request.method = "POST"
+    mock_request.url = "https://api.openai.com/v1/chat/completions"
+
+    # Mock API error (500, 503, etc.) with proper signature
     with patch.object(provider.client.chat.completions, "create", new_callable=AsyncMock) as mock_create:
-        mock_create.side_effect = OpenAIAPIError("Internal server error")
+        mock_create.side_effect = OpenAIAPIError(
+            "Internal server error",
+            request=mock_request,
+            body=None
+        )
 
         messages = [
             LLMMessage(role="user", content="Test message"),

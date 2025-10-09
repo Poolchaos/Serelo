@@ -19,6 +19,24 @@ class PostGenerateRequest(BaseModel):
         populate_by_name = True
 
 
+class PostUpdateRequest(BaseModel):
+    """Request body for PUT /posts/{id} endpoint."""
+    title: Optional[str] = None
+    body_md: Optional[str] = Field(default=None, alias="bodyMd")
+    seo_metadata: Optional[dict] = Field(default=None, alias="seoMetadata")  # Flexible dict for SEO updates
+
+    class Config:
+        populate_by_name = True
+
+
+class PostStatusUpdateRequest(BaseModel):
+    """Request body for PATCH /posts/{id}/status endpoint."""
+    status: str  # New status to transition to
+
+    class Config:
+        populate_by_name = True
+
+
 # Response schemas
 
 class ContentBlockResponse(BaseModel):
@@ -97,6 +115,31 @@ class PostGenerateResponse(BaseModel):
     message: str
     job_id: str = Field(alias="jobId")
     post_id: str = Field(alias="postId")
+
+    class Config:
+        populate_by_name = True
+
+
+class PostVersionResponse(BaseModel):
+    """Response for version history entry."""
+    version_num: int = Field(alias="versionNum")
+    title: Optional[str] = None
+    body_md: Optional[str] = Field(default=None, alias="bodyMd")
+    seo_metadata: Optional[dict] = Field(default=None, alias="seoMetadata")
+    changed_fields: List[str] = Field(alias="changedFields")
+    created_at: datetime = Field(alias="createdAt")
+    created_by: Optional[str] = Field(default=None, alias="createdBy")
+
+    class Config:
+        populate_by_name = True
+
+
+class PostListResponse(BaseModel):
+    """Response for listing posts."""
+    posts: List[PostResponse]
+    total: int
+    page: int
+    page_size: int = Field(alias="pageSize")
 
     class Config:
         populate_by_name = True

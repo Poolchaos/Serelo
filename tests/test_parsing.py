@@ -242,7 +242,7 @@ class TestDocumentParsing:
 
         # Verify failure
         assert final_job["status"] == JobStatus.FAILED.value
-        assert final_job["error_message"] is not None
+        assert final_job["errorMessage"] is not None
 
         # Verify source marked as failed
         response = await authenticated_client.get(f"/api/v1/sources/sources/{source_id}")
@@ -277,7 +277,7 @@ class TestDocumentParsing:
 
         job = response.json()
         assert job["id"] == job_id
-        assert job["job_type"] == JobType.DOCUMENT_PARSING.value
+        assert job["jobType"] == JobType.DOCUMENT_PARSING.value
         assert job["status"] in [JobStatus.PENDING.value, JobStatus.RUNNING.value, JobStatus.COMPLETED.value]
 
     @pytest.mark.asyncio
