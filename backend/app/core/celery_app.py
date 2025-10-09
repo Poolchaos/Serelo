@@ -1,7 +1,7 @@
 """
 Celery application configuration for async task processing.
 
-This module sets up the Celery app for document parsing and other
+This module sets up the Celery app for document parsing and post generation
 background tasks using Redis as the message broker.
 """
 from celery import Celery
@@ -12,7 +12,10 @@ celery_app = Celery(
     "artemis",
     broker=settings.REDIS_URL,
     backend=settings.REDIS_URL,
-    include=["app.tasks.parsing"]
+    include=[
+        "app.tasks.parsing",
+        "app.tasks.generation",  # Release 0.5: AI post generation
+    ]
 )
 
 # Celery configuration
@@ -32,4 +35,5 @@ celery_app.conf.update(
 # Task routing (for future scaling)
 celery_app.conf.task_routes = {
     "app.tasks.parsing.*": {"queue": "parsing"},
+    "app.tasks.generation.*": {"queue": "generation"},  # Release 0.5: Dedicated generation queue
 }

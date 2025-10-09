@@ -46,6 +46,7 @@ async def test_db():
     await db.projects.delete_many({})
     await db.sources.delete_many({})
     await db.jobs.delete_many({})
+    await db.posts.delete_many({})  # Release 0.5: Clean up posts collection
 
     # Note: We don't close the connection here because other fixtures
     # may still need it. Connection will be closed at session end.

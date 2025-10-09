@@ -20,7 +20,8 @@ class JobStatus(str, Enum):
 class JobType(str, Enum):
     """Type of job."""
     DOCUMENT_PARSING = "document_parsing"
-    SINGLE_POST = "single_post"
+    POST_GENERATION = "post_generation"  # Release 0.5: Single post generation
+    SINGLE_POST = "single_post"  # Legacy (for backward compatibility)
     BULK_GENERATION = "bulk_generation"
     URL_VALIDATION = "url_validation"
 

@@ -11,9 +11,13 @@ from app.models.user import PyObjectId
 
 class PostStatus(str, Enum):
     """Status of post generation."""
-    DRAFT = "draft"
-    GENERATED = "generated"
-    FAILED = "failed"
+    DRAFT = "draft"  # Manually created or placeholder
+    GENERATING = "generating"  # AI generation in progress
+    GENERATED = "generated"  # AI generation completed successfully
+    REVIEW = "review"  # Awaiting user review
+    SCHEDULED = "scheduled"  # Scheduled for publishing
+    PUBLISHED = "published"  # Published to live site
+    FAILED = "failed"  # Generation or publishing failed
 
 
 class LinkType(str, Enum):
@@ -55,6 +59,53 @@ class PostVersion(BaseModel):
         populate_by_name = True
 
 
+class ContentBlock(BaseModel):
+    """Individual content section within a post."""
+    heading: str  # Section heading text
+    level: int  # Heading level (1=H1, 2=H2, 3=H3)
+    content: str  # Markdown content for this section
+    word_count: int = Field(default=0, alias="wordCount")
+
+    class Config:
+        populate_by_name = True
+
+
+class AIProviderDetails(BaseModel):
+    """Details about AI generation provider and usage."""
+    provider: str  # "openai", "anthropic", etc.
+    model: str  # "gpt-4o-2024-05-13", etc.
+    prompt_version: str = Field(alias="promptVersion")  # "v1_0", etc.
+    total_tokens: int = Field(default=0, alias="totalTokens")
+    prompt_tokens: int = Field(default=0, alias="promptTokens")
+    completion_tokens: int = Field(default=0, alias="completionTokens")
+    generation_time_seconds: Optional[float] = Field(default=None, alias="generationTimeSeconds")
+    estimated_cost_usd: Optional[float] = Field(default=None, alias="estimatedCostUsd")
+
+    class Config:
+        populate_by_name = True
+
+
+class GenerationConfig(BaseModel):
+    """Configuration used for post generation."""
+    topic: str  # User-specified topic/title
+    source_ids: List[str] = Field(alias="sourceIds")  # Source document IDs used
+    voice: str  # Voice preset: Professional, Casual, Witty, Technical
+    custom_instructions: Optional[str] = Field(default=None, alias="customInstructions")
+
+    class Config:
+        populate_by_name = True
+
+
+class SEOMetadata(BaseModel):
+    """SEO-optimized metadata (Stage 3 output)."""
+    seo_title: Optional[str] = Field(default=None, alias="seoTitle")  # 50-60 chars
+    meta_description: Optional[str] = Field(default=None, alias="metaDescription")  # 150-160 chars
+    url_slug: Optional[str] = Field(default=None, alias="urlSlug")  # kebab-case slug
+
+    class Config:
+        populate_by_name = True
+
+
 class Post(BaseModel):
     """Post model with embedded SEO data, links, and version history."""
 
@@ -66,6 +117,12 @@ class Post(BaseModel):
     slug: Optional[str] = None
     body_md: Optional[str] = Field(default=None, alias="bodyMd")
     word_count: int = Field(default=0, alias="wordCount")
+
+    # AI Generation fields (Release 0.5)
+    generation_config: Optional[GenerationConfig] = Field(default=None, alias="generationConfig")
+    ai_provider_details: Optional[AIProviderDetails] = Field(default=None, alias="aiProviderDetails")
+    content_blocks: List[ContentBlock] = Field(default_factory=list, alias="contentBlocks")
+    seo_metadata: Optional[SEOMetadata] = Field(default=None, alias="seoMetadata")
 
     # Embedded documents
     seo: Optional[SEOData] = None

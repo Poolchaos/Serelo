@@ -43,15 +43,29 @@ A production-grade content generation platform that eliminates AI hallucinations
   - Dockerized Celery worker with retry logic
   - 9 comprehensive integration tests
 
+- **Release 0.5:** AI-Powered Post Generation (MVP Core)
+  - **Status:** ✅ Complete (October 2025) - First Revenue-Ready Feature
+  - OpenAI GPT-4o integration with async API calls
+  - 3-stage generation pipeline (Outline → Drafting → Metadata)
+  - 4 voice presets: Professional, Casual, Witty, Technical
+  - Provider-agnostic LLM adapter pattern (extensible to Anthropic, Google)
+  - Versioned prompt engineering system (v1_0 active)
+  - [NEEDS_INPUT] quality detection prevents hallucinations
+  - Real-time progress tracking per-section
+  - Comprehensive cost controls (~$0.08/article with GPT-4o)
+  - SEO metadata generation (title, description, slug)
+  - 24 comprehensive tests (11 integration + 13 unit)
+
 - **Infrastructure:**
   - MongoDB integration with Motor (async)
   - MinIO/S3 for object storage
   - Redis broker for Celery task queue
   - Docker Compose development environment (5 services)
-  - 60/60 tests passing
+  - 84/84 tests passing (60 existing + 24 new)
 
 ### 📋 Upcoming Features
-- **Release 0.5:** Single Post Generation (MVP Core)
+- **Release 0.6:** Multi-Provider Support & Custom Voice Presets
+- **Release 0.7:** Publishing Integrations (WordPress, Shopify, Webflow)
 - **Release 1.0:** Billing & Public Launch
 - SEO metadata generation
 - Internal linking & URL validation

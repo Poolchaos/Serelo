@@ -28,6 +28,11 @@ class Settings(BaseSettings):
     ENVIRONMENT: str = "development"
     LOG_LEVEL: str = "INFO"
 
+    # OpenAI Configuration (Release 0.5)
+    OPENAI_API_KEY: str = ""  # Required for generation
+    OPENAI_DEFAULT_MODEL: str = "gpt-4o-2024-05-13"
+    LLM_PROVIDER: str = "openai"
+
     model_config = SettingsConfigDict(
         env_file=".env",
         case_sensitive=True,
