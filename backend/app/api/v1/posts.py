@@ -3,7 +3,7 @@ from datetime import datetime
 from typing import Optional
 
 from bson import ObjectId
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 
 from app.api.v1.users import get_current_user
 from app.db.mongodb import get_database
@@ -26,10 +26,15 @@ from app.tasks.generation import generate_post
 
 router = APIRouter(prefix="/posts", tags=["Posts"])
 
+# Import rate limiter from core module (configured with test mode support)
+from app.core.rate_limit import limiter
+
 
 @router.post("/generate", response_model=PostGenerateResponse, status_code=status.HTTP_202_ACCEPTED)
+@limiter.limit("10/hour")
 async def create_post_generation(
-    request: PostGenerateRequest,
+    request: Request,
+    gen_request: PostGenerateRequest,
     current_user: dict = Depends(get_current_user),
     db=Depends(get_database),
 ):
@@ -62,7 +67,7 @@ async def create_post_generation(
 
     # Validate project ownership
     project = await db.projects.find_one({
-        "_id": ObjectId(request.project_id),
+        "_id": ObjectId(gen_request.project_id),
         "userId": user_id
     })
     if not project:
@@ -73,28 +78,28 @@ async def create_post_generation(
 
     # Validate voice preset
     allowed_voices = ["Professional", "Casual", "Witty", "Technical"]
-    if request.voice not in allowed_voices:
+    if gen_request.voice not in allowed_voices:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=f"Invalid voice. Allowed: {', '.join(allowed_voices)}"
         )
 
     # Validate sources
-    if not request.source_ids or len(request.source_ids) == 0:
+    if not gen_request.source_ids or len(gen_request.source_ids) == 0:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="At least one source must be provided"
         )
 
     # Check that all sources exist, belong to project, and are parsed
-    source_object_ids = [ObjectId(sid) for sid in request.source_ids]
+    source_object_ids = [ObjectId(sid) for sid in gen_request.source_ids]
     sources = await db.sources.find({
         "_id": {"$in": source_object_ids},
-        "projectId": ObjectId(request.project_id),
+        "projectId": ObjectId(gen_request.project_id),
         "userId": user_id,
     }).to_list(length=None)
 
-    if len(sources) != len(request.source_ids):
+    if len(sources) != len(gen_request.source_ids):
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="One or more sources not found or access denied"
@@ -111,7 +116,7 @@ async def create_post_generation(
 
     # Create placeholder post
     post_doc = {
-        "projectId": ObjectId(request.project_id),
+        "projectId": ObjectId(gen_request.project_id),
         "userId": user_id,
         "status": PostStatus.DRAFT.value,  # Will change to GENERATING when task starts
         "title": None,
@@ -119,10 +124,10 @@ async def create_post_generation(
         "bodyMd": None,
         "wordCount": 0,
         "generationConfig": {
-            "topic": request.topic,
-            "sourceIds": request.source_ids,
-            "voice": request.voice,
-            "customInstructions": request.custom_instructions,
+            "topic": gen_request.topic,
+            "sourceIds": gen_request.source_ids,
+            "voice": gen_request.voice,
+            "customInstructions": gen_request.custom_instructions,
         },
         "aiProviderDetails": None,
         "contentBlocks": [],
@@ -140,7 +145,7 @@ async def create_post_generation(
     # Create tracking job
     job_doc = {
         "userId": user_id,
-        "projectId": ObjectId(request.project_id),
+        "projectId": ObjectId(gen_request.project_id),
         "jobType": JobType.POST_GENERATION.value,
         "status": JobStatus.PENDING.value,
         "celeryTaskId": None,  # Will be set when task starts
@@ -150,7 +155,7 @@ async def create_post_generation(
         "result": None,
         "resultPostIds": [],
         "errorMessage": None,
-        "logs": [f"Post generation queued: '{request.topic}'"],
+        "logs": [f"Post generation queued: '{gen_request.topic}'"],
         "createdAt": datetime.utcnow(),
         "updatedAt": datetime.utcnow(),
         "completedAt": None,
@@ -164,9 +169,9 @@ async def create_post_generation(
         args=[
             post_id,
             job_id,
-            request.source_ids,
-            request.topic,
-            request.voice,
+            gen_request.source_ids,
+            gen_request.topic,
+            gen_request.voice,
         ],
         queue="generation",  # Dedicated queue for generation tasks
     )
@@ -224,7 +229,9 @@ async def get_post(
 
 
 @router.get("/projects/{project_id}/posts", response_model=PostListResponse)
+@limiter.limit("100/minute")
 async def list_project_posts(
+    request: Request,
     project_id: str,
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=20, ge=1, le=100, alias="pageSize"),
@@ -567,8 +574,10 @@ async def update_post_status(
 
 
 @router.post("/{post_id}/regenerate", response_model=PostGenerateResponse, status_code=status.HTTP_202_ACCEPTED)
+@limiter.limit("10/hour")
 async def regenerate_post(
     post_id: str,
+    request: Request,
     current_user: dict = Depends(get_current_user),
     db=Depends(get_database),
 ):

@@ -1,6 +1,13 @@
 """Pytest configuration and fixtures."""
-import asyncio
 import os
+
+# Set test environment BEFORE any app imports
+# This must be at the top so rate limiter and other modules see TESTING=1 at import time
+os.environ["TESTING"] = "1"  # Disable rate limiting in tests
+os.environ["JWT_SECRET_KEY"] = "test_secret_key_for_testing_only"
+os.environ["CELERY_TASK_ALWAYS_EAGER"] = "True"  # Run Celery tasks synchronously in tests
+
+import asyncio
 from typing import AsyncGenerator, Generator
 
 import pytest
@@ -10,11 +17,6 @@ from motor.motor_asyncio import AsyncIOMotorClient
 from app.main import app
 from app.core.config import settings
 from app.db.mongodb import connect_to_mongo, close_mongo_connection, get_database
-
-
-# Set test environment
-os.environ["JWT_SECRET_KEY"] = "test_secret_key_for_testing_only"
-os.environ["CELERY_TASK_ALWAYS_EAGER"] = "True"  # Run Celery tasks synchronously in tests
 
 
 @pytest.fixture(scope="session", autouse=True)

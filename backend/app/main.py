@@ -1,11 +1,15 @@
 """Main FastAPI application entry point."""
+import os
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from slowapi import _rate_limit_exceeded_handler
+from slowapi.errors import RateLimitExceeded
 
 from app.api.v1 import auth, users, projects, sources, jobs, posts
 from app.core.config import settings
+from app.core.rate_limit import limiter
 from app.core.s3 import s3_client
 from app.db.mongodb import connect_to_mongo, close_mongo_connection, check_database_health
 
@@ -42,6 +46,10 @@ app = FastAPI(
     docs_url="/docs",
     redoc_url="/redoc",
 )
+
+# Add rate limiting state and exception handler
+app.state.limiter = limiter
+app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 
 # CORS middleware configuration
 app.add_middleware(

@@ -2,7 +2,7 @@
 from datetime import datetime
 from typing import Annotated
 
-from fastapi import APIRouter, HTTPException, status, Depends
+from fastapi import APIRouter, HTTPException, status, Depends, Request
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 
 from app.core.security import (
@@ -26,6 +26,9 @@ from app.schemas.auth import (
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 security = HTTPBearer()
 
+# Import rate limiter from core module (configured with test mode support)
+from app.core.rate_limit import limiter
+
 
 @router.post(
     "/register",
@@ -34,16 +37,18 @@ security = HTTPBearer()
     summary="Register a new user",
     responses={
         400: {"description": "Email already exists or validation error"},
+        429: {"description": "Too many registration attempts"},
     },
 )
-async def register(request: RegisterRequest) -> RegisterResponse:
+@limiter.limit("3/minute")
+async def register(reg_request: RegisterRequest, request: Request) -> RegisterResponse:
     """Register a new user account.
 
     Creates a new user with the provided email and password. The password is
     securely hashed using bcrypt before storage.
 
     Args:
-        request: Registration request containing email and password
+        reg_request: Registration request containing email and password
 
     Returns:
         RegisterResponse with success message and user ID
@@ -54,7 +59,7 @@ async def register(request: RegisterRequest) -> RegisterResponse:
     db = get_database()
 
     # Check if user already exists
-    existing_user = await db.users.find_one({"email": request.email})
+    existing_user = await db.users.find_one({"email": reg_request.email})
     if existing_user:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -66,8 +71,8 @@ async def register(request: RegisterRequest) -> RegisterResponse:
 
     # Create new user
     user = UserInDB(
-        email=request.email,
-        hashed_password=hash_password(request.password),
+        email=reg_request.email,
+        hashed_password=hash_password(reg_request.password),
         plan="free",
         created_at=datetime.utcnow(),
         updated_at=datetime.utcnow(),
@@ -88,16 +93,18 @@ async def register(request: RegisterRequest) -> RegisterResponse:
     summary="Login and obtain access tokens",
     responses={
         401: {"description": "Invalid credentials"},
+        429: {"description": "Too many login attempts"},
     },
 )
-async def login(request: LoginRequest) -> TokenResponse:
+@limiter.limit("5/minute")
+async def login(login_request: LoginRequest, request: Request) -> TokenResponse:
     """Authenticate a user and return JWT tokens.
 
     Validates credentials and returns both an access token (short-lived)
     and a refresh token (long-lived) for subsequent authentication.
 
     Args:
-        request: Login request containing email and password
+        login_request: Login request containing email and password
 
     Returns:
         TokenResponse with access and refresh tokens
@@ -108,7 +115,7 @@ async def login(request: LoginRequest) -> TokenResponse:
     db = get_database()
 
     # Find user by email
-    user_doc = await db.users.find_one({"email": request.email})
+    user_doc = await db.users.find_one({"email": login_request.email})
     if not user_doc:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -119,7 +126,7 @@ async def login(request: LoginRequest) -> TokenResponse:
         )
 
     # Verify password
-    if not verify_password(request.password, user_doc["hashed_password"]):
+    if not verify_password(login_request.password, user_doc["hashed_password"]):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail={
@@ -145,15 +152,17 @@ async def login(request: LoginRequest) -> TokenResponse:
     summary="Refresh access token",
     responses={
         401: {"description": "Invalid or expired refresh token"},
+        429: {"description": "Too many refresh attempts"},
     },
 )
-async def refresh_token(request: RefreshTokenRequest) -> TokenResponse:
+@limiter.limit("10/minute")
+async def refresh_token(refresh_request: RefreshTokenRequest, request: Request) -> TokenResponse:
     """Obtain a new access token using a refresh token.
 
     Validates the refresh token and issues a new access token if valid.
 
     Args:
-        request: Refresh token request
+        refresh_request: Refresh token request
 
     Returns:
         TokenResponse with new access token and same refresh token
@@ -162,7 +171,7 @@ async def refresh_token(request: RefreshTokenRequest) -> TokenResponse:
         HTTPException: If refresh token is invalid or expired (401)
     """
     # Decode and validate refresh token
-    payload = decode_token(request.refresh_token)
+    payload = decode_token(refresh_request.refresh_token)
 
     if not payload or payload.get("type") != "refresh":
         raise HTTPException(
@@ -179,5 +188,5 @@ async def refresh_token(request: RefreshTokenRequest) -> TokenResponse:
 
     return TokenResponse(
         access_token=new_access_token,
-        refresh_token=request.refresh_token,
+        refresh_token=refresh_request.refresh_token,
     )

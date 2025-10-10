@@ -3,7 +3,7 @@ from datetime import datetime
 from typing import Optional
 
 from bson import ObjectId
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile, status
 
 from app.api.v1.users import get_current_user
 from app.core.s3 import s3_client
@@ -21,6 +21,9 @@ from app.schemas.source import (
 from app.tasks.parsing import parse_document
 
 router = APIRouter(prefix="/sources", tags=["Sources"])
+
+# Import rate limiter from core module (configured with test mode support)
+from app.core.rate_limit import limiter
 
 # File size limit: 20MB (per roadmap.md Release 0.3)
 MAX_FILE_SIZE = 20 * 1024 * 1024  # 20MB in bytes
@@ -244,9 +247,12 @@ async def upload_source(
     responses={
         200: {"description": "List of sources with pagination"},
         404: {"description": "Project not found"},
+        429: {"description": "Too many requests"},
     },
 )
+@limiter.limit("100/minute")
 async def list_sources(
+    request: Request,
     project_id: str,
     page: int = Query(default=1, ge=1, description="Page number (1-indexed)"),
     page_size: int = Query(

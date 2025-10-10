@@ -1,7 +1,7 @@
 # Release 0.9 - CRUD Completion
 
-**Release Date:** October 10, 2025  
-**Focus:** Complete CRUD operations for all core resources  
+**Release Date:** October 10, 2025
+**Focus:** Complete CRUD operations for all core resources
 **Status:** ✅ Complete - All tests passing (143 passed, 6 skipped)
 
 ---
@@ -154,29 +154,29 @@ async def update_project(
         ObjectId(project_id)
     except Exception:
         raise HTTPException(status_code=400, detail="Invalid project ID format")
-    
+
     # Find project with ownership check
     existing_project = await db.projects.find_one({
         "_id": ObjectId(project_id),
         "userId": ObjectId(current_user["id"])
     })
-    
+
     if not existing_project:
         raise HTTPException(status_code=404, detail="Project not found")
-    
+
     # Build update document (only include provided fields)
     update_doc = {"updatedAt": datetime.utcnow()}
     if project.name is not None:
         update_doc["name"] = project.name
     if project.description is not None:
         update_doc["description"] = project.description
-    
+
     # Update and return
     await db.projects.update_one(
         {"_id": ObjectId(project_id)},
         {"$set": update_doc}
     )
-    
+
     updated_project = await db.projects.find_one({"_id": ObjectId(project_id)})
     return ProjectResponse(**updated_project)
 ```
@@ -241,7 +241,7 @@ Enables users to rename their source files with strict security controls.
 class SourceUpdateRequest(BaseModel):
     """Schema for updating a source file. Only filename can be modified."""
     filename: str = Field(..., min_length=1, max_length=255)
-    
+
     @field_validator("filename")
     @classmethod
     def validate_filename(cls, v: str) -> str:
@@ -251,11 +251,11 @@ class SourceUpdateRequest(BaseModel):
             raise ValueError(
                 "Filename cannot contain path traversal characters (../,/,\\)"
             )
-        
+
         # Ensure filename has an extension
         if "." not in v or v.endswith("."):
             raise ValueError("Filename must have a valid extension")
-        
+
         return v
 ```
 
@@ -359,21 +359,21 @@ async def update_source(
         ObjectId(source_id)
     except Exception:
         raise HTTPException(status_code=404, detail="Source not found")
-    
+
     # Find source with ownership check
     existing_source = await db.sources.find_one({
         "_id": ObjectId(source_id),
         "userId": ObjectId(current_user["id"])
     })
-    
+
     if not existing_source:
         raise HTTPException(status_code=404, detail="Source not found")
-    
+
     # Validate extension immutability
     old_filename = existing_source.get("filename", "")
     old_extension = old_filename.rsplit(".", 1)[1] if "." in old_filename else ""
     new_extension = source_update.filename.rsplit(".", 1)[1] if "." in source_update.filename else ""
-    
+
     if old_extension.lower() != new_extension.lower():
         raise HTTPException(
             status_code=400,
@@ -382,7 +382,7 @@ async def update_source(
                 "message": f"Cannot change file extension from '{old_extension}' to '{new_extension}'. Extension must remain unchanged for data integrity."
             }
         )
-    
+
     # Update filename and timestamp
     await db.sources.update_one(
         {"_id": ObjectId(source_id)},
@@ -391,7 +391,7 @@ async def update_source(
             "updatedAt": datetime.utcnow()
         }}
     )
-    
+
     updated_source = await db.sources.find_one({"_id": ObjectId(source_id)})
     return SourceResponse(**updated_source)
 ```
@@ -482,7 +482,7 @@ class SourceListResponse(BaseModel):
     total: int = Field(..., description="Total number of sources in the project")
     page: int = Field(..., alias="page", description="Current page number")
     page_size: int = Field(..., alias="pageSize", description="Items per page")
-    
+
     model_config = ConfigDict(
         populate_by_name=True,  # Allows both page_size and pageSize
         json_schema_extra={
@@ -586,27 +586,27 @@ async def list_sources(
         })
     except Exception:
         raise HTTPException(status_code=400, detail="Invalid project ID format")
-    
+
     if not project:
         raise HTTPException(status_code=404, detail="Project not found")
-    
+
     # Count total sources (before pagination)
     total = await db.sources.count_documents({
         "projectId": ObjectId(project_id),
         "userId": ObjectId(current_user["id"])
     })
-    
+
     # Calculate pagination skip
     skip = (page - 1) * page_size
-    
+
     # Fetch paginated sources
     cursor = db.sources.find({
         "projectId": ObjectId(project_id),
         "userId": ObjectId(current_user["id"])
     }).skip(skip).limit(page_size)
-    
+
     sources = await cursor.to_list(length=page_size)
-    
+
     return SourceListResponse(
         sources=[SourceResponse(**source) for source in sources],
         total=total,
@@ -914,10 +914,10 @@ except Exception:
    ```typescript
    // Old: Still works (gets default page=1, pageSize=20)
    await api.get(`/sources/projects/${projectId}/sources`);
-   
+
    // New: Pagination parameters (opt-in)
    await api.get(`/sources/projects/${projectId}/sources?page=2&pageSize=50`);
-   
+
    // Response now includes pagination metadata
    interface Response {
      sources: Source[];
@@ -1122,11 +1122,11 @@ From `SECURITY_GAP_ANALYSIS.md`, prioritized security stories:
 
 Release 0.9 successfully completes all CRUD operations for the Artemis Innovations API. The implementation includes:
 
-✅ **Complete CRUD Coverage** - All core resources (Projects, Sources, Posts, Users) now have full CRUD support  
-✅ **Security-First Design** - Path traversal protection, extension immutability, ownership validation  
-✅ **Production-Ready Pagination** - Efficient, scalable source listing with camelCase API convention  
-✅ **Comprehensive Testing** - 19 new/updated tests, all 143 tests passing, zero failures  
-✅ **Consistent Patterns** - Partial updates, structured errors, automatic timestamps  
+✅ **Complete CRUD Coverage** - All core resources (Projects, Sources, Posts, Users) now have full CRUD support
+✅ **Security-First Design** - Path traversal protection, extension immutability, ownership validation
+✅ **Production-Ready Pagination** - Efficient, scalable source listing with camelCase API convention
+✅ **Comprehensive Testing** - 19 new/updated tests, all 143 tests passing, zero failures
+✅ **Consistent Patterns** - Partial updates, structured errors, automatic timestamps
 
 The API is now fully CRUD-complete and ready for frontend integration. Next phase focuses on security hardening with API rate limiting, security headers, CSRF protection, and HttpOnly refresh tokens as prioritized in the security gap analysis.
 

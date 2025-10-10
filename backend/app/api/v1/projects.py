@@ -2,7 +2,7 @@
 from datetime import datetime
 from typing import Annotated, List
 
-from fastapi import APIRouter, HTTPException, status, Depends
+from fastapi import APIRouter, HTTPException, status, Depends, Request
 from bson import ObjectId
 
 from app.api.v1.users import get_current_user
@@ -18,6 +18,9 @@ from app.schemas.project import (
 )
 
 router = APIRouter(prefix="/projects", tags=["Projects"])
+
+# Import rate limiter from core module (configured with test mode support)
+from app.core.rate_limit import limiter
 
 
 @router.post(
@@ -78,9 +81,12 @@ async def create_project(
     summary="List all projects for current user",
     responses={
         401: {"description": "Unauthorized - authentication required"},
+        429: {"description": "Too many requests"},
     },
 )
+@limiter.limit("100/minute")
 async def list_projects(
+    request: Request,
     current_user: Annotated[dict, Depends(get_current_user)]
 ) -> ProjectListResponse:
     """Get all projects belonging to the authenticated user.
