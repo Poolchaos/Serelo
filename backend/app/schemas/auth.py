@@ -57,31 +57,20 @@ class LoginRequest(BaseModel):
 
 
 class TokenResponse(BaseModel):
-    """Response schema for successful authentication."""
+    """Response schema for successful authentication.
+
+    Note: The refresh token is now returned as an HttpOnly cookie for security.
+    Only the access token is included in the JSON response.
+    """
 
     access_token: str
-    refresh_token: str
     token_type: str = "bearer"
 
     class Config:
         json_schema_extra = {
             "example": {
                 "access_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
-                "refresh_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
                 "token_type": "bearer"
-            }
-        }
-
-
-class RefreshTokenRequest(BaseModel):
-    """Request schema for token refresh."""
-
-    refresh_token: str
-
-    class Config:
-        json_schema_extra = {
-            "example": {
-                "refresh_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
             }
         }
 

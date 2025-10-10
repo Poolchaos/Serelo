@@ -1,8 +1,8 @@
 """Authentication endpoints for user registration, login, and token refresh."""
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, Optional
 
-from fastapi import APIRouter, HTTPException, status, Depends, Request, Response
+from fastapi import APIRouter, HTTPException, status, Depends, Request, Response, Cookie
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from fastapi_csrf_protect import CsrfProtect
 
@@ -21,7 +21,6 @@ from app.schemas.auth import (
     RegisterResponse,
     LoginRequest,
     TokenResponse,
-    RefreshTokenRequest,
 )
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
@@ -98,17 +97,20 @@ async def register(reg_request: RegisterRequest, request: Request) -> RegisterRe
     },
 )
 @limiter.limit("5/minute")
-async def login(login_request: LoginRequest, request: Request) -> TokenResponse:
+async def login(login_request: LoginRequest, request: Request, response: Response) -> TokenResponse:
     """Authenticate a user and return JWT tokens.
 
-    Validates credentials and returns both an access token (short-lived)
-    and a refresh token (long-lived) for subsequent authentication.
+    Validates credentials and returns an access token (short-lived) in the JSON
+    response, and sets a refresh token (long-lived) as an HttpOnly cookie for
+    enhanced security against XSS attacks.
 
     Args:
         login_request: Login request containing email and password
+        request: The HTTP request
+        response: The HTTP response (used to set cookie)
 
     Returns:
-        TokenResponse with access and refresh tokens
+        TokenResponse with access token (refresh token in HttpOnly cookie)
 
     Raises:
         HTTPException: If credentials are invalid (401)
@@ -141,9 +143,20 @@ async def login(login_request: LoginRequest, request: Request) -> TokenResponse:
     access_token = create_access_token(token_data)
     refresh_token = create_refresh_token(token_data)
 
+    # Set refresh token as HttpOnly cookie
+    # Max-Age is 30 days (in seconds)
+    response.set_cookie(
+        key="refresh_token",
+        value=refresh_token,
+        max_age=30 * 24 * 60 * 60,  # 30 days in seconds
+        httponly=True,  # Prevents JavaScript access (XSS protection)
+        secure=True,  # Only sent over HTTPS (set to False for local dev if needed)
+        samesite="strict",  # Prevents CSRF attacks
+        path="/",  # Cookie available for all routes
+    )
+
     return TokenResponse(
         access_token=access_token,
-        refresh_token=refresh_token,
     )
 
 
@@ -157,22 +170,39 @@ async def login(login_request: LoginRequest, request: Request) -> TokenResponse:
     },
 )
 @limiter.limit("10/minute")
-async def refresh_token(refresh_request: RefreshTokenRequest, request: Request) -> TokenResponse:
-    """Obtain a new access token using a refresh token.
+async def refresh_token(
+    request: Request,
+    response: Response,
+    refresh_token: Optional[str] = Cookie(None)
+) -> TokenResponse:
+    """Obtain a new access token using a refresh token from cookie.
 
-    Validates the refresh token and issues a new access token if valid.
+    Validates the refresh token from the HttpOnly cookie and issues a new
+    access token if valid. Also refreshes the refresh token cookie.
 
     Args:
-        refresh_request: Refresh token request
+        request: The HTTP request
+        response: The HTTP response (used to set cookie)
+        refresh_token: Refresh token from HttpOnly cookie
 
     Returns:
-        TokenResponse with new access token and same refresh token
+        TokenResponse with new access token (new refresh token in HttpOnly cookie)
 
     Raises:
-        HTTPException: If refresh token is invalid or expired (401)
+        HTTPException: If refresh token is invalid, expired, or missing (401)
     """
+    # Check if refresh token exists in cookie
+    if not refresh_token:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail={
+                "code": "MISSING_REFRESH_TOKEN",
+                "message": "Refresh token not found in cookie. Please login again.",
+            },
+        )
+
     # Decode and validate refresh token
-    payload = decode_token(refresh_request.refresh_token)
+    payload = decode_token(refresh_token)
 
     if not payload or payload.get("type") != "refresh":
         raise HTTPException(
@@ -183,15 +213,61 @@ async def refresh_token(refresh_request: RefreshTokenRequest, request: Request) 
             },
         )
 
-    # Create new access token
+    # Create new tokens
     token_data = {"sub": payload["sub"], "email": payload["email"]}
     new_access_token = create_access_token(token_data)
+    new_refresh_token = create_refresh_token(token_data)
+
+    # Set new refresh token as HttpOnly cookie
+    response.set_cookie(
+        key="refresh_token",
+        value=new_refresh_token,
+        max_age=30 * 24 * 60 * 60,  # 30 days in seconds
+        httponly=True,
+        secure=True,
+        samesite="strict",
+        path="/",
+    )
 
     return TokenResponse(
         access_token=new_access_token,
-        refresh_token=refresh_request.refresh_token,
     )
 
+
+@router.post(
+    "/logout",
+    status_code=status.HTTP_200_OK,
+    summary="Logout and clear refresh token",
+    responses={
+        200: {"description": "Successfully logged out"},
+    },
+)
+async def logout(response: Response) -> dict:
+    """Logout user by clearing the refresh token cookie.
+
+    This endpoint clears the HttpOnly refresh token cookie, effectively
+    logging out the user. The client should also discard the access token.
+
+    Args:
+        response: The HTTP response (used to clear cookie)
+
+    Returns:
+        dict: Success message
+    """
+    # Clear the refresh token cookie by setting max_age to 0
+    response.set_cookie(
+        key="refresh_token",
+        value="",
+        max_age=0,
+        httponly=True,
+        secure=True,
+        samesite="strict",
+        path="/",
+    )
+
+    return {
+        "message": "Successfully logged out. Refresh token cookie has been cleared."
+    }
 
 @router.get(
     "/csrf-token",

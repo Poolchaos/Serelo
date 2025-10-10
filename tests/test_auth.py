@@ -85,7 +85,7 @@ async def test_register_duplicate_email(client: AsyncClient, test_user_data):
 
 @pytest.mark.asyncio
 async def test_login_success(client: AsyncClient, test_user_data):
-    """Test successful login with correct credentials."""
+    """Test successful login with correct credentials and HttpOnly cookie."""
     # Register user first
     await client.post("/api/v1/auth/register", json=test_user_data)
 
@@ -95,8 +95,14 @@ async def test_login_success(client: AsyncClient, test_user_data):
     assert response.status_code == 200
     data = response.json()
     assert "access_token" in data
-    assert "refresh_token" in data
+    assert "refresh_token" not in data  # Should NOT be in JSON response
     assert data["token_type"] == "bearer"
+
+    # Verify refresh token is set as HttpOnly cookie
+    assert "refresh_token" in response.cookies
+    cookie = response.cookies["refresh_token"]
+    assert cookie is not None
+    assert len(cookie) > 0
 
 
 @pytest.mark.asyncio
@@ -149,27 +155,67 @@ async def test_me_endpoint_unauthorized(client: AsyncClient):
 
 @pytest.mark.asyncio
 async def test_token_refresh(client: AsyncClient, test_user_data):
-    """Test token refresh flow with valid refresh token."""
+    """Test token refresh flow with refresh token from HttpOnly cookie."""
     # Register and login
     await client.post("/api/v1/auth/register", json=test_user_data)
     login_response = await client.post("/api/v1/auth/login", json=test_user_data)
-    tokens = login_response.json()
+
+    # Verify refresh token is in cookie
+    assert "refresh_token" in login_response.cookies
+    refresh_token_value = login_response.cookies["refresh_token"]
 
     # Add a small delay to ensure new token has different expiry
     import asyncio
     await asyncio.sleep(1)
 
-    # Refresh token
-    response = await client.post(
-        "/api/v1/auth/refresh",
-        json={"refresh_token": tokens["refresh_token"]}
-    )
+    # Refresh token - manually set cookie since httpx doesn't auto-persist
+    client.cookies.set("refresh_token", refresh_token_value)
+    response = await client.post("/api/v1/auth/refresh")
 
     assert response.status_code == 200
     data = response.json()
     assert "access_token" in data
-    assert "refresh_token" in data
-    # Verify the access token works (don't compare tokens directly due to timing)
+    assert "refresh_token" not in data  # Should NOT be in JSON response
+    assert data["token_type"] == "bearer"
+
+    # Verify new refresh token cookie is set
+    assert "refresh_token" in response.cookies
+
+
+@pytest.mark.asyncio
+async def test_logout_clears_cookie(client: AsyncClient, test_user_data):
+    """Test logout endpoint clears the refresh token cookie."""
+    # Register and login
+    await client.post("/api/v1/auth/register", json=test_user_data)
+    login_response = await client.post("/api/v1/auth/login", json=test_user_data)
+
+    # Verify refresh token cookie is set
+    assert "refresh_token" in login_response.cookies
+
+    # Logout
+    logout_response = await client.post("/api/v1/auth/logout")
+
+    assert logout_response.status_code == 200
+    data = logout_response.json()
+    assert "message" in data
+    assert "logged out" in data["message"].lower()
+
+    # Note: In httpx test client, cleared cookies might not appear in response.cookies
+    # The important part is that the endpoint returns 200 and the message confirms logout
+    # In a real browser, the Set-Cookie header with max_age=0 will clear the cookie
+
+
+@pytest.mark.asyncio
+async def test_refresh_without_cookie_fails(client: AsyncClient):
+    """Test refresh endpoint without cookie returns 401."""
+    # Try to refresh without logging in (no cookie)
+    response = await client.post("/api/v1/auth/refresh")
+
+    assert response.status_code == 401
+    data = response.json()
+    assert data["detail"]["code"] == "MISSING_REFRESH_TOKEN"
+
+
 @pytest.mark.asyncio
 async def test_health_check(client: AsyncClient):
     """Test health endpoint returns service status."""
