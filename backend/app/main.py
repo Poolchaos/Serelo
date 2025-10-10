@@ -12,6 +12,7 @@ from app.core.config import settings
 from app.core.rate_limit import limiter
 from app.core.s3 import s3_client
 from app.db.mongodb import connect_to_mongo, close_mongo_connection, check_database_health
+from app.middleware.security import SecurityHeadersMiddleware
 
 
 @asynccontextmanager
@@ -59,6 +60,9 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# Security headers middleware - adds CSP, X-Frame-Options, etc.
+app.add_middleware(SecurityHeadersMiddleware)
 
 # Include API routers
 app.include_router(auth.router, prefix="/api/v1")
