@@ -367,15 +367,15 @@ The FastAPI application should be configured to work behind the Nginx reverse pr
 ```python
 class Settings(BaseSettings):
     # ... existing settings ...
-    
+
     # HTTPS Configuration
     HTTPS_ONLY: bool = True  # Set to True in production
     SECURE_COOKIES: bool = True  # Already set for Story 4
     ALLOWED_HOSTS: List[str] = ["api.todo-app.com", "localhost"]
-    
+
     # Proxy Configuration
     FORWARDED_ALLOW_IPS: str = "127.0.0.1"  # Trust Nginx proxy
-    
+
     class Config:
         env_file = ".env"
 ```
@@ -414,7 +414,7 @@ async def enforce_https(request: Request, call_next):
                 status_code=426,  # Upgrade Required
                 headers={"Upgrade": "TLS/1.2, HTTP/1.1"}
             )
-    
+
     response = await call_next(request)
     return response
 ```
@@ -1238,7 +1238,7 @@ sudo tee /etc/nginx/sites-available/todo-api-http << 'EOF'
 server {
     listen 80;
     server_name api.todo-app.com;
-    
+
     location / {
         proxy_pass http://127.0.0.1:8000;
         proxy_set_header Host $host;
@@ -1310,7 +1310,7 @@ For issues with this deployment guide:
 
 ---
 
-**Document Version:** 1.0  
-**Last Updated:** October 10, 2025  
-**Author:** Backend Development Team  
+**Document Version:** 1.0
+**Last Updated:** October 10, 2025
+**Author:** Backend Development Team
 **Related Stories:** Story 4 (HttpOnly Cookies), Story 6 (HTTPS Enforcement)
