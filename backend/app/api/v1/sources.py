@@ -16,6 +16,7 @@ from app.schemas.source import (
     SourceListResponse,
     SourceResponse,
     SourceUploadResponse,
+    SourceUpdateRequest,
 )
 from app.tasks.parsing import parse_document
 
@@ -238,15 +239,19 @@ async def upload_source(
 @router.get(
     "/projects/{project_id}/sources",
     response_model=SourceListResponse,
-    response_model_by_alias=False,
+    response_model_by_alias=True,
     summary="List sources in a project",
     responses={
-        200: {"description": "List of sources"},
+        200: {"description": "List of sources with pagination"},
         404: {"description": "Project not found"},
     },
 )
 async def list_sources(
     project_id: str,
+    page: int = Query(default=1, ge=1, description="Page number (1-indexed)"),
+    page_size: int = Query(
+        default=20, ge=1, le=100, alias="pageSize", description="Items per page"
+    ),
     status_filter: Optional[SourceStatus] = Query(
         None, alias="status", description="Filter by parsing status"
     ),
@@ -256,11 +261,11 @@ async def list_sources(
     current_user: dict = Depends(get_current_user),
 ):
     """
-    List all source files in a project.
+    List all source files in a project with pagination.
 
-    Supports filtering by:
-    - status: uploaded, parsing, parsed, failed
-    - file_type: docx, pdf, markdown, csv
+    Supports:
+    - Pagination: page (1-indexed), pageSize (1-100, default 20)
+    - Filtering: status (uploaded/parsing/parsed/failed), file_type (docx/pdf/markdown/csv)
 
     Results are sorted by creation date (newest first).
     """
@@ -297,9 +302,15 @@ async def list_sources(
     if file_type_filter:
         query["fileType"] = file_type_filter.value
 
-    # Query sources
-    cursor = db.sources.find(query).sort("createdAt", -1)
-    sources = await cursor.to_list(length=None)
+    # Get total count
+    total = await db.sources.count_documents(query)
+
+    # Calculate pagination
+    skip = (page - 1) * page_size
+
+    # Query sources with pagination
+    cursor = db.sources.find(query).sort("createdAt", -1).skip(skip).limit(page_size)
+    sources = await cursor.to_list(length=page_size)
 
     # Convert to response models
     source_responses = [
@@ -322,7 +333,9 @@ async def list_sources(
 
     return SourceListResponse(
         sources=source_responses,
-        total=len(source_responses),
+        total=total,
+        page=page,
+        page_size=page_size,
     )
 
 
@@ -380,6 +393,102 @@ async def get_source(
         word_count=source.get("wordCount"),
         error_message=source.get("errorMessage"),
         created_at=source["createdAt"],
+    )
+
+
+@router.put(
+    "/sources/{source_id}",
+    response_model=SourceResponse,
+    response_model_by_alias=False,
+    summary="Update source file metadata",
+    responses={
+        200: {"description": "Source updated successfully"},
+        400: {"description": "Invalid filename or extension change not allowed"},
+        404: {"description": "Source not found"},
+    },
+)
+async def update_source(
+    source_id: str,
+    request: SourceUpdateRequest,
+    current_user: dict = Depends(get_current_user),
+):
+    """
+    Update source file metadata (filename only).
+
+    Note: Only the filename can be updated. The file extension must remain the same
+    to maintain consistency with the actual file type in S3 storage.
+
+    Ownership validation ensures users can only update their own sources.
+    """
+    db = get_database()
+
+    # Validate source ID
+    try:
+        source_oid = ObjectId(source_id)
+    except Exception:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=SOURCE_STRINGS["SOURCE_NOT_FOUND"],
+        )
+
+    # Query source with ownership validation
+    source = await db.sources.find_one(
+        {"_id": source_oid, "userId": ObjectId(current_user["_id"])}
+    )
+
+    if not source:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=SOURCE_STRINGS["SOURCE_NOT_FOUND"],
+        )
+
+    # Extract extensions from old and new filenames
+    old_filename = source["filename"]
+    old_ext = old_filename.rsplit(".", 1)[1].lower() if "." in old_filename else ""
+    new_ext = request.filename.rsplit(".", 1)[1].lower() if "." in request.filename else ""
+
+    # Prevent changing file extension (maintains consistency with actual file type)
+    if old_ext != new_ext:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail={
+                "code": "EXTENSION_CHANGE_NOT_ALLOWED",
+                "message": f"Cannot change file extension from '.{old_ext}' to '.{new_ext}'",
+            },
+        )
+
+    # Update source document
+    update_result = await db.sources.find_one_and_update(
+        {"_id": source_oid},
+        {
+            "$set": {
+                "filename": request.filename,
+                "updatedAt": datetime.utcnow(),
+            }
+        },
+        return_document=True,
+    )
+
+    if not update_result:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=SOURCE_STRINGS["SOURCE_NOT_FOUND"],
+        )
+
+    # Return updated source
+    return SourceResponse(
+        id=str(update_result["_id"]),
+        project_id=str(update_result["projectId"]),
+        user_id=str(update_result["userId"]),
+        filename=update_result["filename"],
+        file_type=SourceType(update_result["fileType"]),
+        file_size=update_result["fileSize"],
+        s3_key=update_result["s3Key"],
+        status=SourceStatus(update_result["status"]),
+        parsed_text=update_result.get("parsedText"),
+        word_count=update_result.get("wordCount"),
+        error_message=update_result.get("errorMessage"),
+        created_at=update_result["createdAt"],
     )
 
 

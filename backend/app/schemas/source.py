@@ -76,8 +76,11 @@ class SourceListResponse(BaseModel):
 
     sources: List[SourceResponse]
     total: int
+    page: int = Field(description="Current page number (1-indexed)")
+    page_size: int = Field(alias="pageSize", description="Items per page")
 
     class Config:
+        populate_by_name = True
         json_schema_extra = {
             "example": {
                 "sources": [
@@ -96,7 +99,9 @@ class SourceListResponse(BaseModel):
                         "created_at": "2025-10-09T10:30:00Z"
                     }
                 ],
-                "total": 1
+                "total": 15,
+                "page": 1,
+                "pageSize": 20
             }
         }
 
@@ -133,5 +138,37 @@ class SourceFilterParams(BaseModel):
             "example": {
                 "status": "parsed",
                 "file_type": "pdf"
+            }
+        }
+
+
+class SourceUpdateRequest(BaseModel):
+    """Request schema for updating a source file metadata."""
+
+    filename: str = Field(..., min_length=1, max_length=255)
+
+    @field_validator("filename")
+    @classmethod
+    def validate_filename(cls, v: str) -> str:
+        """Validate filename has extension and no path traversal."""
+        # Check for path traversal characters
+        if ".." in v or "/" in v or "\\" in v:
+            raise ValueError("Filename cannot contain path traversal characters")
+
+        # Check has extension
+        if "." not in v:
+            raise ValueError("Filename must include an extension")
+
+        # Check extension is valid (at least one char before and after dot)
+        parts = v.rsplit(".", 1)
+        if len(parts) != 2 or not parts[0] or not parts[1]:
+            raise ValueError("Filename must have a valid extension")
+
+        return v
+
+    class Config:
+        json_schema_extra = {
+            "example": {
+                "filename": "updated-research-paper.pdf"
             }
         }

@@ -1,0 +1,535 @@
+# Security Specification Analysis → Implementation Plan
+
+**Date:** October 10, 2025
+**Analyst:** Senior Security Engineer + Tech Lead
+**Source:** `docs/plans/security-spec.md` (v1.0, October 26, 2023)
+**Status:** ✅ Analysis Complete - 7 Critical Gaps Identified
+
+---
+
+## 1) Spec Decomposition (Evidence-Based)
+
+| Control ID | Spec Section | Requirement | Intent | Acceptance Criteria (Testable) |
+|------------|--------------|-------------|--------|----------------------------------|
+| **AUTH-01** | §2: Weak Passwords | Enforce strong password policies | Prevent credential stuffing attacks | • Password min 8 chars<br>• Bcrypt hashing used<br>• No plaintext passwords in DB<br>• Rate limiting on login (5 attempts/min/IP) |
+| **AUTH-02** | §2: Session Hijacking | Secure session management with JWTs | Prevent session theft via XSS | • Access token: 15min expiry<br>• Refresh token: HttpOnly cookie<br>• No tokens in localStorage/sessionStorage |
+| **AUTH-03** | §2: IDOR | User data isolation | Prevent unauthorized access to resources | • Every query includes userId filter<br>• 404 on unauthorized access (not 403)<br>• No resource leakage via enumeration |
+| **XSS-01** | §3: XSS | Prevent script injection | Protect user browsers from malicious code | • React auto-escaping active<br>• DOMPurify for rich text (future)<br>• No `dangerouslySetInnerHTML` without sanitization |
+| **CSRF-01** | §3: CSRF | Prevent forged requests | Stop attackers tricking users into actions | • CSRF middleware enabled<br>• Double submit cookie OR synchronizer token<br>• Frontend sends CSRF header on POST/PUT/DELETE |
+| **FILE-01** | §3: Malicious Uploads | Validate uploaded files | Prevent executable/virus uploads | • Server-side MIME validation<br>• Files stored in S3/MinIO (non-executable)<br>• Phase 2: ClamAV scanning |
+| **NET-01** | §4: DoS/API Abuse | Rate limit all endpoints | Prevent service overload | • Slowapi middleware installed<br>• Stricter limits on login/generation<br>• Lenient limits on read operations |
+| **NET-02** | §4: MITM | HTTPS enforcement | Prevent eavesdropping | • All traffic on HTTPS<br>• HTTP → HTTPS redirect (301)<br>• HSTS header enabled |
+| **NET-03** | §4: Info Leakage | Security headers | Enable browser protections | • CSP header with whitelists<br>• X-Content-Type-Options: nosniff<br>• X-Frame-Options: DENY<br>• Referrer-Policy: strict-origin-when-cross-origin |
+| **DATA-01** | §5: Leaked Secrets | Secret management | Prevent credential exposure | • No secrets in code/git<br>• .env in .gitignore<br>• Prod uses secrets manager (AWS/Doppler/Vault) |
+| **DATA-02** | §5: Data Breach | Encryption at rest | Protect stored data if infra compromised | • MongoDB encryption enabled<br>• S3/MinIO encryption enabled |
+| **DATA-03** | §5: Supply Chain | Dependency scanning | Prevent vulnerable package exploits | • Dependabot OR Snyk in CI/CD<br>• Automated PRs for vulnerable deps |
+
+---
+
+## 2) Current State Mapping (File Path Evidence)
+
+| Control ID | Status | Implementation Location | Evidence | Gap Summary |
+|------------|--------|------------------------|----------|-------------|
+| **AUTH-01** | ✅ **PARTIAL** | `backend/app/core/security.py:10-20` | • Bcrypt configured (`CryptContext(schemes=["bcrypt"])`).<br>• Password hashing: `hash_password()` at L13-20.<br>• **Missing:** Rate limiting on login endpoint. | ❌ No rate limiting |
+| **AUTH-02** | ⚠️ **PARTIAL** | `backend/app/core/security.py:40-75`<br>`backend/app/api/v1/auth.py:85-140` | • Access token: 15min (`settings.ACCESS_TOKEN_EXPIRE_MINUTES`).<br>• Refresh token: 30 days (`settings.REFRESH_TOKEN_EXPIRE_DAYS`).<br>• **Missing:** HttpOnly cookie implementation - tokens returned as JSON body. | ❌ Tokens not in HttpOnly cookies |
+| **AUTH-03** | ✅ **IMPLEMENTED** | `backend/app/api/v1/projects.py:51,100,163,228`<br>`backend/app/api/v1/sources.py:125,178,279,361,420`<br>`backend/app/api/v1/posts.py:746,828,840`<br>`backend/app/api/v1/jobs.py:38` | • All queries filter by `userId: ObjectId(current_user["_id"])`.<br>• Returns 404 on unauthorized (e.g., `projects.py:L167-172`).<br>• Pattern consistent across all endpoints. | ✅ No gaps |
+| **XSS-01** | 🔵 **N/A** | Frontend not implemented | • Backend returns JSON (no HTML rendering).<br>• Frontend will use React (auto-escaping). | 🔵 Frontend task |
+| **CSRF-01** | ❌ **MISSING** | N/A | • No CSRF middleware in `backend/app/main.py`.<br>• No CSRF token generation/validation. | ❌ No CSRF protection |
+| **FILE-01** | ✅ **PARTIAL** | `backend/app/api/v1/sources.py:27-80,153` | • MIME type validation: `validate_file_type()` at L45-70.<br>• Extension + content-type check (e.g., `.pdf` → `application/pdf`).<br>• S3 storage: `backend/app/core/s3.py` (non-executable).<br>• **Missing:** ClamAV scanning (Phase 2 per spec). | ⚠️ No antivirus (Phase 2) |
+| **NET-01** | ❌ **MISSING** | N/A | • No `slowapi` in `backend/requirements.txt`.<br>• No rate limit middleware in `backend/app/main.py`. | ❌ No rate limiting |
+| **NET-02** | ⚠️ **PARTIAL** | Infrastructure | • Docker setup (`docker-compose.yml`) uses HTTP (localhost dev).<br>• **Missing:** HTTPS enforcement, HSTS header. | ❌ No HTTPS/HSTS |
+| **NET-03** | ❌ **MISSING** | N/A | • No security headers in `backend/app/main.py`.<br>• Grep for headers returned zero matches. | ❌ No security headers |
+| **DATA-01** | ✅ **IMPLEMENTED** | `.gitignore:L2`<br>`docker-compose.yml:L17-20,41-43` | • `.env` in `.gitignore`.<br>• Secrets passed via env vars in docker-compose.<br>• JWT_SECRET_KEY from environment (`backend/app/core/config.py`).<br>• **Note:** Production secrets manager not configured (acceptable for dev). | ✅ No gaps (dev env) |
+| **DATA-02** | ⚠️ **PARTIAL** | Infrastructure | • MongoDB in docker-compose: no encryption config.<br>• MinIO in docker-compose: no encryption config.<br>• **Note:** Encryption at rest is infra-level (AWS RDS/S3 settings). | ⚠️ Infra task (prod) |
+| **DATA-03** | ❌ **MISSING** | N/A | • No Dependabot config (`.github/dependabot.yml`).<br>• No Snyk in CI/CD.<br>• No security scanning in workflows. | ❌ No dep scanning |
+
+---
+
+## 3) Risk & Impact Assessment (Concise)
+
+| Control ID | Severity | Likelihood | User Impact if Breached | Quickest Safe Mitigation |
+|------------|----------|------------|-------------------------|--------------------------|
+| **AUTH-01 (Rate Limit)** | **HIGH** | **HIGH** | Brute-force password attacks → account takeover | Add slowapi middleware with 5 req/min on `/auth/login` |
+| **AUTH-02 (HttpOnly)** | **HIGH** | **MEDIUM** | XSS → token theft → session hijack | Return refresh token as HttpOnly cookie instead of JSON |
+| **CSRF-01** | **HIGH** | **MEDIUM** | User tricked into deleting projects/posts | Enable FastAPI CSRF middleware with double-submit cookie |
+| **NET-01 (API Rate Limit)** | **HIGH** | **HIGH** | DoS → service unavailable, $$ cost spike | Install slowapi, set limits per endpoint type |
+| **NET-03 (Headers)** | **MEDIUM** | **LOW** | Browser-based attacks (XSS, clickjacking) | Add security headers middleware (5 lines of code) |
+| **NET-02 (HTTPS)** | **MEDIUM** | **LOW** (dev) | Network sniffing → credential theft | Infra task: Nginx with Let's Encrypt + HSTS |
+| **DATA-03 (Dep Scan)** | **MEDIUM** | **MEDIUM** | Supply chain attack via vulnerable package | Enable GitHub Dependabot (1 config file) |
+| **DATA-02 (Encryption)** | **LOW** | **LOW** | Data leak if infra compromised | Infra task: Enable MongoDB/S3 encryption (cloud console) |
+| **FILE-01 (ClamAV)** | **LOW** | **LOW** | Malware upload (mitigated by S3 non-exec storage) | Phase 2 task per spec |
+
+**Frontend Blockers:** None. All critical backend controls can be implemented before or during frontend work.
+
+---
+
+## 4) Prioritized Backlog (Scrum-Ready)
+
+### **Story 1: API Rate Limiting (NET-01, AUTH-01)**
+**Priority:** P0 (Highest Risk, Blocks Production)
+**As a** system operator
+**I need** rate limiting on all API endpoints
+**So that** the service remains available and cost-controlled during attacks
+
+**Acceptance Criteria:**
+- [ ] Slowapi library installed and configured in `backend/app/main.py`
+- [ ] Login endpoint limited to 5 requests/minute per IP
+- [ ] Password reset limited to 3 requests/hour per email (when implemented)
+- [ ] Post generation limited to 10 requests/hour per user
+- [ ] Read endpoints limited to 100 requests/minute per user
+- [ ] Rate limit headers returned (`X-RateLimit-Limit`, `X-RateLimit-Remaining`)
+- [ ] 429 status code returned when exceeded with `Retry-After` header
+- [ ] Integration test: exceed limit → 429 response
+
+**Touch Points:**
+- `backend/requirements.txt` - Add `slowapi==0.1.9`
+- `backend/app/main.py` - Add `SlowAPIMiddleware` after CORS
+- `backend/app/api/v1/auth.py` - Add `@limiter.limit("5/minute")` to login
+- `backend/app/api/v1/posts.py` - Add `@limiter.limit("10/hour")` to generation
+- `tests/test_rate_limiting.py` - New test file (5-8 tests)
+
+**Risk Controls:**
+- Feature flag: `RATE_LIMITING_ENABLED` env var (default: True)
+- Rollback: Remove middleware if causing issues
+- Monitoring: Log rate limit violations
+
+**Why Now:** Prevents DoS/cost attacks. Required for production launch. Unblocks public beta.
+
+---
+
+### **Story 2: Security Headers Middleware (NET-03)**
+**Priority:** P0 (Low Effort, High Security Value)
+**As a** user
+**I need** browser-level security protections
+**So that** my session is protected from XSS, clickjacking, and MIME attacks
+
+**Acceptance Criteria:**
+- [ ] Custom middleware in `backend/app/middleware/security.py`
+- [ ] `Content-Security-Policy` header set (script-src 'self', style-src 'self')
+- [ ] `X-Content-Type-Options: nosniff` on all responses
+- [ ] `X-Frame-Options: DENY` on all responses
+- [ ] `Referrer-Policy: strict-origin-when-cross-origin` on all responses
+- [ ] Headers verified in response via integration test
+- [ ] Documentation updated with header explanations
+
+**Touch Points:**
+- `backend/app/middleware/security.py` - New file (~30 lines)
+- `backend/app/main.py` - Add `app.add_middleware(SecurityHeadersMiddleware)`
+- `tests/test_security_headers.py` - New test file (5 tests)
+- `docs/architecture/SECURITY_HEADERS.md` - New doc
+
+**Risk Controls:**
+- CSP in report-only mode initially (monitor violations)
+- Gradual rollout: dev → staging → prod
+
+**Why Now:** Low implementation cost, immediate browser protection. Complements other controls.
+
+---
+
+### **Story 3: CSRF Protection (CSRF-01)**
+**Priority:** P1 (Required Before Frontend Launch)
+**As a** logged-in user
+**I need** protection against forged requests
+**So that** attackers cannot trick me into unwanted actions
+
+**Acceptance Criteria:**
+- [ ] `fastapi-csrf-protect` library installed
+- [ ] CSRF token generation endpoint `/api/v1/auth/csrf-token`
+- [ ] CSRF validation middleware on POST/PUT/PATCH/DELETE
+- [ ] GET/OPTIONS/HEAD requests exempt from validation
+- [ ] 403 status code on CSRF validation failure
+- [ ] Frontend integration doc: how to fetch and send token
+- [ ] Integration tests: valid token → 200, invalid → 403, missing → 403
+
+**Touch Points:**
+- `backend/requirements.txt` - Add `fastapi-csrf-protect==0.3.2`
+- `backend/app/core/csrf.py` - New CSRF config (~20 lines)
+- `backend/app/main.py` - Add `CsrfProtect` middleware
+- `backend/app/api/v1/auth.py` - Add `/csrf-token` endpoint
+- `tests/test_csrf_protection.py` - New test file (8 tests)
+- `docs/frontend/CSRF_INTEGRATION.md` - Frontend guidance
+
+**Risk Controls:**
+- Feature flag: `CSRF_ENABLED` (default: True in prod)
+- Exempt health check endpoints
+- Clear error messages for debugging
+
+**Why Now:** Required before frontend can make state-changing requests. Prevents critical attack vector.
+
+---
+
+### **Story 4: HttpOnly Refresh Token Cookie (AUTH-02)**
+**Priority:** P1 (Closes Session Hijack Vector)
+**As a** user
+**I need** my refresh token stored securely
+**So that** XSS attacks cannot steal my long-lived session
+
+**Acceptance Criteria:**
+- [ ] Login endpoint returns refresh token as `Set-Cookie` header (HttpOnly, Secure, SameSite=Strict)
+- [ ] Access token still returned in JSON body (short-lived, less risky)
+- [ ] Refresh endpoint reads token from cookie (not request body)
+- [ ] Cookie expiry matches token expiry (30 days)
+- [ ] Cookie cleared on logout
+- [ ] Integration tests: cookie set, cookie read, cookie cleared
+- [ ] Frontend migration guide (no code change needed)
+
+**Touch Points:**
+- `backend/app/api/v1/auth.py:L135-140` - Modify login response
+- `backend/app/api/v1/auth.py:L155-160` - Modify refresh endpoint
+- `backend/app/schemas/auth.py` - Update `TokenResponse` (remove refresh_token field)
+- `tests/test_auth.py:L40-60` - Update login tests
+- `docs/api/AUTH_FLOW.md` - Update authentication docs
+
+**Risk Controls:**
+- Backward compatibility: Support both cookie and JSON for 1 release
+- Feature flag: `HTTPONLY_REFRESH_TOKEN` (default: True)
+
+**Why Now:** Closes high-severity XSS → session hijack path. Aligns with security spec requirement.
+
+---
+
+### **Story 5: Dependency Scanning CI/CD (DATA-03)**
+**Priority:** P2 (Supply Chain Defense)
+**As a** development team
+**I need** automated vulnerability scanning
+**So that** we're alerted to security issues in dependencies
+
+**Acceptance Criteria:**
+- [ ] `.github/dependabot.yml` created with pip + npm ecosystems
+- [ ] Weekly scan schedule configured
+- [ ] Auto-create PRs for security vulnerabilities
+- [ ] Auto-create PRs for version updates (monthly)
+- [ ] Security-only PRs have `security` label
+- [ ] Team notified via GitHub notifications
+- [ ] Initial scan run and vulnerabilities (if any) triaged
+
+**Touch Points:**
+- `.github/dependabot.yml` - New config file (~15 lines)
+- `docs/processes/DEPENDENCY_MANAGEMENT.md` - New process doc
+
+**Risk Controls:**
+- Start with security-only updates (not all version bumps)
+- Manual review before merging (no auto-merge initially)
+
+**Why Now:** Proactive defense. Low effort to set up. Prevents future 0-day exploits.
+
+---
+
+### **Story 6: HTTPS Enforcement & HSTS (NET-02)**
+**Priority:** P2 (Infrastructure, Not Code)
+**As a** user
+**I need** all communication encrypted
+**So that** my credentials and data cannot be intercepted
+
+**Acceptance Criteria:**
+- [ ] Nginx reverse proxy configured in production
+- [ ] Let's Encrypt SSL certificate installed
+- [ ] HTTP port 80 redirects to HTTPS port 443 (301)
+- [ ] `Strict-Transport-Security` header with max-age=31536000
+- [ ] HTTPS verified via SSL Labs test (A rating minimum)
+- [ ] Documentation: nginx config, certificate renewal process
+
+**Touch Points:**
+- `infrastructure/nginx/nginx.conf` - New file (HTTPS config)
+- `infrastructure/nginx/Dockerfile` - New Dockerfile
+- `docker-compose.prod.yml` - Add nginx service
+- `docs/deployment/HTTPS_SETUP.md` - Deployment guide
+
+**Risk Controls:**
+- Test in staging environment first
+- Certificate auto-renewal via certbot cron
+- Fallback: Remove HSTS header if issues (manual revert)
+
+**Why Now:** Required for production. Lower priority than application-level controls (can use Cloudflare/proxy temporarily).
+
+---
+
+### **Story 7: Encryption at Rest (DATA-02)**
+**Priority:** P3 (Infrastructure, Cloud Console Task)
+**As a** compliance officer
+**I need** data encrypted when stored
+**So that** disk theft or cloud breaches don't expose plaintext data
+
+**Acceptance Criteria:**
+- [ ] MongoDB encryption at rest enabled (AWS RDS or Atlas setting)
+- [ ] S3 encryption at rest enabled (AES-256 or KMS)
+- [ ] Verification: Cloud console screenshots showing enabled status
+- [ ] Documentation: how to verify encryption status
+
+**Touch Points:**
+- Cloud provider console (AWS/MongoDB Atlas)
+- `docs/deployment/ENCRYPTION_AT_REST.md` - Verification guide
+
+**Risk Controls:**
+- No application code changes required
+- Performance impact: negligible (transparent encryption)
+
+**Why Now:** Low priority (requires infrastructure compromise to exploit). Standard cloud feature.
+
+---
+
+### **Story 8: ClamAV Malware Scanning (FILE-01 Phase 2)**
+**Priority:** P4 (Future Enhancement)
+**As a** system operator
+**I need** uploaded files scanned for malware
+**So that** the platform doesn't host malicious content
+
+**Acceptance Criteria:**
+- [ ] ClamAV service added to docker-compose
+- [ ] Post-upload async scan task in Celery
+- [ ] Quarantine infected files (update source status to "infected")
+- [ ] Admin notification on malware detection
+- [ ] User notification: "File removed due to security scan"
+- [ ] Integration test with EICAR test file
+
+**Touch Points:**
+- `docker-compose.yml` - Add clamav service
+- `backend/app/tasks/scanning.py` - New Celery task
+- `backend/app/models/source.py` - Add "infected" status
+- `tests/test_malware_scanning.py` - New test file
+
+**Risk Controls:**
+- Scan async (doesn't block uploads)
+- False positive handling: manual review queue
+
+**Why Now:** Spec says Phase 2. Current mitigation (S3 non-exec storage) is sufficient for MVP.
+
+---
+
+## 5) Feature 1 Micro-Plan: API Rate Limiting
+
+### Title & Rationale
+**Implement API Rate Limiting (NET-01, AUTH-01)**
+
+**Rationale:** Security spec §4 mandates rate limiting to prevent DoS attacks and API abuse. Currently, the `/auth/login` endpoint has zero protection against brute-force attacks (5 failed login attempts → user enumeration or account takeover). Post generation endpoint has no limits (cost spike risk). This is the **highest-risk, smallest-implementation** security control.
+
+---
+
+### Interfaces/Contracts
+
+#### 1. New Dependency
+**File:** `backend/requirements.txt`
+**Change:** Add `slowapi==0.1.9`
+
+#### 2. Main Application Configuration
+**File:** `backend/app/main.py`
+**Changes:**
+- Import `SlowAPI` and `RateLimitExceeded` from slowapi
+- Initialize limiter: `limiter = Limiter(key_func=get_remote_address)`
+- Add middleware: `app.state.limiter = limiter`
+- Add exception handler for `RateLimitExceeded` → 429 with `Retry-After` header
+
+#### 3. Endpoint Decorators
+**Files:** `backend/app/api/v1/auth.py`, `backend/app/api/v1/posts.py`
+**Changes:**
+- Add `@limiter.limit("5/minute")` to `POST /auth/login`
+- Add `@limiter.limit("3/hour")` to `POST /auth/refresh` (future password reset)
+- Add `@limiter.limit("10/hour")` to `POST /posts/generate`
+- Add `@limiter.limit("100/minute")` to read endpoints (optional, lenient)
+
+#### 4. Configuration
+**File:** `backend/app/core/config.py`
+**Add settings:**
+```python
+RATE_LIMITING_ENABLED: bool = True
+RATE_LIMIT_STORAGE_URL: str = "redis://redis:6379/1"  # Use Redis backend
+```
+
+---
+
+### Data & Secrets Handling
+- **Storage:** Redis (already in docker-compose) used for rate limit counters
+- **No new secrets required**
+- **Redis connection:** Use existing `REDIS_URL` env var
+- **Logging:** Log rate limit violations at INFO level (IP, endpoint, timestamp)
+  - **DO NOT log:** user credentials, tokens, or request bodies
+
+---
+
+### UX/FE Impact
+**Visible Changes:**
+- **429 Too Many Requests** response when limit exceeded
+- Response headers added to ALL requests:
+  - `X-RateLimit-Limit: 5` (max requests)
+  - `X-RateLimit-Remaining: 3` (requests left)
+  - `X-RateLimit-Reset: 1697025600` (Unix timestamp)
+  - `Retry-After: 45` (seconds to wait)
+
+**Error Response Body:**
+```json
+{
+  "detail": {
+    "code": "RATE_LIMIT_EXCEEDED",
+    "message": "Too many requests. Please retry after 45 seconds.",
+    "retry_after": 45
+  }
+}
+```
+
+**Frontend Requirements:**
+- Handle 429 status code gracefully
+- Display user-friendly message: "Too many attempts. Please wait [X] seconds."
+- Read `Retry-After` header for countdown timer
+- Auto-retry after delay (optional)
+
+**No hardcoded copy strings:** Use centralized error string file (future i18n readiness)
+
+---
+
+### Test Plan
+
+#### Unit Tests
+**File:** `tests/test_rate_limiting.py`
+**Tests:**
+1. `test_login_rate_limit_exceeded` - 6 login attempts in 1 minute → 6th returns 429
+2. `test_login_rate_limit_headers` - Verify `X-RateLimit-*` headers present
+3. `test_login_rate_limit_reset` - Wait 60 seconds → limit resets → 200 response
+4. `test_generation_rate_limit_per_user` - 11 generation requests → 11th returns 429
+5. `test_rate_limit_different_users` - User A limit doesn't affect User B
+6. `test_rate_limit_disabled_via_config` - `RATE_LIMITING_ENABLED=False` → no limits
+7. `test_retry_after_header` - 429 response includes `Retry-After` header
+8. `test_rate_limit_exempt_health_check` - `/health` endpoint never rate limited
+
+#### Integration Tests
+- Run against live Redis backend (test container)
+- Use `pytest-asyncio` with `freeze_time` to simulate time passage (rate limit resets)
+
+---
+
+### Exit Checklist
+
+**Done means:**
+- [ ] Slowapi installed (`pip list | grep slowapi`)
+- [ ] Limiter configured in `app.main.py` with Redis backend
+- [ ] Login endpoint returns 429 after 5 requests in 1 minute
+- [ ] Generation endpoint returns 429 after 10 requests in 1 hour
+- [ ] All responses include `X-RateLimit-*` headers
+- [ ] 429 responses include `Retry-After` header
+- [ ] 8 unit tests passing (100% coverage of rate limiting logic)
+- [ ] No regressions (existing 141+ tests still pass)
+- [ ] Manual verification: `curl` login 6 times → 429 on 6th
+- [ ] Documentation updated: `docs/api/RATE_LIMITING.md` created
+- [ ] Frontend team notified of 429 status code handling requirement
+- [ ] Commit message: "feat(security): implement API rate limiting (NET-01, AUTH-01)"
+- [ ] User approval confirmed before starting Story 2
+
+---
+
+## 6) Verification Path
+
+### Per-Control Verification
+
+| Control ID | Verification Method | Evidence Location |
+|------------|---------------------|-------------------|
+| **AUTH-01** | 1. Run rate limiting tests<br>2. Manual `curl` test (6 login attempts) | • Test output: `tests/test_rate_limiting.py::test_login_rate_limit_exceeded PASSED`<br>• Response: `HTTP/1.1 429 Too Many Requests` |
+| **AUTH-02** | 1. Inspect login response headers<br>2. Check cookie attributes | • `Set-Cookie: refresh_token=...; HttpOnly; Secure; SameSite=Strict`<br>• Browser dev tools: Cookie storage shows HttpOnly flag |
+| **AUTH-03** | 1. Run ownership tests (already exist)<br>2. Audit query patterns | • `tests/test_projects.py::test_get_project_ownership PASSED`<br>• Grep output: All queries include `userId` filter |
+| **CSRF-01** | 1. Run CSRF tests<br>2. Manual test: POST without token → 403 | • Test output: `tests/test_csrf_protection.py::test_missing_token_blocked PASSED`<br>• Response: `HTTP/1.1 403 Forbidden` |
+| **NET-01** | See AUTH-01 (same verification) | Same as AUTH-01 |
+| **NET-03** | 1. Run header tests<br>2. Manual `curl -I` check | • Test output: `tests/test_security_headers.py::test_csp_header_present PASSED`<br>• `curl -I https://api.artemis.com` → Headers listed |
+| **NET-02** | 1. SSL Labs scan<br>2. Check HSTS header | • SSL Labs report: Grade A<br>• `curl -I` shows `Strict-Transport-Security: max-age=31536000` |
+| **DATA-03** | 1. Check `.github/dependabot.yml` exists<br>2. Verify PRs created | • File exists in repo<br>• GitHub: Dependabot PR opened for vulnerable package |
+| **DATA-02** | 1. Cloud console screenshot<br>2. MongoDB Atlas: Encryption status | • AWS S3: "Default encryption: AES-256"<br>• MongoDB Atlas: "Encryption at Rest: Enabled" |
+
+### Automated Scanning (Future)
+**Tools to integrate (Priority 2):**
+- **OWASP ZAP:** Dynamic security testing (DAST)
+- **Bandit:** Python code security linting (SAST)
+- **Safety:** Check Python dependencies for known vulnerabilities
+- **npm audit:** Check Node dependencies (when frontend added)
+
+**Run command (future CI/CD):**
+```bash
+# Backend security scan
+bandit -r backend/app/ -f json -o bandit-report.json
+safety check --file backend/requirements.txt
+```
+
+### Manual Security Checklist (Pre-Production)
+- [ ] `.env` not committed (check git history: `git log --all --full-history -- .env`)
+- [ ] All secrets in environment variables (grep for hardcoded keys: `grep -r "sk-" backend/`)
+- [ ] CORS origins restricted (not `allow_origins=["*"]` in prod)
+- [ ] Debug mode disabled (`DEBUG=False` in prod config)
+- [ ] Stack traces not exposed to users (check error handlers)
+- [ ] Database backups configured and tested
+- [ ] Access logs enabled and retained
+- [ ] Admin endpoints (if any) have extra authentication
+
+---
+
+## 7) Questions (Blocking Spec Ambiguities)
+
+### Question 1: CSRF Double-Submit vs Synchronizer Token?
+**Spec says:** "Double Submit Cookie **OR** Synchronizer Token pattern"
+
+**Ambiguity:** Which pattern should we implement? Double-submit is stateless (easier), synchronizer is more secure (requires server-side session).
+
+**Recommendation:** Start with **double-submit cookie** (stateless, aligns with JWT approach). Synchronizer token requires Redis session storage (adds complexity).
+
+**Decision needed:** Approve double-submit approach? Or prefer synchronizer token for extra security?
+
+---
+
+### Question 2: Rate Limiting - Per-IP or Per-User?
+**Spec says:** "5 failed attempts per minute per IP" for login
+
+**Ambiguity:**
+- **Per-IP:** Protects against distributed attacks but can block shared IPs (corporate NAT, VPN).
+- **Per-User:** Protects individual accounts but allows attacker to hit multiple accounts from one IP.
+
+**Recommendation:** Use **per-IP for login** (unauthenticated endpoint) and **per-user for authenticated endpoints** (generation, updates).
+
+**Decision needed:** Confirm hybrid approach (IP + user-based limits)?
+
+---
+
+### Question 3: CSP Policy - How Strict?
+**Spec says:** "Whitelists trusted sources for scripts, styles, etc."
+
+**Ambiguity:** Initial policy strictness? Options:
+- **Strict:** `script-src 'self'; style-src 'self'` (blocks inline JS/CSS, CDNs)
+- **Moderate:** `script-src 'self' https://cdn.example.com; style-src 'self' 'unsafe-inline'`
+- **Report-Only:** Monitor violations without blocking (phase in gradually)
+
+**Recommendation:** Start with **report-only mode** (CSP-Report-Only header) for 1 week in staging, analyze violations, then enforce.
+
+**Decision needed:** Approve report-only phased approach?
+
+---
+
+## Summary & Next Action
+
+### Analysis Complete ✅
+- **Spec decomposed:** 12 controls mapped to acceptance criteria
+- **Current state:** 7 gaps identified (3 critical, 4 medium/low)
+- **Risk assessed:** API rate limiting is highest priority (HIGH severity + HIGH likelihood)
+- **Backlog created:** 8 prioritized stories with touch points and AC
+- **Feature 1 detailed:** Rate limiting ready to implement (1-2 days)
+- **Verification defined:** Per-control checks with evidence requirements
+- **Questions raised:** 3 decision points (not blocking, recommendations provided)
+
+### Immediate Next Steps
+1. **User Decision:** Review questions 1-3 → approve recommendations or specify alternatives
+2. **Implement Story 1:** API Rate Limiting (NET-01, AUTH-01)
+   - Install slowapi
+   - Configure rate limits on login + generation
+   - Write 8 tests
+   - Verify with manual `curl` tests
+   - Document in `docs/api/RATE_LIMITING.md`
+3. **Show results:** Demonstrate 429 responses, verify existing tests pass
+4. **Get approval:** Confirm Done before starting Story 2
+
+### Timeline Estimate
+- **Story 1 (Rate Limiting):** 1-2 days
+- **Story 2 (Security Headers):** 0.5 day
+- **Story 3 (CSRF):** 1-2 days
+- **Story 4 (HttpOnly Cookie):** 1 day
+- **Total P0/P1 work:** 4-6 days
+
+**All critical gaps can be closed in 1 week**, unblocking frontend development with secure foundation.
+
+---
+
+**Status:** ✅ Ready for implementation
+**Waiting on:** User approval of recommendations + Story 1 start confirmation
+**Document version:** 1.0 (October 10, 2025)

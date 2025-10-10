@@ -1,6 +1,6 @@
 # Release 0.8: User Profile & Settings
 
-**Release Date:** October 9, 2025  
+**Release Date:** October 9, 2025
 **Focus:** User account management with enhanced profile data and password security
 
 ---
@@ -186,7 +186,7 @@ class UserProfileUpdateRequest(BaseModel):
 class PasswordChangeRequest(BaseModel):
     current_password: str = Field(alias="currentPassword")
     new_password: str = Field(alias="newPassword")
-    
+
     @field_validator("new_password")
     @classmethod
     def validate_password_strength(cls, v: str) -> str:
@@ -228,7 +228,7 @@ class PasswordChangeResponse(BaseModel):
 12. ✅ `test_change_password_weak_new_password` - 422 for all 4 strength rules
 13. ✅ `test_change_password_unauthorized` - 403 for missing authentication
 
-**Total Test Count:** 125 passed (118 existing + 7 new), 6 skipped  
+**Total Test Count:** 125 passed (118 existing + 7 new), 6 skipped
 **Skipped Tests:** Async Celery integration tests (marked for future fix)
 
 ---
@@ -290,7 +290,7 @@ class PasswordChangeResponse(BaseModel):
 # Projects
 total_projects = await db.projects.count_documents({"userId": user_id})
 
-# Sources  
+# Sources
 total_sources = await db.sources.count_documents({"userId": user_id})
 
 # Posts (excluding deleted)
@@ -435,21 +435,21 @@ Updated `/api/v1/users/me` endpoint documentation:
 
 ### Testing Challenges
 
-**Issue:** Async Celery integration tests timeout  
-**Cause:** Test environment doesn't configure `CELERY_TASK_ALWAYS_EAGER`  
-**Resolution:** Marked 6 tests as skipped with clear reason  
+**Issue:** Async Celery integration tests timeout
+**Cause:** Test environment doesn't configure `CELERY_TASK_ALWAYS_EAGER`
+**Resolution:** Marked 6 tests as skipped with clear reason
 **Future Fix:** Configure Celery for synchronous execution in tests
 
 ### Test Framework Evolution
 
-**Issue:** Custom `event_loop` fixture incompatible with pytest-asyncio  
-**Solution:** Removed custom fixture, use pytest-asyncio AUTO mode  
+**Issue:** Custom `event_loop` fixture incompatible with pytest-asyncio
+**Solution:** Removed custom fixture, use pytest-asyncio AUTO mode
 **Benefit:** Cleaner test infrastructure, better compatibility
 
 ### Environment Configuration
 
-**Challenge:** Docker containers use internal hostnames, tests use localhost  
-**Solution:** .env for local development, docker-compose.yml for containers  
+**Challenge:** Docker containers use internal hostnames, tests use localhost
+**Solution:** .env for local development, docker-compose.yml for containers
 **Learning:** Separate configuration contexts essential for hybrid setups
 
 ---

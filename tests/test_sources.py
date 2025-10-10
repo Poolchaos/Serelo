@@ -7,6 +7,7 @@ from bson import ObjectId
 from httpx import AsyncClient
 
 from app.core.s3 import s3_client
+from app.main import app
 from app.models.source import SourceStatus, SourceType
 
 
@@ -222,6 +223,8 @@ class TestSourceListing:
         data = response.json()
         assert data["sources"] == []
         assert data["total"] == 0
+        assert data["page"] == 1
+        assert data["pageSize"] == 20
 
     @pytest.mark.asyncio
     async def test_list_sources_multiple(
@@ -252,6 +255,8 @@ class TestSourceListing:
         data = response.json()
         assert len(data["sources"]) == 3
         assert data["total"] == 3
+        assert data["page"] == 1
+        assert data["pageSize"] == 20
 
         # Verify sorted by date (newest first)
         filenames = [s["filename"] for s in data["sources"]]
@@ -330,6 +335,103 @@ class TestSourceListing:
         assert response.status_code == 404
 
 
+class TestSourcePagination:
+    """Tests for source listing pagination."""
+
+    @pytest.mark.asyncio
+    async def test_list_sources_default_pagination(
+        self, test_db, authenticated_client, test_project
+    ):
+        """Test default pagination parameters."""
+        # Upload 3 sources
+        for i in range(3):
+            files = {"file": (f"file{i}.pdf", io.BytesIO(b"content"), "application/pdf")}
+            await authenticated_client.post(
+                f"/api/v1/sources/projects/{test_project['id']}/sources",
+                files=files,
+            )
+
+        response = await authenticated_client.get(
+            f"/api/v1/sources/projects/{test_project['id']}/sources"
+        )
+
+        assert response.status_code == 200
+        data = response.json()
+        assert data["total"] == 3
+        assert data["page"] == 1
+        assert data["pageSize"] == 20  # Default
+        assert len(data["sources"]) == 3
+
+    @pytest.mark.asyncio
+    async def test_list_sources_custom_page_size(
+        self, test_db, authenticated_client, test_project
+    ):
+        """Test custom page size."""
+        # Upload 5 sources
+        for i in range(5):
+            files = {"file": (f"file{i}.pdf", io.BytesIO(b"content"), "application/pdf")}
+            await authenticated_client.post(
+                f"/api/v1/sources/projects/{test_project['id']}/sources",
+                files=files,
+            )
+
+        # Request page 1 with pageSize=2
+        response = await authenticated_client.get(
+            f"/api/v1/sources/projects/{test_project['id']}/sources?page=1&pageSize=2"
+        )
+
+        assert response.status_code == 200
+        data = response.json()
+        assert data["total"] == 5
+        assert data["page"] == 1
+        assert data["pageSize"] == 2
+        assert len(data["sources"]) == 2
+
+        # Request page 2
+        response = await authenticated_client.get(
+            f"/api/v1/sources/projects/{test_project['id']}/sources?page=2&pageSize=2"
+        )
+
+        assert response.status_code == 200
+        data = response.json()
+        assert data["page"] == 2
+        assert len(data["sources"]) == 2
+
+        # Request page 3 (last page, only 1 item)
+        response = await authenticated_client.get(
+            f"/api/v1/sources/projects/{test_project['id']}/sources?page=3&pageSize=2"
+        )
+
+        assert response.status_code == 200
+        data = response.json()
+        assert data["page"] == 3
+        assert len(data["sources"]) == 1
+
+    @pytest.mark.asyncio
+    async def test_list_sources_empty_page(
+        self, test_db, authenticated_client, test_project
+    ):
+        """Test requesting a page beyond available data."""
+        # Upload 2 sources
+        for i in range(2):
+            files = {"file": (f"file{i}.pdf", io.BytesIO(b"content"), "application/pdf")}
+            await authenticated_client.post(
+                f"/api/v1/sources/projects/{test_project['id']}/sources",
+                files=files,
+            )
+
+        # Request page 5 (beyond available data)
+        response = await authenticated_client.get(
+            f"/api/v1/sources/projects/{test_project['id']}/sources?page=5&pageSize=20"
+        )
+
+        assert response.status_code == 200
+        data = response.json()
+        assert data["total"] == 2
+        assert data["page"] == 5
+        assert len(data["sources"]) == 0  # Empty page
+
+
 class TestSourceRetrieval:
     """Tests for get source details endpoint."""
 
@@ -390,6 +492,138 @@ class TestSourceRetrieval:
         )
 
         assert response.status_code == 404  # Security: returns 404 not 403
+
+
+class TestSourceUpdate:
+    """Tests for source update endpoint."""
+
+    @pytest.mark.asyncio
+    async def test_update_source_filename_success(
+        self, test_db, authenticated_client, test_project
+    ):
+        """Test successful source filename update."""
+        # Upload a source first
+        files = {"file": ("original.pdf", io.BytesIO(b"content"), "application/pdf")}
+        upload_response = await authenticated_client.post(
+            f"/api/v1/sources/projects/{test_project['id']}/sources",
+            files=files,
+        )
+        assert upload_response.status_code == 201
+        source_id = upload_response.json()["id"]
+
+        # Update the filename
+        response = await authenticated_client.put(
+            f"/api/v1/sources/sources/{source_id}",
+            json={"filename": "renamed-document.pdf"},
+        )
+
+        assert response.status_code == 200
+        data = response.json()
+        assert data["filename"] == "renamed-document.pdf"
+        assert data["file_type"] == "pdf"  # Type remains the same
+        assert data["id"] == source_id
+
+    @pytest.mark.asyncio
+    async def test_update_source_filename_different_extension_blocked(
+        self, test_db, authenticated_client, test_project
+    ):
+        """Test that changing file extension is blocked."""
+        # Upload a PDF
+        files = {"file": ("original.pdf", io.BytesIO(b"content"), "application/pdf")}
+        upload_response = await authenticated_client.post(
+            f"/api/v1/sources/projects/{test_project['id']}/sources",
+            files=files,
+        )
+        source_id = upload_response.json()["id"]
+
+        # Try to rename with different extension
+        response = await authenticated_client.put(
+            f"/api/v1/sources/sources/{source_id}",
+            json={"filename": "changed.docx"},
+        )
+
+        assert response.status_code == 400
+        detail = response.json()["detail"]
+        assert detail["code"] == "EXTENSION_CHANGE_NOT_ALLOWED"
+        assert "extension" in detail["message"].lower()
+
+    @pytest.mark.asyncio
+    async def test_update_source_invalid_filename(
+        self, test_db, authenticated_client, test_project
+    ):
+        """Test update with invalid filename (path traversal attempt)."""
+        files = {"file": ("original.pdf", io.BytesIO(b"content"), "application/pdf")}
+        upload_response = await authenticated_client.post(
+            f"/api/v1/sources/projects/{test_project['id']}/sources",
+            files=files,
+        )
+        source_id = upload_response.json()["id"]
+
+        # Try path traversal - Pydantic validation returns 422
+        response = await authenticated_client.put(
+            f"/api/v1/sources/sources/{source_id}",
+            json={"filename": "../../../etc/passwd"},
+        )
+
+        assert response.status_code == 422  # Pydantic validation error
+
+    @pytest.mark.asyncio
+    async def test_update_source_not_found(self, test_db, authenticated_client):
+        """Test updating a non-existent source."""
+        fake_id = str(ObjectId())
+        response = await authenticated_client.put(
+            f"/api/v1/sources/sources/{fake_id}",
+            json={"filename": "newname.pdf"},
+        )
+
+        assert response.status_code == 404
+
+    @pytest.mark.asyncio
+    async def test_update_source_invalid_id(self, test_db, authenticated_client):
+        """Test updating with invalid source ID format."""
+        response = await authenticated_client.put(
+            "/api/v1/sources/sources/invalid-id",
+            json={"filename": "newname.pdf"},
+        )
+
+        # Returns 404 (security: don't expose invalid ID format)
+        assert response.status_code == 404
+
+    @pytest.mark.asyncio
+    async def test_update_other_users_source(
+        self, test_db, authenticated_client, second_user_client, second_user_project
+    ):
+        """Test that users cannot update sources they don't own."""
+        # Second user uploads a source
+        files = {"file": ("test.pdf", io.BytesIO(b"content"), "application/pdf")}
+        upload_response = await second_user_client.post(
+            f"/api/v1/sources/projects/{second_user_project['id']}/sources",
+            files=files,
+        )
+        source_id = upload_response.json()["id"]
+
+        # First user tries to update it
+        response = await authenticated_client.put(
+            f"/api/v1/sources/sources/{source_id}",
+            json={"filename": "hacked.pdf"},
+        )
+
+        assert response.status_code == 404  # Security: returns 404 not 403
+
+    @pytest.mark.asyncio
+    async def test_update_source_unauthorized(self, test_db, test_project):
+        """Test updating without authentication."""
+        # Create client without auth
+        client = AsyncClient(app=app, base_url="http://test")
+
+        response = await client.put(
+            f"/api/v1/sources/sources/{str(ObjectId())}",
+            json={"filename": "newname.pdf"},
+        )
+
+        assert response.status_code == 403
+
+        await client.aclose()
 
 
 class TestSourceDeletion:

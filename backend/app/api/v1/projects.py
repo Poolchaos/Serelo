@@ -182,6 +182,99 @@ async def get_project(
     )
 
 
+@router.put(
+    "/{project_id}",
+    response_model=ProjectResponse,
+    response_model_by_alias=False,
+    summary="Update a project",
+    responses={
+        400: {"description": "Bad request - no fields to update"},
+        401: {"description": "Unauthorized - authentication required"},
+        404: {"description": "Project not found or access denied"},
+    },
+)
+async def update_project(
+    project_id: str,
+    request: ProjectUpdateRequest,
+    current_user: Annotated[dict, Depends(get_current_user)]
+) -> ProjectResponse:
+    """Update a project's name and/or description.
+
+    Only allows updates if the project belongs to the authenticated user.
+    At least one field (name or description) must be provided.
+
+    Args:
+        project_id: MongoDB ObjectId of the project to update
+        request: Project update request with optional name and description
+        current_user: Current authenticated user (injected by dependency)
+
+    Returns:
+        ProjectResponse with updated project data
+
+    Raises:
+        HTTPException: 400 if no fields provided, 404 if project not found
+    """
+    db = get_database()
+
+    # Validate ObjectId format
+    if not ObjectId.is_valid(project_id):
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail={
+                "code": "PROJECT_NOT_FOUND",
+                "message": ERROR_STRINGS["PROJECT_NOT_FOUND"],
+            },
+        )
+
+    # Build update document
+    update_doc = {}
+    if request.name is not None:
+        update_doc["name"] = request.name
+    if request.description is not None:
+        update_doc["description"] = request.description
+
+    # Validate at least one field is provided
+    if not update_doc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail={
+                "code": "NO_FIELDS_TO_UPDATE",
+                "message": "At least one field (name or description) must be provided",
+            },
+        )
+
+    # Always update the updatedAt timestamp
+    update_doc["updatedAt"] = datetime.utcnow()
+
+    # Update project with ownership check
+    result = await db.projects.find_one_and_update(
+        {
+            "_id": ObjectId(project_id),
+            "userId": ObjectId(current_user["_id"]),
+        },
+        {"$set": update_doc},
+        return_document=True,
+    )
+
+    if not result:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail={
+                "code": "PROJECT_NOT_FOUND",
+                "message": ERROR_STRINGS["PROJECT_NOT_FOUND"],
+            },
+        )
+
+    return ProjectResponse(
+        id=str(result["_id"]),
+        user_id=str(result["userId"]),
+        name=result["name"],
+        description=result.get("description"),
+        created_at=result["createdAt"].isoformat(),
+        updated_at=result["updatedAt"].isoformat(),
+    )
+
+
 @router.delete(
     "/{project_id}",
     response_model=DeleteResponse,

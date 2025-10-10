@@ -374,6 +374,180 @@ class TestProjectRetrieval:
 
 
 @pytest.mark.asyncio
+class TestProjectUpdate:
+    """Tests for PUT /api/v1/projects/{project_id} endpoint."""
+
+    async def test_update_project_success(self, authenticated_client):
+        """Test successful project update with both name and description."""
+        client, _ = authenticated_client
+
+        # Create a project
+        create_response = await client.post(
+            "/api/v1/projects",
+            json={"name": "Original Name", "description": "Original description"},
+        )
+        assert create_response.status_code == 201
+        project_id = create_response.json()["id"]
+        original_created_at = create_response.json()["created_at"]
+
+        # Update the project
+        response = await client.put(
+            f"/api/v1/projects/{project_id}",
+            json={"name": "Updated Name", "description": "Updated description"},
+        )
+
+        assert response.status_code == 200
+        data = response.json()
+        assert data["id"] == project_id
+        assert data["name"] == "Updated Name"
+        assert data["description"] == "Updated description"
+        assert data["created_at"] == original_created_at
+        assert data["updated_at"] > original_created_at  # Updated timestamp changed
+
+    async def test_update_project_name_only(self, authenticated_client):
+        """Test updating only the project name."""
+        client, _ = authenticated_client
+
+        # Create a project
+        create_response = await client.post(
+            "/api/v1/projects",
+            json={"name": "Original Name", "description": "Keep this description"},
+        )
+        assert create_response.status_code == 201
+        project_id = create_response.json()["id"]
+
+        # Update only the name
+        response = await client.put(
+            f"/api/v1/projects/{project_id}",
+            json={"name": "New Name Only"},
+        )
+
+        assert response.status_code == 200
+        data = response.json()
+        assert data["name"] == "New Name Only"
+        assert data["description"] == "Keep this description"  # Unchanged
+
+    async def test_update_project_description_only(self, authenticated_client):
+        """Test updating only the project description."""
+        client, _ = authenticated_client
+
+        # Create a project
+        create_response = await client.post(
+            "/api/v1/projects",
+            json={"name": "Keep this name", "description": "Original description"},
+        )
+        assert create_response.status_code == 201
+        project_id = create_response.json()["id"]
+
+        # Update only the description
+        response = await client.put(
+            f"/api/v1/projects/{project_id}",
+            json={"description": "New description only"},
+        )
+
+        assert response.status_code == 200
+        data = response.json()
+        assert data["name"] == "Keep this name"  # Unchanged
+        assert data["description"] == "New description only"
+
+    async def test_update_project_no_fields(self, authenticated_client):
+        """Test updating with no fields returns 400."""
+        client, _ = authenticated_client
+
+        # Create a project
+        create_response = await client.post(
+            "/api/v1/projects",
+            json={"name": "Test Project"},
+        )
+        assert create_response.status_code == 201
+        project_id = create_response.json()["id"]
+
+        # Try to update with empty body
+        response = await client.put(
+            f"/api/v1/projects/{project_id}",
+            json={},
+        )
+
+        assert response.status_code == 400
+        data = response.json()
+        assert data["detail"]["code"] == "NO_FIELDS_TO_UPDATE"
+
+    async def test_update_project_not_found(self, authenticated_client):
+        """Test updating a non-existent project returns 404."""
+        client, _ = authenticated_client
+
+        fake_id = str(ObjectId())  # Valid ObjectId format, but doesn't exist
+        response = await client.put(
+            f"/api/v1/projects/{fake_id}",
+            json={"name": "Updated Name"},
+        )
+
+        assert response.status_code == 404
+        data = response.json()
+        assert data["detail"]["code"] == "PROJECT_NOT_FOUND"
+
+    async def test_update_project_invalid_id(self, authenticated_client):
+        """Test updating with invalid ObjectId format returns 404."""
+        client, _ = authenticated_client
+
+        response = await client.put(
+            "/api/v1/projects/invalid-id",
+            json={"name": "Updated Name"},
+        )
+
+        assert response.status_code == 404
+        data = response.json()
+        assert data["detail"]["code"] == "PROJECT_NOT_FOUND"
+
+    async def test_update_project_unauthorized_access(self, authenticated_client, second_user_client):
+        """Test that users cannot update other users' projects."""
+        client1, _ = authenticated_client
+        client2, _ = second_user_client
+
+        # User 1 creates a project
+        create_response = await client1.post(
+            "/api/v1/projects",
+            json={"name": "User 1 Project"},
+        )
+        assert create_response.status_code == 201
+        project_id = create_response.json()["id"]
+
+        # User 2 tries to update User 1's project
+        response = await client2.put(
+            f"/api/v1/projects/{project_id}",
+            json={"name": "Hacked Name"},
+        )
+
+        # Should return 404 (not 403) to avoid leaking existence
+        assert response.status_code == 404
+        data = response.json()
+        assert data["detail"]["code"] == "PROJECT_NOT_FOUND"
+
+        # Verify User 1's project is unchanged
+        get_response = await client1.get(f"/api/v1/projects/{project_id}")
+        assert get_response.status_code == 200
+        assert get_response.json()["name"] == "User 1 Project"
+
+    async def test_update_project_unauthorized(self, client, authenticated_client):
+        """Test updating project fails without authentication."""
+        # Create a project first
+        auth_client, _ = authenticated_client
+        create_response = await auth_client.post(
+            "/api/v1/projects",
+            json={"name": "Test Project"},
+        )
+        project_id = create_response.json()["id"]
+
+        # Try to update without auth
+        response = await client.put(
+            f"/api/v1/projects/{project_id}",
+            json={"name": "Updated Name"},
+        )
+
+        assert response.status_code == 403  # HTTPBearer returns 403 when no auth provided
+
+
+@pytest.mark.asyncio
 class TestProjectDeletion:
     """Tests for DELETE /api/v1/projects/{project_id} endpoint."""
 
