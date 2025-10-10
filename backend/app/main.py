@@ -6,9 +6,12 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
+from fastapi_csrf_protect import CsrfProtect
+from fastapi_csrf_protect.exceptions import CsrfProtectError
 
 from app.api.v1 import auth, users, projects, sources, jobs, posts
 from app.core.config import settings
+from app.core.csrf import csrf_settings
 from app.core.rate_limit import limiter
 from app.core.s3 import s3_client
 from app.db.mongodb import connect_to_mongo, close_mongo_connection, check_database_health
@@ -51,6 +54,35 @@ app = FastAPI(
 # Add rate limiting state and exception handler
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
+
+# CSRF protection - configure load_config before using CsrfProtect
+@CsrfProtect.load_config
+def get_csrf_config():
+    """Load CSRF configuration for the application."""
+    return csrf_settings
+
+# CSRF protection exception handler
+@app.exception_handler(CsrfProtectError)
+async def csrf_protect_exception_handler(request: Request, exc: CsrfProtectError):
+    """Handle CSRF protection errors with 403 Forbidden.
+
+    Args:
+        request: The HTTP request that failed CSRF validation
+        exc: The CSRF protection exception
+
+    Returns:
+        JSONResponse with 403 status and error details
+    """
+    from fastapi.responses import JSONResponse
+    return JSONResponse(
+        status_code=403,
+        content={
+            "detail": {
+                "code": "CSRF_TOKEN_INVALID",
+                "message": str(exc),
+            }
+        }
+    )
 
 # CORS middleware configuration
 app.add_middleware(

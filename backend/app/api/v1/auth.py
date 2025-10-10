@@ -2,8 +2,9 @@
 from datetime import datetime
 from typing import Annotated
 
-from fastapi import APIRouter, HTTPException, status, Depends, Request
+from fastapi import APIRouter, HTTPException, status, Depends, Request, Response
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
+from fastapi_csrf_protect import CsrfProtect
 
 from app.core.security import (
     hash_password,
@@ -190,3 +191,42 @@ async def refresh_token(refresh_request: RefreshTokenRequest, request: Request) 
         access_token=new_access_token,
         refresh_token=refresh_request.refresh_token,
     )
+
+
+@router.get(
+    "/csrf-token",
+    summary="Get CSRF token for form submissions",
+    responses={
+        200: {"description": "CSRF token generated and set in cookie"},
+    },
+)
+async def get_csrf_token(request: Request, response: Response, csrf_protect: CsrfProtect = Depends()):
+    """Generate and return a CSRF token.
+
+    This endpoint generates a CSRF token and sets it in a cookie. The frontend
+    should call this endpoint before making any POST/PUT/PATCH/DELETE requests,
+    then include the token in the X-CSRF-Token header.
+
+    The token is automatically set as a cookie and also returned in the response
+    for convenience. Clients should either:
+    1. Use the cookie automatically (if browser sends it), OR
+    2. Extract the token from the response and send it in the X-CSRF-Token header
+
+    Args:
+        request: The HTTP request
+        response: The HTTP response (used to set cookie)
+        csrf_protect: CSRF protection dependency
+
+    Returns:
+        dict: Object containing the CSRF token value
+    """
+    # Generate CSRF token and set it in the cookie
+    csrf_token, signed_token = csrf_protect.generate_csrf()
+
+    # Set the CSRF cookie in the response
+    csrf_protect.set_csrf_cookie(signed_token, response)
+
+    return {
+        "csrf_token": csrf_token,
+        "message": "CSRF token generated. Include this token in the X-CSRF-Token header for state-changing requests."
+    }
