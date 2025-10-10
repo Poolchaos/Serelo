@@ -362,13 +362,13 @@
     - Commit prefix: chore(deps) for production, chore(deps-dev) for dev
     - Grouped updates: production (minor/patch), development (minor/patch)
     - Max 5 open PRs at a time
-  
+
   - **Node.js (npm) - root directory:**
     - Weekly scans on Mondays at 9:00 AM ET (frontend when added)
     - Labels: dependencies, javascript, security
     - Same grouping and commit prefix strategy as pip
     - Max 5 open PRs at a time
-  
+
   - **GitHub Actions - root directory:**
     - Monthly scans on first Monday
     - Labels: dependencies, github-actions
