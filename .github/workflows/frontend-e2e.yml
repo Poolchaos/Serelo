@@ -81,10 +81,10 @@ jobs:
         export S3_ENDPOINT=http://localhost:9000
         export S3_ACCESS_KEY=minioadmin
         export S3_SECRET_KEY=minioadmin
-        
+
         # Start FastAPI in background
         uvicorn app.main:app --host 0.0.0.0 --port 8000 &
-        
+
         # Wait for API to be ready
         timeout 30 bash -c 'until curl -f http://localhost:8000/health 2>/dev/null; do sleep 1; done' || exit 1
         echo "✅ Backend API is ready"
@@ -183,7 +183,7 @@ jobs:
         export S3_ENDPOINT=http://localhost:9000
         export S3_ACCESS_KEY=minioadmin
         export S3_SECRET_KEY=minioadmin
-        
+
         uvicorn app.main:app --host 0.0.0.0 --port 8000 &
         timeout 30 bash -c 'until curl -f http://localhost:8000/health 2>/dev/null; do sleep 1; done' || exit 1
         echo "✅ Backend API is ready"
@@ -274,7 +274,7 @@ jobs:
         export S3_ENDPOINT=http://localhost:9000
         export S3_ACCESS_KEY=minioadmin
         export S3_SECRET_KEY=minioadmin
-        
+
         uvicorn app.main:app --host 0.0.0.0 --port 8000 &
         timeout 30 bash -c 'until curl -f http://localhost:8000/health 2>/dev/null; do sleep 1; done' || exit 1
         echo "✅ Backend API is ready"

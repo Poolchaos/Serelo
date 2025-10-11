@@ -64,7 +64,7 @@ services:
     export S3_ENDPOINT=http://localhost:9000
     export S3_ACCESS_KEY=minioadmin
     export S3_SECRET_KEY=minioadmin
-    
+
     uvicorn app.main:app --host 0.0.0.0 --port 8000 &
     timeout 30 bash -c 'until curl -f http://localhost:8000/health 2>/dev/null; do sleep 1; done' || exit 1
     echo "✅ Backend API is ready"
@@ -90,7 +90,7 @@ Changed from installing all browsers to installing only needed browser per job:
 
 #### 6. Reduced Timeouts
 - e2e-tests: 60 → 30 minutes
-- accessibility-audit: 30 → 20 minutes  
+- accessibility-audit: 30 → 20 minutes
 - mobile-tests: 45 → 25 minutes
 
 #### 7. Added fail-fast: false
@@ -114,12 +114,12 @@ paths:
 
 ## What This Fixes
 
-✅ **Backend API running**: Tests can now authenticate and fetch data  
-✅ **Test data seeded**: Pre-seeded test users available (test@example.com)  
-✅ **Faster browser installation**: Only installs needed browser per job  
-✅ **Parallel execution**: All 3 browser tests run in parallel with services  
-✅ **Proper health checks**: Waits for backend to be ready before running tests  
-✅ **TEST_MODE enabled**: Auto-verifies registered users in test environment  
+✅ **Backend API running**: Tests can now authenticate and fetch data
+✅ **Test data seeded**: Pre-seeded test users available (test@example.com)
+✅ **Faster browser installation**: Only installs needed browser per job
+✅ **Parallel execution**: All 3 browser tests run in parallel with services
+✅ **Proper health checks**: Waits for backend to be ready before running tests
+✅ **TEST_MODE enabled**: Auto-verifies registered users in test environment
 
 ## Expected Outcome
 
