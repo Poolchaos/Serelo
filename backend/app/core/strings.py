@@ -2,6 +2,10 @@
 
 AUTH_STRINGS = {
     "REGISTER_SUCCESS": "Account created successfully. Please check your email to verify your account",
+    "REGISTRATION_SUCCESS": "Account created successfully. Please check your email to verify your account",
+    "REGISTRATION_FAILED": "Registration failed. Please try again",
+    "EMAIL_ALREADY_REGISTERED": "An account with this email already exists",
+    "INVALID_CREDENTIALS": "Invalid email or password",
     "LOGIN_FAILED": "Invalid email or password",
     "EMAIL_EXISTS": "An account with this email already exists",
     "UNAUTHORIZED": "Authentication required",

@@ -19,6 +19,7 @@ services:
       - JWT_ALGORITHM=HS256
       - ACCESS_TOKEN_EXPIRE_MINUTES=15
       - REFRESH_TOKEN_EXPIRE_DAYS=30
+      - TEST_MODE=true
     volumes:
       - ./backend/app:/app/app
       - ./tests:/app/tests

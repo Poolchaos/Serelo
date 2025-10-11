@@ -64,6 +64,8 @@ export class AuthUtils {
     await this.navigateToRegister();
 
     // Fill registration form
+    await this.page.fill('input[name="firstName"]', 'Test');
+    await this.page.fill('input[name="lastName"]', 'User');
     await this.page.fill('input[name="email"]', email);
     await this.page.fill('input[name="password"]', password);
     await this.page.fill('input[name="confirmPassword"]', confirmPassword || password);
@@ -79,36 +81,35 @@ export class AuthUtils {
    * Logout user
    */
   async logout() {
-    // First click the user menu to reveal logout button
+    // Click user menu to reveal dropdown
     const userMenu = this.page.locator('[data-testid="user-menu"]');
-    if (await userMenu.isVisible()) {
-      await userMenu.click();
-      await this.page.waitForTimeout(500); // Wait for menu to open
-    }
+    await userMenu.waitFor({ state: 'visible', timeout: 5000 });
+    await userMenu.click();
 
-    // Look for logout button/link
-    const logoutButton = this.page.locator('[data-testid="logout-button"], button:has-text("Logout"), button:has-text("Sign Out"), a:has-text("Logout")');
+    // Wait for dropdown animation
+    await this.page.waitForTimeout(1000);
 
-    if (await logoutButton.isVisible()) {
-      await logoutButton.click();
-      await this.page.waitForLoadState('networkidle');
-    }
+    // Click logout button
+    const logoutButton = this.page.locator('[data-testid="logout-button"]');
+    await logoutButton.waitFor({ state: 'visible', timeout: 5000 });
+
+    // Wait for navigation after clicking logout
+    await Promise.all([
+      this.page.waitForURL(/\/login/, { timeout: 15000 }),
+      logoutButton.click()
+    ]);
   }
 
   /**
-   * Check if user is authenticated (on dashboard or protected page)
+   * Check if user is authenticated
    */
   async isAuthenticated(): Promise<boolean> {
-    const currentUrl = this.page.url();
+    // Check localStorage for tokens
+    const hasToken = await this.page.evaluate(() => {
+      return !!localStorage.getItem('access_token');
+    });
 
-    // Check if we're on a protected route
-    if (currentUrl.includes('/dashboard') || currentUrl.includes('/projects')) {
-      return true;
-    }
-
-    // Check for authentication indicators
-    const authIndicators = await this.page.locator('[data-testid="user-menu"], .user-avatar, .logout-button').count();
-    return authIndicators > 0;
+    return hasToken;
   }
 
   /**

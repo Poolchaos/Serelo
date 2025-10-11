@@ -200,6 +200,11 @@ class HttpClient {
               // Retry the request with new token
               return fetch(url, config);
             }
+          } else {
+            // Refresh failed - logout and redirect to login
+            authService.logout();
+            window.location.href = '/login';
+            throw new TokenExpiredError();
           }
         }
 

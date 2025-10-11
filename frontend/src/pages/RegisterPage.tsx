@@ -7,7 +7,8 @@ export function RegisterPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
-  const [fullName, setFullName] = useState('');
+  const [firstName, setFirstName] = useState('');
+  const [lastName, setLastName] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [passwordsMatch, setPasswordsMatch] = useState(true);
@@ -48,7 +49,8 @@ export function RegisterPage() {
       await authService.register({
         email,
         password,
-        full_name: fullName || undefined
+        first_name: firstName,
+        last_name: lastName
       });
 
       // After successful registration, login with email and password using AuthContext
@@ -78,16 +80,35 @@ export function RegisterPage() {
 
         <form onSubmit={handleSubmit} className="space-y-4" data-testid="register-form">
           <div>
-            <label htmlFor="fullName" className="block text-sm font-medium text-gray-700 mb-1">
-              Full Name (Optional)
+            <label htmlFor="firstName" className="block text-sm font-medium text-gray-700 mb-1">
+              First Name
             </label>
             <input
-              id="fullName"
+              id="firstName"
+              name="firstName"
               type="text"
-              value={fullName}
-              onChange={(e) => setFullName(e.target.value)}
+              value={firstName}
+              onChange={(e) => setFirstName(e.target.value)}
               className="input"
-              placeholder="Enter your full name"
+              placeholder="Enter your first name"
+              required
+              disabled={loading}
+            />
+          </div>
+
+          <div>
+            <label htmlFor="lastName" className="block text-sm font-medium text-gray-700 mb-1">
+              Last Name
+            </label>
+            <input
+              id="lastName"
+              name="lastName"
+              type="text"
+              value={lastName}
+              onChange={(e) => setLastName(e.target.value)}
+              className="input"
+              placeholder="Enter your last name"
+              required
               disabled={loading}
             />
           </div>
