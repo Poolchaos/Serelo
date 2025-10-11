@@ -11,6 +11,7 @@ def get_section_prompt(
     sources: list[dict],
     voice: str,
     previous_context: str | None = None,
+    target_length: str = "medium",
 ) -> str:
     """
     Generate prompt for Stage 2: Section content drafting.
@@ -20,6 +21,7 @@ def get_section_prompt(
     - Supplies source materials for grounding
     - Includes previous section context for continuity
     - Enforces voice consistency
+    - Guides word count based on target length
 
     Args:
         heading: Section heading text (e.g., "What is Python?")
@@ -27,15 +29,37 @@ def get_section_prompt(
         sources: List of source dicts with 'title' and 'content' keys
         voice: Voice preset (Professional, Casual, Witty, Technical)
         previous_context: Content from previous sections for flow continuity
+        target_length: Target length preset (short/medium/long)
 
     Returns:
         Formatted prompt string for LLM
     """
-    # Format source materials
-    sources_text = "\n\n".join([
-        f"**Source {i+1}: {src['title']}**\n{src['content']}"
-        for i, src in enumerate(sources)
-    ])
+    # Map target length to word counts
+    length_config = {
+        "short": {"words": "150-200"},
+        "medium": {"words": "200-300"},
+        "long": {"words": "250-400"},
+    }
+    config = length_config.get(target_length, length_config["medium"])
+    # Format source materials (if available)
+    if sources and len(sources) > 0:
+        sources_text = "\n\n".join([
+            f"**Source {i+1}: {src['title']}**\n{src['content']}"
+            for i, src in enumerate(sources)
+        ])
+        sources_instruction = """2. Ground ALL content in provided source materials (no hallucinations)"""
+        insufficient_check = """
+**IMPORTANT**: If source materials lack sufficient information for this specific section, respond ONLY with:
+```
+[NEEDS_INPUT]
+```"""
+        sources_section = f"""**Source Materials**:
+{sources_text}"""
+    else:
+        # Brief-first generation: No sources
+        sources_instruction = """2. Use your knowledge to provide accurate, valuable information"""
+        insufficient_check = ""
+        sources_section = """**Source Materials**: None (use your knowledge)"""
 
     # Include previous context if available
     context_section = ""
@@ -53,25 +77,20 @@ def get_section_prompt(
 **Level**: {heading_level}
 **Voice**: {voice}
 
-**Source Materials**:
-{sources_text}
+{sources_section}
 {context_section}
 **Instructions**:
 1. Write comprehensive, engaging content for this section
-2. Ground ALL content in provided source materials (no hallucinations)
+{sources_instruction}
 3. Match the specified voice preset:
    - Professional: Formal, authoritative, third-person
    - Casual: Conversational, friendly, second-person
    - Witty: Playful, clever, light humor
    - Technical: Precise, detailed, code examples
-4. Target 150-400 words per section (adjust for topic complexity)
+4. Target {config["words"]} words for this section
 5. Use Markdown formatting (bold, italics, lists, code blocks)
 6. Include the heading as a Markdown header (## for H2, ### for H3)
-
-**IMPORTANT**: If source materials lack sufficient information for this specific section, respond ONLY with:
-```
-[NEEDS_INPUT]
-```
+{insufficient_check}
 
 **Output Format** (Markdown):
 Return ONLY the Markdown content for this section, starting with the heading. Example:

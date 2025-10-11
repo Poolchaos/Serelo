@@ -12,7 +12,9 @@ Key features:
 - 2 retry maximum (APPROVED cost control)
 - Temperature 0.5 for drafting, 0.2 for metadata (APPROVED)
 - Max 10 H2 sections enforced (APPROVED cost control)
+- Real-time SSE updates via Redis Pub/Sub
 """
+import asyncio
 import json
 import logging
 import re
@@ -24,6 +26,7 @@ from pymongo import MongoClient
 from app.core.celery_app import celery_app
 from app.core.config import settings
 from app.core.llm import get_llm_provider, LLMMessage, LLMInsufficientDataError
+from app.core.redis_events import publish_job_event
 from app.prompts import (
     get_system_prompt,
     get_outline_prompt,
@@ -35,6 +38,27 @@ from app.models.job import JobStatus, JobType
 from app.models.post import PostStatus
 
 logger = logging.getLogger(__name__)
+
+
+def _publish_event_sync(user_id: str, job_id: str, event_type: str, **kwargs):
+    """
+    Synchronous wrapper for publishing events from Celery tasks.
+
+    Celery workers run synchronously, but publish_job_event is async.
+    This creates a new event loop to run the async function.
+    """
+    try:
+        loop = asyncio.new_event_loop()
+        asyncio.set_event_loop(loop)
+        try:
+            loop.run_until_complete(
+                publish_job_event(user_id, job_id, event_type, **kwargs)
+            )
+        finally:
+            loop.close()
+    except Exception as e:
+        # Don't fail the task if event publishing fails
+        logger.warning(f"Failed to publish event: {e}")
 
 
 def _get_mongo_db():
@@ -132,6 +156,7 @@ def _generate_outline(
     topic: str,
     sources: List[Dict[str, str]],
     voice: str,
+    target_length: str = "medium",
 ) -> Dict:
     """
     Stage 1: Generate outline structure (H1, H2s, H3s).
@@ -147,7 +172,7 @@ def _generate_outline(
     import asyncio
 
     system = get_system_prompt()
-    outline_prompt = get_outline_prompt(topic, sources, voice)
+    outline_prompt = get_outline_prompt(topic, sources, voice, target_length)
 
     messages = [
         LLMMessage(role="system", content=system),
@@ -169,9 +194,21 @@ def _generate_outline(
     finally:
         loop.close()
 
-    # Parse JSON response
+    # Parse JSON response (strip markdown code fences if present)
+    response_text = response.content.strip()
+
+    # Remove markdown code fences if present
+    if response_text.startswith("```"):
+        # Remove opening fence (```json or just ```)
+        lines = response_text.split("\n")
+        if lines[0].startswith("```"):
+            lines = lines[1:]  # Remove first line
+        if lines and lines[-1].strip() == "```":
+            lines = lines[:-1]  # Remove last line
+        response_text = "\n".join(lines).strip()
+
     try:
-        outline = json.loads(response.content)
+        outline = json.loads(response_text)
     except json.JSONDecodeError as e:
         logger.error(f"Failed to parse outline JSON: {response.content}")
         raise ValueError(f"Invalid JSON in outline response: {str(e)}")
@@ -214,12 +251,15 @@ def _generate_sections(
     sources: List[Dict[str, str]],
     voice: str,
     job_id: str,
+    user_id: str,
+    target_length: str = "medium",
 ) -> Dict:
     """
     Stage 2: Draft content for each section sequentially.
 
     Provides previous section context for continuity.
     Updates job progress with per-section descriptive messages.
+    Publishes SSE events for real-time progress tracking.
 
     Returns dict with:
         - content_blocks: List of dicts with heading, level, content, word_count
@@ -251,9 +291,20 @@ def _generate_sections(
 
     # Draft H1 introduction
     section_num += 1
+    progress_value = int((section_num / total_sections) * 70) + 10  # 10-80% range
+    section_message = f"({section_num}/{total_sections}) Drafting Section: '{outline['h1']}'"
+
+    _publish_event_sync(
+        user_id=user_id,
+        job_id=job_id,
+        event_type="job_update",
+        status="processing",
+        progress=progress_value / 100.0,
+        message=section_message
+    )
     _update_job(job_id, {
-        "progress": int((section_num / total_sections) * 70) + 10,  # 10-80% range
-        "logs": [f"({section_num}/{total_sections}) Drafting Section: '{outline['h1']}'"]
+        "progress": progress_value,
+        "logs": [section_message]
     })
 
     section_prompt = get_section_prompt(
@@ -262,6 +313,7 @@ def _generate_sections(
         sources=sources,
         voice=voice,
         previous_context=None,
+        target_length=target_length,
     )
 
     messages = [
@@ -300,10 +352,21 @@ def _generate_sections(
         h2_heading = section["h2"]
         section_num += 1
 
-        # Update progress with descriptive message
+        # Update progress with descriptive message and SSE event
+        progress_value = int((section_num / total_sections) * 70) + 10
+        section_message = f"({section_num}/{total_sections}) Drafting Section: '{h2_heading}'"
+
+        _publish_event_sync(
+            user_id=user_id,
+            job_id=job_id,
+            event_type="job_update",
+            status="processing",
+            progress=progress_value / 100.0,
+            message=section_message
+        )
         _update_job(job_id, {
-            "progress": int((section_num / total_sections) * 70) + 10,
-            "logs": [f"({section_num}/{total_sections}) Drafting Section: '{h2_heading}'"]
+            "progress": progress_value,
+            "logs": [section_message]
         })
 
         # Draft H2 content
@@ -313,6 +376,7 @@ def _generate_sections(
             sources=sources,
             voice=voice,
             previous_context=previous_context,
+            target_length=target_length,
         )
 
         messages = [
@@ -349,9 +413,20 @@ def _generate_sections(
         for h3_heading in section.get("h3s", []):
             section_num += 1
 
+            progress_value = int((section_num / total_sections) * 70) + 10
+            section_message = f"({section_num}/{total_sections}) Drafting Subsection: '{h3_heading}'"
+
+            _publish_event_sync(
+                user_id=user_id,
+                job_id=job_id,
+                event_type="job_update",
+                status="processing",
+                progress=progress_value / 100.0,
+                message=section_message
+            )
             _update_job(job_id, {
-                "progress": int((section_num / total_sections) * 70) + 10,
-                "logs": [f"({section_num}/{total_sections}) Drafting Subsection: '{h3_heading}'"]
+                "progress": progress_value,
+                "logs": [section_message]
             })
 
             section_prompt = get_section_prompt(
@@ -360,6 +435,7 @@ def _generate_sections(
                 sources=sources,
                 voice=voice,
                 previous_context=previous_context,
+                target_length=target_length,
             )
 
             messages = [
@@ -450,9 +526,20 @@ def _generate_metadata(provider, full_draft: str) -> Dict:
     finally:
         loop.close()
 
-    # Parse JSON response
+    # Parse JSON response (strip markdown code fences if present)
+    response_text = response.content.strip()
+
+    # Remove markdown code fences if present
+    if response_text.startswith("```"):
+        lines = response_text.split("\n")
+        if lines[0].startswith("```"):
+            lines = lines[1:]
+        if lines and lines[-1].strip() == "```":
+            lines = lines[:-1]
+        response_text = "\n".join(lines).strip()
+
     try:
-        metadata = json.loads(response.content)
+        metadata = json.loads(response_text)
     except json.JSONDecodeError as e:
         logger.error(f"Failed to parse metadata JSON: {response.content}")
         raise ValueError(f"Invalid JSON in metadata response: {str(e)}")
@@ -508,9 +595,11 @@ def generate_post(
     self,
     post_id: str,
     job_id: str,
+    user_id: str,
     source_ids: List[str],
     topic: str,
     voice: str,
+    target_length: str = "medium",
 ):
     """
     Main Celery task for 3-stage post generation pipeline.
@@ -518,9 +607,11 @@ def generate_post(
     Args:
         post_id: MongoDB ObjectId of placeholder post
         job_id: MongoDB ObjectId of tracking job
+        user_id: User ID for SSE event publishing
         source_ids: List of source document IDs to use
         topic: User-specified topic/title
         voice: Voice preset (Professional, Casual, Witty, Technical)
+        target_length: Target word count (short: 500-800, medium: 1000-1500, long: 2000-3000)
 
     Pipeline:
         1. Load and validate source content
@@ -533,6 +624,9 @@ def generate_post(
         - LLMInsufficientDataError: Mark as FAILED with user-friendly message
         - ValueError: Mark as FAILED (validation/parsing errors)
         - Exception: Retry up to 2 times, then mark as FAILED
+
+    Real-Time Updates:
+        - Publishes SSE events at each stage for live progress tracking
     """
     start_time = datetime.utcnow()
 
@@ -542,6 +636,16 @@ def generate_post(
     )
 
     try:
+        # ========== START: Publish initial event ==========
+        _publish_event_sync(
+            user_id=user_id,
+            job_id=job_id,
+            event_type="job_update",
+            status="processing",
+            progress=0.0,
+            message="Starting post generation pipeline..."
+        )
+
         # Update job to RUNNING
         _update_job(job_id, {
             "status": JobStatus.RUNNING.value,
@@ -554,30 +658,59 @@ def generate_post(
         _add_job_log(job_id, "Initializing AI provider...")
         provider = get_llm_provider()
 
-        # Load source content
-        _update_job(job_id, {
-            "progress": 5,
-            "logs": ["Loading source documents..."]
-        })
-        sources = _get_source_content(source_ids)
+        # Load source content (if provided)
+        sources = []
+        if source_ids and len(source_ids) > 0:
+            _publish_event_sync(
+                user_id=user_id,
+                job_id=job_id,
+                event_type="job_update",
+                status="processing",
+                progress=0.05,
+                message="Loading source documents..."
+            )
+            _update_job(job_id, {
+                "progress": 5,
+                "logs": ["Loading source documents..."]
+            })
+            sources = _get_source_content(source_ids)
+        else:
+            # Brief-first generation (no sources)
+            _add_job_log(job_id, "Generating post from topic only (no source documents)")
 
         # Stage 1: Generate outline
+        _publish_event_sync(
+            user_id=user_id,
+            job_id=job_id,
+            event_type="job_update",
+            status="processing",
+            progress=0.1,
+            message="Generating outline structure..."
+        )
         _update_job(job_id, {
             "progress": 10,
             "logs": ["Generating outline..."]
         })
-        outline_result = _generate_outline(provider, topic, sources, voice)
+        outline_result = _generate_outline(provider, topic, sources, voice, target_length)
         outline = outline_result["outline"]
         outline_tokens = outline_result["tokens"]
 
         # Stage 2: Draft sections
-        # Progress 10-80% handled inside _generate_sections
-        sections_result = _generate_sections(provider, outline, sources, voice, job_id)
+        # Progress 10-80% handled inside _generate_sections (with SSE events)
+        sections_result = _generate_sections(provider, outline, sources, voice, job_id, user_id, target_length)
         content_blocks = sections_result["content_blocks"]
         full_draft = sections_result["full_draft"]
         sections_tokens = sections_result["tokens"]
 
         # Stage 3: Generate metadata
+        _publish_event_sync(
+            user_id=user_id,
+            job_id=job_id,
+            event_type="job_update",
+            status="processing",
+            progress=0.85,
+            message="Generating SEO metadata..."
+        )
         _update_job(job_id, {
             "progress": 85,
             "logs": ["Generating SEO metadata..."]
@@ -614,6 +747,14 @@ def generate_post(
         total_words = sum(block["wordCount"] for block in content_blocks)
 
         # Update post with generated content
+        _publish_event_sync(
+            user_id=user_id,
+            job_id=job_id,
+            event_type="job_update",
+            status="processing",
+            progress=0.95,
+            message="Saving generated content..."
+        )
         _update_job(job_id, {
             "progress": 95,
             "logs": ["Saving generated content..."]
@@ -663,6 +804,17 @@ def generate_post(
             ]
         })
 
+        # ========== COMPLETION: Publish final event ==========
+        _publish_event_sync(
+            user_id=user_id,
+            job_id=job_id,
+            event_type="job_complete",
+            status="completed",
+            progress=1.0,
+            message=f"✓ Post generated! {total_words} words in {generation_time:.1f}s",
+            post_id=post_id
+        )
+
         logger.info(
             f"Post generation completed: post={post_id}, "
             f"{total_words} words, {total_tokens} tokens, "
@@ -694,6 +846,15 @@ def generate_post(
             "logs": [f"✗ {error_msg}"]
         })
 
+        # ========== FAILURE: Publish error event ==========
+        _publish_event_sync(
+            user_id=user_id,
+            job_id=job_id,
+            event_type="job_failed",
+            status="failed",
+            error=error_msg
+        )
+
         return {
             "post_id": post_id,
             "status": "insufficient_data",
@@ -713,6 +874,15 @@ def generate_post(
             "completedAt": datetime.utcnow(),
             "logs": [f"✗ {error_msg}"]
         })
+
+        # ========== FAILURE: Publish error event ==========
+        _publish_event_sync(
+            user_id=user_id,
+            job_id=job_id,
+            event_type="job_failed",
+            status="failed",
+            error=str(e)
+        )
 
         return {
             "post_id": post_id,
@@ -742,6 +912,15 @@ def generate_post(
                 "completedAt": datetime.utcnow(),
                 "logs": [f"✗ {error_msg}"]
             })
+
+            # ========== FAILURE: Publish error event ==========
+            _publish_event_sync(
+                user_id=user_id,
+                job_id=job_id,
+                event_type="job_failed",
+                status="failed",
+                error=str(e)
+            )
 
             return {
                 "post_id": post_id,

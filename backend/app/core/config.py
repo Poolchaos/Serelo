@@ -34,7 +34,8 @@ class Settings(BaseSettings):
     LLM_PROVIDER: str = "openai"
 
     model_config = SettingsConfigDict(
-        env_file=".env",
+        env_file="../.env",  # Look in project root
+        env_file_encoding="utf-8",
         case_sensitive=True,
         extra="ignore"
     )

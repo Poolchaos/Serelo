@@ -9,7 +9,7 @@ from slowapi.errors import RateLimitExceeded
 from fastapi_csrf_protect import CsrfProtect
 from fastapi_csrf_protect.exceptions import CsrfProtectError
 
-from app.api.v1 import auth, users, projects, sources, jobs, posts
+from app.api.v1 import auth, users, projects, sources, jobs, posts, events
 from app.core.config import settings
 from app.core.csrf import csrf_settings
 from app.core.rate_limit import limiter
@@ -103,6 +103,7 @@ app.include_router(projects.router, prefix="/api/v1")
 app.include_router(sources.router, prefix="/api/v1")
 app.include_router(jobs.router, prefix="/api/v1")
 app.include_router(posts.router, prefix="/api/v1")  # Release 0.5
+app.include_router(events.router, prefix="/api/v1")  # SSE real-time updates
 
 
 @app.get(

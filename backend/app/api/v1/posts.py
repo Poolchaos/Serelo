@@ -63,12 +63,12 @@ async def create_post_generation(
     Returns:
         202 Accepted with job_id and post_id for tracking
     """
-    user_id = current_user["_id"]
+    user_id = current_user["_id"]  # Keep as ObjectId for MongoDB queries
 
     # Validate project ownership
     project = await db.projects.find_one({
         "_id": ObjectId(gen_request.project_id),
-        "userId": user_id
+        "userId": user_id  # Already ObjectId from current_user
     })
     if not project:
         raise HTTPException(
@@ -84,35 +84,31 @@ async def create_post_generation(
             detail=f"Invalid voice. Allowed: {', '.join(allowed_voices)}"
         )
 
-    # Validate sources
-    if not gen_request.source_ids or len(gen_request.source_ids) == 0:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="At least one source must be provided"
-        )
+    # Validate sources (now optional for brief-first workflow)
+    sources = []
+    if gen_request.source_ids and len(gen_request.source_ids) > 0:
+        # Check that all sources exist, belong to project, and are parsed
+        source_object_ids = [ObjectId(sid) for sid in gen_request.source_ids]
+        sources = await db.sources.find({
+            "_id": {"$in": source_object_ids},
+            "projectId": ObjectId(gen_request.project_id),
+            "userId": user_id,
+        }).to_list(length=None)
 
-    # Check that all sources exist, belong to project, and are parsed
-    source_object_ids = [ObjectId(sid) for sid in gen_request.source_ids]
-    sources = await db.sources.find({
-        "_id": {"$in": source_object_ids},
-        "projectId": ObjectId(gen_request.project_id),
-        "userId": user_id,
-    }).to_list(length=None)
+        if len(sources) != len(gen_request.source_ids):
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="One or more sources not found or access denied"
+            )
 
-    if len(sources) != len(gen_request.source_ids):
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="One or more sources not found or access denied"
-        )
-
-    # Check parsing status
-    unparsed = [s for s in sources if s.get("status") != "parsed"]
-    if unparsed:
-        unparsed_names = [s.get("fileName", "Unknown") for s in unparsed]
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Sources must be parsed before generation. Unparsed: {', '.join(unparsed_names[:3])}"
-        )
+        # Check parsing status
+        unparsed = [s for s in sources if s.get("status") != "parsed"]
+        if unparsed:
+            unparsed_names = [s.get("fileName", "Unknown") for s in unparsed]
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Sources must be parsed before generation. Unparsed: {', '.join(unparsed_names[:3])}"
+            )
 
     # Create placeholder post
     post_doc = {
@@ -125,7 +121,7 @@ async def create_post_generation(
         "wordCount": 0,
         "generationConfig": {
             "topic": gen_request.topic,
-            "sourceIds": gen_request.source_ids,
+            "sourceIds": gen_request.source_ids or [],
             "voice": gen_request.voice,
             "customInstructions": gen_request.custom_instructions,
         },
@@ -165,13 +161,16 @@ async def create_post_generation(
     job_id = str(job_result.inserted_id)
 
     # Enqueue Celery task (async, returns immediately)
+    # Ensure all arguments are JSON-serializable (convert ObjectIds to strings)
     task = generate_post.apply_async(
         args=[
-            post_id,
-            job_id,
-            gen_request.source_ids,
-            gen_request.topic,
-            gen_request.voice,
+            post_id,  # Already a string
+            job_id,  # Already a string
+            str(user_id),  # Convert ObjectId to string for JSON serialization
+            gen_request.source_ids or [],  # List of strings (or empty list)
+            gen_request.topic,  # String
+            gen_request.voice,  # String
+            gen_request.target_length or "medium",  # String: short, medium, long
         ],
         queue="generation",  # Dedicated queue for generation tasks
     )
@@ -609,6 +608,13 @@ async def regenerate_post(
 
     gen_config = original_post["generationConfig"]
 
+    # Convert any ObjectId instances in sourceIds to strings for JSON serialization
+    if gen_config.get("sourceIds"):
+        gen_config["sourceIds"] = [
+            str(sid) if isinstance(sid, ObjectId) else sid
+            for sid in gen_config["sourceIds"]
+        ]
+
     # Create new placeholder post
     new_post_doc = {
         "projectId": original_post["projectId"],
@@ -641,8 +647,16 @@ async def regenerate_post(
     job_id = str(job_result.inserted_id)
 
     # Enqueue Celery task
+    # Ensure all arguments are JSON-serializable
     task = generate_post.apply_async(
-        args=[new_post_id, job_id, gen_config["sourceIds"], gen_config["topic"], gen_config["voice"]],
+        args=[
+            new_post_id,  # String
+            job_id,  # String
+            str(user_id),  # Convert ObjectId to string for JSON serialization
+            gen_config["sourceIds"] or [],  # List of strings (or empty list)
+            gen_config["topic"],  # String
+            gen_config["voice"]  # String
+        ],
         queue="generation",
     )
 

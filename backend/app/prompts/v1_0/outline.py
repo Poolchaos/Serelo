@@ -9,44 +9,35 @@ def get_outline_prompt(
     topic: str,
     sources: list[dict],
     voice: str,
+    target_length: str = "medium",
 ) -> str:
     """
     Generate prompt for Stage 1: Outline generation.
 
-    Creates a comprehensive prompt that:
-    - Provides topic and source context
-    - Specifies voice preset
-    - Requests structured JSON output
-    - Enforces maximum 10 H2 sections (APPROVED cost control)
-
-    Args:
-        topic: User-specified post topic/title
-        sources: List of source dicts with 'title' and 'content' keys
-        voice: Voice preset (Professional, Casual, Witty, Technical)
-
-    Returns:
-        Formatted prompt string for LLM
+    Enforces strict JSON-only output with no markdown fences.
     """
+    # Map target length to section count
+    length_config = {
+        "short": {"sections": "3-5", "words_per_section": "150-200"},
+        "medium": {"sections": "5-7", "words_per_section": "200-300"},
+        "long": {"sections": "7-10", "words_per_section": "250-400"},
+    }
+    config = length_config.get(target_length, length_config["medium"])
+
     # Format source materials for context
-    sources_text = "\n\n".join([
-        f"**Source {i+1}: {src['title']}**\n{src['content']}"
-        for i, src in enumerate(sources)
-    ])
-
-    prompt = f"""Generate a detailed outline for a blog post on the following topic:
-
-**Topic**: {topic}
-
-**Voice**: {voice}
-
-**Source Materials**:
+    if sources and len(sources) > 0:
+        sources_text = "\n\n".join([
+            f"**Source {i+1}: {src['title']}**\n{src['content']}"
+            for i, src in enumerate(sources)
+        ])
+        sources_section = f"""**Source Materials**:
 {sources_text}
 
 **Instructions**:
 1. Analyze the provided source materials carefully
 2. Create a comprehensive outline with:
    - One H1 title (engaging, SEO-friendly, 50-70 characters)
-   - 3-10 H2 sections (MAXIMUM 10 due to cost controls)
+   - {config["sections"]} H2 sections (target {config["words_per_section"]} words per section)
    - Optional H3 subsections under H2s if needed for complex topics
 3. Ensure outline flows logically and covers key points from sources
 4. Adapt tone/style to match the specified voice preset
@@ -54,32 +45,52 @@ def get_outline_prompt(
 **IMPORTANT**: If source materials are insufficient (too short, irrelevant to topic, lacking depth), respond ONLY with:
 ```
 [NEEDS_INPUT]
-```
+```"""
+    else:
+        # Brief-first generation: No sources, rely on LLM's knowledge
+        sources_section = """**Source Materials**: None (generating from topic only using your knowledge)
 
-**Output Format** (valid JSON):
-```json
-{{
-  "h1": "Main Title Here",
-  "sections": [
-    {{
-      "h2": "First Section Heading",
-      "h3s": ["Optional Subsection 1", "Optional Subsection 2"]
-    }},
-    {{
-      "h2": "Second Section Heading",
-      "h3s": []
-    }}
-  ]
-}}
-```
+**Instructions**:
+1. Use your knowledge to create a comprehensive outline on the topic
+2. Create a comprehensive outline with:
+   - One H1 title (engaging, SEO-friendly, 50-70 characters)
+   - {config["sections"]} H2 sections (target {config["words_per_section"]} words per section)
+   - Optional H3 subsections under H2s if needed for complex topics
+3. Ensure outline flows logically and provides valuable insights
+4. Adapt tone/style to match the specified voice preset"""
 
-**Rules**:
+    prompt = f"""You are a structured-output generator. Your ONLY job is to return valid JSON.
+
+OUTPUT RULES (CRITICAL):
+- Return JSON only; no explanations, no markdown, no code fences, no backticks
+- Your reply must START with "{{" and END with "}}"
+- Keys exactly as specified; do not add or rename keys
+- Use null for unknown scalars; use empty arrays [] for none
+- Do not include trailing commas; ensure valid UTF-8
+- Be literal; temperature 0; no stylistic variation
+
+TASK: Generate a blog post outline for this topic.
+
+Topic: {topic}
+Voice: {voice}
+
+{sources_section}
+
+OUTPUT SCHEMA (return exactly these keys):
+- h1: string (engaging title, 50-70 characters)
+- sections: array of objects, each with:
+  - h2: string (section heading, 3-8 words)
+  - h3s: array of strings (optional subsections, 2-6 words each)
+
+CONSTRAINTS:
 - Maximum 10 H2 sections (enforce strictly)
-- H2 headings should be 3-8 words
-- H3 headings should be 2-6 words
-- Headings should be descriptive, not clickbait
-- No markdown formatting in JSON (plain text only)
+- H2 headings: 3-8 words, descriptive
+- H3 headings: 2-6 words, specific
+- No markdown formatting in JSON strings
 
-Generate the outline now."""
+VALID OUTPUT EXAMPLE (no code fences):
+{{"h1":"Understanding Python Programming","sections":[{{"h2":"Introduction to Python","h3s":["History","Key Features"]}},{{"h2":"Getting Started","h3s":[]}}]}}
+
+Your response must be pure JSON starting with {{ and ending with }}. Generate the outline now."""
 
     return prompt

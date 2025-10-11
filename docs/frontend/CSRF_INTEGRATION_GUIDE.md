@@ -228,7 +228,7 @@ class CsrfService {
 
       const data = await response.json();
       this.csrfToken = data.csrf_token;
-      
+
       console.log('CSRF token fetched successfully');
       return this.csrfToken;
     } catch (error) {
@@ -278,7 +278,7 @@ import { csrfService } from '../services/csrfService';
 
 export async function apiRequest(endpoint, options = {}) {
   const url = `${import.meta.env.VITE_API_URL || 'http://localhost:8000'}${endpoint}`;
-  
+
   const config = {
     ...options,
     credentials: 'include',
@@ -308,14 +308,14 @@ export async function apiRequest(endpoint, options = {}) {
     const error = await response.json();
     if (error.detail === 'CSRF_TOKEN_INVALID' && !options._csrfRetry) {
       console.log('CSRF token expired, fetching new token...');
-      
+
       // Fetch new token
       await csrfService.fetchToken();
-      
+
       // Retry request with new token
       const newCsrfToken = await csrfService.getToken();
       config.headers['X-CSRF-Token'] = newCsrfToken;
-      
+
       response = await fetch(url, { ...config, _csrfRetry: true });
     }
   }
@@ -390,7 +390,7 @@ export function CreateProject() {
 
       const project = await response.json();
       console.log('Project created:', project);
-      
+
       // Reset form
       setName('');
     } catch (err) {
@@ -465,10 +465,10 @@ apiClient.interceptors.response.use(
     const originalRequest = error.config;
 
     // Handle CSRF token expiration
-    if (error.response?.status === 403 && 
+    if (error.response?.status === 403 &&
         error.response?.data?.detail === 'CSRF_TOKEN_INVALID' &&
         !originalRequest._csrfRetry) {
-      
+
       originalRequest._csrfRetry = true;
 
       // Fetch new CSRF token
@@ -482,7 +482,7 @@ apiClient.interceptors.response.use(
     // Handle auth token expiration
     if (error.response?.status === 401 && !originalRequest._authRetry) {
       originalRequest._authRetry = true;
-      
+
       try {
         await refreshAccessToken();
         const accessToken = localStorage.getItem('access_token');
@@ -739,7 +739,7 @@ describe('CsrfService', () => {
 
   test('fetchToken retrieves and stores token', async () => {
     const mockToken = 'test_csrf_token_123';
-    
+
     fetch.mockResolvedValueOnce({
       ok: true,
       json: async () => ({ csrf_token: mockToken })
@@ -760,7 +760,7 @@ describe('CsrfService', () => {
 
   test('getToken fetches if not available', async () => {
     const mockToken = 'test_csrf_token_456';
-    
+
     fetch.mockResolvedValueOnce({
       ok: true,
       json: async () => ({ csrf_token: mockToken })
@@ -939,17 +939,17 @@ allow_headers=["Content-Type", "Authorization", "X-CSRF-Token"]
 // ✅ Refresh token after login
 async function login(username, password) {
   const response = await authService.login(username, password);
-  
+
   // Fetch new CSRF token after login
   await csrfService.fetchToken();
-  
+
   return response;
 }
 
 // ✅ Clear token on logout
 async function logout() {
   await authService.logout();
-  
+
   // Clear CSRF token
   csrfService.clearToken();
 }
@@ -1031,7 +1031,7 @@ async function createProject(data) {
 async function deleteProject(id) {
   // Fetch fresh token specifically for this delete operation
   const csrfToken = await csrfService.fetchToken({ operation: 'delete_project' });
-  
+
   return apiRequest(`/api/v1/projects/${id}`, {
     method: 'DELETE',
     headers: { 'X-CSRF-Token': csrfToken }

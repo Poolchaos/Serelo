@@ -10,10 +10,11 @@ from pydantic import BaseModel, Field
 class PostGenerateRequest(BaseModel):
     """Request body for POST /posts/generate endpoint."""
     project_id: str = Field(alias="projectId")
-    topic: str  # User-specified topic/title
-    source_ids: List[str] = Field(alias="sourceIds")  # At least 1 source required
+    topic: str  # User-specified topic/title (required)
+    source_ids: Optional[List[str]] = Field(default=None, alias="sourceIds")  # Optional: enables brief-first workflow
     voice: str  # Professional, Casual, Witty, Technical
     custom_instructions: Optional[str] = Field(default=None, alias="customInstructions")
+    target_length: Optional[str] = Field(default="medium", alias="targetLength")  # short, medium, long
 
     class Config:
         populate_by_name = True
