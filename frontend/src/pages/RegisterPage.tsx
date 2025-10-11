@@ -1,18 +1,45 @@
-import { useState, FormEvent } from 'react';
+import { useState, FormEvent, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { authService } from '../services/authService';
 
 export function RegisterPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
   const [fullName, setFullName] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [passwordsMatch, setPasswordsMatch] = useState(true);
   const navigate = useNavigate();
+
+  useEffect(() => {
+    // Set page title
+    document.title = 'Register - Serelo';
+  }, []);
+
+  useEffect(() => {
+    // Check if passwords match
+    if (confirmPassword) {
+      setPasswordsMatch(password === confirmPassword);
+    }
+  }, [password, confirmPassword]);
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setError('');
+
+    // Validate passwords match
+    if (password !== confirmPassword) {
+      setError('Passwords do not match');
+      return;
+    }
+
+    // Validate password strength
+    if (password.length < 8) {
+      setError('Password must be at least 8 characters long');
+      return;
+    }
+
     setLoading(true);
 
     try {
@@ -45,7 +72,7 @@ export function RegisterPage() {
       <div className="card max-w-md w-full">
         <h1 className="text-2xl font-bold text-center mb-6">Register</h1>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit} className="space-y-4" data-testid="register-form">
           <div>
             <label htmlFor="fullName" className="block text-sm font-medium text-gray-700 mb-1">
               Full Name (Optional)
@@ -94,6 +121,29 @@ export function RegisterPage() {
             />
           </div>
 
+          <div>
+            <label htmlFor="confirmPassword" className="block text-sm font-medium text-gray-700 mb-1">
+              Confirm Password
+            </label>
+            <input
+              id="confirmPassword"
+              type="password"
+              value={confirmPassword}
+              onChange={(e) => setConfirmPassword(e.target.value)}
+              className={`input ${
+                passwordsMatch ? '' : 'border-red-300 focus:ring-red-500 focus:border-red-500'
+              }`}
+              placeholder="Confirm your password"
+              required
+              disabled={loading}
+            />
+            {!passwordsMatch && confirmPassword && (
+              <p className="mt-1 text-xs text-red-600">
+                Passwords do not match
+              </p>
+            )}
+          </div>
+
           {error && (
             <div className="error-text">
               {error}
@@ -103,7 +153,7 @@ export function RegisterPage() {
           <button
             type="submit"
             className="btn btn-primary w-full"
-            disabled={loading}
+            disabled={loading || !passwordsMatch}
           >
             {loading ? 'Creating account...' : 'Register'}
           </button>

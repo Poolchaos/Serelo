@@ -6,8 +6,8 @@ from typing import List, Optional
 from fastapi import APIRouter, HTTPException, status, Depends, Request, Header
 from fastapi.responses import JSONResponse
 
+from app.api.v1.users import get_current_user
 from app.core.config import settings
-from app.core.security import get_current_user
 from app.db.mongodb import get_database
 from app.models.user import User
 from app.models.billing import (

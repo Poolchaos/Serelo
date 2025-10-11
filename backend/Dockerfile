@@ -15,6 +15,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY app/ ./app/
 COPY pyproject.toml .
 COPY verify_setup.py .
+COPY seed_test_data.py .
 
 # Expose port
 EXPOSE 8000

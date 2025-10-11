@@ -1,13 +1,14 @@
 """Post generation and retrieval API endpoints."""
 import logging
 from datetime import datetime, timedelta
-from typing import Optional, List
+from typing import Optional, List, Any
 
 from bson import ObjectId
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status, UploadFile, File
 from fastapi.responses import StreamingResponse
 import asyncio
 import json
+from motor.motor_asyncio import AsyncIOMotorDatabase
 
 from app.api.v1.users import get_current_user
 from app.db.mongodb import get_database
@@ -33,8 +34,8 @@ from app.schemas.post import (
 )
 from app.tasks.generation import generate_post
 from app.core.csv_parser import parse_bulk_csv, generate_csv_template, validate_source_filenames, CSVValidationError
-from app.core.concurrency import get_concurrency_manager
-from app.core.safeguards import get_system_safeguards
+from app.core.concurrency import get_concurrency_manager, ConcurrencyManager
+from app.core.safeguards import get_system_safeguards, SystemSafeguards
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/posts", tags=["Posts"])
@@ -49,7 +50,7 @@ async def create_post_generation(
     request: Request,
     gen_request: PostGenerateRequest,
     current_user: dict = Depends(get_current_user),
-    db=Depends(get_database),
+    db: Any = Depends(get_database),
 ):
     """
     Generate a new post using AI (Release 0.5 MVP).
@@ -246,7 +247,7 @@ async def create_post_generation(
 async def get_post(
     post_id: str,
     current_user: dict = Depends(get_current_user),
-    db=Depends(get_database),
+    db: Any = Depends(get_database),
 ):
     """
     Retrieve a single post by ID.
@@ -290,7 +291,7 @@ async def list_project_posts(
     page_size: int = Query(default=20, ge=1, le=100, alias="pageSize"),
     status_filter: Optional[str] = Query(default=None, alias="status"),
     current_user: dict = Depends(get_current_user),
-    db=Depends(get_database),
+    db: Any = Depends(get_database),
 ):
     """
     List all posts for a project with pagination and filtering.
@@ -445,7 +446,7 @@ async def update_post(
     post_id: str,
     request: PostUpdateRequest,
     current_user: dict = Depends(get_current_user),
-    db=Depends(get_database),
+    db: Any = Depends(get_database),
 ):
     """
     Update post content (title, body, SEO metadata).
@@ -527,7 +528,7 @@ async def update_post(
 async def delete_post(
     post_id: str,
     current_user: dict = Depends(get_current_user),
-    db=Depends(get_database),
+    db: Any = Depends(get_database),
 ):
     """
     Soft delete a post (sets deletedAt timestamp).
@@ -562,7 +563,7 @@ async def update_post_status(
     post_id: str,
     request: PostStatusUpdateRequest,
     current_user: dict = Depends(get_current_user),
-    db=Depends(get_database),
+    db: Any = Depends(get_database),
 ):
     """
     Update post status (draft → review → published).
@@ -632,7 +633,7 @@ async def regenerate_post(
     post_id: str,
     request: Request,
     current_user: dict = Depends(get_current_user),
-    db=Depends(get_database),
+    db: Any = Depends(get_database),
 ):
     """
     Regenerate a post using its original GenerationConfig.
@@ -731,7 +732,7 @@ async def regenerate_post(
 async def get_post_versions(
     post_id: str,
     current_user: dict = Depends(get_current_user),
-    db=Depends(get_database),
+    db: Any = Depends(get_database),
 ):
     """
     Get version history for a post.
@@ -1006,9 +1007,9 @@ async def create_bulk_generation(
     default_voice: str = Query(default="Professional"),
     default_target_length: str = Query(default="medium"),
     current_user: dict = Depends(get_current_user),
-    db=Depends(get_database),
-    concurrency_mgr=Depends(get_concurrency_manager),
-    safeguards=Depends(get_system_safeguards),
+    db: Any = Depends(get_database),
+    concurrency_mgr: Any = Depends(get_concurrency_manager),
+    safeguards: Any = Depends(get_system_safeguards),
 ):
     """
     Generate multiple posts from CSV upload (Agency Feature).
@@ -1275,7 +1276,7 @@ async def create_bulk_generation(
 async def get_bulk_job_progress(
     bulk_job_id: str,
     current_user: dict = Depends(get_current_user),
-    db=Depends(get_database),
+    db: Any = Depends(get_database),
 ):
     """
     Get progress of a bulk generation job.
@@ -1385,7 +1386,7 @@ async def get_bulk_job_progress(
 async def stream_bulk_job_progress(
     bulk_job_id: str,
     current_user: dict = Depends(get_current_user),
-    db=Depends(get_database),
+    db: Any = Depends(get_database),
 ):
     """
     Stream real-time progress updates for a bulk generation job using Server-Sent Events.
@@ -1543,8 +1544,8 @@ async def stream_bulk_job_progress(
 @router.get("/system/health")
 async def get_system_health(
     current_user: dict = Depends(get_current_user),
-    db=Depends(get_database),
-    safeguards=Depends(get_system_safeguards),
+    db: Any = Depends(get_database),
+    safeguards: Any = Depends(get_system_safeguards),
 ):
     """
     Get system health status for monitoring bulk generation capacity.

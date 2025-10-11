@@ -1,30 +1,35 @@
 """Billing and subscription models for MongoDB."""
 from datetime import datetime
 from decimal import Decimal
-from typing import Optional
+from typing import Optional, Any
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, GetCoreSchemaHandler
+from pydantic_core import core_schema
 from bson import ObjectId
 
 from app.schemas.billing import PlanType, SubscriptionStatus, PaymentStatus
 
 
 class PyObjectId(ObjectId):
-    """Custom ObjectId for Pydantic compatibility."""
+    """Custom ObjectId for Pydantic v2 compatibility."""
 
     @classmethod
-    def __get_validators__(cls):
-        yield cls.validate
+    def __get_pydantic_core_schema__(
+        cls, source_type: Any, handler: GetCoreSchemaHandler
+    ) -> core_schema.CoreSchema:
+        return core_schema.with_info_plain_validator_function(cls.validate)
 
     @classmethod
-    def validate(cls, v):
+    def validate(cls, v, _info):
+        if isinstance(v, ObjectId):
+            return v
         if not ObjectId.is_valid(v):
             raise ValueError("Invalid ObjectId")
         return ObjectId(v)
 
     @classmethod
-    def __modify_schema__(cls, field_schema):
-        field_schema.update(type="string")
+    def __get_pydantic_json_schema__(cls, core_schema, handler):
+        return {"type": "string"}
 
 
 class Subscription(BaseModel):

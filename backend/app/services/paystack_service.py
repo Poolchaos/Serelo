@@ -2,6 +2,7 @@
 import hashlib
 import hmac
 import json
+import logging
 from datetime import datetime, timedelta
 from decimal import Decimal
 from typing import Optional, Dict, Any
@@ -12,6 +13,8 @@ from fastapi import HTTPException, status
 from app.core.config import settings
 from app.models.billing import PLAN_DEFINITIONS
 from app.schemas.billing import PlanType, PaymentStatus
+
+logger = logging.getLogger(__name__)
 
 
 class PaystackService:
@@ -24,11 +27,20 @@ class PaystackService:
         self.public_key = settings.PAYSTACK_PUBLIC_KEY
         self.webhook_secret = settings.PAYSTACK_WEBHOOK_SECRET
 
-        if not self.secret_key:
-            raise ValueError("PAYSTACK_SECRET_KEY environment variable is required")
+        # Allow service to be created even without keys (for testing/development)
+        self._initialized = bool(self.secret_key)
+
+        if not self._initialized:
+            logger.warning("PAYSTACK_SECRET_KEY not configured - Paystack functionality will be disabled")
+
+    def _check_initialized(self):
+        """Check if service is properly initialized."""
+        if not self._initialized:
+            raise ValueError("Paystack service not configured. Please set PAYSTACK_SECRET_KEY environment variable.")
 
     def _get_headers(self) -> Dict[str, str]:
         """Get headers for Paystack API requests."""
+        self._check_initialized()
         return {
             "Authorization": f"Bearer {self.secret_key}",
             "Content-Type": "application/json",

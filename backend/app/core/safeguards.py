@@ -1,12 +1,14 @@
 """System safeguards for bulk generation and resource management."""
 import logging
 from datetime import datetime, timedelta
-from typing import Optional
+from typing import Optional, Any
 
 from bson import ObjectId
+from fastapi import Depends
 from motor.motor_asyncio import AsyncIOMotorDatabase
 
 from app.core.config import settings
+from app.db.mongodb import get_database
 from app.models.job import JobStatus, JobType
 
 logger = logging.getLogger(__name__)
@@ -165,6 +167,6 @@ class SystemSafeguards:
             }
 
 
-async def get_system_safeguards(db: AsyncIOMotorDatabase) -> SystemSafeguards:
+async def get_system_safeguards(db: Any = Depends(get_database)) -> SystemSafeguards:
     """Factory function to create SystemSafeguards instance."""
     return SystemSafeguards(db)

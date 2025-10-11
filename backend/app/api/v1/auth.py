@@ -1,4 +1,5 @@
 """Authentication endpoints for user registration, login, and token refresh."""
+import logging
 from datetime import datetime, timedelta
 from typing import Annotated, Optional
 
@@ -27,6 +28,8 @@ from app.schemas.auth import (
     ResendVerificationResponse,
 )
 from app.services.email_service import email_service, generate_verification_token, is_token_expired
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 security = HTTPBearer()
@@ -111,20 +114,35 @@ async def register_user(request: RegisterRequest, db=Depends(get_database)):
 async def login_user(request: LoginRequest, response: Response, db=Depends(get_database)):
     """Authenticate user and return access/refresh tokens."""
     try:
+        logger.info(f"Login attempt for email: {request.email}")
+
         # Find user by email
         users_collection = db.users
         user_doc = await users_collection.find_one({"email": request.email})
 
         if not user_doc:
+            logger.warning(f"User not found: {request.email}")
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 detail=AUTH_STRINGS["INVALID_CREDENTIALS"]
             )
 
-        user = UserInDB(**user_doc)
+        logger.info(f"User found: {request.email}, fields: {list(user_doc.keys())}")
+
+        try:
+            user = UserInDB(**user_doc)
+            logger.info(f"UserInDB model created successfully, has hashed_password: {bool(user.hashed_password)}")
+        except Exception as e:
+            logger.error(f"Failed to create UserInDB model: {e}")
+            raise
 
         # Verify password
-        if not verify_password(request.password, user.hashed_password):
+        logger.info(f"Verifying password for {request.email}")
+        password_valid = verify_password(request.password, user.hashed_password)
+        logger.info(f"Password verification result: {password_valid}")
+
+        if not password_valid:
+            logger.warning(f"Invalid password for user: {request.email}")
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 detail=AUTH_STRINGS["INVALID_CREDENTIALS"]
@@ -132,16 +150,21 @@ async def login_user(request: LoginRequest, response: Response, db=Depends(get_d
 
         # Check if email is verified
         if not user.is_verified:
+            logger.warning(f"Email not verified for user: {request.email}")
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail=AUTH_STRINGS["EMAIL_NOT_VERIFIED"]
             )
 
+        logger.info(f"Login successful for user: {request.email}")
         # Create tokens
-        access_token = create_access_token(data={"sub": str(user.id)})
-        refresh_token = create_refresh_token(data={"sub": str(user.id)})
+        user_id_for_token = str(user.id) if user.id else str(user_doc.get("_id"))
+        logger.info(f"Creating tokens for user_id: {user_id_for_token}")
+        access_token = create_access_token(data={"sub": user_id_for_token})
+        refresh_token = create_refresh_token(data={"sub": user_id_for_token})
 
         # Set refresh token as HttpOnly cookie
+        logger.info("Setting refresh token cookie")
         response.set_cookie(
             key="refresh_token",
             value=refresh_token,
@@ -151,18 +174,13 @@ async def login_user(request: LoginRequest, response: Response, db=Depends(get_d
             max_age=7 * 24 * 60 * 60,  # 7 days
         )
 
+        logger.info("Creating response User object")
+        # Return user object directly (FastAPI response_model will filter fields)
         return TokenResponse(
             access_token=access_token,
             token_type="bearer",
             expires_in=30 * 60,  # 30 minutes
-            user=User(
-                id=str(user.id),
-                email=user.email,
-                first_name=user.first_name,
-                last_name=user.last_name,
-                is_verified=user.is_verified,
-                created_at=user.created_at,
-            )
+            user=user
         )
 
     except HTTPException:
