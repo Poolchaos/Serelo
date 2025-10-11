@@ -33,6 +33,12 @@ class Settings(BaseSettings):
     OPENAI_DEFAULT_MODEL: str = "gpt-4o-2024-05-13"
     LLM_PROVIDER: str = "openai"
 
+    # System Safeguards (Release 0.5)
+    MAX_PENDING_JOBS: int = 2000  # Maximum pending jobs across all users
+    JOB_TIMEOUT_MINUTES: int = 5  # Job timeout in minutes
+    BULK_GENERATION_RATE_LIMIT: str = "3/hour"  # Rate limit for bulk operations
+    MAX_BULK_POSTS_PER_REQUEST: int = 500  # Maximum posts per bulk request
+
     model_config = SettingsConfigDict(
         env_file="../.env",  # Look in project root
         env_file_encoding="utf-8",

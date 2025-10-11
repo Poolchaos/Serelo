@@ -1,9 +1,13 @@
 """Post generation and retrieval API endpoints."""
+import logging
 from datetime import datetime, timedelta
-from typing import Optional
+from typing import Optional, List
 
 from bson import ObjectId
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status, UploadFile, File
+from fastapi.responses import StreamingResponse
+import asyncio
+import json
 
 from app.api.v1.users import get_current_user
 from app.db.mongodb import get_database
@@ -21,9 +25,18 @@ from app.schemas.post import (
     AIProviderDetailsResponse,
     GenerationConfigResponse,
     SEOMetadataResponse,
+    BulkGenerationRequest,
+    BulkJobResponse,
+    BulkJobProgressResponse,
+    BulkPostItem,
+    BulkPostStatus,
 )
 from app.tasks.generation import generate_post
+from app.core.csv_parser import parse_bulk_csv, generate_csv_template, validate_source_filenames, CSVValidationError
+from app.core.concurrency import get_concurrency_manager
+from app.core.safeguards import get_system_safeguards
 
+logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/posts", tags=["Posts"])
 
 # Import rate limiter from core module (configured with test mode support)
@@ -959,4 +972,593 @@ async def export_project_posts(
             "Content-Disposition": f'attachment; filename="{zip_filename}"'
         }
     )
+
+
+@router.get("/bulk-csv-template")
+async def download_bulk_csv_template():
+    """
+    Download a CSV template for bulk post generation.
+
+    Returns a CSV file with example data showing the required format:
+    - topic (required): Main topic/title for the post
+    - voice (optional): Professional, Casual, Witty, Technical
+    - custom_instructions (optional): Specific guidance for the post
+    - source_filenames (optional): Comma-separated list of source files
+    """
+    template_content = generate_csv_template()
+
+    from fastapi.responses import Response
+    return Response(
+        content=template_content,
+        media_type="text/csv",
+        headers={
+            "Content-Disposition": "attachment; filename=bulk-generation-template.csv"
+        }
+    )
+
+
+@router.post("/projects/{project_id}/generate-bulk", response_model=BulkJobResponse, status_code=status.HTTP_202_ACCEPTED)
+@limiter.limit("3/hour")  # Lower limit for bulk operations
+async def create_bulk_generation(
+    project_id: str,
+    request: Request,
+    csv_file: UploadFile = File(...),
+    default_voice: str = Query(default="Professional"),
+    default_target_length: str = Query(default="medium"),
+    current_user: dict = Depends(get_current_user),
+    db=Depends(get_database),
+    concurrency_mgr=Depends(get_concurrency_manager),
+    safeguards=Depends(get_system_safeguards),
+):
+    """
+    Generate multiple posts from CSV upload (Agency Feature).
+
+    Creates individual generation jobs for each row in the CSV file.
+    Supports parallel processing with user-plan-based concurrency limits.
+
+    **CSV Format**:
+    - topic (required): Main topic/title for the post
+    - voice (optional): Professional, Casual, Witty, Technical
+    - custom_instructions (optional): Specific guidance for the post
+    - source_filenames (optional): Comma-separated source files from project
+
+    **Processing**:
+    - Validates CSV format and content
+    - Creates individual jobs for each valid row
+    - Enforces concurrency limits based on user plan
+    - Provides real-time progress tracking via SSE
+
+    **Limits**:
+    - Max 1000 rows per CSV
+    - Max 2000 pending jobs per user
+    - Concurrency: Free(1), Starter(3), Pro(10)
+
+    Returns:
+        202 Accepted with bulk job tracking information
+    """
+    user_id = current_user["_id"]
+
+    # Validate project ownership
+    project = await db.projects.find_one({
+        "_id": ObjectId(project_id),
+        "userId": user_id
+    })
+    if not project:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Project not found or access denied"
+        )
+
+    # Validate CSV file
+    if not csv_file.filename.endswith('.csv'):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="File must be a CSV file"
+        )
+
+    # Read CSV content
+    try:
+        csv_content = (await csv_file.read()).decode('utf-8')
+    except UnicodeDecodeError:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="CSV file must be UTF-8 encoded"
+        )
+
+    if not csv_content.strip():
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="CSV file is empty"
+        )
+
+    # Parse and validate CSV
+    allowed_voices = ["Professional", "Casual", "Witty", "Technical"]
+    try:
+        parsed_posts, validation_errors = parse_bulk_csv(csv_content, allowed_voices)
+    except CSVValidationError as e:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"CSV validation error: {e.message}"
+        )
+
+    # Check for validation errors
+    if validation_errors:
+        error_summary = f"CSV validation failed with {len(validation_errors)} errors"
+        error_details = validation_errors[:10]  # Limit to first 10 errors
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail={
+                "message": error_summary,
+                "errors": error_details,
+                "total_errors": len(validation_errors)
+            }
+        )
+
+    if len(parsed_posts) == 0:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="No valid posts found in CSV file"
+        )
+
+    # System safeguard checks
+
+    # 1. Check bulk request size limit
+    if not await safeguards.validate_bulk_request_size(len(parsed_posts)):
+        raise HTTPException(
+            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            detail=f"Bulk request too large: {len(parsed_posts)} posts exceeds maximum of {safeguards.max_bulk_posts} posts per request"
+        )
+
+    # 2. Check pending job queue limit
+    if not await safeguards.check_pending_job_limit():
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="System is at capacity. Please try again later when job queue has space."
+        )
+
+    # 3. Clean up any stale jobs before proceeding
+    cleaned_jobs = await safeguards.cleanup_stale_jobs()
+    if cleaned_jobs > 0:
+        logger.info(f"Cleaned up {cleaned_jobs} stale jobs before processing bulk request")
+
+    # Enforce row limit
+    if len(parsed_posts) > 1000:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Too many posts: {len(parsed_posts)}. Maximum allowed: 1000"
+        )
+
+    # Check pending job queue limit (2000 per user)
+    pending_jobs_count = await db.jobs.count_documents({
+        "userId": user_id,
+        "status": {"$in": [JobStatus.PENDING.value, JobStatus.RUNNING.value]}
+    })
+
+    if pending_jobs_count + len(parsed_posts) > 2000:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=f"Too many pending jobs. Current: {pending_jobs_count}, would add: {len(parsed_posts)}, limit: 2000"
+        )
+
+    # Get project sources for filename validation
+    sources = await db.sources.find({
+        "projectId": ObjectId(project_id),
+        "userId": user_id,
+        "status": "parsed"  # Only include successfully parsed sources
+    }).to_list(length=None)
+
+    # Create master bulk job
+    bulk_job = {
+        "userId": user_id,
+        "projectId": ObjectId(project_id),
+        "jobType": JobType.BULK_GENERATION.value,
+        "status": JobStatus.PENDING.value,
+        "totalItems": len(parsed_posts),
+        "completedItems": 0,
+        "progress": 0,
+        "result": {
+            "csv_filename": csv_file.filename,
+            "total_posts": len(parsed_posts),
+            "default_voice": default_voice,
+            "default_target_length": default_target_length
+        },
+        "resultPostIds": [],
+        "logs": [f"Bulk generation started with {len(parsed_posts)} posts"],
+        "createdAt": datetime.utcnow(),
+        "updatedAt": datetime.utcnow()
+    }
+
+    bulk_job_result = await db.jobs.insert_one(bulk_job)
+    bulk_job_id = str(bulk_job_result.inserted_id)
+
+    # Create individual generation jobs
+    individual_jobs = []
+    posts_status = []
+
+    for row_index, post_item in enumerate(parsed_posts):
+        # Validate source filenames if provided
+        source_ids = []
+        if post_item.source_filenames:
+            valid_ids, missing_files = validate_source_filenames(post_item.source_filenames, sources)
+            if missing_files:
+                # Mark this post as failed due to missing sources
+                posts_status.append(BulkPostStatus(
+                    rowIndex=row_index,
+                    topic=post_item.topic,
+                    status="failed",
+                    errorMessage=f"Missing source files: {', '.join(missing_files)}"
+                ))
+                continue
+            source_ids = valid_ids
+
+        # Use post-specific voice or default
+        voice = post_item.voice or default_voice
+
+        # Create individual post generation job
+        individual_job = {
+            "userId": user_id,
+            "projectId": ObjectId(project_id),
+            "jobType": JobType.POST_GENERATION.value,
+            "status": JobStatus.PENDING.value,
+            "result": {
+                "bulk_job_id": bulk_job_id,
+                "row_index": row_index,
+                "topic": post_item.topic,
+                "voice": voice,
+                "custom_instructions": post_item.custom_instructions,
+                "source_ids": source_ids,
+                "target_length": default_target_length
+            },
+            "logs": [f"Queued from bulk job: {post_item.topic}"],
+            "createdAt": datetime.utcnow(),
+            "updatedAt": datetime.utcnow()
+        }
+
+        job_result = await db.jobs.insert_one(individual_job)
+        job_id = str(job_result.inserted_id)
+        individual_jobs.append(job_id)
+
+        # Add to status tracking
+        posts_status.append(BulkPostStatus(
+            rowIndex=row_index,
+            topic=post_item.topic,
+            status="pending",
+            jobId=job_id
+        ))
+
+        # Acquire concurrency slot for this user's plan
+        slot_acquired = await concurrency_mgr.acquire_job_slot(user_id)
+        if slot_acquired:
+            # Enqueue Celery task for background processing
+            try:
+                task = generate_post.delay(job_id)
+                logger.info(f"Enqueued Celery task {task.id} for job {job_id}")
+            except Exception as e:
+                # Release the slot if task enqueuing fails
+                await concurrency_mgr.release_job_slot(user_id)
+                logger.error(f"Failed to enqueue task for job {job_id}: {e}")
+                # Update job status to failed
+                await db.jobs.update_one(
+                    {"_id": ObjectId(job_id)},
+                    {
+                        "$set": {
+                            "status": "failed",
+                            "result.error": f"Failed to start generation: {str(e)}",
+                            "updatedAt": datetime.utcnow()
+                        }
+                    }
+                )
+        else:
+            logger.warning(f"No concurrency slots available for user {user_id}, job {job_id} remains queued")
+            # Job remains in "pending" status and will be picked up later
+
+    # Update bulk job with individual job IDs
+    await db.jobs.update_one(
+        {"_id": ObjectId(bulk_job_id)},
+        {
+            "$set": {
+                "result.individual_job_ids": individual_jobs,
+                "updatedAt": datetime.utcnow()
+            }
+        }
+    )
+
+    return BulkJobResponse(
+        bulkJobId=bulk_job_id,
+        totalPosts=len(parsed_posts),
+        individualJobs=individual_jobs,
+        postsStatus=posts_status
+    )
+
+
+@router.get("/bulk-jobs/{bulk_job_id}/progress", response_model=BulkJobProgressResponse)
+async def get_bulk_job_progress(
+    bulk_job_id: str,
+    current_user: dict = Depends(get_current_user),
+    db=Depends(get_database),
+):
+    """
+    Get progress of a bulk generation job.
+
+    Returns overall progress and detailed status of each individual post.
+    Used for real-time progress tracking in the UI.
+    """
+    user_id = current_user["_id"]
+
+    # Get bulk job
+    bulk_job = await db.jobs.find_one({
+        "_id": ObjectId(bulk_job_id),
+        "userId": user_id,
+        "jobType": JobType.BULK_GENERATION.value
+    })
+
+    if not bulk_job:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Bulk job not found or access denied"
+        )
+
+    # Get individual job IDs from bulk job result
+    individual_job_ids = bulk_job.get("result", {}).get("individual_job_ids", [])
+
+    if not individual_job_ids:
+        # No individual jobs yet, return basic status
+        return BulkJobProgressResponse(
+            bulkJobId=bulk_job_id,
+            totalPosts=bulk_job.get("totalItems", 0),
+            completedPosts=0,
+            failedPosts=0,
+            runningPosts=0,
+            pendingPosts=0,
+            postsStatus=[],
+            overallStatus=bulk_job.get("status", "pending")
+        )
+
+    # Get status of all individual jobs
+    individual_jobs = await db.jobs.find({
+        "_id": {"$in": [ObjectId(jid) for jid in individual_job_ids]}
+    }).to_list(length=None)
+
+    # Count statuses
+    completed_posts = 0
+    failed_posts = 0
+    running_posts = 0
+    pending_posts = 0
+    posts_status = []
+
+    for job in individual_jobs:
+        job_status = job.get("status", "pending")
+        row_index = job.get("result", {}).get("row_index", 0)
+        topic = job.get("result", {}).get("topic", "Unknown")
+
+        if job_status == JobStatus.COMPLETED.value:
+            completed_posts += 1
+        elif job_status == JobStatus.FAILED.value:
+            failed_posts += 1
+        elif job_status == JobStatus.RUNNING.value:
+            running_posts += 1
+        else:
+            pending_posts += 1
+
+        # Get post ID if completed
+        post_id = None
+        if job_status == JobStatus.COMPLETED.value:
+            post_ids = job.get("resultPostIds", [])
+            if post_ids:
+                post_id = post_ids[0]
+
+        posts_status.append(BulkPostStatus(
+            rowIndex=row_index,
+            topic=topic,
+            status=job_status,
+            postId=post_id,
+            jobId=str(job["_id"]),
+            errorMessage=job.get("errorMessage"),
+            progressMessage=job.get("logs", [])[-1] if job.get("logs") else None
+        ))
+
+    # Sort by row index
+    posts_status.sort(key=lambda x: x.row_index)
+
+    # Determine overall status
+    total_posts = len(individual_jobs)
+    if completed_posts + failed_posts == total_posts:
+        overall_status = "completed"
+    elif running_posts > 0 or pending_posts > 0:
+        overall_status = "running"
+    else:
+        overall_status = "pending"
+
+    return BulkJobProgressResponse(
+        bulkJobId=bulk_job_id,
+        totalPosts=total_posts,
+        completedPosts=completed_posts,
+        failedPosts=failed_posts,
+        runningPosts=running_posts,
+        pendingPosts=pending_posts,
+        postsStatus=posts_status,
+        overallStatus=overall_status
+    )
+
+
+@router.get("/bulk-jobs/{bulk_job_id}/progress/stream")
+async def stream_bulk_job_progress(
+    bulk_job_id: str,
+    current_user: dict = Depends(get_current_user),
+    db=Depends(get_database),
+):
+    """
+    Stream real-time progress updates for a bulk generation job using Server-Sent Events.
+
+    Sends periodic updates about job progress until completion or client disconnection.
+    Updates include overall progress and individual post status changes.
+    """
+    user_id = current_user["_id"]
+
+    # Verify access to bulk job
+    bulk_job = await db.jobs.find_one({
+        "_id": ObjectId(bulk_job_id),
+        "userId": user_id,
+        "jobType": JobType.BULK_GENERATION.value
+    })
+
+    if not bulk_job:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Bulk job not found or access denied"
+        )
+
+    async def generate_progress_stream():
+        """Generate SSE stream with progress updates."""
+        try:
+            last_update_time = 0
+
+            while True:
+                # Get current progress
+                try:
+                    # Re-fetch bulk job to check if it still exists
+                    current_bulk_job = await db.jobs.find_one({
+                        "_id": ObjectId(bulk_job_id),
+                        "userId": user_id,
+                        "jobType": JobType.BULK_GENERATION.value
+                    })
+
+                    if not current_bulk_job:
+                        # Job deleted or access revoked
+                        yield f"data: {json.dumps({'type': 'error', 'message': 'Job no longer accessible'})}\n\n"
+                        break
+
+                    # Get individual job IDs
+                    individual_job_ids = current_bulk_job.get("result", {}).get("individual_job_ids", [])
+
+                    if individual_job_ids:
+                        # Get status of all individual jobs
+                        individual_jobs = await db.jobs.find({
+                            "_id": {"$in": [ObjectId(jid) for jid in individual_job_ids]}
+                        }).to_list(length=None)
+
+                        # Build progress data (same logic as progress endpoint)
+                        completed_posts = sum(1 for job in individual_jobs if job.get("status") == JobStatus.COMPLETED.value)
+                        failed_posts = sum(1 for job in individual_jobs if job.get("status") == JobStatus.FAILED.value)
+                        running_posts = sum(1 for job in individual_jobs if job.get("status") == JobStatus.RUNNING.value)
+                        pending_posts = len(individual_jobs) - completed_posts - failed_posts - running_posts
+
+                        # Determine overall status
+                        total_posts = len(individual_jobs)
+                        if completed_posts + failed_posts == total_posts:
+                            overall_status = "completed"
+                        elif running_posts > 0 or pending_posts > 0:
+                            overall_status = "running"
+                        else:
+                            overall_status = "pending"
+
+                        # Build posts status list
+                        posts_status = []
+                        for job in individual_jobs:
+                            job_status = job.get("status", "pending")
+                            row_index = job.get("result", {}).get("row_index", 0)
+                            topic = job.get("result", {}).get("topic", "Unknown")
+
+                            # Get post ID if completed
+                            post_id = None
+                            if job_status == JobStatus.COMPLETED.value:
+                                post_ids = job.get("resultPostIds", [])
+                                if post_ids:
+                                    post_id = post_ids[0]
+
+                            posts_status.append({
+                                "rowIndex": row_index,
+                                "topic": topic,
+                                "status": job_status,
+                                "postId": post_id,
+                                "jobId": str(job["_id"]),
+                                "errorMessage": job.get("errorMessage"),
+                                "progressMessage": job.get("logs", [])[-1] if job.get("logs") else None
+                            })
+
+                        # Sort by row index
+                        posts_status.sort(key=lambda x: x["rowIndex"])
+
+                        progress_data = {
+                            "type": "progress",
+                            "bulkJobId": bulk_job_id,
+                            "totalPosts": total_posts,
+                            "completedPosts": completed_posts,
+                            "failedPosts": failed_posts,
+                            "runningPosts": running_posts,
+                            "pendingPosts": pending_posts,
+                            "postsStatus": posts_status,
+                            "overallStatus": overall_status,
+                            "timestamp": int(asyncio.get_event_loop().time())
+                        }
+                    else:
+                        # No individual jobs yet
+                        progress_data = {
+                            "type": "progress",
+                            "bulkJobId": bulk_job_id,
+                            "totalPosts": current_bulk_job.get("totalItems", 0),
+                            "completedPosts": 0,
+                            "failedPosts": 0,
+                            "runningPosts": 0,
+                            "pendingPosts": 0,
+                            "postsStatus": [],
+                            "overallStatus": current_bulk_job.get("status", "pending"),
+                            "timestamp": int(asyncio.get_event_loop().time())
+                        }
+
+                    # Send update
+                    yield f"data: {json.dumps(progress_data)}\n\n"
+
+                    # Break if job is completed
+                    if progress_data.get("overallStatus") == "completed":
+                        logger.info(f"Bulk job {bulk_job_id} completed, ending SSE stream")
+                        break
+
+                    # Wait before next update (2 second intervals)
+                    await asyncio.sleep(2)
+
+                except Exception as e:
+                    logger.error(f"Error in SSE stream for bulk job {bulk_job_id}: {e}")
+                    yield f"data: {json.dumps({'type': 'error', 'message': 'Internal server error'})}\n\n"
+                    break
+
+        except asyncio.CancelledError:
+            logger.info(f"SSE stream cancelled for bulk job {bulk_job_id}")
+        except Exception as e:
+            logger.error(f"Unexpected error in SSE stream for bulk job {bulk_job_id}: {e}")
+            yield f"data: {json.dumps({'type': 'error', 'message': 'Stream ended unexpectedly'})}\n\n"
+
+    return StreamingResponse(
+        generate_progress_stream(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "Connection": "keep-alive",
+            "Access-Control-Allow-Origin": "*",
+            "Access-Control-Allow-Headers": "Cache-Control"
+        }
+    )
+
+
+@router.get("/system/health")
+async def get_system_health(
+    current_user: dict = Depends(get_current_user),
+    db=Depends(get_database),
+    safeguards=Depends(get_system_safeguards),
+):
+    """
+    Get system health status for monitoring bulk generation capacity.
+
+    Returns current job queue status, capacity utilization, and system metrics.
+    Useful for administrators to monitor system load and performance.
+    """
+    # Note: In production, you might want to restrict this endpoint to admin users only
+    # For now, any authenticated user can view system health
+
+    health_status = await safeguards.get_system_health_status()
+
+    return {
+        "status": "healthy" if health_status.get("capacity_used_percent", 0) < 90 else "near_capacity",
+        "metrics": health_status
+    }
 

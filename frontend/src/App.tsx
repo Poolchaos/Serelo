@@ -5,6 +5,7 @@ import { RegisterPage } from './pages/RegisterPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { ProjectDetailPage } from './pages/ProjectDetailPage';
 import { PostDetailPage } from './pages/PostDetailPage';
+import { BulkGenerationPage } from './pages/BulkGenerationPage';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { authService } from './services/authService';
 
@@ -72,6 +73,14 @@ function App() {
           element={
             <ProtectedRoute>
               <ProjectDetailPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/projects/:projectId/bulk"
+          element={
+            <ProtectedRoute>
+              <BulkGenerationPage />
             </ProtectedRoute>
           }
         />

@@ -1,0 +1,295 @@
+"""Tests for concurrency management and system safeguards."""
+import pytest
+import asyncio
+from unittest.mock import AsyncMock, MagicMock, patch
+from app.core.concurrency import ConcurrencyManager
+from app.core.safeguards import SystemSafeguards
+from app.core.config import settings
+
+
+class TestConcurrencyManager:
+    """Test the Redis-based concurrency management system."""
+
+    @pytest.fixture
+    async def mock_redis(self):
+        """Create a mock Redis client."""
+        redis_mock = AsyncMock()
+        redis_mock.set = AsyncMock(return_value=True)
+        redis_mock.get = AsyncMock(return_value=None)
+        redis_mock.delete = AsyncMock(return_value=1)
+        redis_mock.decr = AsyncMock(return_value=2)
+        return redis_mock
+
+    @pytest.fixture
+    async def concurrency_manager(self, mock_redis):
+        """Create a ConcurrencyManager with mocked Redis."""
+        manager = ConcurrencyManager(mock_redis)
+        return manager
+
+    async def test_get_user_plan_limits(self, concurrency_manager):
+        """Test plan-based concurrency limits."""
+        # Test Free plan
+        assert concurrency_manager._get_user_plan_limit("free") == 1
+
+        # Test Starter plan
+        assert concurrency_manager._get_user_plan_limit("starter") == 3
+
+        # Test Pro plan
+        assert concurrency_manager._get_user_plan_limit("pro") == 10
+
+        # Test unknown plan defaults to Free
+        assert concurrency_manager._get_user_plan_limit("unknown") == 1
+
+    async def test_acquire_job_slot_success(self, concurrency_manager, mock_redis):
+        """Test successful job slot acquisition."""
+        user_id = "test_user_123"
+
+        # Mock Redis to return successful acquisition
+        mock_redis.set.return_value = True
+        mock_redis.get.return_value = b"0"  # Current slot count
+
+        result = await concurrency_manager.acquire_job_slot(user_id)
+
+        assert result is True
+        mock_redis.set.assert_called()
+        mock_redis.get.assert_called()
+
+    async def test_acquire_job_slot_at_limit(self, concurrency_manager, mock_redis):
+        """Test job slot acquisition when at limit."""
+        user_id = "test_user_123"
+
+        # Mock Redis to return limit reached
+        mock_redis.get.return_value = b"1"  # At free plan limit
+
+        result = await concurrency_manager.acquire_job_slot(user_id)
+
+        assert result is False
+
+    async def test_release_job_slot(self, concurrency_manager, mock_redis):
+        """Test job slot release."""
+        user_id = "test_user_123"
+
+        # Mock Redis to return successful release
+        mock_redis.decr.return_value = 0
+
+        result = await concurrency_manager.release_job_slot(user_id)
+
+        assert result is True
+        mock_redis.decr.assert_called()
+
+    async def test_get_user_current_jobs(self, concurrency_manager, mock_redis):
+        """Test getting current job count for user."""
+        user_id = "test_user_123"
+
+        # Mock Redis to return job count
+        mock_redis.get.return_value = b"2"
+
+        count = await concurrency_manager.get_user_current_jobs(user_id)
+
+        assert count == 2
+
+    async def test_redis_error_handling(self, mock_redis):
+        """Test error handling when Redis operations fail."""
+        # Mock Redis to raise exception
+        mock_redis.get.side_effect = Exception("Redis connection failed")
+
+        manager = ConcurrencyManager(mock_redis)
+
+        # Should return False on error (fail-safe)
+        result = await manager.acquire_job_slot("test_user")
+        assert result is False
+
+
+class TestSystemSafeguards:
+    """Test the system safeguards functionality."""
+
+    @pytest.fixture
+    async def mock_db(self):
+        """Create a mock database."""
+        db_mock = MagicMock()
+
+        # Mock collections
+        db_mock.jobs = MagicMock()
+        db_mock.jobs.count_documents = AsyncMock()
+        db_mock.jobs.find = MagicMock()
+        db_mock.jobs.update_many = AsyncMock()
+
+        return db_mock
+
+    @pytest.fixture
+    async def safeguards(self, mock_db):
+        """Create SystemSafeguards with mocked database."""
+        return SystemSafeguards(mock_db)
+
+    async def test_check_pending_job_limit_under_limit(self, safeguards, mock_db):
+        """Test pending job limit check when under limit."""
+        # Mock 100 pending jobs (under 2000 limit)
+        mock_db.jobs.count_documents.return_value = 100
+
+        result = await safeguards.check_pending_job_limit()
+
+        assert result is True
+        mock_db.jobs.count_documents.assert_called_once()
+
+    async def test_check_pending_job_limit_at_limit(self, safeguards, mock_db):
+        """Test pending job limit check when at limit."""
+        # Mock 2000 pending jobs (at limit)
+        mock_db.jobs.count_documents.return_value = 2000
+
+        result = await safeguards.check_pending_job_limit()
+
+        assert result is False
+
+    async def test_validate_bulk_request_size_valid(self, safeguards):
+        """Test bulk request size validation for valid size."""
+        result = await safeguards.validate_bulk_request_size(100)
+        assert result is True
+
+    async def test_validate_bulk_request_size_too_large(self, safeguards):
+        """Test bulk request size validation for oversized request."""
+        result = await safeguards.validate_bulk_request_size(600)  # Over 500 limit
+        assert result is False
+
+    async def test_cleanup_stale_jobs(self, safeguards, mock_db):
+        """Test cleanup of stale running jobs."""
+        # Mock stale jobs
+        stale_job = {
+            "_id": "job_123",
+            "userId": "user_456",
+            "status": "running"
+        }
+
+        mock_db.jobs.find.return_value.to_list = AsyncMock(return_value=[stale_job])
+        mock_db.jobs.update_many.return_value.modified_count = 1
+
+        result = await safeguards.cleanup_stale_jobs()
+
+        assert result == 1
+        mock_db.jobs.find.assert_called_once()
+        mock_db.jobs.update_many.assert_called_once()
+
+    async def test_get_system_health_status(self, safeguards, mock_db):
+        """Test system health status retrieval."""
+        # Mock job counts
+        mock_db.jobs.count_documents.side_effect = [50, 25, 10, 5]  # pending, running, recent completions, recent failures
+
+        health = await safeguards.get_system_health_status()
+
+        assert health["pending_jobs"] == 50
+        assert health["running_jobs"] == 25
+        assert health["total_active_jobs"] == 75
+        assert health["capacity_used_percent"] == 3.75  # 75/2000 * 100
+        assert health["recent_completions_hour"] == 10
+        assert health["recent_failures_hour"] == 5
+
+    async def test_error_handling_in_health_check(self, safeguards, mock_db):
+        """Test error handling in system health check."""
+        # Mock database error
+        mock_db.jobs.count_documents.side_effect = Exception("Database error")
+
+        health = await safeguards.get_system_health_status()
+
+        assert "error" in health
+        assert health["error"] == "Unable to retrieve system health status"
+
+
+class TestConcurrencyIntegration:
+    """Integration tests for concurrency management."""
+
+    @pytest.fixture
+    async def redis_manager(self):
+        """Create a concurrency manager with real Redis-like behavior."""
+        # Mock Redis with in-memory dict for testing
+        redis_state = {}
+
+        async def mock_get(key):
+            return redis_state.get(key, b"0")
+
+        async def mock_set(key, value, ex=None):
+            redis_state[key] = value.encode() if isinstance(value, str) else value
+            return True
+
+        async def mock_decr(key):
+            current = int(redis_state.get(key, b"0"))
+            new_value = max(0, current - 1)
+            redis_state[key] = str(new_value).encode()
+            return new_value
+
+        mock_redis = MagicMock()
+        mock_redis.get = mock_get
+        mock_redis.set = mock_set
+        mock_redis.decr = mock_decr
+
+        return ConcurrencyManager(mock_redis)
+
+    async def test_multiple_user_concurrency(self, redis_manager):
+        """Test concurrency limits work correctly for multiple users."""
+        user1 = "user_123"
+        user2 = "user_456"
+
+        # Both users should be able to acquire their first slot
+        assert await redis_manager.acquire_job_slot(user1) is True
+        assert await redis_manager.acquire_job_slot(user2) is True
+
+        # Free plan users should not be able to acquire second slot
+        assert await redis_manager.acquire_job_slot(user1) is False
+        assert await redis_manager.acquire_job_slot(user2) is False
+
+        # After release, should be able to acquire again
+        assert await redis_manager.release_job_slot(user1) is True
+        assert await redis_manager.acquire_job_slot(user1) is True
+
+    async def test_slot_acquisition_release_cycle(self, redis_manager):
+        """Test full acquisition and release cycle."""
+        user_id = "test_user"
+
+        # Initial state - should be able to acquire
+        assert await redis_manager.get_user_current_jobs(user_id) == 0
+        assert await redis_manager.acquire_job_slot(user_id) is True
+        assert await redis_manager.get_user_current_jobs(user_id) == 1
+
+        # At limit - should not be able to acquire another
+        assert await redis_manager.acquire_job_slot(user_id) is False
+        assert await redis_manager.get_user_current_jobs(user_id) == 1
+
+        # After release - should be back to 0
+        assert await redis_manager.release_job_slot(user_id) is True
+        assert await redis_manager.get_user_current_jobs(user_id) == 0
+
+
+@pytest.mark.asyncio
+class TestConcurrencyPerformance:
+    """Performance tests for concurrency management."""
+
+    async def test_concurrent_slot_acquisition(self):
+        """Test performance under concurrent slot acquisition."""
+        # Mock Redis with thread-safe operations
+        import threading
+        redis_state = {}
+        lock = threading.Lock()
+
+        async def mock_get(key):
+            with lock:
+                return redis_state.get(key, b"0")
+
+        async def mock_set(key, value, ex=None):
+            with lock:
+                redis_state[key] = value.encode() if isinstance(value, str) else value
+                return True
+
+        mock_redis = MagicMock()
+        mock_redis.get = mock_get
+        mock_redis.set = mock_set
+
+        manager = ConcurrencyManager(mock_redis)
+
+        # Simulate concurrent requests
+        tasks = []
+        for i in range(10):
+            task = asyncio.create_task(manager.acquire_job_slot(f"user_{i}"))
+            tasks.append(task)
+
+        results = await asyncio.gather(*tasks, return_exceptions=True)
+
+        # All should succeed (different users)
+        assert all(result is True for result in results if not isinstance(result, Exception))

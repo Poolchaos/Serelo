@@ -155,3 +155,67 @@ class PostListResponse(BaseModel):
 
     class Config:
         populate_by_name = True
+
+
+# Bulk Generation Schemas
+
+class BulkPostItem(BaseModel):
+    """Individual post item from CSV for bulk generation."""
+    topic: str  # Required: main brief/title for the post
+    voice: Optional[str] = None  # Optional: overrides project default
+    custom_instructions: Optional[str] = Field(default=None, alias="customInstructions")  # Optional: specific guidance
+    source_filenames: Optional[str] = Field(default=None, alias="sourceFilenames")  # Optional: comma-separated filenames
+
+    class Config:
+        populate_by_name = True
+
+
+class BulkGenerationRequest(BaseModel):
+    """Request body for POST /projects/{id}/generate-bulk endpoint."""
+    project_id: str = Field(alias="projectId")
+    posts: List[BulkPostItem]  # Parsed CSV rows
+    default_voice: str = Field(alias="defaultVoice")  # Project default voice
+    default_target_length: str = Field(default="medium", alias="defaultTargetLength")  # Applied to all posts
+
+    class Config:
+        populate_by_name = True
+
+
+class BulkPostStatus(BaseModel):
+    """Status of individual post in bulk job."""
+    row_index: int = Field(alias="rowIndex")  # 0-based index from CSV
+    topic: str  # Topic from CSV
+    status: str  # pending, running, completed, failed
+    post_id: Optional[str] = Field(default=None, alias="postId")  # Set when completed
+    job_id: Optional[str] = Field(default=None, alias="jobId")  # Individual job ID
+    error_message: Optional[str] = Field(default=None, alias="errorMessage")  # If failed
+    progress_message: Optional[str] = Field(default=None, alias="progressMessage")  # Current step
+
+    class Config:
+        populate_by_name = True
+
+
+class BulkJobResponse(BaseModel):
+    """Response for bulk generation job creation."""
+    bulk_job_id: str = Field(alias="bulkJobId")  # Master job tracking bulk operation
+    total_posts: int = Field(alias="totalPosts")  # Number of posts to generate
+    individual_jobs: List[str] = Field(alias="individualJobs")  # List of individual job IDs
+    posts_status: List[BulkPostStatus] = Field(alias="postsStatus")  # Initial status of each post
+
+    class Config:
+        populate_by_name = True
+
+
+class BulkJobProgressResponse(BaseModel):
+    """Response for bulk job progress tracking."""
+    bulk_job_id: str = Field(alias="bulkJobId")
+    total_posts: int = Field(alias="totalPosts")
+    completed_posts: int = Field(alias="completedPosts")
+    failed_posts: int = Field(alias="failedPosts")
+    running_posts: int = Field(alias="runningPosts")
+    pending_posts: int = Field(alias="pendingPosts")
+    posts_status: List[BulkPostStatus] = Field(alias="postsStatus")
+    overall_status: str = Field(alias="overallStatus")  # pending, running, completed, failed
+
+    class Config:
+        populate_by_name = True

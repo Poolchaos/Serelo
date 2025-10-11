@@ -1,0 +1,103 @@
+import { useState, useEffect } from 'react';
+import { useParams, useNavigate, Link } from 'react-router-dom';
+import { ArrowLeft } from 'lucide-react';
+import toast from 'react-hot-toast';
+import { projectService, Project } from '../services/projectService';
+import { BulkGenerationComponent } from '../components/BulkGenerationComponent';
+
+export function BulkGenerationPage() {
+  const { projectId } = useParams<{ projectId: string }>();
+  const navigate = useNavigate();
+
+  const [project, setProject] = useState<Project | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    const loadProject = async () => {
+      if (!projectId) return;
+
+      try {
+        setLoading(true);
+        const projectData = await projectService.getProject(projectId);
+        setProject(projectData);
+      } catch (error) {
+        console.error('Error loading project:', error);
+        setError('Failed to load project');
+        toast.error('Failed to load project');
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    if (projectId) {
+      loadProject();
+    }
+  }, [projectId]);
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+        <div className="text-center">
+          <div className="w-8 h-8 border-4 border-blue-600 border-t-transparent rounded-full animate-spin mx-auto"></div>
+          <p className="mt-2 text-gray-600">Loading project...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (error || !project) {
+    return (
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+        <div className="text-center">
+          <h1 className="text-2xl font-bold text-gray-900 mb-4">Error</h1>
+          <p className="text-gray-600 mb-4">{error || 'Project not found'}</p>
+          <button
+            onClick={() => navigate('/dashboard')}
+            className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
+          >
+            Back to Dashboard
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-gray-50">
+      {/* Header */}
+      <div className="bg-white border-b border-gray-200">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="flex items-center justify-between h-16">
+            <div className="flex items-center gap-4">
+              <Link
+                to={`/projects/${projectId}`}
+                className="flex items-center gap-2 text-gray-600 hover:text-gray-900 transition-colors"
+              >
+                <ArrowLeft className="w-5 h-5" />
+                Back to Project
+              </Link>
+              <div className="h-6 border-l border-gray-300"></div>
+              <div>
+                <h1 className="text-xl font-semibold text-gray-900">
+                  Bulk Generation
+                </h1>
+                <p className="text-sm text-gray-600">{project.name}</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Main Content */}
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <BulkGenerationComponent
+          projectId={projectId!}
+          onJobCreated={(jobResponse) => {
+            console.log('Bulk job created:', jobResponse);
+          }}
+        />
+      </div>
+    </div>
+  );
+}

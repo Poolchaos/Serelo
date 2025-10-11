@@ -486,6 +486,39 @@ export function ProjectDetailPage() {
             )}
           </div>
 
+          {/* Bulk Generation Section */}
+          <div className="card border-2 border-purple-200 bg-purple-50">
+            <div className="flex justify-between items-start mb-4">
+              <div>
+                <h2 className="text-xl font-bold text-gray-900 mb-2">Bulk Generation</h2>
+                <p className="text-gray-600 text-sm">
+                  Generate multiple posts at once by uploading a CSV file with topics and settings.
+                </p>
+              </div>
+              <div className="bg-purple-100 text-purple-800 text-xs font-semibold px-2 py-1 rounded">
+                NEW
+              </div>
+            </div>
+
+            <div className="flex gap-3">
+              <Link
+                to={`/projects/${projectId}/bulk`}
+                className="flex items-center gap-2 px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-lg transition-colors font-medium"
+              >
+                <Table className="w-4 h-4" />
+                Open Bulk Generator
+              </Link>
+              <a
+                href="/api/v1/posts/bulk-template"
+                download="bulk-generation-template.csv"
+                className="flex items-center gap-2 px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg transition-colors"
+              >
+                <Archive className="w-4 h-4" />
+                Download Template
+              </a>
+            </div>
+          </div>
+
           {/* Sources Section - Secondary */}
           <div className="card">
             <div className="flex justify-between items-center mb-4">
