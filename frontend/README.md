@@ -1,4 +1,4 @@
-# Artemis Innovations - Frontend
+# Serelo - Frontend
 
 Modern, secure React frontend built with Vite, TypeScript, and Tailwind CSS.
 

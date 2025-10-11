@@ -186,10 +186,10 @@ celery_beat:
   build:
     context: ./backend
     dockerfile: Dockerfile
-  container_name: artemis_celery_beat
+  container_name: serelo_celery_beat
   environment:
     - MONGODB_URL=mongodb://mongodb:27017
-    - MONGODB_DB_NAME=artemis_postgen
+    - MONGODB_DB_NAME=serelo_db
     - REDIS_URL=redis://redis:6379
     # ... other env vars
   volumes:
@@ -221,10 +221,10 @@ docker-compose up -d --build celery_worker celery_beat
 docker ps --filter "name=celery"
 
 # Check Beat logs
-docker logs artemis_celery_beat --tail 50
+docker logs serelo_celery_beat --tail 50
 
 # Check Worker logs
-docker logs artemis_celery_worker --tail 50
+docker logs serelo_celery_worker --tail 50
 ```
 
 ### Verification Checklist
@@ -243,12 +243,12 @@ docker logs artemis_celery_worker --tail 50
 
 **Beat Scheduler**:
 ```bash
-docker logs artemis_celery_beat -f
+docker logs serelo_celery_beat -f
 ```
 
 **Worker Execution**:
 ```bash
-docker logs artemis_celery_worker -f
+docker logs serelo_celery_worker -f
 ```
 
 ### Expected Log Patterns
@@ -363,7 +363,7 @@ if metrics["success_rate_last_hour"] < 80:
 
 **Diagnosis**:
 ```bash
-docker logs artemis_celery_beat --tail 100 | grep -i "error\|warning\|schedule"
+docker logs serelo_celery_beat --tail 100 | grep -i "error\|warning\|schedule"
 ```
 
 **Common Causes**:
@@ -374,10 +374,10 @@ docker logs artemis_celery_beat --tail 100 | grep -i "error\|warning\|schedule"
 **Solution**:
 ```bash
 # Restart Beat container
-docker restart artemis_celery_beat
+docker restart serelo_celery_beat
 
 # Check Redis is accessible
-docker exec artemis_celery_beat ping redis -c 2
+docker exec serelo_celery_beat ping redis -c 2
 ```
 
 ---
@@ -389,10 +389,10 @@ docker exec artemis_celery_beat ping redis -c 2
 **Diagnosis**:
 ```bash
 # Check worker is listening to maintenance queue
-docker logs artemis_celery_worker | grep "maintenance"
+docker logs serelo_celery_worker | grep "maintenance"
 
 # Check for task errors
-docker logs artemis_celery_worker | grep -i "error\|traceback"
+docker logs serelo_celery_worker | grep -i "error\|traceback"
 ```
 
 **Common Causes**:
@@ -403,10 +403,10 @@ docker logs artemis_celery_worker | grep -i "error\|traceback"
 **Solution**:
 ```bash
 # Restart worker with correct queues
-docker restart artemis_celery_worker
+docker restart serelo_celery_worker
 
 # Verify queue configuration
-docker exec artemis_celery_worker celery -A app.core.celery_app inspect active_queues
+docker exec serelo_celery_worker celery -A app.core.celery_app inspect active_queues
 ```
 
 ---
@@ -418,10 +418,10 @@ docker exec artemis_celery_worker celery -A app.core.celery_app inspect active_q
 **Diagnosis**:
 ```bash
 # Check Celery worker health
-docker stats artemis_celery_worker
+docker stats serelo_celery_worker
 
 # Check recent failed jobs
-docker exec artemis_mongodb mongosh artemis_postgen --quiet --eval "
+docker exec serelo_mongodb mongosh serelo_db --quiet --eval "
   db.jobs.find({
     status: 'failed',
     errorMessage: {$regex: 'timeout'}
@@ -462,7 +462,7 @@ celery_worker:
 **Diagnosis**:
 ```bash
 # Check job count and distribution
-docker exec artemis_mongodb mongosh artemis_postgen --quiet --eval "
+docker exec serelo_mongodb mongosh serelo_db --quiet --eval "
   db.jobs.aggregate([
     {$group: {_id: '$status', count: {$sum: 1}}},
     {$sort: {count: -1}}
@@ -470,7 +470,7 @@ docker exec artemis_mongodb mongosh artemis_postgen --quiet --eval "
 "
 
 # Check oldest completed job
-docker exec artemis_mongodb mongosh artemis_postgen --quiet --eval "
+docker exec serelo_mongodb mongosh serelo_db --quiet --eval "
   db.jobs.find({status: 'completed'}).sort({completedAt: 1}).limit(1)
 "
 ```
@@ -486,7 +486,7 @@ docker exec artemis_mongodb mongosh artemis_postgen --quiet --eval "
 'kwargs': {'days_to_keep': 30}
 
 # Manual cleanup of old jobs without completedAt
-docker exec artemis_mongodb mongosh artemis_postgen --quiet --eval "
+docker exec serelo_mongodb mongosh serelo_db --quiet --eval "
   db.jobs.updateMany(
     {status: 'completed', completedAt: null},
     {$set: {completedAt: new Date()}}
@@ -502,7 +502,7 @@ docker exec artemis_mongodb mongosh artemis_postgen --quiet --eval "
 
 ```bash
 # 1. Create a stale job
-docker exec artemis_mongodb mongosh artemis_postgen --quiet --eval "
+docker exec serelo_mongodb mongosh serelo_db --quiet --eval "
   db.jobs.insertOne({
     projectId: ObjectId('68e9116a13c25ae6fc42a794'),
     userId: ObjectId('68e6f7c513c25ae6fc42a78c'),
@@ -515,10 +515,10 @@ docker exec artemis_mongodb mongosh artemis_postgen --quiet --eval "
 
 # 2. Wait for next cleanup cycle (up to 5 minutes)
 # OR trigger manually:
-docker exec artemis_celery_beat celery -A app.core.celery_app call cleanup_stale_jobs
+docker exec serelo_celery_beat celery -A app.core.celery_app call cleanup_stale_jobs
 
 # 3. Verify job was marked as failed
-docker exec artemis_mongodb mongosh artemis_postgen --quiet --eval "
+docker exec serelo_mongodb mongosh serelo_db --quiet --eval "
   db.jobs.find({
     status: 'failed',
     errorMessage: {$regex: 'background cleanup'}
@@ -532,10 +532,10 @@ docker exec artemis_mongodb mongosh artemis_postgen --quiet --eval "
 
 ```bash
 # Trigger health check
-docker exec artemis_celery_beat celery -A app.core.celery_app call check_job_health
+docker exec serelo_celery_beat celery -A app.core.celery_app call check_job_health
 
 # Check logs for metrics
-docker logs artemis_celery_worker --tail 20 | grep "Job Health Check"
+docker logs serelo_celery_worker --tail 20 | grep "Job Health Check"
 
 # Expected: Log entry with current metrics
 ```
@@ -544,7 +544,7 @@ docker logs artemis_celery_worker --tail 20 | grep "Job Health Check"
 
 ```bash
 # Create old job (100 days ago)
-docker exec artemis_mongodb mongosh artemis_postgen --quiet --eval "
+docker exec serelo_mongodb mongosh serelo_db --quiet --eval "
   db.jobs.insertOne({
     projectId: ObjectId('68e9116a13c25ae6fc42a794'),
     userId: ObjectId('68e6f7c513c25ae6fc42a78c'),
@@ -556,10 +556,10 @@ docker exec artemis_mongodb mongosh artemis_postgen --quiet --eval "
 "
 
 # Trigger cleanup
-docker exec artemis_celery_beat celery -A app.core.celery_app call cleanup_old_jobs --kwargs='{"days_to_keep": 90}'
+docker exec serelo_celery_beat celery -A app.core.celery_app call cleanup_old_jobs --kwargs='{"days_to_keep": 90}'
 
 # Verify job was deleted
-docker exec artemis_mongodb mongosh artemis_postgen --quiet --eval "
+docker exec serelo_mongodb mongosh serelo_db --quiet --eval "
   db.jobs.find({completedAt: {$lt: new Date(Date.now() - 90*24*60*60*1000)}}).count()
 "
 

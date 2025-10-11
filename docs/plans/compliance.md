@@ -1,4 +1,4 @@
-### **Compliance & Data Governance Plan: Artemis Post Generator (ZA & EU)**
+### **Compliance & Data Governance Plan: Serelo (ZA & EU)**
 
 *   **Version:** 1.0
 *   **Date:** October 26, 2023

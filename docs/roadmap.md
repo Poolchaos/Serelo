@@ -1,4 +1,4 @@
-# Artemis Post Generator - Product Roadmap
+# Serelo - Product Roadmap
 
 > **ROADMAP PRINCIPLE**: This document represents the complete truth of all work done and planned. Completed work is never removed—only marked as DONE. This serves as both our planning document and our permanent record of progress.
 

@@ -8,13 +8,13 @@
 
 ### Containers Running (7/7)
 ```
-✅ artemis_api              (Port 8000)  - FastAPI Backend
-✅ artemis_celery_worker    (Internal)   - Task Processing
-✅ artemis_celery_beat      (Internal)   - Task Scheduling
-✅ artemis_mongodb          (Port 27017) - Database
-✅ artemis_redis            (Port 6379)  - Message Broker
-✅ artemis_minio            (Port 9000)  - Object Storage
-✅ artemis_frontend         (Port 5173)  - React UI
+✅ serelo_api              (Port 8000)  - FastAPI Backend
+✅ serelo_celery_worker    (Internal)   - Task Processing
+✅ serelo_celery_beat      (Internal)   - Task Scheduling
+✅ serelo_mongodb          (Port 27017) - Database
+✅ serelo_redis            (Port 6379)  - Message Broker
+✅ serelo_minio            (Port 9000)  - Object Storage
+✅ serelo_frontend         (Port 5173)  - React UI
 ```
 
 ---
@@ -43,18 +43,18 @@ docker ps --filter "name=artemis"
 ### View Recent Logs
 ```bash
 # Backend API
-docker logs artemis_api --tail 30
+docker logs serelo_api --tail 30
 
 # Celery Worker
-docker logs artemis_celery_worker --tail 30
+docker logs serelo_celery_worker --tail 30
 
 # Celery Beat (scheduler)
-docker logs artemis_celery_beat --tail 30
+docker logs serelo_celery_beat --tail 30
 ```
 
 ### Check Job Statistics
 ```bash
-docker exec artemis_mongodb mongosh artemis_postgen --quiet --eval "
+docker exec serelo_mongodb mongosh serelo_db --quiet --eval "
   db.jobs.aggregate([
     {\$group: {_id: '\$status', count: {\$sum: 1}}},
     {\$sort: {count: -1}}
@@ -64,7 +64,7 @@ docker exec artemis_mongodb mongosh artemis_postgen --quiet --eval "
 
 ### Check for Stale Jobs
 ```bash
-docker exec artemis_mongodb mongosh artemis_postgen --quiet --eval "
+docker exec serelo_mongodb mongosh serelo_db --quiet --eval "
   db.jobs.find({
     status: {\$in: ['pending', 'running']},
     createdAt: {\$lt: new Date(Date.now() - 10*60*1000)}
@@ -79,9 +79,9 @@ docker exec artemis_mongodb mongosh artemis_postgen --quiet --eval "
 docker-compose restart api celery_worker celery_beat
 
 # Restart specific service
-docker restart artemis_api
-docker restart artemis_celery_worker
-docker restart artemis_celery_beat
+docker restart serelo_api
+docker restart serelo_celery_worker
+docker restart serelo_celery_beat
 ```
 
 ---
@@ -113,8 +113,8 @@ docker restart artemis_celery_beat
 
 ### Action Required
 If alerts persist:
-1. Check worker logs: `docker logs artemis_celery_worker --tail 100`
-2. Check worker resources: `docker stats artemis_celery_worker`
+1. Check worker logs: `docker logs serelo_celery_worker --tail 100`
+2. Check worker resources: `docker stats serelo_celery_worker`
 3. Consider scaling up workers in `docker-compose.yml`
 
 ---
@@ -162,7 +162,7 @@ If alerts persist:
 
 **Manual Check**:
 ```bash
-docker exec artemis_mongodb mongosh artemis_postgen --quiet --eval "
+docker exec serelo_mongodb mongosh serelo_db --quiet --eval "
   db.jobs.find({
     projectId: ObjectId('YOUR_PROJECT_ID'),
     status: {\$in: ['pending', 'running']}
@@ -172,7 +172,7 @@ docker exec artemis_mongodb mongosh artemis_postgen --quiet --eval "
 
 **Manual Cleanup** (if needed):
 ```bash
-docker exec artemis_celery_beat celery -A app.core.celery_app call cleanup_stale_jobs
+docker exec serelo_celery_beat celery -A app.core.celery_app call cleanup_stale_jobs
 ```
 
 ---
@@ -181,7 +181,7 @@ docker exec artemis_celery_beat celery -A app.core.celery_app call cleanup_stale
 **Check**: Frontend logs for errors
 ```bash
 # If using docker frontend
-docker logs artemis_frontend --tail 50
+docker logs serelo_frontend --tail 50
 
 # If using local npm dev server
 # Check browser console
@@ -198,12 +198,12 @@ npm list jspdf docx lucide-react
 ### Background Tasks Not Running
 **Check Beat Scheduler**:
 ```bash
-docker logs artemis_celery_beat --tail 100 | grep "schedule\|beat"
+docker logs serelo_celery_beat --tail 100 | grep "schedule\|beat"
 ```
 
 **Check Worker**:
 ```bash
-docker logs artemis_celery_worker | grep "maintenance\|cleanup\|health"
+docker logs serelo_celery_worker | grep "maintenance\|cleanup\|health"
 ```
 
 **Restart** (if needed):
@@ -260,7 +260,7 @@ docker logs <container_name> --tail 50 --follow
 
 ### Database Queries
 ```bash
-docker exec artemis_mongodb mongosh artemis_postgen --quiet --eval "<query>"
+docker exec serelo_mongodb mongosh serelo_db --quiet --eval "<query>"
 ```
 
 ### Restart Everything

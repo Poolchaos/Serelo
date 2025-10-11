@@ -1,12 +1,12 @@
-This document represents the official plan for the **Artemis Post Generator**.
+This document represents the official plan for the **Serelo**.
 
 ---
 
-### **Final Project Blueprint: The Artemis Post Generator**
+### **Final Project Blueprint: The Serelo**
 
 #### **1. Executive Summary**
 
-This blueprint outlines the execution path for the Artemis Post Generator, a world-class, SEO-driven content automation tool. We will adopt the technical blueprint from **"Idea B"** due to its superior engineering rigor, evidence-based research, detailed unit economics, and advanced SEO strategies.
+This blueprint outlines the execution path for the Serelo, a world-class, SEO-driven content automation tool. We will adopt the technical blueprint from **"Idea B"** due to its superior engineering rigor, evidence-based research, detailed unit economics, and advanced SEO strategies.
 
 The project's core differentiator will be its **"source-first, verify-always"** methodology, programmatically enforced to eliminate AI hallucinations and build verifiable trust with users.
 

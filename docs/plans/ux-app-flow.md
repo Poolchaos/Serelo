@@ -1,4 +1,4 @@
-### **UX Flow & User Journey Specification: Artemis Post Generator**
+### **UX Flow & User Journey Specification: Serelo**
 
 *   **Version:** 1.0
 *   **Date:** October 26, 2023

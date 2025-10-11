@@ -67,7 +67,7 @@ export function DashboardPage() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex justify-between h-16">
             <div className="flex items-center">
-              <h1 className="text-xl font-bold text-gray-900">Artemis Innovations</h1>
+              <h1 className="text-xl font-bold text-gray-900">Serelo</h1>
             </div>
             <div className="flex items-center">
               <button
@@ -87,7 +87,7 @@ export function DashboardPage() {
           {/* Welcome Card */}
           <div className="card mb-6">
             <h2 className="text-2xl font-bold text-gray-900 mb-2">
-              Welcome to Artemis Innovations! 🚀
+              Welcome to Serelo! 🚀
             </h2>
             <p className="text-gray-600">
               You are successfully authenticated with HttpOnly cookies and CSRF protection.

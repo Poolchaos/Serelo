@@ -7,7 +7,7 @@ class Settings(BaseSettings):
 
     # MongoDB
     MONGODB_URL: str = "mongodb://localhost:27017"
-    MONGODB_DB_NAME: str = "artemis_postgen"
+    MONGODB_DB_NAME: str = "serelo_db"
 
     # Redis
     REDIS_URL: str = "redis://localhost:6379"
@@ -16,7 +16,7 @@ class Settings(BaseSettings):
     S3_ENDPOINT: str = "http://localhost:9000"
     S3_ACCESS_KEY: str = "minioadmin"
     S3_SECRET_KEY: str = "minioadmin"
-    S3_BUCKET_NAME: str = "artemis-sources"
+    S3_BUCKET_NAME: str = "serelo-sources"
 
     # JWT Configuration
     JWT_SECRET_KEY: str

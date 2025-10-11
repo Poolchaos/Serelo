@@ -1,4 +1,4 @@
-# Artemis Post Generator - Complete Documentation Index
+# Serelo - Complete Documentation Index
 
 **Last Updated**: October 11, 2025
 **Status**: Production Ready with Future Roadmap
@@ -20,7 +20,10 @@
 
 ## Current Session Summary
 
-**Session Date**: October 11, 2025
+# Serelo - Complete Documentation Index
+
+**Date**: October 11, 2025
+**Status**: Production-Ready System
 **Duration**: Extended session
 **Major Achievements**: 8 tasks completed
 
@@ -60,13 +63,13 @@
 ### Container Services
 
 ```
-artemis_api              - FastAPI Backend (Port 8000)
-artemis_celery_worker    - Task Processing (3 queues)
-artemis_celery_beat      - Task Scheduling
-artemis_mongodb          - Database (Port 27017)
-artemis_redis            - Message Broker (Port 6379)
-artemis_minio            - Object Storage (Port 9000)
-artemis_frontend         - React UI (Port 5173)
+serelo_api              - FastAPI Backend (Port 8000)
+serelo_celery_worker    - Task Processing (3 queues)
+serelo_celery_beat      - Task Scheduling
+serelo_mongodb          - Database (Port 27017)
+serelo_redis            - Message Broker (Port 6379)
+serelo_minio            - Object Storage (Port 9000)
+serelo_frontend         - React UI (Port 5173)
 ```
 
 **Status**: All services running ✅
@@ -218,9 +221,9 @@ artemis_frontend         - React UI (Port 5173)
 docker ps --filter "name=artemis"
 
 # View recent logs
-docker logs artemis_api --tail 30
-docker logs artemis_celery_worker --tail 30
-docker logs artemis_celery_beat --tail 30
+docker logs serelo_api --tail 30
+docker logs serelo_celery_worker --tail 30
+docker logs serelo_celery_beat --tail 30
 ```
 
 ### Test Post Generation
@@ -250,10 +253,10 @@ docker logs artemis_celery_beat --tail 30
 
 ```bash
 # Check cleanup task logs
-docker logs artemis_celery_worker | grep -i "cleanup\|health"
+docker logs serelo_celery_worker | grep -i "cleanup\|health"
 
 # Check job counts by status
-docker exec artemis_mongodb mongosh artemis_postgen --quiet --eval "
+docker exec serelo_mongodb mongosh serelo_db --quiet --eval "
   db.jobs.aggregate([
     {\$group: {_id: '\$status', count: {\$sum: 1}}},
     {\$sort: {count: -1}}
@@ -261,7 +264,7 @@ docker exec artemis_mongodb mongosh artemis_postgen --quiet --eval "
 "
 
 # Check for stale jobs (should be 0)
-docker exec artemis_mongodb mongosh artemis_postgen --quiet --eval "
+docker exec serelo_mongodb mongosh serelo_db --quiet --eval "
   db.jobs.find({
     status: {\$in: ['pending', 'running']},
     createdAt: {\$lt: new Date(Date.now() - 10*60*1000)}
@@ -290,7 +293,7 @@ docker ps --format "table {{.Names}}\t{{.Status}}"
 docker logs <container_name> --tail 50 --follow
 
 # Database queries
-docker exec artemis_mongodb mongosh artemis_postgen --quiet --eval "<query>"
+docker exec serelo_mongodb mongosh serelo_db --quiet --eval "<query>"
 ```
 
 ### Troubleshooting

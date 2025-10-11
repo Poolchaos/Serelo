@@ -1,0 +1,157 @@
+name: Generation Quality Assurance
+
+on:
+  push:
+    branches: [ main, develop ]
+    paths:
+      - 'backend/app/prompts/**'
+      - 'backend/app/tasks/generation.py'
+      - 'backend/app/core/llm/**'
+      - 'tests/test_generation*.py'
+      - 'tests/test_prompt_quality.py'
+  pull_request:
+    branches: [ main ]
+    paths:
+      - 'backend/app/prompts/**'
+      - 'backend/app/tasks/generation.py'
+      - 'backend/app/core/llm/**'
+      - 'tests/test_generation*.py'
+      - 'tests/test_prompt_quality.py'
+
+jobs:
+  generation-quality:
+    runs-on: ubuntu-latest
+
+    services:
+      mongodb:
+        image: mongo:7
+        ports:
+          - 27017:27017
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+      minio:
+        image: minio/minio:latest
+        ports:
+          - 9000:9000
+        env:
+          MINIO_ROOT_USER: minioadmin
+          MINIO_ROOT_PASSWORD: minioadmin
+        options: --health-cmd "curl -f http://localhost:9000/minio/health/live" --health-interval 30s --health-timeout 20s --health-retries 3
+
+    steps:
+    - uses: actions/checkout@v4
+
+    - name: Set up Python 3.11
+      uses: actions/setup-python@v4
+      with:
+        python-version: '3.11'
+
+    - name: Install dependencies
+      run: |
+        cd backend
+        pip install -r requirements.txt
+        pip install pytest pytest-asyncio pytest-mock
+
+    - name: Set up environment variables
+      run: |
+        echo "MONGODB_URL=mongodb://localhost:27017" >> $GITHUB_ENV
+        echo "MONGODB_DB_NAME=serelo_test_db" >> $GITHUB_ENV
+        echo "REDIS_URL=redis://localhost:6379" >> $GITHUB_ENV
+        echo "S3_ENDPOINT=http://localhost:9000" >> $GITHUB_ENV
+        echo "S3_ACCESS_KEY=minioadmin" >> $GITHUB_ENV
+        echo "S3_SECRET_KEY=minioadmin" >> $GITHUB_ENV
+        echo "S3_BUCKET_NAME=serelo-test-sources" >> $GITHUB_ENV
+        echo "JWT_SECRET_KEY=test-secret-key-for-ci" >> $GITHUB_ENV
+        echo "OPENAI_API_KEY=test-key" >> $GITHUB_ENV
+
+    - name: Wait for services
+      run: |
+        timeout 60s bash -c 'until curl -f http://localhost:9000/minio/health/live; do sleep 2; done'
+        timeout 60s bash -c 'until echo "ping" | nc localhost 6379; do sleep 2; done'
+        timeout 60s bash -c 'until echo "db.runCommand({ping: 1})" | mongosh mongodb://localhost:27017/test --quiet; do sleep 2; done'
+
+    - name: Run Generation Quality Tests
+      run: |
+        cd backend
+        python -m pytest tests/test_generation_quality.py -v --tb=short
+
+    - name: Run Prompt Parsing Tests
+      run: |
+        cd backend
+        python -m pytest tests/test_parsing_validation.py -v --tb=short
+
+    - name: Run LLM Adapter Tests (Quality-Related)
+      run: |
+        cd backend
+        python -m pytest tests/test_llm_adapter.py::test_openai_provider_needs_input_detection -v
+        python -m pytest tests/test_llm_adapter.py::test_openai_provider_validation_error_missing_content -v
+        python -m pytest tests/test_llm_adapter.py::test_openai_provider_validation_error_missing_choices -v
+
+    - name: Run Generation Integration Tests (Quality-Related)
+      run: |
+        cd backend
+        python -m pytest tests/test_generation.py::test_generate_post_success_with_mock -v
+
+    - name: Run Prompt Quality Assurance Tests
+      run: |
+        cd backend
+        python -m pytest tests/test_prompt_quality.py -v --tb=short
+
+    - name: Validate Prompt Contract Compliance
+      run: |
+        cd backend
+        python -c "
+        from app.prompts.v1_0.outline import get_outline_prompt
+        from app.prompts.v1_0.metadata import get_metadata_prompt
+
+        # Test outline prompt contract
+        outline_prompt = get_outline_prompt('Test Topic', 'professional', [])
+        assert 'no code fences' in outline_prompt, 'Outline prompt missing fence prohibition'
+        assert 'START with \"{' in outline_prompt, 'Outline prompt missing JSON start requirement'
+
+        # Test metadata prompt contract
+        metadata_prompt = get_metadata_prompt('Test content')
+        assert 'no code fences' in metadata_prompt, 'Metadata prompt missing fence prohibition'
+        assert 'START with \"{' in metadata_prompt, 'Metadata prompt missing JSON start requirement'
+
+        print('✅ All prompts enforce JSON-only contract')
+        "
+
+    - name: Check for Fence Parsing Logic
+      run: |
+        cd backend
+        python -c "
+        import re
+
+        # Check generation.py contains fence rejection (not stripping)
+        with open('app/tasks/generation.py', 'r') as f:
+            content = f.read()
+
+        # Should reject fences, not strip them
+        if 'code fences - prompt contract violation' not in content:
+            raise AssertionError('❌ Fence rejection logic missing in generation.py')
+
+        # Should NOT contain old fence stripping logic
+        if 'Remove markdown code fences if present' in content:
+            raise AssertionError('❌ Old fence stripping logic still present')
+
+        print('✅ Fence rejection logic correctly implemented')
+        "
+
+    - name: Report Quality Status
+      if: always()
+      run: |
+        echo "🎯 Generation Quality Assurance Results:"
+        echo "- ✅ Prompt contract compliance verified"
+        echo "- ✅ JSON parsing validation tested"
+        echo "- ✅ Fence rejection logic confirmed"
+        echo "- ✅ Schema validation implemented"
+        echo "- ✅ Automated prompt quality tests executed"
+        if [ ${{ job.status }} == 'success' ]; then
+          echo "🟢 All generation quality checks passed"
+        else
+          echo "🔴 Generation quality issues detected"
+          exit 1
+        fi

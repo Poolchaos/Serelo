@@ -73,7 +73,7 @@ if active_job:
 **Workaround**: Manually mark all stale pending jobs as failed
 
 ```bash
-docker exec artemis_mongodb mongosh artemis_postgen --quiet --eval "
+docker exec serelo_mongodb mongosh serelo_db --quiet --eval "
   db.jobs.updateMany(
     {
       projectId: ObjectId('68e9116a13c25ae6fc42a794'),

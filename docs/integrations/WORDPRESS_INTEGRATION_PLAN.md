@@ -48,7 +48,7 @@ WordPress powers 43% of all websites, making it the highest-priority publishing 
 ```
 1. User goes to WordPress dashboard → Users → Profile
 2. Scrolls to "Application Passwords" section
-3. Creates new app password named "Artemis Post Generator"
+3. Creates new app password named "Serelo"
 4. Copies 24-character password (e.g., "abcd 1234 efgh 5678 ijkl 9012")
 5. Enters in Artemis: WordPress URL, username, app password
 6. Artemis stores encrypted credentials

@@ -1,4 +1,4 @@
-### **Front-End Technical Plan & Architecture: Artemis Post Generator**
+### **Front-End Technical Plan & Architecture: Serelo**
 
 *   **Version:** 1.0
 *   **Date:** October 26, 2023
@@ -132,6 +132,6 @@ This roadmap breaks down the front-end build into logical, achievable sprints.
     4.  Build the `Post Review` page to display the final Markdown content.
     5.  Implement the "Copy to Clipboard" functionality.
 
-This plan provides a complete, professional blueprint for building the Artemis Post Generator's front-end. It establishes best practices from day one, ensuring the final product is as well-engineered on the inside as it is beautiful and intuitive on the outside.
+This plan provides a complete, professional blueprint for building the Serelo's front-end. It establishes best practices from day one, ensuring the final product is as well-engineered on the inside as it is beautiful and intuitive on the outside.
 
 You have the green light to begin development.

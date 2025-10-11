@@ -88,6 +88,9 @@ CONSTRAINTS:
 - H3 headings: 2-6 words, specific
 - No markdown formatting in JSON strings
 
+VALIDATION INSTRUCTION:
+Before responding, verify your output against the schema requirements. If invalid, regenerate silently.
+
 VALID OUTPUT EXAMPLE (no code fences):
 {{"h1":"Understanding Python Programming","sections":[{{"h2":"Introduction to Python","h3s":["History","Key Features"]}},{{"h2":"Getting Started","h3s":[]}}]}}
 

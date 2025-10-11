@@ -334,12 +334,12 @@
 
 ### System Health Report
 ```
-✅ artemis_api              - Running (Backend API)
-✅ artemis_celery_worker    - Running (Task processing)
-✅ artemis_celery_beat      - Running (Task scheduling)
-✅ artemis_mongodb          - Running (Database)
-✅ artemis_redis            - Running (Message broker)
-✅ artemis_minio            - Running (Object storage)
+✅ serelo_api              - Running (Backend API)
+✅ serelo_celery_worker    - Running (Task processing)
+✅ serelo_celery_beat      - Running (Task scheduling)
+✅ serelo_mongodb          - Running (Database)
+✅ serelo_redis            - Running (Message broker)
+✅ serelo_minio            - Running (Object storage)
 
 ✅ cleanup_stale_jobs       - Scheduled (every 5 min)
 ✅ check_job_health         - Scheduled (every 10 min)

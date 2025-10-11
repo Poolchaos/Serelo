@@ -5,12 +5,12 @@ services:
     build:
       context: ./backend
       dockerfile: Dockerfile
-    container_name: artemis_api
+    container_name: serelo_api
     ports:
       - "8000:8000"
     environment:
       - MONGODB_URL=mongodb://mongodb:27017
-      - MONGODB_DB_NAME=artemis_postgen
+      - MONGODB_DB_NAME=serelo_db
       - REDIS_URL=redis://redis:6379
       - S3_ENDPOINT=http://minio:9000
       - S3_ACCESS_KEY=${S3_ACCESS_KEY:-minioadmin}
@@ -32,10 +32,10 @@ services:
     build:
       context: ./backend
       dockerfile: Dockerfile
-    container_name: artemis_celery_worker
+    container_name: serelo_celery_worker
     environment:
       - MONGODB_URL=mongodb://mongodb:27017
-      - MONGODB_DB_NAME=artemis_postgen
+      - MONGODB_DB_NAME=serelo_db
       - REDIS_URL=redis://redis:6379
       - S3_ENDPOINT=http://minio:9000
       - S3_ACCESS_KEY=${S3_ACCESS_KEY:-minioadmin}
@@ -55,10 +55,10 @@ services:
     build:
       context: ./backend
       dockerfile: Dockerfile
-    container_name: artemis_celery_beat
+    container_name: serelo_celery_beat
     environment:
       - MONGODB_URL=mongodb://mongodb:27017
-      - MONGODB_DB_NAME=artemis_postgen
+      - MONGODB_DB_NAME=serelo_db
       - REDIS_URL=redis://redis:6379
       - S3_ENDPOINT=http://minio:9000
       - S3_ACCESS_KEY=${S3_ACCESS_KEY:-minioadmin}
@@ -76,17 +76,17 @@ services:
 
   mongodb:
     image: mongo:7.0
-    container_name: artemis_mongodb
+    container_name: serelo_mongodb
     ports:
       - "27017:27017"
     volumes:
       - mongodb_data:/data/db
     environment:
-      - MONGO_INITDB_DATABASE=artemis_postgen
+      - MONGO_INITDB_DATABASE=serelo_db
 
   redis:
     image: redis:7-alpine
-    container_name: artemis_redis
+    container_name: serelo_redis
     ports:
       - "6379:6379"
     volumes:
@@ -94,7 +94,7 @@ services:
 
   minio:
     image: minio/minio:latest
-    container_name: artemis_minio
+    container_name: serelo_minio
     ports:
       - "9000:9000"
       - "9001:9001"

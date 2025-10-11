@@ -1,4 +1,4 @@
-### **Application Security Specification: Artemis Post Generator**
+### **Application Security Specification: Serelo**
 
 *   **Version:** 1.0
 *   **Date:** October 26, 2023

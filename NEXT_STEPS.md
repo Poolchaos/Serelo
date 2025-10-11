@@ -60,7 +60,7 @@ Open **Terminal 1** (PowerShell):
 
 ```powershell
 # Navigate to project root
-cd d:\Workspace\Artemis-Innovations\TODO_post-gen
+cd d:\Workspace\Artemis-Innovations\serelo
 
 # Activate virtual environment
 .\backend\venv\Scripts\Activate.ps1
@@ -85,7 +85,7 @@ Open **Terminal 2** (PowerShell):
 
 ```powershell
 # Navigate to frontend directory
-cd d:\Workspace\Artemis-Innovations\TODO_post-gen\frontend
+cd d:\Workspace\Artemis-Innovations\serelo\frontend
 
 # Start Vite dev server on port 3000
 npm run dev
@@ -263,7 +263,7 @@ After verifying local integration works, we'll create Docker Compose setup:
 ## 📝 Current Project Structure
 
 ```
-TODO_post-gen/
+serelo/
 ├── backend/                     # FastAPI backend (COMPLETE ✅)
 │   ├── app/
 │   │   ├── api/                # API routes

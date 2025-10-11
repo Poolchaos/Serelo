@@ -1,6 +1,6 @@
 ### **Document 2: Plans, Pricing & Limits Specification**
 
-*   **Project:** Artemis Post Generator
+*   **Project:** Serelo
 *   **Version:** 1.0
 *   **Purpose:** To provide a definitive guide to the commercial tiers, their specific features, usage limits, and policies for billing and integrations.
 

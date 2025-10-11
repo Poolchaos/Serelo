@@ -1,6 +1,6 @@
-# Artemis Post Generator
+# Serelo
 
-> **World-class, SEO-driven content automation with verifiable accuracy.**
+> **Content, orchestrated.**
 
 A production-grade content generation platform that eliminates AI hallucinations through strict source-first methodology and comprehensive link validation.
 
@@ -82,7 +82,7 @@ A production-grade content generation platform that eliminates AI hallucinations
 ### 1. Clone the Repository
 ```powershell
 git clone <repository-url>
-cd TODO_post-gen
+cd serelo
 ```
 
 ### 2. Configure Environment
@@ -361,14 +361,14 @@ docker exec artemis_api pytest
 
 ### Run with Verbose Output
 ```powershell
-docker exec artemis_api pytest -v
+docker exec serelo_api pytest -v
 ```
 
 ### Run Specific Test File
 ```powershell
-docker exec artemis_api pytest tests/test_auth.py -v
-docker exec artemis_api pytest tests/test_projects.py -v
-docker exec artemis_api pytest tests/test_sources.py -v
+docker exec serelo_api pytest tests/test_auth.py -v
+docker exec serelo_api pytest tests/test_projects.py -v
+docker exec serelo_api pytest tests/test_sources.py -v
 ```
 
 ### Test Summary
@@ -384,7 +384,7 @@ docker exec artemis_api pytest tests/test_sources.py -v
 
 ### Project Structure
 ```
-TODO_post-gen/
+serelo/
 ├── backend/
 │   ├── app/
 │   │   ├── api/v1/          # API endpoints

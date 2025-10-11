@@ -25,7 +25,7 @@ async def lifespan(app: FastAPI):
     Handles database connection initialization on startup and cleanup on shutdown.
     """
     # Startup
-    print("🚀 Starting Artemis Post Generator API...")
+    print("🚀 Starting Serelo API...")
     await connect_to_mongo()
 
     # Initialize S3/MinIO bucket
@@ -38,12 +38,12 @@ async def lifespan(app: FastAPI):
 
     yield
     # Shutdown
-    print("🛑 Shutting down Artemis Post Generator API...")
+    print("🛑 Shutting down Serelo API...")
     await close_mongo_connection()
 
 
 app = FastAPI(
-    title="Artemis Post Generator API",
+    title="Serelo API",
     description="World-class, SEO-driven content automation with verifiable accuracy",
     version="1.0.0",
     lifespan=lifespan,
@@ -157,7 +157,7 @@ async def root():
         Welcome message and API documentation links
     """
     return {
-        "message": "Artemis Post Generator API",
+        "message": "Serelo API",
         "version": "1.0.0",
         "docs": "/docs",
         "health": "/health",

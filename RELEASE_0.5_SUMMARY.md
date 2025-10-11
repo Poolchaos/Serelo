@@ -9,7 +9,7 @@
 
 ## Executive Summary
 
-Release 0.5 delivers the **core value proposition** of Artemis: AI-powered content generation that transforms raw source materials into polished, SEO-optimized blog posts. This is the first revenue-ready feature that demonstrates the "magic moment" users will pay for.
+Release 0.5 delivers the **core value proposition** of Serelo: AI-powered content generation that transforms raw source materials into polished, SEO-optimized blog posts. This is the first revenue-ready feature that demonstrates the "magic moment" users will pay for.
 
 **Key Achievement:** Complete 3-stage generation pipeline (Outline → Drafting → Metadata) with production-grade quality controls, cost management, and error handling.
 
@@ -1272,7 +1272,7 @@ For a typical 1,500-word article from 3 source documents (~4,000 words of source
 
 | Provider | Cost per Article | Notes |
 |----------|-----------------|-------|
-| **Artemis (GPT-4o)** | **$0.08** | Factually grounded, custom sources |
+| **Serelo (GPT-4o)** | **$0.08** | Factually grounded, custom sources |
 | Jasper AI | $0.15-0.20 | Generic content, no source grounding |
 | Copy.ai | $0.10-0.18 | Template-based, limited customization |
 | Writesonic | $0.12-0.16 | Generic, no multi-source synthesis |
@@ -1439,7 +1439,7 @@ Per the **Content Publishing & Integration Strategy** document:
 
 ## Conclusion
 
-Release 0.5 represents a **foundational milestone** for Artemis: the first feature users will pay for. By delivering high-quality, factually-grounded content generation at **40-60% lower cost** than competitors, we establish a strong value proposition.
+Release 0.5 represents a **foundational milestone** for Serelo: the first feature users will pay for. By delivering high-quality, factually-grounded content generation at **40-60% lower cost** than competitors, we establish a strong value proposition.
 
 **Key Achievements:**
 

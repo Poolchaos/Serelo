@@ -1,12 +1,12 @@
 # Export Features Documentation
 
-**Complete export system for Artemis Post Generator**
+**Complete export system for Serelo**
 
 ---
 
 ## Overview
 
-The Artemis Post Generator provides **6 comprehensive export options** for generated content, allowing users to download posts in multiple formats for various use cases.
+The Serelo provides **6 comprehensive export options** for generated content, allowing users to download posts in multiple formats for various use cases.
 
 ### Available Export Formats
 

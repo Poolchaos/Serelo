@@ -363,7 +363,7 @@ celery_app.conf.update(
 ```yaml
 celery_worker:
   build: ./backend
-  container_name: artemis_celery_worker
+  container_name: serelo_celery_worker
   command: celery -A app.core.celery_app worker --loglevel=info --queues=parsing
   volumes:
     - ./backend/app:/app/app
@@ -1204,14 +1204,14 @@ POST https://myapp.com/callbacks/parsing
 # Add Redis service
 redis:
   image: redis:7-alpine
-  container_name: artemis_redis
+  container_name: serelo_redis
   ports:
     - "6379:6379"
 
 # Add Celery worker service
 celery_worker:
   build: ./backend
-  container_name: artemis_celery_worker
+  container_name: serelo_celery_worker
   command: celery -A app.core.celery_app worker --loglevel=info --queues=parsing
   volumes:
     - ./backend/app:/app/app
@@ -1245,7 +1245,7 @@ docker-compose up -d
 
 4. **Verify Celery worker:**
 ```bash
-docker logs artemis_celery_worker
+docker logs serelo_celery_worker
 
 # Should see:
 # [tasks]
@@ -1277,14 +1277,14 @@ If issues arise, rollback to Release 0.3:
 
 1. **Stop Celery worker:**
 ```bash
-docker stop artemis_celery_worker
-docker rm artemis_celery_worker
+docker stop serelo_celery_worker
+docker rm serelo_celery_worker
 ```
 
 2. **Remove Redis (optional):**
 ```bash
-docker stop artemis_redis
-docker rm artemis_redis
+docker stop serelo_redis
+docker rm serelo_redis
 ```
 
 3. **Revert code:**

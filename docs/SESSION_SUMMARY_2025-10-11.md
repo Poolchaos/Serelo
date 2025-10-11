@@ -201,8 +201,8 @@ if active_job:
 - `docker-compose.yml` - Added celery_beat container
 
 **Docker Services**:
-- ✅ `artemis_celery_worker` - Listens to parsing, generation, maintenance queues
-- ✅ `artemis_celery_beat` - Schedules periodic tasks
+- ✅ `serelo_celery_worker` - Listens to parsing, generation, maintenance queues
+- ✅ `serelo_celery_beat` - Schedules periodic tasks
 
 **Verification**:
 ```bash
@@ -255,15 +255,15 @@ docker ps --filter "name=celery"
 ### Containers Modified
 
 **Before**:
-- artemis_api
-- artemis_celery_worker
-- artemis_mongodb
-- artemis_redis
-- artemis_minio
-- artemis_frontend
+- serelo_api
+- serelo_celery_worker
+- serelo_mongodb
+- serelo_redis
+- serelo_minio
+- serelo_frontend
 
 **After** (added):
-- artemis_celery_beat ← NEW
+- serelo_celery_beat ← NEW
 
 **Total**: 7 containers
 
@@ -483,14 +483,14 @@ docker ps --filter "name=artemis"
 
 **View logs**:
 ```bash
-docker logs artemis_celery_beat --tail 50
-docker logs artemis_celery_worker --tail 50
-docker logs artemis_api --tail 50
+docker logs serelo_celery_beat --tail 50
+docker logs serelo_celery_worker --tail 50
+docker logs serelo_api --tail 50
 ```
 
 **Check job status**:
 ```bash
-docker exec artemis_mongodb mongosh artemis_postgen --quiet --eval "
+docker exec serelo_mongodb mongosh serelo_db --quiet --eval "
   db.jobs.aggregate([
     {$group: {_id: '$status', count: {$sum: 1}}}
   ])
@@ -499,7 +499,7 @@ docker exec artemis_mongodb mongosh artemis_postgen --quiet --eval "
 
 **Trigger cleanup manually** (if needed):
 ```bash
-docker exec artemis_celery_beat celery -A app.core.celery_app call cleanup_stale_jobs
+docker exec serelo_celery_beat celery -A app.core.celery_app call cleanup_stale_jobs
 ```
 
 ---

@@ -51,6 +51,9 @@ CONSTRAINTS:
 - Meta Description: Highlights value proposition, calls to action
 - URL Slug: Readable, concise, SEO-friendly (only a-z, 0-9, hyphens)
 
+VALIDATION INSTRUCTION:
+Before responding, verify your output against the schema requirements. If invalid, regenerate silently.
+
 VALID OUTPUT EXAMPLE (no code fences):
 {{"seo_title":"How to Learn Python: Complete Beginner Guide","meta_description":"Master Python programming with our step-by-step guide. Learn syntax, libraries, and best practices. Perfect for beginners starting today.","url_slug":"how-to-learn-python-beginners-guide"}}
 

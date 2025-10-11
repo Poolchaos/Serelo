@@ -1,6 +1,6 @@
 ### **Document 1: Authentication & Authorization Specification**
 
-*   **Project:** Artemis Post Generator
+*   **Project:** Serelo
 *   **Version:** 1.0
 *   **Purpose:** To define user identity, access control, roles, and security policies for the application.
 

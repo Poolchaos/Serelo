@@ -219,7 +219,7 @@ Project Detail → Click post "View Full Post" → Read content
 docker-compose up -d
 
 # View logs
-docker logs artemis_api -f
+docker logs serelo_api -f
 
 # Stop services
 docker-compose down

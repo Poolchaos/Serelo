@@ -1,6 +1,6 @@
-### **Feature Document: Artemis Post Generator (MVP)**
+### **Feature Document: Serelo (MVP)**
 
-*   **Project:** Artemis Post Generator
+*   **Project:** Serelo
 *   **Version:** 1.0
 *   **Date:** October 26, 2023
 *   **Document Owner:** Phillip-Juan van der Berg

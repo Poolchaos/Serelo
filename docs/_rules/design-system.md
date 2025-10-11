@@ -1,4 +1,4 @@
-### **Design System & Visual Identity: Artemis Post Generator**
+### **Design System & Visual Identity: Serelo**
 
 *   **Version:** 1.0
 *   **Date:** October 26, 2023
@@ -30,7 +30,7 @@ The palette is minimalist and high-contrast, using a single, strong accent color
 | **Primary Text** | Ink | `#1E1E1E` | A dark charcoal, not pure black. Softer and more professional. |
 | **Secondary Text** | Slate | `#6B6B6B` | For labels, hints, and less important information. |
 | **Borders & Dividers**| Mist | `#EAEAEA` | Subtle, non-distracting lines for separating content areas. |
-| **Primary Accent** | **Artemis Teal** | **`#008080`** | A strong, deep teal. Used for primary buttons, links, and active states. Trustworthy and professional. |
+| **Primary Accent** | **Serelo Teal** | **`#008080`** | A strong, deep teal. Used for primary buttons, links, and active states. Trustworthy and professional. |
 | **Success** | Forest | `#228B22` | For success messages, validation checkmarks. |
 | **Warning** | Amber | `#FFBF00` | For non-critical warnings or "in-progress" states. |
 | **Error** | Crimson | `#DC143C` | For error messages, deletion confirmation buttons. |
@@ -65,10 +65,10 @@ These are the building blocks of our interface.
 **3.1. Buttons**
 
 *   **Primary Button (e.g., "Generate Post"):**
-    *   **Style:** Solid fill with `Artemis Teal` background, white text.
+    *   **Style:** Solid fill with `Serelo Teal` background, white text.
     *   **Interaction:** On hover, it lifts slightly with a subtle `box-shadow` and the background darkens by 10%.
 *   **Secondary Button (e.g., "Upload Sources"):**
-    *   **Style:** Transparent background with a 1px `Artemis Teal` border and teal text.
+    *   **Style:** Transparent background with a 1px `Serelo Teal` border and teal text.
     *   **Interaction:** On hover, the background fills with a very light teal (`#E0F2F2`).
 *   **Tertiary Button (e.g., "Cancel"):**
     *   **Style:** Simple text link using the `Slate` color.
@@ -76,7 +76,7 @@ These are the building blocks of our interface.
 
 **3.2. Forms & Inputs**
 
-*   **Style:** Clean and simple. A 1px `Mist` border. On focus, the border changes to `Artemis Teal`.
+*   **Style:** Clean and simple. A 1px `Mist` border. On focus, the border changes to `Serelo Teal`.
 *   **Labels:** Will always be placed *above* the input field for maximum clarity. They use the `Slate` text color.
 
 **3.3. Tables (for file lists, post lists)**
@@ -92,7 +92,7 @@ These are the building blocks of our interface.
 
 **3.5. Feedback & States**
 
-*   **Loading:** Use a simple, elegant **spinner icon** (`Artemis Teal`). No jarring "skeleton loaders." For long processes (generation, parsing), display descriptive text next to the spinner (e.g., "Parsing document...").
+*   **Loading:** Use a simple, elegant **spinner icon** (`Serelo Teal`). No jarring "skeleton loaders." For long processes (generation, parsing), display descriptive text next to the spinner (e.g., "Parsing document...").
 *   **Success:** Use the `Forest` green color for checkmarks or success banners.
 *   **Errors:** Use the `Crimson` red color for error messages, which should be paired with a clear explanation of the problem.
 
@@ -103,7 +103,7 @@ These are the building blocks of our interface.
 This provides a concrete example of the design system in action.
 
 *   **Header (H1):** The project name, "My SaaS Blog," is displayed in the **Lora** font.
-*   **Sub-Navigation:** A clean set of tabs ("Dashboard," "Sources," "Posts") uses the **Inter** font. The active "Sources" tab has a solid `Artemis Teal` line underneath it.
+*   **Sub-Navigation:** A clean set of tabs ("Dashboard," "Sources," "Posts") uses the **Inter** font. The active "Sources" tab has a solid `Serelo Teal` line underneath it.
 *   **Action Buttons:** A **Primary Button** (`+ Generate Post`) and a **Secondary Button** (`+ Upload Sources`) are in the top right.
 *   **Upload Zone:** A large, dashed-border rectangle invites the user to drop files. The text inside uses the `Slate` color.
 *   **Table of Sources:**
@@ -112,6 +112,6 @@ This provides a concrete example of the design system in action.
     *   The "Status" column uses colored icons and text:
         *   A `Forest` green checkmark and text `Parsed`.
         *   A `Crimson` red X icon and text `Error`. A tooltip on hover explains why.
-        *   A `Artemis Teal` spinner for any file currently being processed.
+        *   A `Serelo Teal` spinner for any file currently being processed.
 
-By following this guide, the AI developer will be equipped to create a user interface that is not only beautiful and clean but also unique, memorable, and perfectly aligned with the professional, high-quality nature of the Artemis Post Generator itself.
+By following this guide, the AI developer will be equipped to create a user interface that is not only beautiful and clean but also unique, memorable, and perfectly aligned with the professional, high-quality nature of the Serelo itself.

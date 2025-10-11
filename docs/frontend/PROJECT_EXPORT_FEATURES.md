@@ -6,7 +6,7 @@
 
 ## Overview
 
-The Artemis Post Generator provides **2 project-level export options** for bulk content management, allowing users to export metadata or complete post content for entire projects.
+The Serelo provides **2 project-level export options** for bulk content management, allowing users to export metadata or complete post content for entire projects.
 
 ### Available Project Export Formats
 

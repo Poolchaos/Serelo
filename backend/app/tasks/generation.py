@@ -194,18 +194,13 @@ def _generate_outline(
     finally:
         loop.close()
 
-    # Parse JSON response (strip markdown code fences if present)
+    # Parse JSON response (STRICT: reject code fences)
     response_text = response.content.strip()
 
-    # Remove markdown code fences if present
-    if response_text.startswith("```"):
-        # Remove opening fence (```json or just ```)
-        lines = response_text.split("\n")
-        if lines[0].startswith("```"):
-            lines = lines[1:]  # Remove first line
-        if lines and lines[-1].strip() == "```":
-            lines = lines[:-1]  # Remove last line
-        response_text = "\n".join(lines).strip()
+    # CRITICAL: Reject fenced responses to enforce prompt compliance
+    if response_text.startswith("```") or "```" in response_text:
+        logger.error(f"LLM returned fenced response, violating JSON-only contract: {response.content}")
+        raise ValueError("LLM response contains code fences - prompt contract violation")
 
     try:
         outline = json.loads(response_text)
@@ -213,12 +208,19 @@ def _generate_outline(
         logger.error(f"Failed to parse outline JSON: {response.content}")
         raise ValueError(f"Invalid JSON in outline response: {str(e)}")
 
-    # Validate outline structure
+    # STRICT: Validate outline schema contract
     if "h1" not in outline or "sections" not in outline:
         raise ValueError(
             "Outline missing required fields. "
             f"Expected 'h1' and 'sections', got: {list(outline.keys())}"
         )
+
+    if not isinstance(outline["sections"], list):
+        raise ValueError("Outline 'sections' field must be an array")
+
+    for i, section in enumerate(outline["sections"]):
+        if not isinstance(section, dict) or "h2" not in section:
+            raise ValueError(f"Section {i} missing required 'h2' field")
 
     # Enforce maximum 10 H2 sections (APPROVED cost control)
     h2_count = len(outline["sections"])
@@ -526,17 +528,13 @@ def _generate_metadata(provider, full_draft: str) -> Dict:
     finally:
         loop.close()
 
-    # Parse JSON response (strip markdown code fences if present)
+    # Parse JSON response (STRICT: reject code fences)
     response_text = response.content.strip()
 
-    # Remove markdown code fences if present
-    if response_text.startswith("```"):
-        lines = response_text.split("\n")
-        if lines[0].startswith("```"):
-            lines = lines[1:]
-        if lines and lines[-1].strip() == "```":
-            lines = lines[:-1]
-        response_text = "\n".join(lines).strip()
+    # CRITICAL: Reject fenced responses to enforce prompt compliance
+    if response_text.startswith("```") or "```" in response_text:
+        logger.error(f"LLM returned fenced response, violating JSON-only contract: {response.content}")
+        raise ValueError("LLM response contains code fences - prompt contract violation")
 
     try:
         metadata = json.loads(response_text)
@@ -544,7 +542,7 @@ def _generate_metadata(provider, full_draft: str) -> Dict:
         logger.error(f"Failed to parse metadata JSON: {response.content}")
         raise ValueError(f"Invalid JSON in metadata response: {str(e)}")
 
-    # Validate required fields
+    # STRICT: Validate metadata schema contract
     required = ["seo_title", "meta_description", "url_slug"]
     missing = [field for field in required if field not in metadata]
     if missing:
@@ -552,6 +550,13 @@ def _generate_metadata(provider, full_draft: str) -> Dict:
             f"Metadata missing required fields: {missing}. "
             f"Got: {list(metadata.keys())}"
         )
+
+    # Validate field types
+    for field in required:
+        if not isinstance(metadata[field], str):
+            raise ValueError(f"Metadata field '{field}' must be string, got {type(metadata[field])}")
+        if not metadata[field].strip():
+            raise ValueError(f"Metadata field '{field}' cannot be empty")
 
     # Validate character limits (soft warnings, don't fail)
     title_len = len(metadata["seo_title"])

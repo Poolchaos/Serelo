@@ -9,7 +9,7 @@
 
 ## Executive Summary
 
-Release 0.5 implements the **core value proposition** of Artemis: AI-powered content generation that is factually grounded in user-provided sources. This release delivers the "magic moment" where users can input a topic, select their parsed sources, and receive a complete, SEO-optimized article in Markdown format.
+Release 0.5 implements the **core value proposition** of Serelo: AI-powered content generation that is factually grounded in user-provided sources. This release delivers the "magic moment" where users can input a topic, select their parsed sources, and receive a complete, SEO-optimized article in Markdown format.
 
 ### Key Design Principles (from AI Generation Bible)
 
@@ -335,7 +335,7 @@ Version: 1.0
 Last Updated: January 2025
 """
 
-SYSTEM_PROMPT = """You are Artemis, a precision AI writing assistant specialized in creating factually accurate content.
+SYSTEM_PROMPT = """You are Serelo, a precision AI writing assistant specialized in creating factually accurate content.
 
 CORE DIRECTIVES:
 1. Use ONLY information from the provided source documents
@@ -1406,7 +1406,7 @@ tiktoken==0.5.2  # Token counting (optional, useful for cost estimation)
 ### Comparison to Competition
 - Jasper AI: ~$0.20/article (estimated)
 - Copy.ai: ~$0.15/article (estimated)
-- **Artemis (Release 0.5): ~$0.08/article** ✅ Competitive
+- **Serelo (Release 0.5): ~$0.08/article** ✅ Competitive
 
 ### Cost Controls
 - Temperature optimization (0.7 for creativity, 0.5 for metadata)

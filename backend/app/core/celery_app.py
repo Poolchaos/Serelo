@@ -9,7 +9,7 @@ from app.core.config import settings
 
 # Initialize Celery app
 celery_app = Celery(
-    "artemis",
+    "serelo",
     broker=settings.REDIS_URL,
     backend=settings.REDIS_URL,
     include=[

@@ -68,10 +68,10 @@
 ## Verification Steps Completed
 
 ✅ All Docker containers running:
-- `artemis_api` (FastAPI) on port 8000
-- `artemis_mongodb` (MongoDB 7.0) on port 27017
-- `artemis_redis` (Redis 7) on port 6379
-- `artemis_minio` (MinIO) on ports 9000-9001
+- `serelo_api` (FastAPI) on port 8000
+- `serelo_mongodb` (MongoDB 7.0) on port 27017
+- `serelo_redis` (Redis 7) on port 6379
+- `serelo_minio` (MinIO) on ports 9000-9001
 
 ✅ Health endpoint returns:
 ```json

@@ -8,7 +8,7 @@
 
 ## 📋 Overview
 
-This document establishes standards for icon usage across the Artemis Post Generator application. We use **Lucide React** as our primary icon library for consistency, accessibility, and maintainability.
+This document establishes standards for icon usage across the Serelo application. We use **Lucide React** as our primary icon library for consistency, accessibility, and maintainability.
 
 ### Why Lucide?
 - **Lightweight**: Tree-shakeable, only imports icons you use
