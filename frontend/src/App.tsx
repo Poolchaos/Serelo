@@ -14,6 +14,7 @@ import { BillingPage } from './pages/BillingPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { ErrorBoundary } from './components/common/ErrorBoundary';
+import { AuthProvider } from './contexts/AuthContext';
 import { authService } from './services/authService';
 import { securityHeadersService } from './services/securityService';
 import { useAccessibility } from './hooks/useAccessibility';
@@ -36,18 +37,19 @@ function App() {
 
   return (
     <ErrorBoundary>
-      <div id="app-root">
-        <BrowserRouter>
-          <div id="main-content" role="main">
-            <Toaster
-              position="top-right"
-              toastOptions={{
-                duration: 4000,
-                style: {
-                  background: '#363636',
-                  color: '#fff',
-                },
-                success: {
+      <AuthProvider>
+        <div id="app-root">
+          <BrowserRouter>
+            <div id="main-content" role="main">
+              <Toaster
+                position="top-right"
+                toastOptions={{
+                  duration: 4000,
+                  style: {
+                    background: '#363636',
+                    color: '#fff',
+                  },
+                  success: {
                   duration: 3000,
                   iconTheme: {
                     primary: '#10b981',
@@ -176,6 +178,7 @@ function App() {
           </div>
         </BrowserRouter>
       </div>
+    </AuthProvider>
     </ErrorBoundary>
   );
 }

@@ -34,10 +34,10 @@ test.describe('Authentication - Login Flow', () => {
     expect(accessibilityResults.violations).toHaveLength(0);
   });
 
-  test('should handle successful login', async ({ page, authUtils, apiMockUtils }) => {
-    // Mock successful login response
-    await apiMockUtils.mockSuccessfulLogin();
-    await apiMockUtils.mockUserProfile();
+  test('should handle successful login', async ({ page, authUtils }) => {
+    // Use real API instead of mocks - backend is running with test data
+    // await apiMockUtils.mockSuccessfulLogin();
+    // await apiMockUtils.mockUserProfile();
 
     // Perform login
     await authUtils.login('test@example.com', 'password123');
@@ -48,20 +48,19 @@ test.describe('Authentication - Login Flow', () => {
     // Verify authentication state
     expect(await authUtils.isAuthenticated()).toBe(true);
 
-    // Verify user menu or avatar is visible
-    await expect(page.locator('[data-testid="user-menu"], .user-avatar')).toBeVisible();
+    // Verify user menu or avatar is visible (use .first() to avoid strict mode violation)
+    await expect(page.locator('[data-testid="user-menu"], .user-avatar').first()).toBeVisible();
   });
 
-  test('should handle failed login with invalid credentials', async ({ page, authUtils, apiMockUtils }) => {
-    // Mock failed login response
-    await apiMockUtils.mockFailedLogin('Invalid email or password');
+  test('should handle failed login with invalid credentials', async ({ page, authUtils }) => {
+    // Use real backend - no mocking needed
 
     // Attempt login with invalid credentials
     await authUtils.login('invalid@example.com', 'wrongpassword');
 
     // Verify error message is displayed
-    await expect(page.locator('[data-testid="error-message"], .error, .alert-error')).toBeVisible();
-    await expect(page.locator('[data-testid="error-message"], .error, .alert-error')).toContainText(/Invalid|credentials|password/i);
+    await expect(page.locator('[data-testid="error-message"], .error, .alert-error').first()).toBeVisible();
+    await expect(page.locator('[data-testid="error-message"], .error, .alert-error').first()).toContainText(/Invalid|credentials|password|incorrect/i);
 
     // Verify still on login page
     await expect(page).toHaveURL(/\/login/);

@@ -132,8 +132,16 @@ export class AuthUtils {
    */
   async clearAuthData() {
     await this.page.evaluate(() => {
-      localStorage.clear();
-      sessionStorage.clear();
+      try {
+        localStorage.clear();
+      } catch (e) {
+        // Ignore localStorage access errors (can happen in certain browser contexts)
+      }
+      try {
+        sessionStorage.clear();
+      } catch (e) {
+        // Ignore sessionStorage access errors
+      }
     });
 
     // Clear cookies

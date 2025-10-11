@@ -3,7 +3,7 @@
  * Displays usage limits, upgrade prompts, and navigation
  */
 import { useState } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
 import { useUserPlan } from '../../hooks/useUserPlan';
 
@@ -21,10 +21,16 @@ export function Header({ className = '' }: HeaderProps) {
     getUpgradeRecommendation
   } = useUserPlan();
   const location = useLocation();
+  const navigate = useNavigate();
 
   const [showUserMenu, setShowUserMenu] = useState(false);
   const [showUpgradePrompt, setShowUpgradePrompt] = useState(false);
   const [showMobileMenu, setShowMobileMenu] = useState(false);
+
+  const handleLogout = async () => {
+    await logout();
+    navigate('/login');
+  };
 
   if (!isAuthenticated || !user) {
     return null;
@@ -150,6 +156,7 @@ export function Header({ className = '' }: HeaderProps) {
             {/* User Menu */}
             <div className="relative">
               <button
+                data-testid="user-menu"
                 onClick={() => setShowUserMenu(!showUserMenu)}
                 className="flex items-center space-x-2 text-sm text-gray-700 hover:text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 rounded-md px-2 py-1"
               >
@@ -161,7 +168,7 @@ export function Header({ className = '' }: HeaderProps) {
                     </span>
                   )}
                 </div>
-                <div className="w-8 h-8 bg-blue-600 rounded-full flex items-center justify-center text-white font-medium">
+                <div className="user-avatar w-8 h-8 bg-blue-600 rounded-full flex items-center justify-center text-white font-medium">
                   {user.first_name.charAt(0)}{user.last_name.charAt(0)}
                 </div>
               </button>
@@ -219,7 +226,7 @@ export function Header({ className = '' }: HeaderProps) {
                       Billing & Usage
                     </Link>
                     <button
-                      onClick={logout}
+                      onClick={handleLogout}
                       className="block w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-50"
                     >
                       Sign Out

@@ -19,9 +19,20 @@ export interface RegisterData {
   full_name?: string;
 }
 
+export interface User {
+  id: string;
+  email: string;
+  first_name?: string;
+  last_name?: string;
+  is_verified?: boolean;
+  created_at?: string;
+}
+
 export interface TokenResponse {
   access_token: string;
   token_type: string;
+  expires_in?: number;
+  user?: User;
 }
 
 class AuthService {
@@ -29,7 +40,9 @@ class AuthService {
   private refreshInterval: number | null = null;
 
   constructor() {
-    this.apiBaseUrl = import.meta.env.VITE_API_URL || 'http://localhost:8000';
+    // In development, use empty string to utilize Vite's proxy
+    // In production, use the full API URL
+    this.apiBaseUrl = import.meta.env.VITE_API_URL || '';
   }
 
   /**
@@ -77,8 +90,13 @@ class AuthService {
       // Store only access token (refresh token in cookie)
       localStorage.setItem('access_token', data.access_token);
 
-      // Fetch new CSRF token after login
-      await csrfService.fetchToken();
+      // Fetch new CSRF token after login (don't block on failure)
+      try {
+        await csrfService.fetchToken();
+      } catch (csrfError) {
+        console.warn('[Auth] CSRF token fetch failed:', csrfError);
+        // Continue anyway - CSRF token is not critical for initial login success
+      }
 
       // Start automatic token refresh
       this.startTokenRefresh();

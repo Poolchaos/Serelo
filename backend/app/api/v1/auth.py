@@ -16,7 +16,7 @@ from app.core.security import (
 )
 from app.core.strings import AUTH_STRINGS
 from app.db.mongodb import get_database
-from app.models.user import User, UserInDB
+from app.models.user import User, UserInDB, UserResponse
 from app.schemas.auth import (
     RegisterRequest,
     RegisterResponse,
@@ -91,11 +91,12 @@ async def register_user(request: RegisterRequest, db=Depends(get_database)):
 
         return RegisterResponse(
             message=AUTH_STRINGS["REGISTRATION_SUCCESS"],
-            user=User(
+            user=UserResponse(
                 id=str(result.inserted_id),
                 email=new_user.email,
                 first_name=new_user.first_name,
                 last_name=new_user.last_name,
+                plan=new_user.plan,
                 is_verified=new_user.is_verified,
                 created_at=new_user.created_at,
             )
@@ -175,12 +176,22 @@ async def login_user(request: LoginRequest, response: Response, db=Depends(get_d
         )
 
         logger.info("Creating response User object")
-        # Return user object directly (FastAPI response_model will filter fields)
+        # Create UserResponse without sensitive fields
+        user_response = UserResponse(
+            id=str(user.id) if user.id else str(user_doc.get("_id")),
+            email=user.email,
+            first_name=user.first_name,
+            last_name=user.last_name,
+            plan=user.plan,
+            is_verified=user.is_verified,
+            created_at=user.created_at,
+        )
+
         return TokenResponse(
             access_token=access_token,
             token_type="bearer",
             expires_in=30 * 60,  # 30 minutes
-            user=user
+            user=user_response
         )
 
     except HTTPException:

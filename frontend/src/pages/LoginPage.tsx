@@ -1,6 +1,6 @@
 import { useState, FormEvent, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { authService } from '../services/authService';
+import { useAuth } from '../hooks/useAuth';
 
 export function LoginPage() {
   const [email, setEmail] = useState('');
@@ -8,6 +8,7 @@ export function LoginPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const navigate = useNavigate();
+  const { login } = useAuth();
 
   useEffect(() => {
     // Set page title
@@ -20,10 +21,20 @@ export function LoginPage() {
     setLoading(true);
 
     try {
-      await authService.login({ email, password });
+      await login(email, password);
       navigate('/dashboard');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Login failed');
+      // Properly extract error message
+      if (err instanceof Error) {
+        setError(err.message);
+      } else if (typeof err === 'object' && err !== null && 'message' in err) {
+        setError(String((err as { message: unknown }).message));
+      } else if (typeof err === 'string') {
+        setError(err);
+      } else {
+        setError('Login failed. Please try again.');
+      }
+      console.error('[Login] Error:', err);
     } finally {
       setLoading(false);
     }
@@ -84,7 +95,7 @@ export function LoginPage() {
           </div>
 
           {error && (
-            <div className="bg-red-50 border border-red-200 rounded-md p-4">
+            <div className="error alert-error bg-red-50 border border-red-200 rounded-md p-4" data-testid="error-message">
               <div className="flex">
                 <div className="ml-3">
                   <h3 className="text-sm font-medium text-red-800">

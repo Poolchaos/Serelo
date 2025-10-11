@@ -94,6 +94,7 @@ export function RegisterPage() {
             </label>
             <input
               id="email"
+              name="email"
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
@@ -110,6 +111,7 @@ export function RegisterPage() {
             </label>
             <input
               id="password"
+              name="password"
               type="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
@@ -127,6 +129,7 @@ export function RegisterPage() {
             </label>
             <input
               id="confirmPassword"
+              name="confirmPassword"
               type="password"
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
@@ -145,8 +148,17 @@ export function RegisterPage() {
           </div>
 
           {error && (
-            <div className="error-text">
-              {error}
+            <div className="error alert-error bg-red-50 border border-red-200 rounded-md p-4" data-testid="error-message">
+              <div className="flex">
+                <div className="ml-3">
+                  <h3 className="text-sm font-medium text-red-800">
+                    Registration Error
+                  </h3>
+                  <div className="mt-1 text-sm text-red-700">
+                    {error}
+                  </div>
+                </div>
+              </div>
             </div>
           )}
 

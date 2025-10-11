@@ -3,7 +3,7 @@ from datetime import datetime
 from pydantic import BaseModel, EmailStr, Field, field_validator
 from typing import Optional
 
-from app.models.user import User
+from app.models.user import UserResponse
 
 
 class RegisterRequest(BaseModel):
@@ -37,7 +37,7 @@ class RegisterResponse(BaseModel):
     """Response schema for successful registration."""
 
     message: str
-    user: User
+    user: UserResponse
 
     class Config:
         json_schema_extra = {
@@ -80,7 +80,7 @@ class TokenResponse(BaseModel):
     access_token: str
     token_type: str = "bearer"
     expires_in: int = Field(..., description="Token expiry time in seconds")
-    user: User
+    user: UserResponse
 
     class Config:
         json_schema_extra = {
