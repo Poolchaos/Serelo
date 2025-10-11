@@ -79,8 +79,15 @@ export class AuthUtils {
    * Logout user
    */
   async logout() {
+    // First click the user menu to reveal logout button
+    const userMenu = this.page.locator('[data-testid="user-menu"]');
+    if (await userMenu.isVisible()) {
+      await userMenu.click();
+      await this.page.waitForTimeout(500); // Wait for menu to open
+    }
+
     // Look for logout button/link
-    const logoutButton = this.page.locator('[data-testid="logout-button"], button:has-text("Logout"), a:has-text("Logout")');
+    const logoutButton = this.page.locator('[data-testid="logout-button"], button:has-text("Logout"), button:has-text("Sign Out"), a:has-text("Logout")');
 
     if (await logoutButton.isVisible()) {
       await logoutButton.click();

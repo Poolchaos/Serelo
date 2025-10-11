@@ -1,6 +1,7 @@
 import { useState, FormEvent, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { authService } from '../services/authService';
+import { useAuth } from '../hooks/useAuth';
 
 export function RegisterPage() {
   const [email, setEmail] = useState('');
@@ -11,6 +12,7 @@ export function RegisterPage() {
   const [error, setError] = useState('');
   const [passwordsMatch, setPasswordsMatch] = useState(true);
   const navigate = useNavigate();
+  const { login } = useAuth();
 
   useEffect(() => {
     // Set page title
@@ -49,8 +51,8 @@ export function RegisterPage() {
         full_name: fullName || undefined
       });
 
-      // After successful registration, login with email and password
-      await authService.login({ email, password });
+      // After successful registration, login with email and password using AuthContext
+      await login(email, password);
       navigate('/dashboard');
     } catch (err) {
       // Properly extract error message
@@ -58,6 +60,8 @@ export function RegisterPage() {
         setError(err.message);
       } else if (typeof err === 'object' && err !== null && 'message' in err) {
         setError(String((err as { message: unknown }).message));
+      } else if (typeof err === 'string') {
+        setError(err);
       } else {
         setError('Registration failed. Please try again.');
       }

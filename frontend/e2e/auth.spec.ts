@@ -127,10 +127,10 @@ test.describe('Authentication - Registration Flow', () => {
     await expect(page).toHaveTitle(/Register|Sign Up/);
     await expect(page.locator('h1')).toContainText(/Register|Sign Up|Create Account/);
 
-    // Verify form fields
-    await expect(page.locator('input[name="email"], input[type="email"]')).toBeVisible();
-    await expect(page.locator('input[name="password"], input[type="password"]')).toBeVisible();
-    await expect(page.locator('input[name="confirmPassword"], input[name="password_confirm"]')).toBeVisible();
+    // Verify form fields (use .first() to avoid strict mode violations)
+    await expect(page.locator('input[name="email"], input[type="email"]').first()).toBeVisible();
+    await expect(page.locator('input[name="password"]').first()).toBeVisible();
+    await expect(page.locator('input[name="confirmPassword"], input[name="password_confirm"]').first()).toBeVisible();
     await expect(page.locator('button[type="submit"]')).toBeVisible();
 
     // Verify link to login
@@ -141,13 +141,13 @@ test.describe('Authentication - Registration Flow', () => {
     expect(accessibilityResults.violations).toHaveLength(0);
   });
 
-  test('should handle successful registration', async ({ page, authUtils, apiMockUtils }) => {
-    // Mock successful registration
-    await apiMockUtils.mockSuccessfulRegistration();
-    await apiMockUtils.mockUserProfile();
+  test('should handle successful registration', async ({ page, authUtils }) => {
+    // Use real backend - register with unique email using timestamp
+    const timestamp = Date.now();
+    const testEmail = `test-${timestamp}@example.com`;
 
     // Perform registration
-    await authUtils.register('newuser@example.com', 'SecurePass123!');
+    await authUtils.register(testEmail, 'SecurePass123!');
 
     // Verify redirect to dashboard or welcome page
     await expect(page).toHaveURL(/\/dashboard|\/welcome/);
@@ -156,16 +156,15 @@ test.describe('Authentication - Registration Flow', () => {
     expect(await authUtils.isAuthenticated()).toBe(true);
   });
 
-  test('should handle registration with existing email', async ({ page, authUtils, apiMockUtils }) => {
-    // Mock failed registration
-    await apiMockUtils.mockFailedRegistration('Email already exists');
+  test('should handle registration with existing email', async ({ page, authUtils }) => {
+    // Use real backend - test@example.com already exists from seed data
 
-    // Attempt registration
-    await authUtils.register('existing@example.com', 'password123');
+    // Attempt registration with existing email
+    await authUtils.register('test@example.com', 'password123');
 
     // Verify error message
-    await expect(page.locator('[data-testid="error-message"], .error, .alert-error')).toBeVisible();
-    await expect(page.locator('[data-testid="error-message"], .error, .alert-error')).toContainText(/already exists|taken/i);
+    await expect(page.locator('[data-testid="error-message"], .error, .alert-error').first()).toBeVisible();
+    await expect(page.locator('[data-testid="error-message"], .error, .alert-error').first()).toContainText(/already exists|taken|already registered/i);
   });
 
   test('should validate password confirmation', async ({ page, authUtils }) => {
@@ -240,10 +239,8 @@ test.describe('Authentication - Session Management', () => {
     expect(await authUtils.isAuthenticated()).toBe(false);
   });
 
-  test('should handle successful logout', async ({ page, authUtils, apiMockUtils }) => {
-    // Mock successful login
-    await apiMockUtils.mockSuccessfulLogin();
-    await apiMockUtils.mockUserProfile();
+  test('should handle successful logout', async ({ page, authUtils }) => {
+    // Use real backend - no mocking
 
     // Login user
     await authUtils.login('test@example.com', 'password123');
