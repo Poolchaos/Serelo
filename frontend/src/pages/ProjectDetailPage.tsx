@@ -1,9 +1,11 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
+import { Sparkles, Loader2, Check, Table, Archive } from 'lucide-react';
 import { projectService, Project } from '../services/projectService';
 import { sourceService, Source } from '../services/sourceService';
 import { postService, Post } from '../services/postService';
+import { jobService } from '../services/jobService';
 import { useEventSource } from '../hooks/useEventSource';
 
 export function ProjectDetailPage() {
@@ -87,10 +89,11 @@ export function ProjectDetailPage() {
       setLoading(true);
       setError('');
 
-      const [projectData, sourcesData, postsData] = await Promise.all([
+      const [projectData, sourcesData, postsData, activeJobs] = await Promise.all([
         projectService.getProject(projectId),
         sourceService.getSources(projectId),
         postService.getPosts(projectId),
+        jobService.getActiveJobs(projectId),
       ]);
 
       setProject(projectData);
@@ -99,6 +102,24 @@ export function ProjectDetailPage() {
       setPosts(postsData.sort((a, b) =>
         new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
       ));
+
+      // Check for active generation jobs and restore state
+      const activeGenerationJob = activeJobs.find(
+        job => job.jobType === 'POST_GENERATION' && (job.status === 'RUNNING' || job.status === 'PENDING')
+      );
+
+      if (activeGenerationJob) {
+        console.log('[ProjectDetail] Found active job on load:', activeGenerationJob.id);
+        setActiveJobId(activeGenerationJob.id);
+        setGenerating(true);
+        setProgress(activeGenerationJob.progress * 100);
+
+        // Get the last log message for progress text
+        const lastLog = activeGenerationJob.logs[activeGenerationJob.logs.length - 1];
+        setProgressMessage(lastLog || 'Generation in progress...');
+
+        toast.success('Resuming post generation tracking', { duration: 2000 });
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load project');
       console.error('[ProjectDetail] Error loading data:', err);
@@ -220,6 +241,103 @@ export function ProjectDetailPage() {
     );
   }
 
+  const handleExportCSV = () => {
+    if (posts.length === 0) {
+      toast.error('No posts to export');
+      return;
+    }
+
+    // CSV headers
+    const headers = [
+      'Title',
+      'Slug',
+      'Status',
+      'Word Count',
+      'Created Date',
+      'Meta Description',
+      'Keywords'
+    ];
+
+    // CSV rows
+    const rows = posts.map(post => [
+      `"${(post.title || '').replace(/"/g, '""')}"`, // Escape quotes
+      `"${(post.slug || '').replace(/"/g, '""')}"`,
+      post.status || 'draft',
+      post.wordCount || 0,
+      new Date(post.createdAt).toLocaleDateString(),
+      `"${(post.metaDescription || '').replace(/"/g, '""')}"`,
+      `"${(post.keywords || []).join(', ').replace(/"/g, '""')}"`
+    ]);
+
+    // Combine headers and rows
+    const csvContent = [
+      headers.join(','),
+      ...rows.map(row => row.join(','))
+    ].join('\n');
+
+    // Create and download CSV
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${project.name.replace(/[^a-z0-9]/gi, '_')}_posts_metadata.csv`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+
+    toast.success('CSV exported successfully!');
+  };
+
+  const handleExportZIP = async (format: 'markdown' | 'html' = 'markdown') => {
+    if (!projectId || posts.length === 0) {
+      toast.error('No posts to export');
+      return;
+    }
+
+    try {
+      const token = localStorage.getItem('access_token');
+      if (!token) {
+        toast.error('Please log in to export');
+        return;
+      }
+
+      toast.loading('Preparing ZIP export...', { id: 'zip-export' });
+
+      const response = await fetch(
+        `http://localhost:8000/api/v1/posts/projects/${projectId}/export?format=${format}`,
+        {
+          method: 'GET',
+          headers: {
+            'Authorization': `Bearer ${token}`,
+          },
+        }
+      );
+
+      if (!response.ok) {
+        throw new Error('Export failed');
+      }
+
+      // Get the blob from response
+      const blob = await response.blob();
+
+      // Create download link
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${project.name.replace(/[^a-z0-9]/gi, '_')}_posts.zip`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+
+      toast.success('ZIP exported successfully!', { id: 'zip-export' });
+    } catch (error) {
+      console.error('ZIP export error:', error);
+      toast.error('Failed to export ZIP', { id: 'zip-export' });
+    }
+  };
+
   return (
     <div className="min-h-screen bg-gray-100">
       {/* Navigation Bar */}
@@ -321,14 +439,23 @@ export function ProjectDetailPage() {
             <button
               onClick={handleGeneratePost}
               disabled={!topic.trim() || generating}
-              className="btn btn-primary w-full text-lg py-3"
+              className="btn btn-primary w-full text-lg py-3 flex items-center justify-center gap-2"
             >
               {generating ? (
-                'Generating Post...'
+                <>
+                  <Loader2 className="w-5 h-5 animate-spin" />
+                  Generating Post...
+                </>
               ) : selectedSources.length > 0 ? (
-                `✨ Generate Post (grounded with ${selectedSources.length} source${selectedSources.length !== 1 ? 's' : ''})`
+                <>
+                  <Sparkles className="w-5 h-5" />
+                  Generate Post (grounded with {selectedSources.length} source{selectedSources.length !== 1 ? 's' : ''})
+                </>
               ) : (
-                '✨ Generate Post from Brief'
+                <>
+                  <Sparkles className="w-5 h-5" />
+                  Generate Post from Brief
+                </>
               )}
             </button>
 
@@ -416,8 +543,9 @@ export function ProjectDetailPage() {
                   ))}
                 </div>
                 {selectedSources.length > 0 && (
-                  <p className="text-sm text-blue-600 mt-3 font-medium">
-                    ✓ {selectedSources.length} source{selectedSources.length !== 1 ? 's' : ''} selected for grounding
+                  <p className="text-sm text-blue-600 mt-3 font-medium flex items-center gap-1.5">
+                    <Check className="w-4 h-4" />
+                    {selectedSources.length} source{selectedSources.length !== 1 ? 's' : ''} selected for grounding
                   </p>
                 )}
               </>
@@ -426,7 +554,29 @@ export function ProjectDetailPage() {
 
           {/* Generated Posts Section */}
           <div className="card">
-            <h2 className="text-lg font-bold text-gray-900 mb-4">Generated Posts</h2>
+            <div className="flex justify-between items-center mb-4">
+              <h2 className="text-lg font-bold text-gray-900">Generated Posts</h2>
+              {posts.length > 0 && (
+                <div className="flex gap-2">
+                  <button
+                    onClick={handleExportCSV}
+                    className="flex items-center gap-2 px-4 py-2 text-sm text-blue-600 hover:text-blue-700 hover:bg-blue-50 rounded-lg transition-colors"
+                    title="Export posts metadata as CSV"
+                  >
+                    <Table className="w-4 h-4" />
+                    Export CSV
+                  </button>
+                  <button
+                    onClick={() => handleExportZIP('markdown')}
+                    className="flex items-center gap-2 px-4 py-2 text-sm text-green-600 hover:text-green-700 hover:bg-green-50 rounded-lg transition-colors"
+                    title="Export all posts as ZIP archive"
+                  >
+                    <Archive className="w-4 h-4" />
+                    Export ZIP
+                  </button>
+                </div>
+              )}
+            </div>
 
             {posts.length === 0 ? (
               <p className="text-gray-600 text-center py-8">

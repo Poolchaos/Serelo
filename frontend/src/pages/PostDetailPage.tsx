@@ -1,6 +1,21 @@
 import { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import ReactMarkdown from 'react-markdown';
+import jsPDF from 'jspdf';
+import { Document, Paragraph, TextRun, HeadingLevel, Packer } from 'docx';
+import {
+  Copy,
+  Check,
+  Download,
+  ChevronDown,
+  FileText,
+  Globe,
+  FileCode,
+  Code2,
+  ArrowLeft,
+  FileType,
+  FileSpreadsheet
+} from 'lucide-react';
 import { postService, Post } from '../services/postService';
 
 export function PostDetailPage() {
@@ -55,6 +70,395 @@ export function PostDetailPage() {
     }
   };
 
+  const handleDownloadHTML = () => {
+    if (post && post.bodyMd) {
+      // Convert markdown to basic HTML
+      const htmlContent = `<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>${post.title || 'Untitled Post'}</title>
+    <meta name="description" content="${post.metaDescription || ''}">
+    ${post.keywords ? `<meta name="keywords" content="${post.keywords.join(', ')}">` : ''}
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            line-height: 1.6;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 2rem;
+            color: #333;
+        }
+        h1, h2, h3 { margin-top: 2rem; margin-bottom: 1rem; }
+        h1 { font-size: 2.5rem; }
+        h2 { font-size: 2rem; }
+        h3 { font-size: 1.5rem; }
+        p { margin-bottom: 1rem; }
+        code { background: #f4f4f4; padding: 0.2rem 0.4rem; border-radius: 3px; }
+        pre { background: #f4f4f4; padding: 1rem; border-radius: 5px; overflow-x: auto; }
+    </style>
+</head>
+<body>
+    <article>
+        <h1>${post.title || 'Untitled Post'}</h1>
+        <div class="content">
+${post.bodyMd.split('\n').map(line => {
+  if (line.startsWith('# ')) return `<h1>${line.substring(2)}</h1>`;
+  if (line.startsWith('## ')) return `<h2>${line.substring(3)}</h2>`;
+  if (line.startsWith('### ')) return `<h3>${line.substring(4)}</h3>`;
+  if (line.trim() === '') return '<br>';
+  return `<p>${line}</p>`;
+}).join('\n')}
+        </div>
+    </article>
+</body>
+</html>`;
+
+      const blob = new Blob([htmlContent], { type: 'text/html' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${post.slug || 'post'}.html`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+  };
+
+  const handleDownloadTXT = () => {
+    if (post && post.bodyMd) {
+      // Strip markdown formatting for plain text
+      const plainText = post.bodyMd
+        .replace(/^#{1,6}\s+/gm, '') // Remove markdown headers
+        .replace(/\*\*/g, '') // Remove bold
+        .replace(/\*/g, '') // Remove italic
+        .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1') // Remove links, keep text
+        .replace(/`/g, ''); // Remove code backticks
+
+      const blob = new Blob([plainText], { type: 'text/plain' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${post.slug || 'post'}.txt`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+  };
+
+  const handleCopyHTML = () => {
+    if (post && post.bodyMd) {
+      // Simple markdown to HTML conversion for copying
+      const htmlContent = post.bodyMd
+        .split('\n')
+        .map(line => {
+          if (line.startsWith('# ')) return `<h1>${line.substring(2)}</h1>`;
+          if (line.startsWith('## ')) return `<h2>${line.substring(3)}</h2>`;
+          if (line.startsWith('### ')) return `<h3>${line.substring(4)}</h3>`;
+          if (line.trim() === '') return '';
+          return `<p>${line}</p>`;
+        })
+        .join('\n');
+
+      navigator.clipboard.writeText(htmlContent);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    }
+  };
+
+  const handleDownloadPDF = () => {
+    if (!post || !post.bodyMd) return;
+
+    const doc = new jsPDF();
+    const pageWidth = doc.internal.pageSize.getWidth();
+    const pageHeight = doc.internal.pageSize.getHeight();
+    const margin = 20;
+    const maxLineWidth = pageWidth - (margin * 2);
+    let yPosition = margin;
+
+    // Helper function to add text with word wrapping
+    const addText = (text: string, fontSize: number, fontStyle: 'normal' | 'bold' = 'normal', lineHeight: number = 7) => {
+      doc.setFontSize(fontSize);
+      doc.setFont('helvetica', fontStyle);
+
+      const lines = doc.splitTextToSize(text, maxLineWidth);
+
+      for (const line of lines) {
+        // Check if we need a new page
+        if (yPosition + lineHeight > pageHeight - margin) {
+          doc.addPage();
+          yPosition = margin;
+        }
+
+        doc.text(line, margin, yPosition);
+        yPosition += lineHeight;
+      }
+    };
+
+    // Add title
+    addText(post.title || 'Untitled Post', 20, 'bold', 10);
+    yPosition += 5;
+
+    // Add metadata
+    doc.setFontSize(10);
+    doc.setTextColor(100, 100, 100);
+    doc.text(`Created: ${new Date(post.createdAt).toLocaleDateString()}`, margin, yPosition);
+    yPosition += 6;
+
+    if (post.wordCount > 0) {
+      doc.text(`Word Count: ${post.wordCount}`, margin, yPosition);
+      yPosition += 6;
+    }
+
+    if (post.metaDescription) {
+      doc.text('Description:', margin, yPosition);
+      yPosition += 5;
+      doc.setTextColor(80, 80, 80);
+      addText(post.metaDescription, 9, 'normal', 5);
+      yPosition += 5;
+    }
+
+    // Add separator
+    yPosition += 5;
+    doc.setDrawColor(200, 200, 200);
+    doc.line(margin, yPosition, pageWidth - margin, yPosition);
+    yPosition += 10;
+
+    // Reset text color for content
+    doc.setTextColor(0, 0, 0);
+
+    // Process markdown content
+    const lines = post.bodyMd.split('\n');
+
+    for (const line of lines) {
+      if (line.trim() === '') {
+        yPosition += 4;
+        continue;
+      }
+
+      // Headers
+      if (line.startsWith('### ')) {
+        yPosition += 5;
+        addText(line.substring(4), 14, 'bold', 8);
+        yPosition += 2;
+      } else if (line.startsWith('## ')) {
+        yPosition += 7;
+        addText(line.substring(3), 16, 'bold', 9);
+        yPosition += 3;
+      } else if (line.startsWith('# ')) {
+        yPosition += 10;
+        addText(line.substring(2), 18, 'bold', 10);
+        yPosition += 5;
+      } else {
+        // Regular paragraph text
+        // Strip markdown formatting for PDF
+        const cleanText = line
+          .replace(/\*\*([^*]+)\*\*/g, '$1') // Remove bold
+          .replace(/\*([^*]+)\*/g, '$1') // Remove italic
+          .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1') // Remove links, keep text
+          .replace(/`([^`]+)`/g, '$1'); // Remove code backticks
+
+        addText(cleanText, 11, 'normal', 6);
+      }
+    }
+
+    // Save the PDF
+    doc.save(`${post.slug || 'post'}.pdf`);
+  };
+
+  const handleDownloadDOCX = async () => {
+    if (!post || !post.bodyMd) return;
+
+    const children: Paragraph[] = [];
+
+    // Add title
+    children.push(
+      new Paragraph({
+        text: post.title || 'Untitled Post',
+        heading: HeadingLevel.HEADING_1,
+        spacing: { after: 200 }
+      })
+    );
+
+    // Add metadata
+    const metadataText = [
+      `Created: ${new Date(post.createdAt).toLocaleDateString()}`,
+      post.wordCount > 0 ? `Word Count: ${post.wordCount}` : null,
+    ].filter(Boolean).join(' | ');
+
+    children.push(
+      new Paragraph({
+        children: [
+          new TextRun({
+            text: metadataText,
+            size: 20,
+            color: '666666'
+          })
+        ],
+        spacing: { after: 100 }
+      })
+    );
+
+    // Add meta description if exists
+    if (post.metaDescription) {
+      children.push(
+        new Paragraph({
+          children: [
+            new TextRun({
+              text: 'Description: ',
+              bold: true,
+              size: 22
+            }),
+            new TextRun({
+              text: post.metaDescription,
+              size: 22,
+              color: '555555'
+            })
+          ],
+          spacing: { after: 200 }
+        })
+      );
+    }
+
+    // Add separator (empty paragraph with border)
+    children.push(
+      new Paragraph({
+        text: '',
+        spacing: { after: 200 },
+        border: {
+          bottom: {
+            color: 'CCCCCC',
+            space: 1,
+            style: 'single',
+            size: 6
+          }
+        }
+      })
+    );
+
+    // Process markdown content
+    const lines = post.bodyMd.split('\n');
+
+    for (const line of lines) {
+      if (line.trim() === '') {
+        children.push(new Paragraph({ text: '' }));
+        continue;
+      }
+
+      // Headers
+      if (line.startsWith('### ')) {
+        children.push(
+          new Paragraph({
+            text: line.substring(4),
+            heading: HeadingLevel.HEADING_3,
+            spacing: { before: 200, after: 100 }
+          })
+        );
+      } else if (line.startsWith('## ')) {
+        children.push(
+          new Paragraph({
+            text: line.substring(3),
+            heading: HeadingLevel.HEADING_2,
+            spacing: { before: 300, after: 150 }
+          })
+        );
+      } else if (line.startsWith('# ')) {
+        children.push(
+          new Paragraph({
+            text: line.substring(2),
+            heading: HeadingLevel.HEADING_1,
+            spacing: { before: 400, after: 200 }
+          })
+        );
+      } else {
+        // Regular paragraph - handle bold and italic markdown
+        const textRuns: TextRun[] = [];
+        let remainingText = line;
+
+        // Simple parser for bold (**text**) and italic (*text*)
+        while (remainingText.length > 0) {
+          const boldMatch = remainingText.match(/\*\*([^*]+)\*\*/);
+          const italicMatch = remainingText.match(/(?<!\*)\*(?!\*)([^*]+)\*(?!\*)/);
+          const linkMatch = remainingText.match(/\[([^\]]+)\]\([^)]+\)/);
+          const codeMatch = remainingText.match(/`([^`]+)`/);
+
+          // Find the earliest match
+          const matches = [
+            { type: 'bold', match: boldMatch, index: boldMatch?.index ?? Infinity },
+            { type: 'italic', match: italicMatch, index: italicMatch?.index ?? Infinity },
+            { type: 'link', match: linkMatch, index: linkMatch?.index ?? Infinity },
+            { type: 'code', match: codeMatch, index: codeMatch?.index ?? Infinity }
+          ];
+
+          const earliest = matches.reduce((prev, curr) =>
+            curr.index < prev.index ? curr : prev
+          );
+
+          if (earliest.index === Infinity) {
+            // No more special formatting
+            if (remainingText.length > 0) {
+              textRuns.push(new TextRun({ text: remainingText }));
+            }
+            break;
+          }
+
+          // Add text before the match
+          if (earliest.index > 0) {
+            textRuns.push(new TextRun({ text: remainingText.substring(0, earliest.index) }));
+          }
+
+          // Add formatted text
+          if (earliest.type === 'bold' && earliest.match) {
+            textRuns.push(new TextRun({ text: earliest.match[1], bold: true }));
+            remainingText = remainingText.substring(earliest.index + earliest.match[0].length);
+          } else if (earliest.type === 'italic' && earliest.match) {
+            textRuns.push(new TextRun({ text: earliest.match[1], italics: true }));
+            remainingText = remainingText.substring(earliest.index + earliest.match[0].length);
+          } else if (earliest.type === 'link' && earliest.match) {
+            textRuns.push(new TextRun({ text: earliest.match[1], color: '0000FF', underline: {} }));
+            remainingText = remainingText.substring(earliest.index + earliest.match[0].length);
+          } else if (earliest.type === 'code' && earliest.match) {
+            textRuns.push(new TextRun({
+              text: earliest.match[1],
+              font: 'Courier New',
+              shading: { fill: 'F4F4F4' }
+            }));
+            remainingText = remainingText.substring(earliest.index + earliest.match[0].length);
+          }
+        }
+
+        children.push(
+          new Paragraph({
+            children: textRuns.length > 0 ? textRuns : [new TextRun({ text: line })],
+            spacing: { after: 120 }
+          })
+        );
+      }
+    }
+
+    // Create document
+    const doc = new Document({
+      sections: [{
+        properties: {},
+        children: children
+      }]
+    });
+
+    // Generate and download
+    const blob = await Packer.toBlob(doc);
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${post.slug || 'post'}.docx`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  };
+
   if (loading) {
     return (
       <div className="min-h-screen bg-gray-100 flex items-center justify-center">
@@ -68,7 +472,8 @@ export function PostDetailPage() {
       <div className="min-h-screen bg-gray-100 flex items-center justify-center">
         <div className="text-center">
           <p className="error-text mb-4">{error || 'Post not found'}</p>
-          <Link to="/dashboard" className="btn btn-primary">
+          <Link to="/dashboard" className="btn btn-primary flex items-center justify-center gap-2">
+            <ArrowLeft className="w-4 h-4" />
             Back to Dashboard
           </Link>
         </div>
@@ -83,8 +488,9 @@ export function PostDetailPage() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex justify-between h-16">
             <div className="flex items-center">
-              <Link to={`/projects/${post.projectId}`} className="text-blue-600 hover:text-blue-700 mr-4">
-                ← Back to Project
+              <Link to={`/projects/${post.projectId}`} className="text-blue-600 hover:text-blue-700 mr-4 flex items-center gap-2">
+                <ArrowLeft className="w-4 h-4" />
+                Back to Project
               </Link>
               <h1 className="text-xl font-bold text-gray-900">Post Details</h1>
             </div>
@@ -113,19 +519,119 @@ export function PostDetailPage() {
                 </button>
               </div>
 
+              {/* Copy Button */}
               <button
                 onClick={handleCopyContent}
-                className="btn btn-secondary"
+                className="btn btn-secondary flex items-center gap-2"
+                title="Copy markdown to clipboard"
               >
-                {copied ? 'Copied!' : 'Copy Markdown'}
+                {copied ? (
+                  <>
+                    <Check className="w-4 h-4" />
+                    Copied!
+                  </>
+                ) : (
+                  <>
+                    <Copy className="w-4 h-4" />
+                    Copy
+                  </>
+                )}
               </button>
 
-              <button
-                onClick={handleDownloadMarkdown}
-                className="btn btn-secondary"
-              >
-                Download .md
-              </button>
+              {/* Export Dropdown */}
+              <div className="relative group">
+                <button className="btn btn-primary flex items-center gap-2">
+                  <Download className="w-4 h-4" />
+                  Export
+                  <ChevronDown className="w-4 h-4" />
+                </button>
+
+                {/* Dropdown Menu */}
+                <div className="absolute right-0 mt-2 w-56 bg-white rounded-lg shadow-lg border border-gray-200 opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200 z-10">
+                  <div className="py-2">
+                    <button
+                      onClick={handleDownloadMarkdown}
+                      className="w-full text-left px-4 py-2 hover:bg-gray-100 flex items-center gap-3"
+                    >
+                      <FileText className="w-5 h-5 text-gray-600" />
+                      <div>
+                        <div className="font-medium text-gray-900">Markdown (.md)</div>
+                        <div className="text-xs text-gray-500">GitHub, Dev.to, etc.</div>
+                      </div>
+                    </button>
+
+                    <button
+                      onClick={handleDownloadHTML}
+                      className="w-full text-left px-4 py-2 hover:bg-gray-100 flex items-center gap-3"
+                    >
+                      <Globe className="w-5 h-5 text-gray-600" />
+                      <div>
+                        <div className="font-medium text-gray-900">HTML (.html)</div>
+                        <div className="text-xs text-gray-500">Standalone webpage</div>
+                      </div>
+                    </button>
+
+                    <button
+                      onClick={handleDownloadTXT}
+                      className="w-full text-left px-4 py-2 hover:bg-gray-100 flex items-center gap-3"
+                    >
+                      <FileCode className="w-5 h-5 text-gray-600" />
+                      <div>
+                        <div className="font-medium text-gray-900">Plain Text (.txt)</div>
+                        <div className="text-xs text-gray-500">No formatting</div>
+                      </div>
+                    </button>
+
+                    <div className="border-t border-gray-200 my-2"></div>
+
+                    <button
+                      onClick={handleCopyHTML}
+                      className="w-full text-left px-4 py-2 hover:bg-gray-100 flex items-center gap-3"
+                    >
+                      <Code2 className="w-5 h-5 text-gray-600" />
+                      <div>
+                        <div className="font-medium text-gray-900">Copy as HTML</div>
+                        <div className="text-xs text-gray-500">For rich editors</div>
+                      </div>
+                    </button>
+
+                    <div className="border-t border-gray-200 my-2"></div>
+
+                    <button
+                      onClick={handleDownloadPDF}
+                      className="w-full text-left px-4 py-2 hover:bg-gray-100 flex items-center gap-3"
+                    >
+                      <FileType className="w-5 h-5 text-gray-600" />
+                      <div>
+                        <div className="font-medium text-gray-900">PDF (.pdf)</div>
+                        <div className="text-xs text-gray-500">Portable document</div>
+                      </div>
+                    </button>
+
+                    <button
+                      onClick={handleDownloadDOCX}
+                      className="w-full text-left px-4 py-2 hover:bg-gray-100 flex items-center gap-3"
+                    >
+                      <FileSpreadsheet className="w-5 h-5 text-gray-600" />
+                      <div>
+                        <div className="font-medium text-gray-900">Word (.docx)</div>
+                        <div className="text-xs text-gray-500">Microsoft Word</div>
+                      </div>
+                    </button>
+
+                    <div className="border-t border-gray-200 my-2"></div>
+
+                    <div className="px-4 py-2">
+                      <div className="text-xs text-gray-400 mb-1">Coming Soon:</div>
+                      <div className="text-xs text-gray-500 space-y-1">
+                        <div>• Publish to WordPress</div>
+                        <div>• Cross-post to Medium</div>
+                        <div>• Share to LinkedIn</div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -197,8 +703,8 @@ export function PostDetailPage() {
                     li: ({ children }) => <li className="ml-4">{children}</li>,
                     strong: ({ children }) => <strong className="font-semibold text-gray-900">{children}</strong>,
                     em: ({ children }) => <em className="italic text-gray-800">{children}</em>,
-                    code: ({ children }) => <code className="bg-gray-100 px-2 py-1 rounded text-sm font-mono text-red-600">{children}</code>,
-                    pre: ({ children }) => <pre className="bg-gray-100 p-4 rounded-lg overflow-x-auto mb-4">{children}</pre>,
+                    code: ({ children }) => <code className="bg-gray-100 px-2 py-1 rounded text-sm font-mono text-gray-800">{children}</code>,
+                    pre: ({ children }) => <pre className="bg-gray-100 p-4 rounded-lg overflow-x-auto mb-4 text-gray-800">{children}</pre>,
                     blockquote: ({ children }) => <blockquote className="border-l-4 border-blue-500 pl-4 italic text-gray-600 my-4">{children}</blockquote>,
                     a: ({ href, children }) => <a href={href} className="text-blue-600 hover:text-blue-800 underline" target="_blank" rel="noopener noreferrer">{children}</a>,
                   }}

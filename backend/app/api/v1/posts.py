@@ -1,5 +1,5 @@
 """Post generation and retrieval API endpoints."""
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Optional
 
 from bson import ObjectId
@@ -75,6 +75,47 @@ async def create_post_generation(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Project not found or access denied"
         )
+
+    # Check for existing active generation jobs for this project
+    active_job = await db.jobs.find_one({
+        "projectId": ObjectId(gen_request.project_id),
+        "userId": user_id,
+        "jobType": JobType.POST_GENERATION.value,
+        "status": {"$in": [JobStatus.PENDING.value, JobStatus.RUNNING.value]}
+    })
+
+    if active_job:
+        # Check if job is stale (older than 10 minutes)
+        job_created_at = active_job.get('createdAt')
+        if job_created_at:
+            job_age = datetime.utcnow() - job_created_at
+
+            if job_age > timedelta(minutes=10):
+                # Mark stale job as failed
+                await db.jobs.update_one(
+                    {"_id": active_job["_id"]},
+                    {
+                        "$set": {
+                            "status": JobStatus.FAILED.value,
+                            "errorMessage": "Job timeout - exceeded 10 minute duration",
+                            "completedAt": datetime.utcnow(),
+                            "updatedAt": datetime.utcnow()
+                        }
+                    }
+                )
+                # Allow new generation to proceed (job was stale)
+            else:
+                # Job is recent and likely still active
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail=f"A post is already being generated for this project. Job ID: {str(active_job['_id'])}"
+                )
+        else:
+            # No createdAt field - shouldn't happen, but treat as active
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=f"A post is already being generated for this project. Job ID: {str(active_job['_id'])}"
+            )
 
     # Validate voice preset
     allowed_voices = ["Professional", "Casual", "Witty", "Technical"]

@@ -15,6 +15,7 @@ celery_app = Celery(
     include=[
         "app.tasks.parsing",
         "app.tasks.generation",  # Release 0.5: AI post generation
+        "app.tasks.cleanup",     # Background cleanup and monitoring
     ]
 )
 
@@ -36,4 +37,25 @@ celery_app.conf.update(
 celery_app.conf.task_routes = {
     "app.tasks.parsing.*": {"queue": "parsing"},
     "app.tasks.generation.*": {"queue": "generation"},  # Release 0.5: Dedicated generation queue
+    "app.tasks.cleanup.*": {"queue": "maintenance"},    # Maintenance tasks
+}
+
+# Celery Beat schedule for periodic tasks
+celery_app.conf.beat_schedule = {
+    # Clean up stale jobs every 5 minutes
+    'cleanup-stale-jobs': {
+        'task': 'cleanup_stale_jobs',
+        'schedule': 300.0,  # Every 5 minutes (300 seconds)
+    },
+    # Check job health every 10 minutes
+    'check-job-health': {
+        'task': 'check_job_health',
+        'schedule': 600.0,  # Every 10 minutes (600 seconds)
+    },
+    # Clean up old jobs once per day (at midnight UTC)
+    'cleanup-old-jobs': {
+        'task': 'cleanup_old_jobs',
+        'schedule': 86400.0,  # Once per day (24 hours)
+        'kwargs': {'days_to_keep': 90}  # Keep jobs for 90 days
+    },
 }
