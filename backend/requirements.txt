@@ -25,7 +25,7 @@ fastapi-csrf-protect==0.3.2
 redis==5.0.1
 
 # Server-Sent Events
-sse-starlette==2.0.0
+sse-starlette==3.0.2
 
 # Async task queue
 celery==5.3.4
