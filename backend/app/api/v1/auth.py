@@ -1,5 +1,5 @@
 """Authentication endpoints for user registration, login, and token refresh."""
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Annotated, Optional
 
 from fastapi import APIRouter, HTTPException, status, Depends, Request, Response, Cookie
@@ -21,7 +21,12 @@ from app.schemas.auth import (
     RegisterResponse,
     LoginRequest,
     TokenResponse,
+    VerifyEmailRequest,
+    VerifyEmailResponse,
+    ResendVerificationRequest,
+    ResendVerificationResponse,
 )
+from app.services.email_service import email_service, generate_verification_token, is_token_expired
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 security = HTTPBearer()
@@ -30,134 +35,143 @@ security = HTTPBearer()
 from app.core.rate_limit import limiter
 
 
-@router.post(
-    "/register",
-    response_model=RegisterResponse,
-    status_code=status.HTTP_201_CREATED,
-    summary="Register a new user",
-    responses={
-        400: {"description": "Email already exists or validation error"},
-        429: {"description": "Too many registration attempts"},
-    },
-)
-@limiter.limit("3/minute")
-async def register(reg_request: RegisterRequest, request: Request) -> RegisterResponse:
-    """Register a new user account.
+@router.post("/register", response_model=RegisterResponse)
+async def register_user(request: RegisterRequest, db=Depends(get_database)):
+    """Register a new user account."""
+    try:
+        # Check if user already exists
+        users_collection = db.users
+        existing_user = await users_collection.find_one({"email": request.email})
 
-    Creates a new user with the provided email and password. The password is
-    securely hashed using bcrypt before storage.
+        if existing_user:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=AUTH_STRINGS["EMAIL_ALREADY_REGISTERED"]
+            )
 
-    Args:
-        reg_request: Registration request containing email and password
+        # Generate verification token
+        verification_token = generate_verification_token()
+        verification_expires = datetime.utcnow() + timedelta(hours=24)
 
-    Returns:
-        RegisterResponse with success message and user ID
-
-    Raises:
-        HTTPException: If email already exists (400)
-    """
-    db = get_database()
-
-    # Check if user already exists
-    existing_user = await db.users.find_one({"email": reg_request.email})
-    if existing_user:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail={
-                "code": "EMAIL_EXISTS",
-                "message": AUTH_STRINGS["EMAIL_EXISTS"],
-            },
+        # Create new user
+        new_user = UserInDB(
+            email=request.email,
+            hashed_password=hash_password(request.password),
+            first_name=request.first_name,
+            last_name=request.last_name,
+            is_verified=False,
+            verification_token=verification_token,
+            verification_token_expires=verification_expires,
+            created_at=datetime.utcnow(),
         )
 
-    # Create new user
-    user = UserInDB(
-        email=reg_request.email,
-        hashed_password=hash_password(reg_request.password),
-        plan="free",
-        created_at=datetime.utcnow(),
-        updated_at=datetime.utcnow(),
-    )
+        # Insert user into database
+        result = await users_collection.insert_one(new_user.dict())
 
-    # Insert into database
-    result = await db.users.insert_one(user.model_dump(by_alias=True, exclude={"id"}))
+        if not result.inserted_id:
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail=AUTH_STRINGS["REGISTRATION_FAILED"]
+            )
 
-    return RegisterResponse(
-        message=AUTH_STRINGS["REGISTER_SUCCESS"],
-        user_id=str(result.inserted_id),
-    )
+        # Send verification email
+        try:
+            await email_service.send_verification_email(
+                to_email=request.email,
+                user_name=f"{request.first_name} {request.last_name}",
+                verification_token=verification_token
+            )
+        except Exception as e:
+            # Log the error but don't fail registration
+            print(f"Failed to send verification email: {e}")
+            # Could log to proper logging system here
 
-
-@router.post(
-    "/login",
-    response_model=TokenResponse,
-    summary="Login and obtain access tokens",
-    responses={
-        401: {"description": "Invalid credentials"},
-        429: {"description": "Too many login attempts"},
-    },
-)
-@limiter.limit("5/minute")
-async def login(login_request: LoginRequest, request: Request, response: Response) -> TokenResponse:
-    """Authenticate a user and return JWT tokens.
-
-    Validates credentials and returns an access token (short-lived) in the JSON
-    response, and sets a refresh token (long-lived) as an HttpOnly cookie for
-    enhanced security against XSS attacks.
-
-    Args:
-        login_request: Login request containing email and password
-        request: The HTTP request
-        response: The HTTP response (used to set cookie)
-
-    Returns:
-        TokenResponse with access token (refresh token in HttpOnly cookie)
-
-    Raises:
-        HTTPException: If credentials are invalid (401)
-    """
-    db = get_database()
-
-    # Find user by email
-    user_doc = await db.users.find_one({"email": login_request.email})
-    if not user_doc:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail={
-                "code": "LOGIN_FAILED",
-                "message": AUTH_STRINGS["LOGIN_FAILED"],
-            },
+        return RegisterResponse(
+            message=AUTH_STRINGS["REGISTRATION_SUCCESS"],
+            user=User(
+                id=str(result.inserted_id),
+                email=new_user.email,
+                first_name=new_user.first_name,
+                last_name=new_user.last_name,
+                is_verified=new_user.is_verified,
+                created_at=new_user.created_at,
+            )
         )
 
-    # Verify password
-    if not verify_password(login_request.password, user_doc["hashed_password"]):
+    except HTTPException:
+        raise
+    except Exception as e:
         raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail={
-                "code": "LOGIN_FAILED",
-                "message": AUTH_STRINGS["LOGIN_FAILED"],
-            },
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=AUTH_STRINGS["REGISTRATION_FAILED"]
         )
 
-    # Create tokens
-    token_data = {"sub": str(user_doc["_id"]), "email": user_doc["email"]}
-    access_token = create_access_token(token_data)
-    refresh_token = create_refresh_token(token_data)
 
-    # Set refresh token as HttpOnly cookie
-    # Max-Age is 30 days (in seconds)
-    response.set_cookie(
-        key="refresh_token",
-        value=refresh_token,
-        max_age=30 * 24 * 60 * 60,  # 30 days in seconds
-        httponly=True,  # Prevents JavaScript access (XSS protection)
-        secure=True,  # Only sent over HTTPS (set to False for local dev if needed)
-        samesite="strict",  # Prevents CSRF attacks
-        path="/",  # Cookie available for all routes
-    )
+@router.post("/login", response_model=TokenResponse)
+async def login_user(request: LoginRequest, response: Response, db=Depends(get_database)):
+    """Authenticate user and return access/refresh tokens."""
+    try:
+        # Find user by email
+        users_collection = db.users
+        user_doc = await users_collection.find_one({"email": request.email})
 
-    return TokenResponse(
-        access_token=access_token,
-    )
+        if not user_doc:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail=AUTH_STRINGS["INVALID_CREDENTIALS"]
+            )
+
+        user = UserInDB(**user_doc)
+
+        # Verify password
+        if not verify_password(request.password, user.hashed_password):
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail=AUTH_STRINGS["INVALID_CREDENTIALS"]
+            )
+
+        # Check if email is verified
+        if not user.is_verified:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=AUTH_STRINGS["EMAIL_NOT_VERIFIED"]
+            )
+
+        # Create tokens
+        access_token = create_access_token(data={"sub": str(user.id)})
+        refresh_token = create_refresh_token(data={"sub": str(user.id)})
+
+        # Set refresh token as HttpOnly cookie
+        response.set_cookie(
+            key="refresh_token",
+            value=refresh_token,
+            httponly=True,
+            secure=True,  # Enable for HTTPS in production
+            samesite="strict",
+            max_age=7 * 24 * 60 * 60,  # 7 days
+        )
+
+        return TokenResponse(
+            access_token=access_token,
+            token_type="bearer",
+            expires_in=30 * 60,  # 30 minutes
+            user=User(
+                id=str(user.id),
+                email=user.email,
+                first_name=user.first_name,
+                last_name=user.last_name,
+                is_verified=user.is_verified,
+                created_at=user.created_at,
+            )
+        )
+
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=AUTH_STRINGS["LOGIN_FAILED"]
+        )
 
 
 @router.post(
@@ -306,3 +320,126 @@ async def get_csrf_token(request: Request, response: Response, csrf_protect: Csr
         "csrf_token": csrf_token,
         "message": "CSRF token generated. Include this token in the X-CSRF-Token header for state-changing requests."
     }
+
+
+@router.post("/verify-email", response_model=VerifyEmailResponse)
+async def verify_email(request: VerifyEmailRequest, db=Depends(get_database)):
+    """Verify user's email address using verification token."""
+    try:
+        users_collection = db.users
+
+        # Find user by verification token
+        user_doc = await users_collection.find_one({
+            "verification_token": request.token
+        })
+
+        if not user_doc:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=AUTH_STRINGS["VERIFICATION_TOKEN_INVALID"]
+            )
+
+        user = UserInDB(**user_doc)
+
+        # Check if already verified
+        if user.is_verified:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=AUTH_STRINGS["EMAIL_ALREADY_VERIFIED"]
+            )
+
+        # Check if token is expired
+        if is_token_expired(user.verification_token_expires):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=AUTH_STRINGS["VERIFICATION_TOKEN_INVALID"]
+            )
+
+        # Update user verification status
+        await users_collection.update_one(
+            {"_id": user.id},
+            {
+                "$set": {
+                    "is_verified": True,
+                    "verification_token": None,
+                    "verification_token_expires": None
+                }
+            }
+        )
+
+        return VerifyEmailResponse(
+            message=AUTH_STRINGS["VERIFICATION_SUCCESS"]
+        )
+
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Verification failed. Please try again."
+        )
+
+
+@router.post("/resend-verification", response_model=ResendVerificationResponse)
+async def resend_verification(request: ResendVerificationRequest, db=Depends(get_database)):
+    """Resend email verification to user."""
+    try:
+        users_collection = db.users
+
+        # Find user by email
+        user_doc = await users_collection.find_one({"email": request.email})
+
+        if not user_doc:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=AUTH_STRINGS["USER_NOT_FOUND"]
+            )
+
+        user = UserInDB(**user_doc)
+
+        # Check if already verified
+        if user.is_verified:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=AUTH_STRINGS["EMAIL_ALREADY_VERIFIED"]
+            )
+
+        # Generate new verification token
+        verification_token = generate_verification_token()
+        verification_expires = datetime.utcnow() + timedelta(hours=24)
+
+        # Update user with new token
+        await users_collection.update_one(
+            {"_id": user.id},
+            {
+                "$set": {
+                    "verification_token": verification_token,
+                    "verification_token_expires": verification_expires
+                }
+            }
+        )
+
+        # Send verification email
+        try:
+            await email_service.send_verification_email(
+                to_email=user.email,
+                user_name=f"{user.first_name} {user.last_name}",
+                verification_token=verification_token
+            )
+        except Exception as e:
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail=AUTH_STRINGS["EMAIL_SEND_FAILED"]
+            )
+
+        return ResendVerificationResponse(
+            message=AUTH_STRINGS["VERIFICATION_EMAIL_SENT"]
+        )
+
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to resend verification email. Please try again."
+        )

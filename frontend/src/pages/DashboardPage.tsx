@@ -1,38 +1,85 @@
+/**
+ * Central Dashboard Page
+ * Main landing page showing recent projects, quick actions, and user guidance
+ */
 import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { authService } from '../services/authService';
+import { Link } from 'react-router-dom';
+import { useAuth } from '../hooks/useAuth';
+import { useUserPlan } from '../hooks/useUserPlan';
+import { UsageWarning } from '../components/common/UsageGate';
+import { Layout } from '../components/layout/Layout';
 import { projectService, Project } from '../services/projectService';
 import { CreateProjectModal } from '../components/CreateProjectModal';
 
+interface RecentActivity {
+  id: string;
+  type: 'project_created' | 'post_generated' | 'post_exported';
+  title: string;
+  subtitle: string;
+  timestamp: string;
+  project_id?: string;
+}
+
 export function DashboardPage() {
-  const navigate = useNavigate();
+  const { user } = useAuth();
+  const { usage, subscription } = useUserPlan();
   const [projects, setProjects] = useState<Project[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
+  const [recentActivity, setRecentActivity] = useState<RecentActivity[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
   const [isModalOpen, setIsModalOpen] = useState(false);
 
-  // Load projects on mount
   useEffect(() => {
-    loadProjects();
+    document.title = 'Dashboard - Serelo';
+    loadDashboardData();
   }, []);
 
-  const loadProjects = async () => {
+  const loadDashboardData = async () => {
     try {
-      setLoading(true);
-      setError('');
-      const data = await projectService.getProjects();
-      setProjects(data);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load projects');
-      console.error('[Dashboard] Error loading projects:', err);
+      setIsLoading(true);
+
+      // Load recent projects
+      const projectsData = await projectService.getProjects();
+      setProjects(projectsData.slice(0, 6)); // Show only 6 most recent
+
+      // Load recent activities (mock data for now since API doesn't exist yet)
+      const mockActivities: RecentActivity[] = [
+        {
+          id: '1',
+          type: 'project_created',
+          title: 'Created project',
+          subtitle: projectsData[0]?.name || 'My Project',
+          timestamp: new Date().toISOString(),
+        },
+        {
+          id: '2',
+          type: 'post_generated',
+          title: 'Generated content',
+          subtitle: '5 new posts created',
+          timestamp: new Date(Date.now() - 86400000).toISOString(), // Yesterday
+        },
+      ];
+      setRecentActivity(mockActivities);
+    } catch (error) {
+      console.error('Error loading dashboard data:', error);
     } finally {
-      setLoading(false);
+      setIsLoading(false);
     }
   };
 
   const handleCreateProject = async (data: { name: string; description: string }) => {
     const newProject = await projectService.createProject(data);
-    setProjects([...projects, newProject]);
+    setProjects([newProject, ...projects.slice(0, 5)]); // Keep only 6 projects in view
+    setIsModalOpen(false);
+
+    // Add activity
+    const newActivity: RecentActivity = {
+      id: Date.now().toString(),
+      type: 'project_created',
+      title: 'Created project',
+      subtitle: newProject.name,
+      timestamp: new Date().toISOString(),
+    };
+    setRecentActivity([newActivity, ...recentActivity.slice(0, 7)]);
   };
 
   const handleDeleteProject = async (id: string) => {
@@ -48,135 +95,304 @@ export function DashboardPage() {
     }
   };
 
-  const handleLogout = async () => {
-    try {
-      await authService.logout();
-      navigate('/login');
-    } catch (error) {
-      console.error('Logout failed:', error);
-      // Force logout even if API call fails - clear localStorage directly
-      localStorage.removeItem('access_token');
-      navigate('/login');
+  const formatDate = (dateString: string) => {
+    return new Date(dateString).toLocaleDateString('en-ZA', {
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric',
+    });
+  };
+
+  const getActivityIcon = (type: string) => {
+    switch (type) {
+      case 'project_created':
+        return (
+          <div className="flex h-8 w-8 items-center justify-center rounded-full bg-blue-100">
+            <svg className="h-4 w-4 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
+            </svg>
+          </div>
+        );
+      case 'post_generated':
+        return (
+          <div className="flex h-8 w-8 items-center justify-center rounded-full bg-green-100">
+            <svg className="h-4 w-4 text-green-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+            </svg>
+          </div>
+        );
+      case 'post_exported':
+        return (
+          <div className="flex h-8 w-8 items-center justify-center rounded-full bg-purple-100">
+            <svg className="h-4 w-4 text-purple-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+            </svg>
+          </div>
+        );
+      default:
+        return (
+          <div className="flex h-8 w-8 items-center justify-center rounded-full bg-gray-100">
+            <svg className="h-4 w-4 text-gray-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+          </div>
+        );
     }
   };
 
+  if (isLoading) {
+    return (
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mx-auto"></div>
+          <p className="mt-2 text-gray-600">Loading dashboard...</p>
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <div className="min-h-screen bg-gray-100">
-      {/* Navigation Bar */}
-      <nav className="bg-white shadow-sm">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between h-16">
+    <Layout showBreadcrumbs={false}>
+      <div className="space-y-8">
+        {/* Welcome Header */}
+        <div className="mb-8">
+          <h1 className="text-3xl font-bold text-gray-900">
+            Welcome back, {user?.first_name || 'there'}!
+          </h1>
+          <p className="text-gray-600 mt-2">
+            Here's what's happening with your content generation today.
+          </p>
+        </div>
+
+        {/* Usage Warning */}
+        <UsageWarning className="mb-8" />
+
+        {/* Quick Stats */}
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
+          <div className="bg-white rounded-lg p-6 shadow-sm border border-gray-200">
             <div className="flex items-center">
-              <h1 className="text-xl font-bold text-gray-900">Serelo</h1>
+              <div className="flex-shrink-0">
+                <svg className="h-8 w-8 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 7a2 2 0 012-2h10a2 2 0 012 2v2M5 11V9a2 2 0 012-2h10a2 2 0 012 2v2" />
+                </svg>
+              </div>
+              <div className="ml-4">
+                <p className="text-sm font-medium text-gray-500">Total Projects</p>
+                <p className="text-2xl font-bold text-gray-900">{projects.length}</p>
+              </div>
             </div>
+          </div>
+
+          <div className="bg-white rounded-lg p-6 shadow-sm border border-gray-200">
             <div className="flex items-center">
-              <button
-                onClick={handleLogout}
-                className="btn btn-secondary"
-              >
-                Logout
-              </button>
+              <div className="flex-shrink-0">
+                <svg className="h-8 w-8 text-green-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                </svg>
+              </div>
+              <div className="ml-4">
+                <p className="text-sm font-medium text-gray-500">Posts Used</p>
+                <p className="text-2xl font-bold text-gray-900">
+                  {usage?.posts_used || 0}
+                  <span className="text-lg text-gray-500">/{usage?.posts_limit || 0}</span>
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div className="bg-white rounded-lg p-6 shadow-sm border border-gray-200">
+            <div className="flex items-center">
+              <div className="flex-shrink-0">
+                <svg className="h-8 w-8 text-purple-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" />
+                </svg>
+              </div>
+              <div className="ml-4">
+                <p className="text-sm font-medium text-gray-500">Current Plan</p>
+                <p className="text-2xl font-bold text-gray-900 capitalize">
+                  {subscription?.plan_type || 'Free'}
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div className="bg-white rounded-lg p-6 shadow-sm border border-gray-200">
+            <div className="flex items-center">
+              <div className="flex-shrink-0">
+                <svg className="h-8 w-8 text-orange-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+              </div>
+              <div className="ml-4">
+                <p className="text-sm font-medium text-gray-500">Posts Remaining</p>
+                <p className="text-2xl font-bold text-gray-900">{usage?.posts_remaining || 0}</p>
+              </div>
             </div>
           </div>
         </div>
-      </nav>
 
-      {/* Main Content */}
-      <main className="max-w-7xl mx-auto py-6 sm:px-6 lg:px-8">
-        <div className="px-4 py-6 sm:px-0">
-          {/* Welcome Card */}
-          <div className="card mb-6">
-            <h2 className="text-2xl font-bold text-gray-900 mb-2">
-              Welcome to Serelo! 🚀
-            </h2>
-            <p className="text-gray-600">
-              You are successfully authenticated with HttpOnly cookies and CSRF protection.
-            </p>
-          </div>
-
-          {/* Projects Section */}
-          <div className="card">
-            <div className="flex justify-between items-center mb-4">
-              <h3 className="text-xl font-bold text-gray-900">Your Projects</h3>
-              <button
-                onClick={() => setIsModalOpen(true)}
-                className="btn btn-primary"
-              >
-                + Create Project
-              </button>
-            </div>
-
-            {error && (
-              <div className="error-text mb-4">
-                {error}
-              </div>
-            )}
-
-            {loading ? (
-              <div className="text-center py-8">
-                <p className="text-gray-600">Loading projects...</p>
-              </div>
-            ) : projects.length === 0 ? (
-              <div className="bg-gray-50 rounded-lg p-6 text-center">
-                <p className="text-gray-600 mb-4">No projects yet. Get started by creating your first project!</p>
-              </div>
-            ) : (
-              <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-                {projects.map((project) => (
-                  <div key={project.id} className="card hover:shadow-lg transition-shadow">
-                    <h4 className="font-bold text-lg text-gray-900 mb-2">{project.name}</h4>
-                    <p className="text-gray-600 text-sm mb-4 line-clamp-2">
-                      {project.description || 'No description'}
-                    </p>
-                    <div className="flex gap-2">
-                      <button
-                        onClick={() => navigate(`/projects/${project.id}`)}
-                        className="btn btn-secondary flex-1 text-sm"
-                      >
-                        View
-                      </button>
-                      <button
-                        onClick={() => handleDeleteProject(project.id)}
-                        className="btn btn-danger text-sm"
-                      >
-                        Delete
-                      </button>
-                    </div>
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+          {/* Quick Actions */}
+          <div className="lg:col-span-1">
+            <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
+              <h2 className="text-lg font-semibold text-gray-900 mb-4">Quick Actions</h2>
+              <div className="space-y-3">
+                <button
+                  onClick={() => setIsModalOpen(true)}
+                  className="flex items-center p-3 bg-blue-50 hover:bg-blue-100 rounded-lg transition-colors group w-full text-left"
+                >
+                  <div className="flex-shrink-0">
+                    <svg className="h-6 w-6 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
+                    </svg>
                   </div>
-                ))}
+                  <div className="ml-3">
+                    <p className="font-medium text-gray-900 group-hover:text-blue-900">New Project</p>
+                    <p className="text-sm text-gray-600">Start a new content project</p>
+                  </div>
+                </button>
+
+                <Link
+                  to="/generate"
+                  className="flex items-center p-3 bg-green-50 hover:bg-green-100 rounded-lg transition-colors group"
+                >
+                  <div className="flex-shrink-0">
+                    <svg className="h-6 w-6 text-green-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                    </svg>
+                  </div>
+                  <div className="ml-3">
+                    <p className="font-medium text-gray-900 group-hover:text-green-900">Generate Content</p>
+                    <p className="text-sm text-gray-600">Create new posts with AI</p>
+                  </div>
+                </Link>
+
+                <Link
+                  to="/billing"
+                  className="flex items-center p-3 bg-purple-50 hover:bg-purple-100 rounded-lg transition-colors group"
+                >
+                  <div className="flex-shrink-0">
+                    <svg className="h-6 w-6 text-purple-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" />
+                    </svg>
+                  </div>
+                  <div className="ml-3">
+                    <p className="font-medium text-gray-900 group-hover:text-purple-900">Upgrade Plan</p>
+                    <p className="text-sm text-gray-600">Get more posts and features</p>
+                  </div>
+                </Link>
               </div>
-            )}
+            </div>
           </div>
 
-          {/* Create Project Modal */}
-          <CreateProjectModal
-            isOpen={isModalOpen}
-            onClose={() => setIsModalOpen(false)}
-            onSubmit={handleCreateProject}
-          />
-
-          {/* Security Info */}
-          <div className="mt-6 p-4 bg-blue-50 border border-blue-200 rounded-lg">
-            <div className="flex items-start">
-              <div className="flex-shrink-0">
-                <span className="text-2xl">🔒</span>
+          {/* Recent Projects */}
+          <div className="lg:col-span-2">
+            <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
+              <div className="flex justify-between items-center mb-4">
+                <h2 className="text-lg font-semibold text-gray-900">Recent Projects</h2>
+                <Link
+                  to="/projects"
+                  className="text-sm text-blue-600 hover:text-blue-700 font-medium"
+                >
+                  View all
+                </Link>
               </div>
-              <div className="ml-3">
-                <h4 className="text-sm font-medium text-blue-800">
-                  Security Features Active
-                </h4>
-                <ul className="mt-2 text-sm text-blue-700 list-disc list-inside">
-                  <li>HttpOnly cookies for refresh tokens</li>
-                  <li>CSRF protection on all state-changing requests</li>
-                  <li>Automatic token refresh every 14 minutes</li>
-                  <li>Rate limiting on API endpoints</li>
-                  <li>Security headers enabled</li>
+
+              {projects.length === 0 ? (
+                <div className="text-center py-12">
+                  <svg className="mx-auto h-12 w-12 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 7a2 2 0 012-2h10a2 2 0 012 2v2M5 11V9a2 2 0 012-2h10a2 2 0 012 2v2" />
+                  </svg>
+                  <h3 className="mt-4 text-lg font-medium text-gray-900">No projects yet</h3>
+                  <p className="mt-2 text-gray-600">
+                    Get started by creating your first content project.
+                  </p>
+                  <button
+                    onClick={() => setIsModalOpen(true)}
+                    className="mt-4 inline-flex items-center px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-md font-medium transition-colors"
+                  >
+                    Create Project
+                  </button>
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  {projects.map((project) => (
+                    <Link
+                      key={project.id}
+                      to={`/projects/${project.id}`}
+                      className="block p-4 border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors"
+                    >
+                      <div className="flex justify-between items-start">
+                        <div className="flex-1">
+                          <h3 className="font-medium text-gray-900">{project.name}</h3>
+                          <p className="text-sm text-gray-600 mt-1">{project.description}</p>
+                          <div className="flex items-center mt-2 text-xs text-gray-500">
+                            <span>Created {formatDate(project.createdAt)}</span>
+                          </div>
+                        </div>
+                        <button
+                          onClick={(e) => {
+                            e.preventDefault();
+                            handleDeleteProject(project.id);
+                          }}
+                          className="ml-4 text-red-600 hover:text-red-700 text-sm font-medium"
+                        >
+                          Delete
+                        </button>
+                      </div>
+                    </Link>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* Recent Activity */}
+        {recentActivity.length > 0 && (
+          <div className="mt-8">
+            <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
+              <h2 className="text-lg font-semibold text-gray-900 mb-4">Recent Activity</h2>
+              <div className="flow-root">
+                <ul className="-mb-8">
+                  {recentActivity.map((activity, activityIdx) => (
+                    <li key={activity.id}>
+                      <div className="relative pb-8">
+                        {activityIdx !== recentActivity.length - 1 ? (
+                          <span className="absolute top-4 left-4 -ml-px h-full w-0.5 bg-gray-200" aria-hidden="true" />
+                        ) : null}
+                        <div className="relative flex space-x-3">
+                          <div>
+                            {getActivityIcon(activity.type)}
+                          </div>
+                          <div className="min-w-0 flex-1 pt-1.5 flex justify-between space-x-4">
+                            <div>
+                              <p className="text-sm text-gray-500">
+                                {activity.title}{' '}
+                                <span className="font-medium text-gray-900">{activity.subtitle}</span>
+                              </p>
+                            </div>
+                            <div className="text-right text-sm whitespace-nowrap text-gray-500">
+                              {formatDate(activity.timestamp)}
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </li>
+                  ))}
                 </ul>
               </div>
             </div>
           </div>
-        </div>
-      </main>
-    </div>
+        )}
+
+        {/* Create Project Modal */}
+        <CreateProjectModal
+          isOpen={isModalOpen}
+          onClose={() => setIsModalOpen(false)}
+          onSubmit={handleCreateProject}
+        />
+      </div>
+    </Layout>
   );
 }

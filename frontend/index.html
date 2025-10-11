@@ -4,10 +4,79 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/vite.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Serelo</title>
+
+    <!-- Accessibility Meta Tags -->
+    <meta name="description" content="Serelo - AI-powered content generation platform for WordPress and social media" />
+    <meta name="theme-color" content="#1e40af" />
+    <meta name="color-scheme" content="light" />
+
+    <!-- Prefers Reduced Motion Support -->
+    <style>
+      @media (prefers-reduced-motion: reduce) {
+        *, *::before, *::after {
+          animation-duration: 0.01ms !important;
+          animation-iteration-count: 1 !important;
+          transition-duration: 0.01ms !important;
+        }
+      }
+
+      /* Focus-visible polyfill for older browsers */
+      .js-focus-visible :focus:not(.focus-visible) {
+        outline: none;
+      }
+    </style>
+
+    <title>Serelo - AI Content Generation Platform</title>
   </head>
   <body>
-    <div id="root"></div>
+    <!-- Main application container with semantic structure -->
+    <div id="root" role="application" aria-label="Serelo Application"></div>
+
+    <!-- Focus-visible polyfill script -->
+    <script>
+      // Simple focus-visible polyfill for browsers that don't support it
+      (function() {
+        var hadKeyboardEvent = true;
+        var keyboardThrottleTimeout = 100;
+        var throttleTimer = 0;
+
+        function applyFocusVisiblePolyfill(scope) {
+          var hadKeyboardEvent = true;
+          var keyboardThrottleTimeout = 100;
+          var throttleTimer = 0;
+
+          function onKeyDown() {
+            hadKeyboardEvent = true;
+          }
+
+          function onPointerDown() {
+            hadKeyboardEvent = false;
+          }
+
+          function onFocus(e) {
+            if (hadKeyboardEvent || e.target.matches(':focus-visible')) {
+              e.target.classList.add('focus-visible');
+            }
+          }
+
+          function onBlur(e) {
+            e.target.classList.remove('focus-visible');
+          }
+
+          scope.addEventListener('keydown', onKeyDown, true);
+          scope.addEventListener('mousedown', onPointerDown, true);
+          scope.addEventListener('pointerdown', onPointerDown, true);
+          scope.addEventListener('touchstart', onPointerDown, true);
+          scope.addEventListener('focus', onFocus, true);
+          scope.addEventListener('blur', onBlur, true);
+        }
+
+        if (typeof window !== 'undefined' && typeof document !== 'undefined') {
+          applyFocusVisiblePolyfill(document);
+        }
+      })();
+    </script>
+
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

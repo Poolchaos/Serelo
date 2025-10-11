@@ -6,6 +6,7 @@
  */
 
 import { csrfService } from './csrfService';
+import { auditLogger } from './auditLogger';
 
 export interface LoginCredentials {
   email: string;
@@ -36,54 +37,141 @@ class AuthService {
    * Refresh token automatically stored in HttpOnly cookie by browser
    */
   async login(credentials: LoginCredentials): Promise<TokenResponse> {
-    const response = await fetch(`${this.apiBaseUrl}/api/v1/auth/login`, {
-      method: 'POST',
-      credentials: 'include', // CRITICAL: Required for cookies
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(credentials),
-    });
+    try {
+      auditLogger.logAuthEvent(
+        'login',
+        `Login attempt for user: ${credentials.email}`,
+        {
+          email: credentials.email,
+          loginMethod: 'password',
+        }
+      );
 
-    if (!response.ok) {
-      const error = await response.json();
-      throw new Error(error.detail || 'Login failed');
+      const response = await fetch(`${this.apiBaseUrl}/api/v1/auth/login`, {
+        method: 'POST',
+        credentials: 'include', // CRITICAL: Required for cookies
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(credentials),
+      });
+
+      if (!response.ok) {
+        const error = await response.json();
+
+        auditLogger.logAuthEvent(
+          'failed_login',
+          `Login failed for user: ${credentials.email}`,
+          {
+            email: credentials.email,
+            failureReason: error.detail || 'Login failed',
+          },
+          'warn'
+        );
+
+        throw new Error(error.detail || 'Login failed');
+      }
+
+      const data: TokenResponse = await response.json();
+
+      // Store only access token (refresh token in cookie)
+      localStorage.setItem('access_token', data.access_token);
+
+      // Fetch new CSRF token after login
+      await csrfService.fetchToken();
+
+      // Start automatic token refresh
+      this.startTokenRefresh();
+
+      auditLogger.logAuthEvent(
+        'login',
+        `Login successful for user: ${credentials.email}`,
+        {
+          email: credentials.email,
+          loginMethod: 'password',
+          tokenType: data.token_type,
+        }
+      );
+
+      console.log('[Auth] Login successful');
+      return data;
+    } catch (error) {
+      if (error instanceof Error && !error.message.includes('Login failed')) {
+        auditLogger.logAuthEvent(
+          'failed_login',
+          `Login error for user: ${credentials.email}`,
+          {
+            email: credentials.email,
+            failureReason: error.message,
+          },
+          'error'
+        );
+      }
+      throw error;
     }
-
-    const data: TokenResponse = await response.json();
-
-    // Store only access token (refresh token in cookie)
-    localStorage.setItem('access_token', data.access_token);
-
-    // Fetch new CSRF token after login
-    await csrfService.fetchToken();
-
-    // Start automatic token refresh
-    this.startTokenRefresh();
-
-    console.log('[Auth] Login successful');
-    return data;
   }
 
   /**
    * Register new user
    */
   async register(data: RegisterData): Promise<void> {
-    const response = await fetch(`${this.apiBaseUrl}/api/v1/auth/register`, {
-      method: 'POST',
-      credentials: 'include',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(data),
-    });
+    try {
+      auditLogger.logAuthEvent(
+        'register',
+        `Registration attempt for user: ${data.email}`,
+        {
+          email: data.email,
+        }
+      );
 
-    if (!response.ok) {
-      const error = await response.json();
-      throw new Error(error.detail || 'Registration failed');
+      const response = await fetch(`${this.apiBaseUrl}/api/v1/auth/register`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(data),
+      });
+
+      if (!response.ok) {
+        const error = await response.json();
+
+        auditLogger.logAuthEvent(
+          'register',
+          `Registration failed for user: ${data.email}`,
+          {
+            email: data.email,
+            failureReason: error.detail || 'Registration failed',
+          },
+          'warn'
+        );
+
+        throw new Error(error.detail || 'Registration failed');
+      }
+
+      auditLogger.logAuthEvent(
+        'register',
+        `Registration successful for user: ${data.email}`,
+        {
+          email: data.email,
+        }
+      );
+
+      console.log('[Auth] Registration successful');
+    } catch (error) {
+      if (error instanceof Error && !error.message.includes('Registration failed')) {
+        auditLogger.logAuthEvent(
+          'register',
+          `Registration error for user: ${data.email}`,
+          {
+            email: data.email,
+            failureReason: error.message,
+          },
+          'error'
+        );
+      }
+      throw error;
     }
-
-    console.log('[Auth] Registration successful');
   }
 
   /**
@@ -91,14 +179,33 @@ class AuthService {
    * Backend clears HttpOnly cookie
    */
   async logout(): Promise<void> {
+    auditLogger.logAuthEvent(
+      'logout',
+      'User logout initiated',
+      {}
+    );
+
     try {
       // Call logout endpoint to clear cookie
       await fetch(`${this.apiBaseUrl}/api/v1/auth/logout`, {
         method: 'POST',
         credentials: 'include',
       });
+
+      auditLogger.logAuthEvent(
+        'logout',
+        'User logout successful',
+        {}
+      );
     } catch (error) {
       console.error('[Auth] Logout request failed:', error);
+
+      auditLogger.logAuthEvent(
+        'logout',
+        'Logout request failed, but clearing local state',
+        {},
+        'warn'
+      );
     } finally {
       // Always clear local storage and state
       localStorage.removeItem('access_token');
@@ -114,6 +221,14 @@ class AuthService {
    */
   async refreshAccessToken(): Promise<boolean> {
     try {
+      auditLogger.logAuthEvent(
+        'token_refresh',
+        'Token refresh attempt',
+        {
+          tokenType: 'access_token',
+        }
+      );
+
       const response = await fetch(`${this.apiBaseUrl}/api/v1/auth/refresh`, {
         method: 'POST',
         credentials: 'include', // Browser sends cookie automatically
@@ -121,6 +236,17 @@ class AuthService {
 
       if (!response.ok) {
         console.error('[Auth] Token refresh failed');
+
+        auditLogger.logAuthEvent(
+          'token_refresh',
+          'Token refresh failed - invalid refresh token',
+          {
+            tokenType: 'access_token',
+            failureReason: `HTTP ${response.status}`,
+          },
+          'warn'
+        );
+
         return false;
       }
 
@@ -129,10 +255,29 @@ class AuthService {
       // Update access token
       localStorage.setItem('access_token', data.access_token);
 
+      auditLogger.logAuthEvent(
+        'token_refresh',
+        'Token refresh successful',
+        {
+          tokenType: data.token_type,
+        }
+      );
+
       console.log('[Auth] Token refreshed successfully');
       return true;
     } catch (error) {
       console.error('[Auth] Token refresh error:', error);
+
+      auditLogger.logAuthEvent(
+        'token_refresh',
+        'Token refresh error',
+        {
+          tokenType: 'access_token',
+          failureReason: error instanceof Error ? error.message : 'Unknown error',
+        },
+        'error'
+      );
+
       this.stopTokenRefresh();
       return false;
     }

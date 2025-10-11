@@ -1,7 +1,7 @@
 """Centralized string resources for internationalization."""
 
 AUTH_STRINGS = {
-    "REGISTER_SUCCESS": "Account created successfully",
+    "REGISTER_SUCCESS": "Account created successfully. Please check your email to verify your account",
     "LOGIN_FAILED": "Invalid email or password",
     "EMAIL_EXISTS": "An account with this email already exists",
     "UNAUTHORIZED": "Authentication required",
@@ -13,6 +13,13 @@ AUTH_STRINGS = {
     "PASSWORD_REQUIRED": "Password is required",
     "PASSWORD_TOO_SHORT": "Password must be at least 8 characters long",
     "INVALID_EMAIL": "Invalid email format",
+    "EMAIL_NOT_VERIFIED": "Please verify your email address before continuing",
+    "EMAIL_ALREADY_VERIFIED": "Email address is already verified",
+    "VERIFICATION_TOKEN_INVALID": "Invalid or expired verification token",
+    "VERIFICATION_SUCCESS": "Email verified successfully",
+    "VERIFICATION_EMAIL_SENT": "Verification email sent. Please check your inbox",
+    "USER_NOT_FOUND": "User not found",
+    "EMAIL_SEND_FAILED": "Failed to send verification email. Please try again",
 }
 
 ERROR_STRINGS = {

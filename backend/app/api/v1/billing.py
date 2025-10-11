@@ -1,0 +1,397 @@
+"""Billing and subscription API endpoints."""
+from datetime import datetime, timedelta
+from decimal import Decimal
+from typing import List, Optional
+
+from fastapi import APIRouter, HTTPException, status, Depends, Request, Header
+from fastapi.responses import JSONResponse
+
+from app.core.config import settings
+from app.core.security import get_current_user
+from app.db.mongodb import get_database
+from app.models.user import User
+from app.models.billing import (
+    Subscription, PaymentTransaction, UsageRecord, PLAN_DEFINITIONS, PyObjectId
+)
+from app.schemas.billing import (
+    PlanType, SubscriptionStatus, PaymentStatus,
+    PlanDetails, CreateCheckoutRequest, CreateCheckoutResponse,
+    SubscriptionInfo, UsageInfo, BillingHistoryItem,
+    UpdateSubscriptionRequest, CancelSubscriptionRequest,
+    PaymentWebhookData
+)
+from app.services.paystack_service import paystack_service
+
+router = APIRouter(prefix="/billing", tags=["billing"])
+
+
+@router.get("/plans", response_model=List[PlanDetails])
+async def get_plans():
+    """Get all available subscription plans with ZAR pricing."""
+    plans = []
+    for plan_type, plan_info in PLAN_DEFINITIONS.items():
+        plans.append(PlanDetails(
+            plan_type=plan_type,
+            name=plan_info["name"],
+            price=plan_info["price"],
+            post_limit=plan_info["post_limit"],
+            features=plan_info["features"],
+            is_popular=plan_info.get("is_popular", False)
+        ))
+
+    return plans
+
+
+@router.get("/subscription", response_model=SubscriptionInfo)
+async def get_subscription(
+    current_user: User = Depends(get_current_user),
+    db = Depends(get_database)
+):
+    """Get current user's subscription information."""
+    subscriptions_collection = db.subscriptions
+
+    # Find active subscription
+    subscription_doc = await subscriptions_collection.find_one({
+        "user_id": PyObjectId(current_user.id),
+        "status": {"$in": [SubscriptionStatus.ACTIVE, SubscriptionStatus.PENDING]}
+    })
+
+    if not subscription_doc:
+        # Return free plan as default
+        return SubscriptionInfo(
+            plan_type=PlanType.FREE,
+            status=SubscriptionStatus.ACTIVE,
+            posts_used=0,
+            posts_limit=PLAN_DEFINITIONS[PlanType.FREE]["post_limit"]
+        )
+
+    subscription = Subscription(**subscription_doc)
+
+    return SubscriptionInfo(
+        plan_type=subscription.plan_type,
+        status=subscription.status,
+        posts_used=subscription.posts_used,
+        posts_limit=subscription.posts_limit,
+        billing_cycle_start=subscription.billing_cycle_start,
+        billing_cycle_end=subscription.billing_cycle_end,
+        paystack_customer_code=subscription.paystack_customer_code,
+        paystack_subscription_code=subscription.paystack_subscription_code,
+        next_billing_date=subscription.next_billing_date,
+        amount=subscription.amount
+    )
+
+
+@router.get("/usage", response_model=UsageInfo)
+async def get_usage(
+    current_user: User = Depends(get_current_user),
+    db = Depends(get_database)
+):
+    """Get current user's usage information."""
+    subscription_info = await get_subscription(current_user, db)
+
+    posts_remaining = max(0, subscription_info.posts_limit - subscription_info.posts_used)
+    usage_percentage = (subscription_info.posts_used / subscription_info.posts_limit * 100) if subscription_info.posts_limit > 0 else 0
+
+    return UsageInfo(
+        posts_used=subscription_info.posts_used,
+        posts_limit=subscription_info.posts_limit,
+        posts_remaining=posts_remaining,
+        usage_percentage=round(usage_percentage, 1)
+    )
+
+
+@router.post("/checkout", response_model=CreateCheckoutResponse)
+async def create_checkout(
+    request: CreateCheckoutRequest,
+    current_user: User = Depends(get_current_user),
+    db = Depends(get_database)
+):
+    """Create a Paystack checkout session for subscription."""
+    if request.plan_type == PlanType.FREE:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Cannot create checkout for free plan"
+        )
+
+    plan_info = PLAN_DEFINITIONS[request.plan_type]
+
+    # Initialize Paystack transaction
+    try:
+        transaction_data = await paystack_service.initialize_transaction(
+            email=current_user.email,
+            amount=plan_info["price"],
+            plan_type=request.plan_type,
+            callback_url=request.callback_url or f"{settings.FRONTEND_URL}/billing/success"
+        )
+
+        # Store transaction record
+        transactions_collection = db.payment_transactions
+        transaction = PaymentTransaction(
+            user_id=PyObjectId(current_user.id),
+            reference=transaction_data["reference"],
+            amount=plan_info["price"],
+            status=PaymentStatus.PENDING,
+            plan_type=request.plan_type,
+            paystack_reference=transaction_data["reference"]
+        )
+
+        await transactions_collection.insert_one(transaction.dict())
+
+        return CreateCheckoutResponse(
+            checkout_url=transaction_data["authorization_url"],
+            reference=transaction_data["reference"],
+            amount=int(plan_info["price"] * 100)  # Convert to kobo
+        )
+
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to create checkout session: {str(e)}"
+        )
+
+
+@router.post("/verify-payment/{reference}")
+async def verify_payment(
+    reference: str,
+    current_user: User = Depends(get_current_user),
+    db = Depends(get_database)
+):
+    """Verify payment and activate subscription."""
+    transactions_collection = db.payment_transactions
+    subscriptions_collection = db.subscriptions
+
+    # Find transaction
+    transaction_doc = await transactions_collection.find_one({
+        "reference": reference,
+        "user_id": PyObjectId(current_user.id)
+    })
+
+    if not transaction_doc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Transaction not found"
+        )
+
+    transaction = PaymentTransaction(**transaction_doc)
+
+    if transaction.status == PaymentStatus.SUCCESS:
+        return {"message": "Payment already verified", "status": "success"}
+
+    try:
+        # Verify with Paystack
+        paystack_data = await paystack_service.verify_transaction(reference)
+
+        if paystack_data["status"] != "success":
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Payment verification failed"
+            )
+
+        # Update transaction
+        await transactions_collection.update_one(
+            {"_id": transaction.id},
+            {
+                "$set": {
+                    "status": PaymentStatus.SUCCESS,
+                    "paid_at": datetime.utcnow(),
+                    "paystack_transaction_id": paystack_data.get("id"),
+                    "gateway_response": paystack_data.get("gateway_response"),
+                    "updated_at": datetime.utcnow()
+                }
+            }
+        )
+
+        # Create or update subscription
+        now = datetime.utcnow()
+        billing_cycle_start = now
+        billing_cycle_end = now + timedelta(days=30)
+
+        plan_info = PLAN_DEFINITIONS[transaction.plan_type]
+
+        # Cancel any existing active subscriptions
+        await subscriptions_collection.update_many(
+            {
+                "user_id": PyObjectId(current_user.id),
+                "status": SubscriptionStatus.ACTIVE
+            },
+            {
+                "$set": {
+                    "status": SubscriptionStatus.CANCELLED,
+                    "cancelled_at": now,
+                    "updated_at": now
+                }
+            }
+        )
+
+        # Create new subscription
+        subscription = Subscription(
+            user_id=PyObjectId(current_user.id),
+            plan_type=transaction.plan_type,
+            status=SubscriptionStatus.ACTIVE,
+            posts_used=0,
+            posts_limit=plan_info["post_limit"],
+            billing_cycle_start=billing_cycle_start,
+            billing_cycle_end=billing_cycle_end,
+            amount=plan_info["price"],
+            next_billing_date=billing_cycle_end,
+            paystack_customer_code=paystack_data.get("customer", {}).get("customer_code")
+        )
+
+        await subscriptions_collection.insert_one(subscription.dict())
+
+        return {
+            "message": "Payment verified and subscription activated",
+            "status": "success",
+            "subscription": {
+                "plan_type": subscription.plan_type,
+                "posts_limit": subscription.posts_limit,
+                "billing_cycle_end": subscription.billing_cycle_end
+            }
+        }
+
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Payment verification failed: {str(e)}"
+        )
+
+
+@router.get("/history", response_model=List[BillingHistoryItem])
+async def get_billing_history(
+    current_user: User = Depends(get_current_user),
+    db = Depends(get_database)
+):
+    """Get user's billing history."""
+    transactions_collection = db.payment_transactions
+
+    transactions = await transactions_collection.find({
+        "user_id": PyObjectId(current_user.id)
+    }).sort("created_at", -1).limit(50).to_list(50)
+
+    history = []
+    for transaction_doc in transactions:
+        transaction = PaymentTransaction(**transaction_doc)
+        history.append(BillingHistoryItem(
+            id=str(transaction.id),
+            date=transaction.created_at,
+            amount=transaction.amount,
+            status=transaction.status,
+            plan_type=transaction.plan_type,
+            reference=transaction.reference,
+            description=f"{PLAN_DEFINITIONS[transaction.plan_type]['name']} Plan"
+        ))
+
+    return history
+
+
+@router.post("/cancel-subscription")
+async def cancel_subscription(
+    request: CancelSubscriptionRequest,
+    current_user: User = Depends(get_current_user),
+    db = Depends(get_database)
+):
+    """Cancel current subscription."""
+    subscriptions_collection = db.subscriptions
+
+    # Find active subscription
+    subscription_doc = await subscriptions_collection.find_one({
+        "user_id": PyObjectId(current_user.id),
+        "status": SubscriptionStatus.ACTIVE
+    })
+
+    if not subscription_doc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="No active subscription found"
+        )
+
+    subscription = Subscription(**subscription_doc)
+
+    # Cancel subscription
+    now = datetime.utcnow()
+    await subscriptions_collection.update_one(
+        {"_id": subscription.id},
+        {
+            "$set": {
+                "status": SubscriptionStatus.CANCELLED,
+                "cancelled_at": now,
+                "cancellation_reason": request.reason,
+                "updated_at": now
+            }
+        }
+    )
+
+    # If there's a Paystack subscription, cancel it
+    if subscription.paystack_subscription_code:
+        try:
+            await paystack_service.cancel_subscription(
+                subscription.paystack_subscription_code,
+                ""  # Token not needed for cancellation
+            )
+        except Exception as e:
+            # Log error but don't fail the cancellation
+            print(f"Failed to cancel Paystack subscription: {e}")
+
+    return {
+        "message": "Subscription cancelled successfully",
+        "cancellation_date": now,
+        "access_until": subscription.billing_cycle_end
+    }
+
+
+@router.post("/webhook")
+async def paystack_webhook(
+    request: Request,
+    x_paystack_signature: Optional[str] = Header(None)
+):
+    """Handle Paystack webhook events."""
+    if not x_paystack_signature:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Missing webhook signature"
+        )
+
+    body = await request.body()
+
+    # Verify webhook signature
+    if not paystack_service.verify_webhook_signature(body.decode(), x_paystack_signature):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid webhook signature"
+        )
+
+    # Parse webhook event
+    event_data = paystack_service.parse_webhook_event(body.decode())
+
+    # Handle different event types
+    event_type = event_data.get("event")
+
+    if event_type == "charge.success":
+        # Handle successful payment
+        await _handle_payment_success(event_data["data"])
+    elif event_type == "subscription.create":
+        # Handle subscription creation
+        await _handle_subscription_created(event_data["data"])
+    elif event_type == "subscription.disable":
+        # Handle subscription cancellation
+        await _handle_subscription_cancelled(event_data["data"])
+
+    return JSONResponse(content={"status": "success"})
+
+
+async def _handle_payment_success(payment_data: dict):
+    """Handle successful payment webhook."""
+    # Implementation for handling payment success
+    pass
+
+
+async def _handle_subscription_created(subscription_data: dict):
+    """Handle subscription creation webhook."""
+    # Implementation for handling subscription creation
+    pass
+
+
+async def _handle_subscription_cancelled(subscription_data: dict):
+    """Handle subscription cancellation webhook."""
+    # Implementation for handling subscription cancellation
+    pass

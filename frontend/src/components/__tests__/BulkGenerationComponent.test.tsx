@@ -1,11 +1,10 @@
 /**
  * Tests for BulkGenerationComponent
  */
-import React from 'react';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { vi, describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { BulkGenerationComponent } from '../src/components/BulkGenerationComponent';
+import { BulkGenerationComponent } from '../BulkGenerationComponent';
 import toast from 'react-hot-toast';
 
 // Mock react-hot-toast

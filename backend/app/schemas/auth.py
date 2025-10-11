@@ -1,6 +1,9 @@
 """Authentication request and response schemas."""
+from datetime import datetime
 from pydantic import BaseModel, EmailStr, Field, field_validator
 from typing import Optional
+
+from app.models.user import User
 
 
 class RegisterRequest(BaseModel):
@@ -8,6 +11,8 @@ class RegisterRequest(BaseModel):
 
     email: EmailStr
     password: str = Field(..., min_length=8)
+    first_name: str = Field(..., min_length=1, max_length=50)
+    last_name: str = Field(..., min_length=1, max_length=50)
 
     @field_validator("password")
     @classmethod
@@ -21,7 +26,9 @@ class RegisterRequest(BaseModel):
         json_schema_extra = {
             "example": {
                 "email": "newuser@example.com",
-                "password": "SecurePass123!"
+                "password": "SecurePass123!",
+                "first_name": "John",
+                "last_name": "Doe"
             }
         }
 
@@ -30,13 +37,20 @@ class RegisterResponse(BaseModel):
     """Response schema for successful registration."""
 
     message: str
-    user_id: str
+    user: User
 
     class Config:
         json_schema_extra = {
             "example": {
                 "message": "Account created successfully",
-                "user_id": "507f1f77bcf86cd799439011"
+                "user": {
+                    "id": "507f1f77bcf86cd799439011",
+                    "email": "newuser@example.com",
+                    "first_name": "John",
+                    "last_name": "Doe",
+                    "is_verified": False,
+                    "created_at": "2025-10-08T12:00:00"
+                }
             }
         }
 
@@ -65,12 +79,23 @@ class TokenResponse(BaseModel):
 
     access_token: str
     token_type: str = "bearer"
+    expires_in: int = Field(..., description="Token expiry time in seconds")
+    user: User
 
     class Config:
         json_schema_extra = {
             "example": {
                 "access_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
-                "token_type": "bearer"
+                "token_type": "bearer",
+                "expires_in": 1800,
+                "user": {
+                    "id": "507f1f77bcf86cd799439011",
+                    "email": "user@example.com",
+                    "first_name": "John",
+                    "last_name": "Doe",
+                    "is_verified": True,
+                    "created_at": "2025-10-08T12:00:00"
+                }
             }
         }
 
@@ -87,5 +112,57 @@ class ErrorResponse(BaseModel):
                     "code": "EMAIL_EXISTS",
                     "message": "An account with this email already exists"
                 }
+            }
+        }
+
+
+class VerifyEmailRequest(BaseModel):
+    """Request schema for email verification."""
+
+    token: str = Field(..., min_length=1)
+
+    class Config:
+        json_schema_extra = {
+            "example": {
+                "token": "abc123def456..."
+            }
+        }
+
+
+class VerifyEmailResponse(BaseModel):
+    """Response schema for successful email verification."""
+
+    message: str
+
+    class Config:
+        json_schema_extra = {
+            "example": {
+                "message": "Email verified successfully"
+            }
+        }
+
+
+class ResendVerificationRequest(BaseModel):
+    """Request schema for resending verification email."""
+
+    email: EmailStr
+
+    class Config:
+        json_schema_extra = {
+            "example": {
+                "email": "user@example.com"
+            }
+        }
+
+
+class ResendVerificationResponse(BaseModel):
+    """Response schema for resending verification email."""
+
+    message: str
+
+    class Config:
+        json_schema_extra = {
+            "example": {
+                "message": "Verification email sent"
             }
         }

@@ -1,0 +1,108 @@
+"""Billing and subscription schemas for Paystack integration."""
+from datetime import datetime
+from decimal import Decimal
+from enum import Enum
+from typing import Optional
+
+from pydantic import BaseModel, EmailStr, Field
+
+
+class PlanType(str, Enum):
+    """Available subscription plans."""
+    FREE = "free"
+    STARTER = "starter"
+    PRO = "pro"
+
+
+class PaymentStatus(str, Enum):
+    """Payment transaction statuses."""
+    PENDING = "pending"
+    SUCCESS = "success"
+    FAILED = "failed"
+    CANCELLED = "cancelled"
+
+
+class SubscriptionStatus(str, Enum):
+    """Subscription statuses."""
+    ACTIVE = "active"
+    CANCELLED = "cancelled"
+    EXPIRED = "expired"
+    PENDING = "pending"
+
+
+class PlanDetails(BaseModel):
+    """Plan information and pricing."""
+    plan_type: PlanType
+    name: str
+    price: Decimal = Field(..., description="Price in ZAR")
+    post_limit: int = Field(..., description="Maximum posts per month")
+    features: list[str] = Field(default_factory=list)
+    is_popular: bool = False
+
+
+class CreateCheckoutRequest(BaseModel):
+    """Request to create a Paystack checkout session."""
+    plan_type: PlanType
+    callback_url: Optional[str] = None
+
+
+class CreateCheckoutResponse(BaseModel):
+    """Response from creating a checkout session."""
+    checkout_url: str
+    reference: str
+    amount: int = Field(..., description="Amount in kobo (ZAR cents)")
+
+
+class PaymentWebhookData(BaseModel):
+    """Paystack webhook event data."""
+    event: str
+    data: dict
+
+
+class SubscriptionInfo(BaseModel):
+    """User subscription information."""
+    plan_type: PlanType
+    status: SubscriptionStatus
+    posts_used: int = 0
+    posts_limit: int
+    billing_cycle_start: Optional[datetime] = None
+    billing_cycle_end: Optional[datetime] = None
+    paystack_customer_code: Optional[str] = None
+    paystack_subscription_code: Optional[str] = None
+    next_billing_date: Optional[datetime] = None
+    amount: Optional[Decimal] = None
+
+
+class UsageInfo(BaseModel):
+    """Current usage information."""
+    posts_used: int
+    posts_limit: int
+    posts_remaining: int
+    usage_percentage: float
+
+
+class BillingHistoryItem(BaseModel):
+    """Billing history record."""
+    id: str
+    date: datetime
+    amount: Decimal
+    status: PaymentStatus
+    plan_type: PlanType
+    reference: str
+    description: str
+
+
+class UpdateSubscriptionRequest(BaseModel):
+    """Request to update subscription."""
+    plan_type: PlanType
+
+
+class CancelSubscriptionRequest(BaseModel):
+    """Request to cancel subscription."""
+    reason: Optional[str] = None
+
+
+class CustomerPortalResponse(BaseModel):
+    """Response for customer portal access."""
+    portal_url: str
+    expires_at: datetime

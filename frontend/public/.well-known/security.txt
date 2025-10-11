@@ -1,0 +1,18 @@
+Contact: mailto:security@serelo.com
+Contact: https://serelo.com/security
+Expires: 2026-10-11T00:00:00.000Z
+Encryption: https://serelo.com/pgp-key.txt
+Acknowledgments: https://serelo.com/security/acknowledgments
+Policy: https://serelo.com/security/policy
+Hiring: https://serelo.com/careers
+
+# Security Contact Information for Serelo
+#
+# If you discover a security vulnerability in our systems,
+# please report it responsibly through the contacts above.
+#
+# We appreciate security researchers and will acknowledge
+# responsible disclosure of security issues.
+#
+# Please allow reasonable time for us to respond and
+# address security issues before public disclosure.

@@ -39,6 +39,22 @@ class Settings(BaseSettings):
     BULK_GENERATION_RATE_LIMIT: str = "3/hour"  # Rate limit for bulk operations
     MAX_BULK_POSTS_PER_REQUEST: int = 500  # Maximum posts per bulk request
 
+    # Paystack Configuration (South African billing)
+    PAYSTACK_SECRET_KEY: str = ""
+    PAYSTACK_PUBLIC_KEY: str = ""
+    PAYSTACK_WEBHOOK_SECRET: str = ""
+
+    # Email Configuration
+    SMTP_HOST: str = ""
+    SMTP_PORT: int = 587
+    SMTP_USERNAME: str = ""
+    SMTP_PASSWORD: str = ""
+    EMAIL_FROM: str = "noreply@serelo.com"
+    EMAIL_FROM_NAME: str = "Serelo"
+
+    # Frontend Configuration
+    FRONTEND_URL: str = "http://localhost:5173"
+
     model_config = SettingsConfigDict(
         env_file="../.env",  # Look in project root
         env_file_encoding="utf-8",
