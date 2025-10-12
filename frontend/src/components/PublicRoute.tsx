@@ -10,12 +10,10 @@ interface PublicRouteProps {
  * Redirects to dashboard if already authenticated
  */
 export function PublicRoute({ children }: PublicRouteProps) {
-  const { isAuthenticated, isLoading } = useAuth();
+  const { isAuthenticated } = useAuth();
 
-  // Show nothing while checking auth status
-  if (isLoading) {
-    return null;
-  }
+  // Don't unmount children while loading - just let them handle their own loading states
+  // This prevents the login/register forms from disappearing during auth checks
 
   if (isAuthenticated) {
     // Redirect to dashboard if already authenticated

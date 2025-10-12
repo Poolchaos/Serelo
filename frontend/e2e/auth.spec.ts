@@ -58,6 +58,9 @@ test.describe('Authentication - Login Flow', () => {
     // Attempt login with invalid credentials
     await authUtils.login('invalid@example.com', 'wrongpassword');
 
+    // Wait a moment for error message to render after network settles
+    await page.waitForTimeout(500);
+
     // Verify error message is displayed
     await expect(page.locator('[data-testid="error-message"], .error, .alert-error').first()).toBeVisible();
     await expect(page.locator('[data-testid="error-message"], .error, .alert-error').first()).toContainText(/Invalid|credentials|password|incorrect/i);
@@ -75,6 +78,9 @@ test.describe('Authentication - Login Flow', () => {
 
     // Attempt login
     await authUtils.login('test@example.com', 'password123');
+
+    // Wait a moment for error message to render after network settles
+    await page.waitForTimeout(500);
 
     // Verify error handling
     await expect(page.locator('[data-testid="error-message"], .error, .alert-error')).toBeVisible();
