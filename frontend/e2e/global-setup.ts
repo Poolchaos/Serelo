@@ -10,10 +10,10 @@ async function globalSetup(config: FullConfig) {
 
   // Use the first project's browser type, or default to chromium
   const projectName = config.projects[0]?.name || 'chromium';
-  const browserType = projectName.includes('firefox') 
-    ? firefox 
+  const browserType = projectName.includes('firefox')
+    ? firefox
     : projectName.includes('webkit') || projectName.includes('Safari')
-    ? webkit 
+    ? webkit
     : chromium;
 
   console.log(`📦 Using browser: ${projectName}`);
@@ -25,11 +25,11 @@ async function globalSetup(config: FullConfig) {
     // Wait for dev server to be ready
     console.log('⏳ Waiting for dev server...');
     const baseURL = config.projects[0].use.baseURL || 'http://localhost:3000';
-    
+
     // Retry logic for dev server readiness
     let retries = 10;
     let lastError;
-    
+
     while (retries > 0) {
       try {
         await page.goto(baseURL, { timeout: 5000 });
@@ -44,7 +44,7 @@ async function globalSetup(config: FullConfig) {
         }
       }
     }
-    
+
     if (retries === 0) {
       throw lastError;
     }
