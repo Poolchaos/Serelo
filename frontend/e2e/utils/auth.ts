@@ -50,13 +50,25 @@ export class AuthUtils {
     await this.page.fill('input[type="email"]', email);
     await this.page.fill('input[type="password"]', password);
 
-    // Submit form and wait for EITHER successful navigation OR error message
-    // Don't include networkidle in the race as it completes too early
+    // Wait for the login API request to be initiated and completed
+    const responsePromise = this.page.waitForResponse(
+      response => response.url().includes('/api/auth/login') && response.status() !== 0,
+      { timeout: 20000 }
+    );
+
+    // Submit form
     const submitButton = this.page.locator('button[type="submit"]');
     await submitButton.click();
 
-    // Wait a bit for the request to be sent
-    await this.page.waitForTimeout(100);
+    // Wait for API response
+    try {
+      await responsePromise;
+    } catch {
+      // Continue even if response wait fails - test will catch the actual issue
+    }
+
+    // Give React time to update state and trigger navigation/error display
+    await this.page.waitForTimeout(500);
 
     // Now wait for either navigation away from login OR error to appear
     await Promise.race([
@@ -80,17 +92,30 @@ export class AuthUtils {
     await this.page.fill('input[name="password"]', password);
     await this.page.fill('input[name="confirmPassword"]', confirmPassword || password);
 
+    // Wait for the registration API request to be initiated and completed
+    const responsePromise = this.page.waitForResponse(
+      response => response.url().includes('/api/auth/register') && response.status() !== 0,
+      { timeout: 20000 }
+    );
+
     // Submit form
     await this.page.click('button[type="submit"]');
 
+    // Wait for API response
+    try {
+      await responsePromise;
+    } catch {
+      // Continue even if response wait fails - test will catch the actual issue
+    }
+
+    // Give React time to update state and trigger navigation/error display
+    await this.page.waitForTimeout(500);
+
     // Wait for either navigation away from register page OR error message to appear
     await Promise.race([
-      this.page.waitForURL(url => !url.pathname.includes('/register'), { timeout: 10000 }).catch(() => {}),
-      this.page.locator('[data-testid="error-message"], .error, .alert-error').first().waitFor({ state: 'visible', timeout: 10000 }).catch(() => {}),
-    ]);
-
-    // Wait for network to settle
-    await this.page.waitForLoadState('networkidle');
+      this.page.waitForURL(url => !url.pathname.includes('/register'), { timeout: 15000 }),
+      this.page.locator('[data-testid="error-message"], .error, .alert-error').first().waitFor({ state: 'visible', timeout: 15000 }),
+    ]).catch(() => {});
   }
 
   /**
