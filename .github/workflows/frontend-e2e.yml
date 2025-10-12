@@ -348,7 +348,7 @@ jobs:
 
     - name: Install Playwright Browsers
       working-directory: ./frontend
-      run: npx playwright install --with-deps chromium
+      run: npx playwright install --with-deps chromium webkit
 
     - name: Run Mobile Tests
       working-directory: ./frontend
