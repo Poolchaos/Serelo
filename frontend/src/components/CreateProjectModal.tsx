@@ -1,16 +1,32 @@
-import { useState, FormEvent } from 'react';
+import { useState, FormEvent, useEffect } from 'react';
 
 interface CreateProjectModalProps {
   isOpen: boolean;
   onClose: () => void;
   onSubmit: (data: { name: string; description: string }) => Promise<void>;
+  initialData?: { name: string; description: string };
+  mode?: 'create' | 'edit';
 }
 
-export function CreateProjectModal({ isOpen, onClose, onSubmit }: CreateProjectModalProps) {
-  const [name, setName] = useState('');
-  const [description, setDescription] = useState('');
+export function CreateProjectModal({
+  isOpen,
+  onClose,
+  onSubmit,
+  initialData,
+  mode = 'create'
+}: CreateProjectModalProps) {
+  const [name, setName] = useState(initialData?.name || '');
+  const [description, setDescription] = useState(initialData?.description || '');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+
+  // Update form when initialData changes (for edit mode)
+  useEffect(() => {
+    if (initialData) {
+      setName(initialData.name);
+      setDescription(initialData.description);
+    }
+  }, [initialData]);
 
   if (!isOpen) return null;
 
@@ -46,7 +62,9 @@ export function CreateProjectModal({ isOpen, onClose, onSubmit }: CreateProjectM
       <div className="bg-white rounded-lg shadow-xl max-w-md w-full mx-4">
         <div className="p-6">
           <div className="flex justify-between items-center mb-4">
-            <h2 className="text-2xl font-bold text-gray-900">Create New Project</h2>
+            <h2 className="text-2xl font-bold text-gray-900">
+              {mode === 'edit' ? 'Edit Project' : 'Create New Project'}
+            </h2>
             <button
               onClick={handleClose}
               disabled={loading}
@@ -110,7 +128,9 @@ export function CreateProjectModal({ isOpen, onClose, onSubmit }: CreateProjectM
                 disabled={loading || !name.trim()}
                 className="btn btn-primary flex-1"
               >
-                {loading ? 'Creating...' : 'Create Project'}
+                {loading
+                  ? (mode === 'edit' ? 'Saving...' : 'Creating...')
+                  : (mode === 'edit' ? 'Save Changes' : 'Create Project')}
               </button>
             </div>
           </form>

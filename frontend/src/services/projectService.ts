@@ -13,6 +13,9 @@ export interface Project {
   userId: string;
   createdAt: string;
   updatedAt: string;
+  sources_count?: number;
+  posts_count?: number;
+  published_count?: number;
 }
 
 export interface CreateProjectData {
