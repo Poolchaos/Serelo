@@ -14,11 +14,23 @@ import { GeneratePage } from './pages/GeneratePage';
 import { BillingPage } from './pages/BillingPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { ProtectedRoute } from './components/ProtectedRoute';
+import { PublicRoute } from './components/PublicRoute';
 import { ErrorBoundary } from './components/common/ErrorBoundary';
 import { AuthProvider } from './contexts/AuthContext';
-import { authService } from './services/authService';
 import { securityHeadersService } from './services/securityService';
 import { useAccessibility } from './hooks/useAccessibility';
+import { useAuth } from './hooks/useAuth';
+
+// Root redirect component that uses auth context
+function RootRedirect() {
+  const { isAuthenticated, isLoading } = useAuth();
+
+  if (isLoading) {
+    return null;
+  }
+
+  return <Navigate to={isAuthenticated ? "/dashboard" : "/login"} replace />;
+}
 
 function App() {
   // Initialize accessibility features
@@ -71,31 +83,25 @@ function App() {
               <Route
                 path="/login"
                 element={
-                  authService.isAuthenticated() ? (
-                    <Navigate to="/dashboard" replace />
-                  ) : (
+                  <PublicRoute>
                     <LoginPage />
-                  )
+                  </PublicRoute>
                 }
               />
               <Route
                 path="/register"
                 element={
-                  authService.isAuthenticated() ? (
-                    <Navigate to="/dashboard" replace />
-                  ) : (
+                  <PublicRoute>
                     <RegisterPage />
-                  )
+                  </PublicRoute>
                 }
               />
               <Route
                 path="/forgot-password"
                 element={
-                  authService.isAuthenticated() ? (
-                    <Navigate to="/dashboard" replace />
-                  ) : (
+                  <PublicRoute>
                     <ForgotPasswordPage />
-                  )
+                  </PublicRoute>
                 }
               />
               <Route
@@ -172,9 +178,7 @@ function App() {
               {/* Default redirect */}
               <Route
                 path="/"
-                element={
-                  <Navigate to={authService.isAuthenticated() ? "/dashboard" : "/login"} replace />
-                }
+                element={<RootRedirect />}
               />
 
               {/* 404 Not Found */}
