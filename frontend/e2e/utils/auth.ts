@@ -52,7 +52,7 @@ export class AuthUtils {
 
     // Wait for the login API request to be initiated and completed
     const responsePromise = this.page.waitForResponse(
-      response => response.url().includes('/api/auth/login') && response.status() !== 0,
+      response => response.url().includes('/api/v1/auth/login') && response.status() !== 0,
       { timeout: 20000 }
     );
 
@@ -94,7 +94,7 @@ export class AuthUtils {
 
     // Wait for the registration API request to be initiated and completed
     const responsePromise = this.page.waitForResponse(
-      response => response.url().includes('/api/auth/register') && response.status() !== 0,
+      response => response.url().includes('/api/v1/auth/register') && response.status() !== 0,
       { timeout: 20000 }
     );
 
