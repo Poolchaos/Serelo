@@ -22,7 +22,7 @@ pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
 # MongoDB connection - use environment variable or default to localhost
 MONGODB_URL = os.getenv("MONGODB_URL", "mongodb://localhost:27017")
-MONGODB_DB_NAME = "serelo_db"
+MONGODB_DB_NAME = os.getenv("MONGODB_DB_NAME", "serelo_db")
 
 
 async def seed_test_users():
