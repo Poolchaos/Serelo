@@ -182,9 +182,9 @@ export function RegisterPage() {
           </div>
 
           {error && (
-            <div 
+            <div
               id="register-error"
-              className="error alert-error bg-red-50 border border-red-200 rounded-md p-4" 
+              className="error alert-error bg-red-50 border border-red-200 rounded-md p-4"
               data-testid="error-message"
               role="alert"
               aria-live="assertive"
