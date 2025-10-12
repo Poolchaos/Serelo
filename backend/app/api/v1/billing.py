@@ -52,7 +52,7 @@ async def get_subscription(
 
     # Find active subscription
     subscription_doc = await subscriptions_collection.find_one({
-        "user_id": PyObjectId(current_user.id),
+        "user_id": current_user["_id"],  # current_user is a dict, not a User object
         "status": {"$in": [SubscriptionStatus.ACTIVE, SubscriptionStatus.PENDING]}
     })
 

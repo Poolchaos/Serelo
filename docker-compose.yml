@@ -20,14 +20,17 @@ services:
       - ACCESS_TOKEN_EXPIRE_MINUTES=15
       - REFRESH_TOKEN_EXPIRE_DAYS=30
       - TEST_MODE=true
+      - PAYSTACK_SECRET_KEY=${PAYSTACK_SECRET_KEY:-}
+      - PAYSTACK_PUBLIC_KEY=${PAYSTACK_PUBLIC_KEY:-}
     volumes:
       - ./backend/app:/app/app
       - ./tests:/app/tests
+      - ./backend/seed_test_data.py:/app/seed_test_data.py
     depends_on:
       - mongodb
       - redis
       - minio
-    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+    # Startup script will run seed_test_data.py then start uvicorn
 
   celery_worker:
     build:

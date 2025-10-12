@@ -19,7 +19,7 @@ export const DEFAULT_SECURITY_HEADERS: SecurityHeaders = {
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; " +
     "font-src 'self' https://fonts.gstatic.com; " +
     "img-src 'self' data: https:; " +
-    "connect-src 'self' https://api.paystack.co; " +
+    "connect-src 'self' http://localhost:8000 https://api.paystack.co; " +
     "frame-src https://js.paystack.co;",
   'X-Frame-Options': 'DENY',
   'X-Content-Type-Options': 'nosniff',

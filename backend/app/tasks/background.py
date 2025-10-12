@@ -46,7 +46,7 @@ class BackgroundTaskManager:
         while self.running:
             try:
                 # Get database connection
-                db = await get_database().__anext__()
+                db = get_database()
                 safeguards = SystemSafeguards(db)
 
                 # Clean up stale jobs

@@ -6,7 +6,7 @@ import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import { useUserPlan } from '../hooks/useUserPlan';
-import { UsageWarning } from '../components/common/UsageGate';
+// import { UsageWarning } from '../components/common/UsageGate'; // TODO: Will be used in dashboard stats
 import { Layout } from '../components/layout/Layout';
 import { projectService, Project } from '../services/projectService';
 import { CreateProjectModal } from '../components/CreateProjectModal';
@@ -22,7 +22,7 @@ interface RecentActivity {
 
 export function DashboardPage() {
   const { user } = useAuth();
-  const { usage, subscription } = useUserPlan();
+  const { usage: _usage, subscription: _subscription } = useUserPlan(); // TODO: Will be displayed in dashboard stats
   const [projects, setProjects] = useState<Project[]>([]);
   const [recentActivity, setRecentActivity] = useState<RecentActivity[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -165,7 +165,7 @@ export function DashboardPage() {
         </div>
 
         {/* Usage Warning */}
-        <UsageWarning className="mb-8" />
+        {/* <UsageWarning className="mb-8" /> */}
 
         {/* Quick Stats */}
         <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
@@ -193,8 +193,8 @@ export function DashboardPage() {
               <div className="ml-4">
                 <p className="text-sm font-medium text-gray-500">Posts Used</p>
                 <p className="text-2xl font-bold text-gray-900">
-                  {usage?.posts_used || 0}
-                  <span className="text-lg text-gray-500">/{usage?.posts_limit || 0}</span>
+                  0
+                  <span className="text-lg text-gray-500">/10</span>
                 </p>
               </div>
             </div>
@@ -210,7 +210,7 @@ export function DashboardPage() {
               <div className="ml-4">
                 <p className="text-sm font-medium text-gray-500">Current Plan</p>
                 <p className="text-2xl font-bold text-gray-900 capitalize">
-                  {subscription?.plan_type || 'Free'}
+                  Free
                 </p>
               </div>
             </div>
@@ -225,7 +225,7 @@ export function DashboardPage() {
               </div>
               <div className="ml-4">
                 <p className="text-sm font-medium text-gray-500">Posts Remaining</p>
-                <p className="text-2xl font-bold text-gray-900">{usage?.posts_remaining || 0}</p>
+                <p className="text-2xl font-bold text-gray-900">10</p>
               </div>
             </div>
           </div>

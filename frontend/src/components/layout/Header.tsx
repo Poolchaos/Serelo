@@ -49,7 +49,8 @@ export function Header({ className = '' }: HeaderProps) {
     return 'text-green-600';
   };
 
-  const formatPlanName = (planType: string) => {
+  const formatPlanName = (planType: string | undefined) => {
+    if (!planType) return 'Free';
     return planType.charAt(0).toUpperCase() + planType.slice(1);
   };
 
@@ -169,7 +170,7 @@ export function Header({ className = '' }: HeaderProps) {
                   )}
                 </div>
                 <div className="user-avatar w-8 h-8 bg-blue-600 rounded-full flex items-center justify-center text-white font-medium">
-                  {user.first_name.charAt(0)}{user.last_name.charAt(0)}
+                  {user.first_name?.charAt(0) || 'U'}{user.last_name?.charAt(0) || ''}
                 </div>
               </button>
 

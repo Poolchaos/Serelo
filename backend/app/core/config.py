@@ -42,7 +42,6 @@ class Settings(BaseSettings):
     # Paystack Configuration (South African billing)
     PAYSTACK_SECRET_KEY: str = ""
     PAYSTACK_PUBLIC_KEY: str = ""
-    PAYSTACK_WEBHOOK_SECRET: str = ""
 
     # Email Configuration
     SMTP_HOST: str = ""

@@ -148,7 +148,7 @@ PLAN_DEFINITIONS = {
             "Advanced SEO optimization",
             "Social media integration"
         ],
-        "paystack_plan_code": "PLN_starter_monthly",
+        "paystack_plan_code": "PLN_r9ptmk9rksmp70p",
         "is_popular": True,
     },
     PlanType.PRO: {
@@ -164,6 +164,6 @@ PLAN_DEFINITIONS = {
             "API access",
             "Team collaboration"
         ],
-        "paystack_plan_code": "PLN_pro_monthly",
+        "paystack_plan_code": "PLN_b7wethiwiuq495q",
     },
 }

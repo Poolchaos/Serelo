@@ -14,8 +14,9 @@ sys.path.insert(0, str(Path(__file__).parent))
 
 from motor.motor_asyncio import AsyncIOMotorClient
 from passlib.context import CryptContext
-from datetime import datetime
+from datetime import datetime, timedelta
 from bson import ObjectId
+from decimal import Decimal
 
 # Password hashing
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
@@ -117,6 +118,65 @@ async def seed_test_users():
             await db.projects.insert_one(project_doc)
             print(f"\n✅ Created default project for test user")
 
+        # Create default subscription for test user (FREE plan)
+        existing_subscription = await db.subscriptions.find_one({
+            "user_id": test_user["_id"]
+        })
+
+        if not existing_subscription:
+            subscription_doc = {
+                "_id": ObjectId(),
+                "user_id": test_user["_id"],
+                "plan_type": "free",
+                "status": "active",
+                "posts_used": 0,
+                "posts_limit": 10,
+                "billing_cycle_start": datetime.utcnow(),
+                "billing_cycle_end": datetime.utcnow() + timedelta(days=30),
+                "paystack_customer_code": None,
+                "paystack_subscription_code": None,
+                "paystack_plan_code": None,
+                "amount": None,
+                "next_billing_date": None,
+                "created_at": datetime.utcnow(),
+                "updated_at": datetime.utcnow(),
+                "cancelled_at": None,
+                "cancellation_reason": None,
+            }
+            await db.subscriptions.insert_one(subscription_doc)
+            print(f"✅ Created FREE subscription for test user")
+
+    # Create subscription for admin user (PRO plan for testing)
+    admin_user = await db.users.find_one({"email": "admin@example.com"})
+    if admin_user:
+        existing_subscription = await db.subscriptions.find_one({
+            "user_id": admin_user["_id"]
+        })
+
+        if not existing_subscription:
+            subscription_doc = {
+                "_id": ObjectId(),
+                "user_id": admin_user["_id"],
+                "plan_type": "pro",
+                "status": "active",
+                "posts_used": 5,
+                "posts_limit": 250,
+                "billing_cycle_start": datetime.utcnow(),
+                "billing_cycle_end": datetime.utcnow() + timedelta(days=30),
+                "paystack_customer_code": None,
+                "paystack_subscription_code": None,
+                "paystack_plan_code": "PLN_b7wethiwiuq495q",
+                "amount": "1200.00",
+                "next_billing_date": datetime.utcnow() + timedelta(days=30),
+                "created_at": datetime.utcnow(),
+                "updated_at": datetime.utcnow(),
+                "cancelled_at": None,
+                "cancellation_reason": None,
+            }
+            await db.subscriptions.insert_one(subscription_doc)
+            print(f"✅ Created PRO subscription for admin user")
+
+
     client.close()
     print("\n✨ Database seeding completed!")
 
@@ -141,6 +201,10 @@ async def clear_test_data():
 
     result = await db.projects.delete_many({"userId": {"$in": test_user_ids}})
     print(f"   Deleted {result.deleted_count} test projects")
+
+    # Delete their subscriptions
+    result = await db.subscriptions.delete_many({"user_id": {"$in": test_user_ids}})
+    print(f"   Deleted {result.deleted_count} test subscriptions")
 
     client.close()
     print("✨ Test data cleared!")

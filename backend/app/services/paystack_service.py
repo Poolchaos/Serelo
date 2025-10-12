@@ -25,7 +25,6 @@ class PaystackService:
         self.base_url = "https://api.paystack.co"
         self.secret_key = settings.PAYSTACK_SECRET_KEY
         self.public_key = settings.PAYSTACK_PUBLIC_KEY
-        self.webhook_secret = settings.PAYSTACK_WEBHOOK_SECRET
 
         # Allow service to be created even without keys (for testing/development)
         self._initialized = bool(self.secret_key)
@@ -221,12 +220,16 @@ class PaystackService:
         return response.get("status", False)
 
     def verify_webhook_signature(self, payload: str, signature: str) -> bool:
-        """Verify Paystack webhook signature."""
-        if not self.webhook_secret:
+        """
+        Verify Paystack webhook signature.
+        Paystack signs webhook payloads with your secret key using HMAC SHA512.
+        """
+        if not self.secret_key:
+            logger.warning("Cannot verify webhook signature - PAYSTACK_SECRET_KEY not configured")
             return False
 
         expected_signature = hmac.new(
-            self.webhook_secret.encode('utf-8'),
+            self.secret_key.encode('utf-8'),
             payload.encode('utf-8'),
             hashlib.sha512
         ).hexdigest()

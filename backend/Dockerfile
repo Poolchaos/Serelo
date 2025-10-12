@@ -16,9 +16,14 @@ COPY app/ ./app/
 COPY pyproject.toml .
 COPY verify_setup.py .
 COPY seed_test_data.py .
+COPY startup.sh .
+
+# Make startup script executable
+RUN chmod +x startup.sh
 
 # Expose port
 EXPOSE 8000
 
-# Run the application
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+# Run the application with startup script
+ENTRYPOINT ["./startup.sh"]
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
