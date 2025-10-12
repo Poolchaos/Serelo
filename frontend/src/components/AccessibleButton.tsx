@@ -374,9 +374,13 @@ export const AccessibleSkipLink: React.FC<AccessibleSkipLinkProps> = ({
     <a
       href={href}
       className="
-        sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2
-        bg-blue-600 text-white px-4 py-2 rounded-md z-50
+        skip-link
+        absolute -top-96 left-4
+        focus:top-4
+        bg-blue-600 text-white px-4 py-3 rounded-md z-[9999]
         focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2
+        transition-all duration-200
+        min-h-[44px] min-w-[44px] inline-flex items-center justify-center
       "
     >
       {children}

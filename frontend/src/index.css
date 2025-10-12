@@ -10,6 +10,9 @@ body {
 /* Custom component styles */
 .btn {
   @apply px-4 py-2 rounded-lg font-medium transition-colors;
+  /* Ensure minimum touch target size for accessibility (WCAG 2.1 AA) */
+  min-height: 44px;
+  min-width: 44px;
 }
 
 .btn-primary {
@@ -24,8 +27,16 @@ body {
   @apply bg-red-600 text-white hover:bg-red-700 disabled:bg-gray-300 disabled:cursor-not-allowed;
 }
 
+.btn-outline {
+  @apply border-2 border-gray-300 text-gray-700 hover:bg-gray-50 disabled:bg-gray-100 disabled:cursor-not-allowed;
+  min-height: 44px;
+  min-width: 44px;
+}
+
 .input {
   @apply w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent;
+  /* Ensure minimum touch target height for accessibility */
+  min-height: 44px;
 }
 
 .card {

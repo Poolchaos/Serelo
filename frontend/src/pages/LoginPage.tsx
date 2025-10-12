@@ -50,7 +50,7 @@ export function LoginPage() {
 
         <form onSubmit={handleSubmit} className="space-y-6" data-testid="login-form">
           <div>
-            <label htmlFor="email" className="block text-sm font-medium text-gray-700 mb-2">
+            <label htmlFor="email" id="email-label" className="block text-sm font-medium text-gray-700 mb-2">
               Email Address
             </label>
             <input
@@ -63,11 +63,14 @@ export function LoginPage() {
               required
               disabled={loading}
               autoComplete="email"
+              aria-labelledby="email-label"
+              aria-invalid={error ? 'true' : 'false'}
+              aria-describedby={error ? 'login-error' : undefined}
             />
           </div>
 
           <div>
-            <label htmlFor="password" className="block text-sm font-medium text-gray-700 mb-2">
+            <label htmlFor="password" id="password-label" className="block text-sm font-medium text-gray-700 mb-2">
               Password
             </label>
             <input
@@ -80,6 +83,9 @@ export function LoginPage() {
               required
               disabled={loading}
               autoComplete="current-password"
+              aria-labelledby="password-label"
+              aria-invalid={error ? 'true' : 'false'}
+              aria-describedby={error ? 'login-error' : undefined}
             />
           </div>
 
@@ -95,7 +101,13 @@ export function LoginPage() {
           </div>
 
           {error && (
-            <div className="error alert-error bg-red-50 border border-red-200 rounded-md p-4" data-testid="error-message">
+            <div 
+              id="login-error"
+              className="error alert-error bg-red-50 border border-red-200 rounded-md p-4" 
+              data-testid="error-message"
+              role="alert"
+              aria-live="assertive"
+            >
               <div className="flex">
                 <div className="ml-3">
                   <h3 className="text-sm font-medium text-red-800">

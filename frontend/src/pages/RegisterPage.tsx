@@ -114,7 +114,7 @@ export function RegisterPage() {
           </div>
 
           <div>
-            <label htmlFor="email" className="block text-sm font-medium text-gray-700 mb-1">
+            <label htmlFor="email" id="email-label" className="block text-sm font-medium text-gray-700 mb-1">
               Email
             </label>
             <input
@@ -127,11 +127,14 @@ export function RegisterPage() {
               placeholder="Enter your email"
               required
               disabled={loading}
+              aria-labelledby="email-label"
+              aria-invalid={error ? 'true' : 'false'}
+              aria-describedby={error ? 'register-error' : undefined}
             />
           </div>
 
           <div>
-            <label htmlFor="password" className="block text-sm font-medium text-gray-700 mb-1">
+            <label htmlFor="password" id="password-label" className="block text-sm font-medium text-gray-700 mb-1">
               Password
             </label>
             <input
@@ -145,11 +148,14 @@ export function RegisterPage() {
               required
               minLength={8}
               disabled={loading}
+              aria-labelledby="password-label"
+              aria-invalid={error || !passwordsMatch ? 'true' : 'false'}
+              aria-describedby={error ? 'register-error' : undefined}
             />
           </div>
 
           <div>
-            <label htmlFor="confirmPassword" className="block text-sm font-medium text-gray-700 mb-1">
+            <label htmlFor="confirmPassword" id="confirmPassword-label" className="block text-sm font-medium text-gray-700 mb-1">
               Confirm Password
             </label>
             <input
@@ -164,16 +170,25 @@ export function RegisterPage() {
               placeholder="Confirm your password"
               required
               disabled={loading}
+              aria-labelledby="confirmPassword-label"
+              aria-invalid={!passwordsMatch && confirmPassword ? 'true' : 'false'}
+              aria-describedby={!passwordsMatch && confirmPassword ? 'password-mismatch-error' : error ? 'register-error' : undefined}
             />
             {!passwordsMatch && confirmPassword && (
-              <p className="mt-1 text-xs text-red-600">
+              <p id="password-mismatch-error" className="mt-1 text-xs text-red-600" role="alert" aria-live="polite">
                 Passwords do not match
               </p>
             )}
           </div>
 
           {error && (
-            <div className="error alert-error bg-red-50 border border-red-200 rounded-md p-4" data-testid="error-message">
+            <div 
+              id="register-error"
+              className="error alert-error bg-red-50 border border-red-200 rounded-md p-4" 
+              data-testid="error-message"
+              role="alert"
+              aria-live="assertive"
+            >
               <div className="flex">
                 <div className="ml-3">
                   <h3 className="text-sm font-medium text-red-800">
