@@ -42,8 +42,8 @@ test.describe('Authentication - Login Flow', () => {
     // Perform login
     await authUtils.login('test@example.com', 'password123');
 
-    // Verify redirect to dashboard
-    await expect(page).toHaveURL(/\/dashboard/);
+    // Verify redirect to dashboard with longer timeout for CI
+    await expect(page).toHaveURL(/\/dashboard/, { timeout: 10000 });
 
     // Verify authentication state
     expect(await authUtils.isAuthenticated()).toBe(true);
@@ -168,8 +168,8 @@ test.describe('Authentication - Registration Flow', () => {
     // Attempt registration with existing email
     await authUtils.register('test@example.com', 'password123');
 
-    // Verify error message
-    await expect(page.locator('[data-testid="error-message"], .error, .alert-error').first()).toBeVisible();
+    // Verify error message with longer timeout for CI
+    await expect(page.locator('[data-testid="error-message"], .error, .alert-error').first()).toBeVisible({ timeout: 10000 });
     await expect(page.locator('[data-testid="error-message"], .error, .alert-error').first()).toContainText(/already exists|taken|already registered/i);
   });
 

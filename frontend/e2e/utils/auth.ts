@@ -50,18 +50,21 @@ export class AuthUtils {
     await this.page.fill('input[type="email"]', email);
     await this.page.fill('input[type="password"]', password);
 
-    // Submit form
-    await this.page.click('button[type="submit"]');
+    // Submit form and wait for EITHER successful navigation OR error message
+    // Don't include networkidle in the race as it completes too early
+    const submitButton = this.page.locator('button[type="submit"]');
+    await submitButton.click();
 
-    // Wait for either navigation OR error message OR network idle
+    // Wait a bit for the request to be sent
+    await this.page.waitForTimeout(100);
+
+    // Now wait for either navigation away from login OR error to appear
     await Promise.race([
-      this.page.waitForURL(url => !url.pathname.includes('/login'), { timeout: 10000 }).catch(() => {}),
-      this.page.locator('[data-testid="error-message"], .error, .alert-error').first().waitFor({ state: 'visible', timeout: 10000 }).catch(() => {}),
-      this.page.waitForLoadState('networkidle', { timeout: 10000 }).catch(() => {}),
-    ]);
-
-    // Additional wait to ensure state has settled
-    await this.page.waitForTimeout(500);
+      this.page.waitForURL(url => !url.pathname.includes('/login'), { timeout: 15000 }),
+      this.page.locator('[data-testid="error-message"], .error, .alert-error').first().waitFor({ state: 'visible', timeout: 15000 }),
+    ]).catch(() => {
+      // If both fail, just continue - the test will fail with better error message
+    });
   }
 
   /**
