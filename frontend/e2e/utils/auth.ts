@@ -52,30 +52,56 @@ export class AuthUtils {
 
     // Wait for the login API request to be initiated and completed
     const responsePromise = this.page.waitForResponse(
-      response => response.url().includes('/api/v1/auth/login') && response.status() !== 0,
+      response => {
+        const url = response.url();
+        const status = response.status();
+        const isMatch = url.includes('/api/v1/auth/login') && status !== 0;
+
+        // Debug logging
+        if (url.includes('/auth/login')) {
+          console.log('[AUTH] Login API response:', { url, status, isMatch });
+        }
+
+        return isMatch;
+      },
       { timeout: 20000 }
     );
 
     // Submit form
+    console.log('[AUTH] Clicking submit button...');
     const submitButton = this.page.locator('button[type="submit"]');
     await submitButton.click();
 
     // Wait for API response
     try {
-      await responsePromise;
-    } catch {
+      const response = await responsePromise;
+      const status = response.status();
+      const body = await response.text().catch(() => 'Unable to read body');
+      console.log('[AUTH] API Response received:', { status, bodyPreview: body.substring(0, 200) });
+    } catch (error) {
+      console.log('[AUTH] API response wait failed:', error instanceof Error ? error.message : error);
       // Continue even if response wait fails - test will catch the actual issue
     }
 
     // Give React time to update state and trigger navigation/error display
+    console.log('[AUTH] Waiting 500ms for React state update...');
     await this.page.waitForTimeout(500);
+
+    // Check current URL before waiting
+    const currentURL = this.page.url();
+    console.log('[AUTH] Current URL after wait:', currentURL);
 
     // Now wait for either navigation away from login OR error to appear
     await Promise.race([
-      this.page.waitForURL(url => !url.pathname.includes('/login'), { timeout: 15000 }),
-      this.page.locator('[data-testid="error-message"], .error, .alert-error').first().waitFor({ state: 'visible', timeout: 15000 }),
+      this.page.waitForURL(url => !url.pathname.includes('/login'), { timeout: 15000 }).then(() => {
+        console.log('[AUTH] Navigation detected to:', this.page.url());
+      }),
+      this.page.locator('[data-testid="error-message"], .error, .alert-error').first().waitFor({ state: 'visible', timeout: 15000 }).then(() => {
+        console.log('[AUTH] Error message appeared');
+      }),
     ]).catch(() => {
       // If both fail, just continue - the test will fail with better error message
+      console.log('[AUTH] Both navigation and error wait failed. Current URL:', this.page.url());
     });
   }
 
