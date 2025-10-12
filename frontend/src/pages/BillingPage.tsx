@@ -16,6 +16,15 @@ interface PlanTier {
   popular?: boolean;
 }
 
+interface ApiPlan {
+  plan_type: string;
+  name: string;
+  price: string;
+  post_limit: number;
+  features: string[];
+  is_popular?: boolean;
+}
+
 export function BillingPage() {
   const { usage, subscription } = useUserPlan();
   const [isLoading, setIsLoading] = useState(false);
@@ -36,7 +45,18 @@ export function BillingPage() {
 
       if (response.ok) {
         const data = await response.json();
-        setPlans(data.plans || []);
+        // API returns array directly, not wrapped in object
+        // Map plan_type to id for frontend consistency
+        const mappedPlans = data.map((plan: ApiPlan) => ({
+          id: plan.plan_type,
+          name: plan.name,
+          price: parseFloat(plan.price),
+          currency: 'ZAR',
+          posts_limit: plan.post_limit,
+          features: plan.features,
+          popular: plan.is_popular || false
+        }));
+        setPlans(mappedPlans);
       }
     } catch (error) {
       console.error('Error loading plans:', error);

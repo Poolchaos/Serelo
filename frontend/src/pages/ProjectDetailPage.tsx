@@ -1,12 +1,13 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
-import { Sparkles, Loader2, Check, Table, Archive } from 'lucide-react';
+import { Sparkles, Loader2, Check, Table, Archive, ArrowLeft } from 'lucide-react';
 import { projectService, Project } from '../services/projectService';
 import { sourceService, Source } from '../services/sourceService';
 import { postService, Post } from '../services/postService';
 import { jobService } from '../services/jobService';
 import { useEventSource } from '../hooks/useEventSource';
+import { useUserPlan } from '../hooks/useUserPlan';
 
 export function ProjectDetailPage() {
   const { projectId } = useParams<{ projectId: string }>();
@@ -29,6 +30,9 @@ export function ProjectDetailPage() {
 
   // Real-time SSE updates
   const { lastEvent } = useEventSource();
+
+  // Usage tracking - refetch after post generation
+  const { refetch: refetchUserPlan } = useUserPlan();
   const [activeJobId, setActiveJobId] = useState<string | null>(null);
   const [progress, setProgress] = useState(0);
   const [progressMessage, setProgressMessage] = useState('');
@@ -64,12 +68,22 @@ export function ProjectDetailPage() {
             setProgress(0);
             setProgressMessage('');
             toast.success('Post generated successfully!');
+
+            // Refetch usage data to update counters
+            refetchUserPlan().catch(err => {
+              console.error('[ProjectDetail] Failed to refetch usage:', err);
+            });
           })
           .catch(err => {
             console.error('[ProjectDetail] Failed to fetch completed post:', err);
             toast.error('Post generated but failed to load. Please refresh the page.');
             setActiveJobId(null);
             setGenerating(false);
+
+            // Still refetch usage even if post fetch fails
+            refetchUserPlan().catch(err => {
+              console.error('[ProjectDetail] Failed to refetch usage:', err);
+            });
           });
       }
     } else if (lastEvent.type === 'job_failed') {
@@ -80,7 +94,7 @@ export function ProjectDetailPage() {
       setProgress(0);
       setProgressMessage('');
     }
-  }, [lastEvent, activeJobId]);
+  }, [lastEvent, activeJobId, refetchUserPlan]);
 
   const loadProjectData = async () => {
     if (!projectId) return;
@@ -233,7 +247,8 @@ export function ProjectDetailPage() {
       <div className="min-h-screen bg-gray-100 flex items-center justify-center">
         <div className="text-center">
           <p className="error-text mb-4">{error || 'Project not found'}</p>
-          <Link to="/dashboard" className="btn btn-primary">
+          <Link to="/dashboard" className="btn btn-primary flex items-center justify-center gap-2">
+            <ArrowLeft className="w-4 h-4" />
             Back to Dashboard
           </Link>
         </div>
@@ -345,8 +360,9 @@ export function ProjectDetailPage() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex justify-between h-16">
             <div className="flex items-center">
-              <Link to="/dashboard" className="text-blue-600 hover:text-blue-700 mr-4">
-                ← Back
+              <Link to="/dashboard" className="text-blue-600 hover:text-blue-700 mr-4 flex items-center gap-2">
+                <ArrowLeft className="w-4 h-4" />
+                Back
               </Link>
               <h1 className="text-xl font-bold text-gray-900">{project.name}</h1>
             </div>

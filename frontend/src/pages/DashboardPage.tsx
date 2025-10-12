@@ -22,7 +22,7 @@ interface RecentActivity {
 
 export function DashboardPage() {
   const { user } = useAuth();
-  const { usage: _usage, subscription: _subscription } = useUserPlan(); // TODO: Will be displayed in dashboard stats
+  const { usage, subscription } = useUserPlan(); // Use live billing data
   const [projects, setProjects] = useState<Project[]>([]);
   const [recentActivity, setRecentActivity] = useState<RecentActivity[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -193,8 +193,8 @@ export function DashboardPage() {
               <div className="ml-4">
                 <p className="text-sm font-medium text-gray-500">Posts Used</p>
                 <p className="text-2xl font-bold text-gray-900">
-                  0
-                  <span className="text-lg text-gray-500">/10</span>
+                  {usage?.posts_used ?? 0}
+                  <span className="text-lg text-gray-500">/{usage?.posts_limit ?? 10}</span>
                 </p>
               </div>
             </div>
@@ -210,7 +210,7 @@ export function DashboardPage() {
               <div className="ml-4">
                 <p className="text-sm font-medium text-gray-500">Current Plan</p>
                 <p className="text-2xl font-bold text-gray-900 capitalize">
-                  Free
+                  {subscription?.plan_type ?? 'Free'}
                 </p>
               </div>
             </div>
@@ -225,7 +225,7 @@ export function DashboardPage() {
               </div>
               <div className="ml-4">
                 <p className="text-sm font-medium text-gray-500">Posts Remaining</p>
-                <p className="text-2xl font-bold text-gray-900">10</p>
+                <p className="text-2xl font-bold text-gray-900">{usage?.posts_remaining ?? 10}</p>
               </div>
             </div>
           </div>

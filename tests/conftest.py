@@ -6,6 +6,7 @@ import os
 os.environ["TESTING"] = "1"  # Disable rate limiting in tests
 os.environ["JWT_SECRET_KEY"] = "test_secret_key_for_testing_only"
 os.environ["CELERY_TASK_ALWAYS_EAGER"] = "True"  # Run Celery tasks synchronously in tests
+os.environ["MONGODB_DB_NAME"] = "serelo_test_db"  # Use separate test database
 
 import asyncio
 from typing import AsyncGenerator, Generator
@@ -23,8 +24,12 @@ from app.db.mongodb import connect_to_mongo, close_mongo_connection, get_databas
 async def close_db_at_session_end():
     """Close database connection at the end of the test session."""
     yield
-    # Teardown: close the connection after all tests
+    # Teardown: drop the entire test database and close connection
+    db = get_database()
+    client = db.client
+    await client.drop_database("serelo_test_db")
     await close_mongo_connection()
+    print("\n✨ Test database 'serelo_test_db' dropped after test session")
 
 
 @pytest.fixture(scope="function")
