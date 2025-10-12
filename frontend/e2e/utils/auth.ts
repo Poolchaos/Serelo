@@ -53,8 +53,15 @@ export class AuthUtils {
     // Submit form
     await this.page.click('button[type="submit"]');
 
-    // Wait for navigation or response
-    await this.page.waitForLoadState('networkidle');
+    // Wait for either navigation OR error message OR network idle
+    await Promise.race([
+      this.page.waitForURL(url => !url.pathname.includes('/login'), { timeout: 10000 }).catch(() => {}),
+      this.page.locator('[data-testid="error-message"], .error, .alert-error').first().waitFor({ state: 'visible', timeout: 10000 }).catch(() => {}),
+      this.page.waitForLoadState('networkidle', { timeout: 10000 }).catch(() => {}),
+    ]);
+
+    // Additional wait to ensure state has settled
+    await this.page.waitForTimeout(500);
   }
 
   /**
@@ -73,7 +80,13 @@ export class AuthUtils {
     // Submit form
     await this.page.click('button[type="submit"]');
 
-    // Wait for navigation or response
+    // Wait for either navigation away from register page OR error message to appear
+    await Promise.race([
+      this.page.waitForURL(url => !url.pathname.includes('/register'), { timeout: 10000 }).catch(() => {}),
+      this.page.locator('[data-testid="error-message"], .error, .alert-error').first().waitFor({ state: 'visible', timeout: 10000 }).catch(() => {}),
+    ]);
+
+    // Wait for network to settle
     await this.page.waitForLoadState('networkidle');
   }
 
