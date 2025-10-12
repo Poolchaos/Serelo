@@ -71,14 +71,33 @@ export function AuthProvider({ children }: AuthProviderProps) {
     setIsLoading(true);
     try {
       const response = await authService.login({ email, password });
-      setToken(response.access_token);
+
+      // Set token first
+      const newToken = response.access_token;
+      setToken(newToken);
 
       // The token response should include user data based on our updated schema
-      if ('user' in response) {
-        setUser((response as { access_token: string; user: User }).user);
+      if (response.user) {
+        // Convert the authService User to our User type
+        setUser({
+          id: response.user.id,
+          email: response.user.email,
+          first_name: response.user.first_name || '',
+          last_name: response.user.last_name || '',
+          is_verified: response.user.is_verified || false,
+          plan: 'free', // Default plan
+          created_at: response.user.created_at || new Date().toISOString(),
+        });
       } else {
-        // Fetch user data separately if not included
-        await refetchUser();
+        // Fetch user data separately if not included - use the new token directly
+        try {
+          const userResponse = await httpClient.get<User>('/api/v1/users/me');
+          setUser(userResponse.data);
+        } catch (fetchError) {
+          console.error('Error fetching user after login:', fetchError);
+          // Still throw so the login page knows there was an issue
+          throw fetchError;
+        }
       }
     } catch (error) {
       setToken(null);
@@ -87,7 +106,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
     } finally {
       setIsLoading(false);
     }
-  }, [refetchUser]);
+  }, []);
 
   // Initialize auth state on mount
   useEffect(() => {

@@ -1,4 +1,4 @@
-import { useState, FormEvent, useEffect } from 'react';
+import { useState, FormEvent, useEffect, useRef } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 
@@ -7,6 +7,10 @@ export function LoginPage() {
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [emailInvalid, setEmailInvalid] = useState(false);
+  const [passwordInvalid, setPasswordInvalid] = useState(false);
+  const emailRef = useRef<HTMLInputElement>(null);
+  const passwordRef = useRef<HTMLInputElement>(null);
   const navigate = useNavigate();
   const { login } = useAuth();
 
@@ -15,13 +19,37 @@ export function LoginPage() {
     document.title = 'Login - Serelo';
   }, []);
 
+  // Check HTML5 validity on input change
+  const handleEmailChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setEmail(e.target.value);
+    setEmailInvalid(!e.target.validity.valid);
+  };
+
+  const handlePasswordChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setPassword(e.target.value);
+    setPasswordInvalid(!e.target.validity.valid);
+  };
+
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
+
+    // Check HTML5 validation
+    const emailValid = emailRef.current?.checkValidity() ?? true;
+    const passwordValid = passwordRef.current?.checkValidity() ?? true;
+
+    setEmailInvalid(!emailValid);
+    setPasswordInvalid(!passwordValid);
+
+    if (!emailValid || !passwordValid) {
+      return;
+    }
+
     setError('');
     setLoading(true);
 
     try {
       await login(email, password);
+      // Navigate after successful login
       navigate('/dashboard');
     } catch (err) {
       // Properly extract error message
@@ -54,17 +82,18 @@ export function LoginPage() {
               Email Address
             </label>
             <input
+              ref={emailRef}
               id="email"
               type="email"
               value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              onChange={handleEmailChange}
               className="input focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
               placeholder="Enter your email address"
               required
               disabled={loading}
               autoComplete="email"
               aria-labelledby="email-label"
-              aria-invalid={error ? 'true' : 'false'}
+              aria-invalid={emailInvalid}
               aria-describedby={error ? 'login-error' : undefined}
             />
           </div>
@@ -74,17 +103,18 @@ export function LoginPage() {
               Password
             </label>
             <input
+              ref={passwordRef}
               id="password"
               type="password"
               value={password}
-              onChange={(e) => setPassword(e.target.value)}
+              onChange={handlePasswordChange}
               className="input focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
               placeholder="Enter your password"
               required
               disabled={loading}
               autoComplete="current-password"
               aria-labelledby="password-label"
-              aria-invalid={error ? 'true' : 'false'}
+              aria-invalid={passwordInvalid}
               aria-describedby={error ? 'login-error' : undefined}
             />
           </div>
