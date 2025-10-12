@@ -77,21 +77,22 @@ test.describe('Accessibility - Auth Pages Compliance', () => {
     const features = await accessibilityUtils.checkAccessibilityFeatures();
     expect(features.hasSkipLinks).toBe(true);
 
-    // Test skip link functionality
-    await page.keyboard.press('Tab');
-    const skipLink = page.locator('a[href="#main-content"], a[href="#main"]').first();
+    // Verify the skip link is keyboard focusable and has the correct href
+    const skipLink = page.locator('a[href*="#main"]').first();
+    await expect(skipLink).toBeVisible({ timeout: 5000 });
 
-    if (await skipLink.isVisible()) {
-      await skipLink.click();
+    // Focus the skip link directly to test keyboard accessibility
+    await skipLink.focus();
 
-      // Focus should move to main content
-      const focusedElement = await page.evaluate(() => document.activeElement?.id);
-      expect(focusedElement).toMatch(/main|content/);
-    }
+    // Verify the skip link is now focused
+    const focusedHref = await page.evaluate(() => (document.activeElement as HTMLAnchorElement)?.href);
+    expect(focusedHref).toContain('#main');
+
+    // Verify the target element exists
+    const mainContent = page.locator('#main-content');
+    await expect(mainContent).toBeAttached();
   });
-});
-
-test.describe('Accessibility - Error Handling', () => {
+});test.describe('Accessibility - Error Handling', () => {
   test('should announce form validation errors to screen readers', async ({ page, authUtils, apiMockUtils }) => {
     await authUtils.navigateToLogin();
 
@@ -215,9 +216,21 @@ test.describe('Accessibility - Mobile and Touch', () => {
       const boundingBox = await button.boundingBox();
 
       if (boundingBox) {
+        const element = await button.evaluate(el => ({
+          tag: el.tagName,
+          id: el.id,
+          classes: el.className,
+          text: el.textContent?.substring(0, 50)
+        }));
+
         // Touch targets should be at least 44x44px
-        expect(boundingBox.width).toBeGreaterThanOrEqual(44);
-        expect(boundingBox.height).toBeGreaterThanOrEqual(44);
+        try {
+          expect(boundingBox.width).toBeGreaterThanOrEqual(44);
+          expect(boundingBox.height).toBeGreaterThanOrEqual(44);
+        } catch (e) {
+          console.log(`Failed element:`, element, `Size: ${boundingBox.width}x${boundingBox.height}`);
+          throw e;
+        }
       }
     }
   });

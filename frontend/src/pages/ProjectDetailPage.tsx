@@ -439,7 +439,7 @@ export function ProjectDetailPage() {
             <button
               onClick={handleGeneratePost}
               disabled={!topic.trim() || generating}
-              className="btn btn-primary w-full text-lg py-3 flex items-center justify-center gap-2"
+              className="btn btn-primary w-full text-lg flex items-center justify-center gap-2"
             >
               {generating ? (
                 <>

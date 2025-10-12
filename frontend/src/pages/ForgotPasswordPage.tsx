@@ -118,7 +118,7 @@ export function ForgotPasswordPage() {
 
           <button
             type="submit"
-            className="btn btn-primary w-full py-3 text-base font-medium transition-all duration-200 hover:shadow-lg disabled:opacity-50 disabled:cursor-not-allowed"
+            className="btn btn-primary w-full text-base font-medium transition-all duration-200 hover:shadow-lg disabled:opacity-50 disabled:cursor-not-allowed"
             disabled={loading}
           >
             {loading ? (

@@ -123,7 +123,7 @@ export function LoginPage() {
             <div className="text-sm">
               <Link
                 to="/forgot-password"
-                className="font-medium text-blue-600 hover:text-blue-500 transition-colors duration-200"
+                className="font-medium text-blue-600 hover:text-blue-500 transition-colors duration-200 min-h-[44px] min-w-[44px] flex items-center"
               >
                 Forgot your password?
               </Link>
@@ -153,7 +153,7 @@ export function LoginPage() {
 
           <button
             type="submit"
-            className="btn btn-primary w-full py-3 text-base font-medium transition-all duration-200 hover:shadow-lg disabled:opacity-50 disabled:cursor-not-allowed"
+            className="btn btn-primary w-full text-base font-medium transition-all duration-200 hover:shadow-lg disabled:opacity-50 disabled:cursor-not-allowed"
             disabled={loading}
           >
             {loading ? (
@@ -172,7 +172,7 @@ export function LoginPage() {
             Don't have an account?{' '}
             <Link
               to="/register"
-              className="font-medium text-blue-600 hover:text-blue-500 transition-colors duration-200"
+              className="font-medium text-blue-600 hover:text-blue-500 transition-colors duration-200 min-h-[44px] min-w-[44px] flex items-center"
             >
               Create one now
             </Link>
