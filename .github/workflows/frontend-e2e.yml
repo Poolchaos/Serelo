@@ -116,9 +116,15 @@ jobs:
       working-directory: ./frontend
       run: npm ci
 
-    - name: Install Playwright Browser (${{ matrix.browser }})
+    - name: Install Playwright Browsers
       working-directory: ./frontend
-      run: npx playwright install --with-deps ${{ matrix.browser }}
+      run: |
+        # Install chromium for global-setup (always needed)
+        npx playwright install --with-deps chromium
+        # Install the target browser if it's different
+        if [ "${{ matrix.browser }}" != "chromium" ]; then
+          npx playwright install --with-deps ${{ matrix.browser }}
+        fi
 
     - name: Run E2E tests (${{ matrix.browser }})
       working-directory: ./frontend

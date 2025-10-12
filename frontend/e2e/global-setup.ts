@@ -1,4 +1,4 @@
-import { chromium, firefox, webkit, FullConfig } from '@playwright/test';
+import { chromium, FullConfig } from '@playwright/test';
 
 /**
  * Global setup for Playwright tests
@@ -8,17 +8,11 @@ import { chromium, firefox, webkit, FullConfig } from '@playwright/test';
 async function globalSetup(config: FullConfig) {
   console.log('🚀 Starting Playwright global setup...');
 
-  // Use the first project's browser type, or default to chromium
-  const projectName = config.projects[0]?.name || 'chromium';
-  const browserType = projectName.includes('firefox')
-    ? firefox
-    : projectName.includes('webkit') || projectName.includes('Safari')
-    ? webkit
-    : chromium;
+  // Always use chromium for global setup (fastest/lightest)
+  // This is only for dev server health check, not actual tests
+  console.log('📦 Using chromium for dev server health check');
 
-  console.log(`📦 Using browser: ${projectName}`);
-
-  const browser = await browserType.launch();
+  const browser = await chromium.launch();
   const page = await browser.newPage();
 
   try {
