@@ -131,6 +131,7 @@ jobs:
       run: npx playwright test --project=${{ matrix.browser }}
       env:
         CI: true
+        TEST_MODE: true
 
     - name: Upload Playwright Report
       uses: actions/upload-artifact@v4
@@ -246,6 +247,7 @@ jobs:
       run: npx playwright test accessibility.spec.ts --project=chromium
       env:
         CI: true
+        TEST_MODE: true
 
     - name: Upload Accessibility Report
       uses: actions/upload-artifact@v4
@@ -353,6 +355,7 @@ jobs:
       run: npx playwright test --project="Mobile Chrome" --project="Mobile Safari"
       env:
         CI: true
+        TEST_MODE: true
 
     - name: Upload Mobile Test Report
       uses: actions/upload-artifact@v4
