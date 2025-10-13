@@ -4,22 +4,20 @@
  */
 import { useState, useEffect } from 'react';
 import { Layout } from '../components/layout/Layout';
-import { useAuth } from '../hooks/useAuth';
+import { userService, UserProfile } from '../services/userService';
+import toast from 'react-hot-toast';
+import { User, Lock, Bell } from 'lucide-react';
 
 export function ProfilePage() {
-  const { user } = useAuth();
-  const [isSaving, setIsSaving] = useState(false);
   const [activeTab, setActiveTab] = useState('profile');
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
 
-  const [profileData, setProfileData] = useState({
-    first_name: '',
-    last_name: '',
-    email: '',
-    phone: '',
-    company: '',
-    website: '',
-  });
+  // Profile data
+  const [profile, setProfile] = useState<UserProfile | null>(null);
+  const [email, setEmail] = useState('');
 
+  // Password data
   const [passwordData, setPasswordData] = useState({
     current_password: '',
     new_password: '',
@@ -28,99 +26,105 @@ export function ProfilePage() {
 
   useEffect(() => {
     document.title = 'Profile Settings - Serelo';
-    if (user) {
-      setProfileData({
-        first_name: user.first_name || '',
-        last_name: user.last_name || '',
-        email: user.email || '',
-        phone: '',
-        company: '',
-        website: '',
-      });
+    loadProfile();
+  }, []);
+
+  const loadProfile = async () => {
+    try {
+      setLoading(true);
+      const profileData = await userService.getProfile();
+      setProfile(profileData);
+      setEmail(profileData.email);
+    } catch (error) {
+      console.error('Error loading profile:', error);
+      toast.error('Failed to load profile');
+    } finally {
+      setLoading(false);
     }
-  }, [user]);
+  };
 
   const handleProfileSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setIsSaving(true);
 
+    // Check if email changed
+    if (email === profile?.email) {
+      toast.error('No changes to save');
+      return;
+    }
+
+    setSaving(true);
     try {
-      const response = await fetch('/api/v1/users/profile', {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${localStorage.getItem('access_token')}`,
-        },
-        body: JSON.stringify(profileData),
-      });
-
-      if (response.ok) {
-        await response.json();
-        // Update user data would need auth context method
-        alert('Profile updated successfully!');
-      } else {
-        throw new Error('Failed to update profile');
-      }
+      const updatedProfile = await userService.updateProfile({ email });
+      setProfile(updatedProfile);
+      toast.success('Profile updated successfully!');
     } catch (error) {
       console.error('Error updating profile:', error);
-      alert('Failed to update profile. Please try again.');
+      const message = error instanceof Error && 'response' in error
+        ? (error as { response?: { data?: { detail?: string } } }).response?.data?.detail || 'Failed to update profile'
+        : 'Failed to update profile';
+      toast.error(message);
     } finally {
-      setIsSaving(false);
+      setSaving(false);
     }
   };
 
   const handlePasswordSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
+    // Validation
     if (passwordData.new_password !== passwordData.confirm_password) {
-      alert('New passwords do not match');
+      toast.error('New passwords do not match');
       return;
     }
 
     if (passwordData.new_password.length < 8) {
-      alert('Password must be at least 8 characters long');
+      toast.error('Password must be at least 8 characters long');
       return;
     }
 
-    setIsSaving(true);
-
+    setSaving(true);
     try {
-      const response = await fetch('/api/v1/users/change-password', {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${localStorage.getItem('access_token')}`,
-        },
-        body: JSON.stringify({
-          current_password: passwordData.current_password,
-          new_password: passwordData.new_password,
-        }),
+      await userService.changePassword({
+        current_password: passwordData.current_password,
+        new_password: passwordData.new_password,
       });
 
-      if (response.ok) {
-        setPasswordData({
-          current_password: '',
-          new_password: '',
-          confirm_password: '',
-        });
-        alert('Password changed successfully!');
-      } else {
-        const error = await response.json();
-        throw new Error(error.detail || 'Failed to change password');
-      }
+      setPasswordData({
+        current_password: '',
+        new_password: '',
+        confirm_password: '',
+      });
+
+      toast.success('Password changed successfully!');
     } catch (error) {
       console.error('Error changing password:', error);
-      alert(error instanceof Error ? error.message : 'Failed to change password. Please try again.');
+      const message = error instanceof Error && 'response' in error
+        ? (error as { response?: { data?: { detail?: string } } }).response?.data?.detail || 'Failed to change password'
+        : 'Failed to change password';
+      toast.error(message);
     } finally {
-      setIsSaving(false);
+      setSaving(false);
     }
   };
 
   const tabs = [
-    { id: 'profile', label: 'Profile Information' },
-    { id: 'security', label: 'Security' },
-    { id: 'preferences', label: 'Preferences' },
+    { id: 'profile', label: 'Profile Information', icon: User },
+    { id: 'security', label: 'Security', icon: Lock },
+    { id: 'notifications', label: 'Notifications', icon: Bell },
   ];
+
+  if (loading) {
+    return (
+      <Layout>
+        <div className="flex items-center justify-center min-h-[400px]">
+          <div className="text-center">
+            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mx-auto"></div>
+            <p className="mt-2 text-gray-600">Loading profile...</p>
+          </div>
+        </div>
+      </Layout>
+    );
+  }
 
   return (
     <Layout>
@@ -133,59 +137,55 @@ export function ProfilePage() {
           </p>
         </div>
 
+        {/* Account Stats Card */}
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+          <div className="bg-gradient-to-br from-blue-50 to-blue-100 rounded-lg p-4 border border-blue-200">
+            <p className="text-sm text-blue-700 font-medium">Plan</p>
+            <p className="text-2xl font-bold text-blue-900 capitalize">{profile?.plan}</p>
+          </div>
+          <div className="bg-gradient-to-br from-green-50 to-green-100 rounded-lg p-4 border border-green-200">
+            <p className="text-sm text-green-700 font-medium">Projects</p>
+            <p className="text-2xl font-bold text-green-900">{profile?.total_projects}</p>
+          </div>
+          <div className="bg-gradient-to-br from-purple-50 to-purple-100 rounded-lg p-4 border border-purple-200">
+            <p className="text-sm text-purple-700 font-medium">Posts</p>
+            <p className="text-2xl font-bold text-purple-900">{profile?.total_posts}</p>
+          </div>
+          <div className="bg-gradient-to-br from-orange-50 to-orange-100 rounded-lg p-4 border border-orange-200">
+            <p className="text-sm text-orange-700 font-medium">Storage</p>
+            <p className="text-2xl font-bold text-orange-900">{profile?.storage_used_mb.toFixed(1)} MB</p>
+          </div>
+        </div>
+
         {/* Tabs */}
         <div className="border-b border-gray-200">
           <nav className="-mb-px flex space-x-8">
-            {tabs.map((tab) => (
-              <button
-                key={tab.id}
-                onClick={() => setActiveTab(tab.id)}
-                className={`py-2 px-1 border-b-2 font-medium text-sm ${
-                  activeTab === tab.id
-                    ? 'border-blue-500 text-blue-600'
-                    : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
-                }`}
-              >
-                {tab.label}
-              </button>
-            ))}
+            {tabs.map((tab) => {
+              const Icon = tab.icon;
+              return (
+                <button
+                  key={tab.id}
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`py-3 px-1 border-b-2 font-medium text-sm inline-flex items-center gap-2 ${
+                    activeTab === tab.id
+                      ? 'border-blue-500 text-blue-600'
+                      : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
+                  }`}
+                >
+                  <Icon className="w-4 h-4" />
+                  {tab.label}
+                </button>
+              );
+            })}
           </nav>
         </div>
 
         {/* Profile Information Tab */}
         {activeTab === 'profile' && (
-          <div className="bg-white rounded-lg border border-gray-200 shadow-sm p-6">
+          <div className="card">
+            <h2 className="text-lg font-semibold text-gray-900 mb-6">Account Information</h2>
+
             <form onSubmit={handleProfileSubmit} className="space-y-6">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <div>
-                  <label htmlFor="first_name" className="block text-sm font-medium text-gray-700 mb-2">
-                    First Name
-                  </label>
-                  <input
-                    type="text"
-                    id="first_name"
-                    value={profileData.first_name}
-                    onChange={(e) => setProfileData({ ...profileData, first_name: e.target.value })}
-                    className="block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500"
-                    required
-                  />
-                </div>
-
-                <div>
-                  <label htmlFor="last_name" className="block text-sm font-medium text-gray-700 mb-2">
-                    Last Name
-                  </label>
-                  <input
-                    type="text"
-                    id="last_name"
-                    value={profileData.last_name}
-                    onChange={(e) => setProfileData({ ...profileData, last_name: e.target.value })}
-                    className="block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500"
-                    required
-                  />
-                </div>
-              </div>
-
               <div>
                 <label htmlFor="email" className="block text-sm font-medium text-gray-700 mb-2">
                   Email Address
@@ -193,62 +193,61 @@ export function ProfilePage() {
                 <input
                   type="email"
                   id="email"
-                  value={profileData.email}
-                  onChange={(e) => setProfileData({ ...profileData, email: e.target.value })}
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
                   className="block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500"
                   required
                 />
+                <p className="mt-1 text-sm text-gray-500">
+                  This email is used for login and notifications
+                </p>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <div>
-                  <label htmlFor="phone" className="block text-sm font-medium text-gray-700 mb-2">
-                    Phone Number
-                  </label>
-                  <input
-                    type="tel"
-                    id="phone"
-                    value={profileData.phone}
-                    onChange={(e) => setProfileData({ ...profileData, phone: e.target.value })}
-                    className="block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500"
-                  />
+              <div className="pt-4 border-t border-gray-200">
+                <h3 className="text-sm font-medium text-gray-900 mb-3">Account Details</h3>
+                <div className="space-y-2 text-sm">
+                  <div className="flex justify-between">
+                    <span className="text-gray-600">Account ID:</span>
+                    <span className="font-mono text-gray-900">{profile?.id.slice(0, 12)}...</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-gray-600">Member since:</span>
+                    <span className="text-gray-900">
+                      {new Date(profile?.created_at || '').toLocaleDateString('en-US', {
+                        year: 'numeric',
+                        month: 'long',
+                        day: 'numeric',
+                      })}
+                    </span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-gray-600">Last updated:</span>
+                    <span className="text-gray-900">
+                      {new Date(profile?.updated_at || '').toLocaleDateString('en-US', {
+                        year: 'numeric',
+                        month: 'long',
+                        day: 'numeric',
+                      })}
+                    </span>
+                  </div>
                 </div>
-
-                <div>
-                  <label htmlFor="company" className="block text-sm font-medium text-gray-700 mb-2">
-                    Company
-                  </label>
-                  <input
-                    type="text"
-                    id="company"
-                    value={profileData.company}
-                    onChange={(e) => setProfileData({ ...profileData, company: e.target.value })}
-                    className="block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500"
-                  />
-                </div>
               </div>
 
-              <div>
-                <label htmlFor="website" className="block text-sm font-medium text-gray-700 mb-2">
-                  Website
-                </label>
-                <input
-                  type="url"
-                  id="website"
-                  value={profileData.website}
-                  onChange={(e) => setProfileData({ ...profileData, website: e.target.value })}
-                  className="block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500"
-                  placeholder="https://example.com"
-                />
-              </div>
-
-              <div className="flex justify-end">
+              <div className="flex justify-end gap-3 pt-4">
+                <button
+                  type="button"
+                  onClick={() => setEmail(profile?.email || '')}
+                  className="btn btn-secondary"
+                  disabled={saving}
+                >
+                  Cancel
+                </button>
                 <button
                   type="submit"
-                  disabled={isSaving}
-                  className="bg-blue-600 hover:bg-blue-700 disabled:bg-gray-300 text-white px-6 py-2 rounded-md font-medium transition-colors"
+                  disabled={saving || email === profile?.email}
+                  className="btn btn-primary"
                 >
-                  {isSaving ? 'Saving...' : 'Save Changes'}
+                  {saving ? 'Saving...' : 'Save Changes'}
                 </button>
               </div>
             </form>
@@ -257,8 +256,9 @@ export function ProfilePage() {
 
         {/* Security Tab */}
         {activeTab === 'security' && (
-          <div className="bg-white rounded-lg border border-gray-200 shadow-sm p-6">
-            <h3 className="text-lg font-semibold text-gray-900 mb-6">Change Password</h3>
+          <div className="card">
+            <h2 className="text-lg font-semibold text-gray-900 mb-6">Change Password</h2>
+
             <form onSubmit={handlePasswordSubmit} className="space-y-6">
               <div>
                 <label htmlFor="current_password" className="block text-sm font-medium text-gray-700 mb-2">
@@ -284,11 +284,11 @@ export function ProfilePage() {
                   value={passwordData.new_password}
                   onChange={(e) => setPasswordData({ ...passwordData, new_password: e.target.value })}
                   className="block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500"
-                  minLength={8}
                   required
+                  minLength={8}
                 />
                 <p className="mt-1 text-sm text-gray-500">
-                  Password must be at least 8 characters long
+                  Must be at least 8 characters long
                 </p>
               </div>
 
@@ -303,16 +303,25 @@ export function ProfilePage() {
                   onChange={(e) => setPasswordData({ ...passwordData, confirm_password: e.target.value })}
                   className="block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500"
                   required
+                  minLength={8}
                 />
               </div>
 
-              <div className="flex justify-end">
+              <div className="flex justify-end gap-3 pt-4">
+                <button
+                  type="button"
+                  onClick={() => setPasswordData({ current_password: '', new_password: '', confirm_password: '' })}
+                  className="btn btn-secondary"
+                  disabled={saving}
+                >
+                  Cancel
+                </button>
                 <button
                   type="submit"
-                  disabled={isSaving}
-                  className="bg-red-600 hover:bg-red-700 disabled:bg-gray-300 text-white px-6 py-2 rounded-md font-medium transition-colors"
+                  disabled={saving}
+                  className="btn btn-primary"
                 >
-                  {isSaving ? 'Changing...' : 'Change Password'}
+                  {saving ? 'Changing...' : 'Change Password'}
                 </button>
               </div>
             </form>
@@ -320,50 +329,94 @@ export function ProfilePage() {
         )}
 
         {/* Preferences Tab */}
-        {activeTab === 'preferences' && (
-          <div className="bg-white rounded-lg border border-gray-200 shadow-sm p-6">
-            <h3 className="text-lg font-semibold text-gray-900 mb-6">Preferences</h3>
-            <div className="space-y-6">
-              <div>
-                <label className="flex items-center">
+                {/* Notifications Tab */}
+        {activeTab === 'notifications' && (
+          <div className="card">
+            <h2 className="text-lg font-semibold text-gray-900 mb-6">Notification Preferences</h2>
+
+            <div className="space-y-4">
+              <div className="flex items-start">
+                <div className="flex items-center h-5">
                   <input
+                    id="email_notifications"
                     type="checkbox"
-                    className="rounded border-gray-300 text-blue-600 shadow-sm focus:border-blue-300 focus:ring focus:ring-blue-200 focus:ring-opacity-50"
+                    className="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
+                    defaultChecked
                   />
-                  <span className="ml-2 text-sm text-gray-700">
-                    Email notifications for new features
-                  </span>
-                </label>
+                </div>
+                <div className="ml-3">
+                  <label htmlFor="email_notifications" className="font-medium text-gray-700">
+                    Email Notifications
+                  </label>
+                  <p className="text-sm text-gray-500">
+                    Receive email updates about post generation and account activity
+                  </p>
+                </div>
               </div>
 
-              <div>
-                <label className="flex items-center">
+              <div className="flex items-start">
+                <div className="flex items-center h-5">
                   <input
+                    id="generation_complete"
                     type="checkbox"
-                    className="rounded border-gray-300 text-blue-600 shadow-sm focus:border-blue-300 focus:ring focus:ring-blue-200 focus:ring-opacity-50"
+                    className="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
+                    defaultChecked
                   />
-                  <span className="ml-2 text-sm text-gray-700">
-                    Usage alerts and warnings
-                  </span>
-                </label>
+                </div>
+                <div className="ml-3">
+                  <label htmlFor="generation_complete" className="font-medium text-gray-700">
+                    Generation Complete
+                  </label>
+                  <p className="text-sm text-gray-500">
+                    Get notified when post generation is complete
+                  </p>
+                </div>
               </div>
 
-              <div>
-                <label className="flex items-center">
+              <div className="flex items-start">
+                <div className="flex items-center h-5">
                   <input
+                    id="usage_warnings"
                     type="checkbox"
-                    className="rounded border-gray-300 text-blue-600 shadow-sm focus:border-blue-300 focus:ring focus:ring-blue-200 focus:ring-opacity-50"
+                    className="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
+                    defaultChecked
                   />
-                  <span className="ml-2 text-sm text-gray-700">
-                    Marketing emails and updates
-                  </span>
-                </label>
+                </div>
+                <div className="ml-3">
+                  <label htmlFor="usage_warnings" className="font-medium text-gray-700">
+                    Usage Warnings
+                  </label>
+                  <p className="text-sm text-gray-500">
+                    Receive alerts when approaching usage limits
+                  </p>
+                </div>
               </div>
 
-              <div className="pt-4">
-                <p className="text-sm text-gray-500">
-                  More preference options coming soon...
-                </p>
+              <div className="flex items-start">
+                <div className="flex items-center h-5">
+                  <input
+                    id="marketing"
+                    type="checkbox"
+                    className="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
+                  />
+                </div>
+                <div className="ml-3">
+                  <label htmlFor="marketing" className="font-medium text-gray-700">
+                    Marketing Emails
+                  </label>
+                  <p className="text-sm text-gray-500">
+                    Receive updates about new features and special offers
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex justify-end gap-3 pt-6 border-t border-gray-200">
+                <button type="button" className="btn btn-secondary">
+                  Cancel
+                </button>
+                <button type="button" className="btn btn-primary">
+                  Save Preferences
+                </button>
               </div>
             </div>
           </div>

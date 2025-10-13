@@ -28,7 +28,52 @@ export interface UserStats {
   };
 }
 
+export interface UserProfile {
+  id: string;
+  email: string;
+  plan: string;
+  created_at: string;
+  updated_at: string;
+  total_projects: number;
+  total_sources: number;
+  total_posts: number;
+  storage_used_mb: number;
+}
+
+export interface UpdateProfileRequest {
+  email?: string;
+}
+
+export interface ChangePasswordRequest {
+  current_password: string;
+  new_password: string;
+}
+
 class UserService {
+  /**
+   * Get current user profile
+   */
+  async getProfile(): Promise<UserProfile> {
+    const response = await apiClient.get<UserProfile>(`/api/v1/users/me`);
+    return response.data;
+  }
+
+  /**
+   * Update user profile
+   */
+  async updateProfile(data: UpdateProfileRequest): Promise<UserProfile> {
+    const response = await apiClient.put<UserProfile>(`/api/v1/users/me`, data);
+    return response.data;
+  }
+
+  /**
+   * Change user password
+   */
+  async changePassword(data: ChangePasswordRequest): Promise<{ message: string }> {
+    const response = await apiClient.post<{ message: string }>(`/api/v1/users/me/password`, data);
+    return response.data;
+  }
+
   /**
    * Get recent user activity
    */

@@ -37,7 +37,7 @@ export function DashboardPage() {
         userService.getActivity(8), // Get 8 most recent activities
         userService.getStats(30) // Get stats for last 30 days
       ]);
-      
+
       setProjects(projectsData.slice(0, 6)); // Show only 6 most recent
       setRecentActivity(activitiesData);
       setStats(statsData);
