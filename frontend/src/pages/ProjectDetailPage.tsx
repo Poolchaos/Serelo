@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
-import { Sparkles, Loader2, Table, Archive, ArrowLeft } from 'lucide-react';
+import { Sparkles, Loader2, Table, Archive, ArrowLeft, Link2 } from 'lucide-react';
 import { projectService, Project } from '../services/projectService';
 import { sourceService, Source } from '../services/sourceService';
 import { postService, Post } from '../services/postService';
@@ -556,6 +556,38 @@ export function ProjectDetailPage() {
                 <Archive className="w-4 h-4" />
                 Download Template
               </a>
+            </div>
+          </div>
+
+          {/* Link Library Section */}
+          <div className="card border-2 border-green-200 bg-green-50">
+            <div className="flex justify-between items-start mb-4">
+              <div>
+                <h2 className="text-xl font-bold text-gray-900 mb-2">Link Library</h2>
+                <p className="text-gray-600 text-sm">
+                  Manage internal link opportunities for automatic linking in your content.
+                </p>
+              </div>
+              <div className="bg-green-100 text-green-800 text-xs font-semibold px-2 py-1 rounded">
+                SEO
+              </div>
+            </div>
+
+            <div className="flex gap-3">
+              <Link
+                to={`/projects/${projectId}/links`}
+                className="flex items-center gap-2 px-4 py-2 bg-green-600 hover:bg-green-700 text-white rounded-lg transition-colors font-medium"
+              >
+                <Link2 className="w-4 h-4" />
+                Manage Link Library
+              </Link>
+              <button
+                className="flex items-center gap-2 px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg transition-colors"
+                onClick={() => toast.success('Link Library documentation coming soon!')}
+              >
+                <Archive className="w-4 h-4" />
+                Learn More
+              </button>
             </div>
           </div>
 

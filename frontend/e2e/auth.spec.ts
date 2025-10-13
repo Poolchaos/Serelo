@@ -225,10 +225,20 @@ test.describe('Authentication - Password Reset Flow', () => {
     await page.fill('input[name="password"]', 'NewSecurePass123!');
     await page.fill('input[name="confirmPassword"]', 'NewSecurePass123!');
 
-    await page.click('button[type="submit"]');
+    // Click submit and wait for API call
+    const [response] = await Promise.all([
+      page.waitForResponse(resp => resp.url().includes('/api/v1/auth/confirm-password-reset')),
+      page.click('button[type="submit"]'),
+    ]);
+
+    // Verify the mock API was called
+    expect(response.status()).toBe(200);
+
+    // Wait for React state to update and success message to appear
+    await page.waitForTimeout(500);
 
     // Verify success message appears (with longer timeout for state updates)
-    await expect(page.locator('[data-testid="success-message"], .success, .alert-success').first()).toBeVisible({ timeout: 10000 });
+    await expect(page.locator('[data-testid="success-message"]')).toBeVisible({ timeout: 10000 });
 
     // Wait for redirect to login
     await expect(page).toHaveURL(/\/login/, { timeout: 10000 });

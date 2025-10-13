@@ -9,6 +9,7 @@ import { DashboardPage } from './pages/DashboardPage';
 import { ProjectsPage } from './pages/ProjectsPage';
 import { ProjectDetailPage } from './pages/ProjectDetailPage';
 import { PostDetailPage } from './pages/PostDetailPage';
+import { LinkLibraryPage } from './pages/LinkLibraryPage';
 import { BulkGenerationPage } from './pages/BulkGenerationPage';
 import { GeneratePage } from './pages/GeneratePage';
 import { BillingPage } from './pages/BillingPage';
@@ -133,6 +134,14 @@ function App() {
                 element={
                   <ProtectedRoute>
                     <ProjectDetailPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/projects/:projectId/links"
+                element={
+                  <ProtectedRoute>
+                    <LinkLibraryPage />
                   </ProtectedRoute>
                 }
               />
