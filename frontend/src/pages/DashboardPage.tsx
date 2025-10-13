@@ -10,13 +10,15 @@ import { useUserPlan } from '../hooks/useUserPlan';
 import { Layout } from '../components/layout/Layout';
 import { projectService, Project } from '../services/projectService';
 import { CreateProjectModal } from '../components/CreateProjectModal';
-import { userService, UserActivity } from '../services/userService';
+import { userService, UserActivity, UserStats } from '../services/userService';
+import { PostsChart } from '../components/dashboard/PostsChart';
 
 export function DashboardPage() {
   const { user } = useAuth();
   const { usage, subscription } = useUserPlan(); // Use live billing data
   const [projects, setProjects] = useState<Project[]>([]);
   const [recentActivity, setRecentActivity] = useState<UserActivity[]>([]);
+  const [stats, setStats] = useState<UserStats | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isModalOpen, setIsModalOpen] = useState(false);
 
@@ -29,22 +31,22 @@ export function DashboardPage() {
     try {
       setIsLoading(true);
 
-      // Load recent projects and activities in parallel
-      const [projectsData, activitiesData] = await Promise.all([
+      // Load recent projects, activities, and stats in parallel
+      const [projectsData, activitiesData, statsData] = await Promise.all([
         projectService.getProjects(),
-        userService.getActivity(8) // Get 8 most recent activities
+        userService.getActivity(8), // Get 8 most recent activities
+        userService.getStats(30) // Get stats for last 30 days
       ]);
-
+      
       setProjects(projectsData.slice(0, 6)); // Show only 6 most recent
       setRecentActivity(activitiesData);
+      setStats(statsData);
     } catch (error) {
       console.error('Error loading dashboard data:', error);
     } finally {
       setIsLoading(false);
     }
-  };
-
-  const handleCreateProject = async (data: { name: string; description: string }) => {
+  };  const handleCreateProject = async (data: { name: string; description: string }) => {
     const newProject = await projectService.createProject(data);
     setProjects([newProject, ...projects.slice(0, 5)]); // Keep only 6 projects in view
     setIsModalOpen(false);
@@ -165,7 +167,7 @@ export function DashboardPage() {
               </div>
               <div className="ml-4">
                 <p className="text-sm font-medium text-gray-500">Total Projects</p>
-                <p className="text-2xl font-bold text-gray-900">{projects.length}</p>
+                <p className="text-2xl font-bold text-gray-900">{stats?.totals.projects ?? projects.length}</p>
               </div>
             </div>
           </div>
@@ -178,10 +180,12 @@ export function DashboardPage() {
                 </svg>
               </div>
               <div className="ml-4">
-                <p className="text-sm font-medium text-gray-500">Posts Used</p>
+                <p className="text-sm font-medium text-gray-500">Total Posts</p>
                 <p className="text-2xl font-bold text-gray-900">
-                  {usage?.posts_used ?? 0}
-                  <span className="text-lg text-gray-500">/{usage?.posts_limit ?? 10}</span>
+                  {stats?.totals.posts ?? usage?.posts_used ?? 0}
+                </p>
+                <p className="text-xs text-gray-500 mt-1">
+                  {stats?.averages.posts_per_project.toFixed(1) ?? 0} avg per project
                 </p>
               </div>
             </div>
@@ -195,9 +199,12 @@ export function DashboardPage() {
                 </svg>
               </div>
               <div className="ml-4">
-                <p className="text-sm font-medium text-gray-500">Current Plan</p>
-                <p className="text-2xl font-bold text-gray-900 capitalize">
-                  {subscription?.plan_type ?? 'Free'}
+                <p className="text-sm font-medium text-gray-500">Total Words</p>
+                <p className="text-2xl font-bold text-gray-900">
+                  {stats?.totals.word_count ? (stats.totals.word_count / 1000).toFixed(1) + 'K' : '0'}
+                </p>
+                <p className="text-xs text-gray-500 mt-1">
+                  {stats?.totals.storage_mb.toFixed(1) ?? 0} MB storage
                 </p>
               </div>
             </div>
@@ -213,13 +220,20 @@ export function DashboardPage() {
               <div className="ml-4">
                 <p className="text-sm font-medium text-gray-500">Posts Remaining</p>
                 <p className="text-2xl font-bold text-gray-900">{usage?.posts_remaining ?? 10}</p>
+                <p className="text-xs text-gray-500 mt-1 capitalize">
+                  {subscription?.plan_type ?? 'Free'} plan
+                </p>
               </div>
             </div>
           </div>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-          {/* Quick Actions */}
+        {/* Posts Chart */}
+        {stats && stats.posts_timeline.length > 0 && (
+          <PostsChart data={stats.posts_timeline} days={30} />
+        )}
+
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">{/* Quick Actions */}
           <div className="lg:col-span-1">
             <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
               <h2 className="text-lg font-semibold text-gray-900 mb-4">Quick Actions</h2>
