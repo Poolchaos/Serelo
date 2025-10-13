@@ -9,23 +9,13 @@ import { Layout } from '../components/layout/Layout';
 import { LinkLibraryTable } from '../components/links/LinkLibraryTable';
 import { AddLinkModal } from '../components/links/AddLinkModal';
 import { EditLinkModal } from '../components/links/EditLinkModal';
-
-interface InternalLink {
-  _id: string;
-  projectId: string;
-  sourcePage: string;
-  targetUrl: string;
-  anchorTexts: string[];
-  priority: 'low' | 'medium' | 'high';
-  createdAt: string;
-  updatedAt: string;
-}
+import { linkService, InternalLink } from '../services/linkService';
 
 export function LinkLibraryPage() {
   const { projectId } = useParams<{ projectId: string }>();
   const [links, setLinks] = useState<InternalLink[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [error, _setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
   const [showAddModal, setShowAddModal] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
@@ -33,21 +23,43 @@ export function LinkLibraryPage() {
 
   useEffect(() => {
     document.title = 'Link Library - Serelo';
-    // TODO: Load links from API
-    setIsLoading(false);
+    loadLinks();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [projectId]);
+
+  const loadLinks = async () => {
+    if (!projectId) return;
+
+    setIsLoading(true);
+    setError(null);
+
+    try {
+      const response = await linkService.getLinks(projectId);
+      setLinks(response.links);
+    } catch (err) {
+      console.error('Failed to load links:', err);
+      setError(err instanceof Error ? err.message : 'Failed to load links');
+    } finally {
+      setIsLoading(false);
+    }
+  };
 
   const handleEdit = (link: InternalLink) => {
     setSelectedLink(link);
     setShowEditModal(true);
   };
 
-  const handleDelete = (linkId: string) => {
-    console.log('Delete link:', linkId);
-    // TODO: Call API to delete
-    // For now, just remove from state
-    setLinks(prevLinks => prevLinks.filter(l => l._id !== linkId));
-    toast.success('Link deleted successfully');
+  const handleDelete = async (linkId: string) => {
+    if (!projectId) return;
+
+    try {
+      await linkService.deleteLink(projectId, linkId);
+      setLinks(prevLinks => prevLinks.filter(l => l._id !== linkId));
+      toast.success('Link deleted successfully');
+    } catch (err) {
+      console.error('Failed to delete link:', err);
+      toast.error(err instanceof Error ? err.message : 'Failed to delete link');
+    }
   };
 
   const handleAddSubmit = async (data: {
@@ -56,20 +68,38 @@ export function LinkLibraryPage() {
     anchorTexts: string[];
     priority: 'low' | 'medium' | 'high';
   }) => {
-    console.log('Add link:', data);
-    // TODO: Call API to create
-    toast.success('Link added successfully');
+    if (!projectId) return;
+
+    try {
+      const newLink = await linkService.createLink(projectId, data);
+      setLinks(prevLinks => [newLink, ...prevLinks]);
+      toast.success('Link added successfully');
+    } catch (err) {
+      console.error('Failed to create link:', err);
+      const errorMessage = err instanceof Error ? err.message : 'Failed to create link';
+      toast.error(errorMessage);
+      throw err; // Re-throw so modal can show error
+    }
   };
 
-  const handleEditSubmit = async (_linkId: string, data: {
+  const handleEditSubmit = async (linkId: string, data: {
     sourcePage: string;
     targetUrl: string;
     anchorTexts: string[];
     priority: 'low' | 'medium' | 'high';
   }) => {
-    console.log('Edit link:', data);
-    // TODO: Call API to update
-    toast.success('Link updated successfully');
+    if (!projectId) return;
+
+    try {
+      const updatedLink = await linkService.updateLink(projectId, linkId, data);
+      setLinks(prevLinks => prevLinks.map(l => l._id === linkId ? updatedLink : l));
+      toast.success('Link updated successfully');
+    } catch (err) {
+      console.error('Failed to update link:', err);
+      const errorMessage = err instanceof Error ? err.message : 'Failed to update link';
+      toast.error(errorMessage);
+      throw err; // Re-throw so modal can show error
+    }
   };
 
   if (error) {

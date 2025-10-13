@@ -1,0 +1,144 @@
+/**
+ * Link Service
+ *
+ * Handles all link library API calls with authentication
+ */
+
+import apiClient from './apiClient';
+
+export interface InternalLink {
+  _id: string;
+  projectId: string;
+  sourcePage: string;
+  targetUrl: string;
+  anchorTexts: string[];
+  priority: 'low' | 'medium' | 'high';
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreateLinkData {
+  sourcePage: string;
+  targetUrl: string;
+  anchorTexts: string[];
+  priority: 'low' | 'medium' | 'high';
+}
+
+export interface UpdateLinkData {
+  sourcePage?: string;
+  targetUrl?: string;
+  anchorTexts?: string[];
+  priority?: 'low' | 'medium' | 'high';
+}
+
+export interface LinkListResponse {
+  links: InternalLink[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+export interface CSVImportResponse {
+  success: number;
+  skipped: number;
+  failed: number;
+  errors: string[];
+}
+
+class LinkService {
+  /**
+   * Get all links for a project with optional filters
+   */
+  async getLinks(
+    projectId: string,
+    options?: {
+      page?: number;
+      pageSize?: number;
+      priority?: 'low' | 'medium' | 'high';
+      search?: string;
+    }
+  ): Promise<LinkListResponse> {
+    const params = new URLSearchParams();
+
+    if (options?.page) params.append('page', options.page.toString());
+    if (options?.pageSize) params.append('page_size', options.pageSize.toString());
+    if (options?.priority) params.append('priority', options.priority);
+    if (options?.search) params.append('search', options.search);
+
+    const queryString = params.toString();
+    const url = `/api/v1/projects/${projectId}/links${queryString ? `?${queryString}` : ''}`;
+
+    const response = await apiClient.get<LinkListResponse>(url);
+    return response.data;
+  }
+
+  /**
+   * Get a single link by ID
+   */
+  async getLink(projectId: string, linkId: string): Promise<InternalLink> {
+    const response = await apiClient.get<InternalLink>(
+      `/api/v1/projects/${projectId}/links/${linkId}`
+    );
+    return response.data;
+  }
+
+  /**
+   * Create a new link
+   */
+  async createLink(projectId: string, data: CreateLinkData): Promise<InternalLink> {
+    const response = await apiClient.post<InternalLink>(
+      `/api/v1/projects/${projectId}/links`,
+      data
+    );
+    return response.data;
+  }
+
+  /**
+   * Update an existing link
+   */
+  async updateLink(
+    projectId: string,
+    linkId: string,
+    data: UpdateLinkData
+  ): Promise<InternalLink> {
+    const response = await apiClient.put<InternalLink>(
+      `/api/v1/projects/${projectId}/links/${linkId}`,
+      data
+    );
+    return response.data;
+  }
+
+  /**
+   * Delete a link
+   */
+  async deleteLink(projectId: string, linkId: string): Promise<void> {
+    await apiClient.delete(`/api/v1/projects/${projectId}/links/${linkId}`);
+  }
+
+  /**
+   * Import links from CSV file
+   */
+  async importCSV(
+    projectId: string,
+    file: File,
+    skipDuplicates: boolean = true
+  ): Promise<CSVImportResponse> {
+    const formData = new FormData();
+    formData.append('file', file);
+    formData.append('skip_duplicates', skipDuplicates.toString());
+
+    const response = await apiClient.post<CSVImportResponse>(
+      `/api/v1/projects/${projectId}/links/import-csv`,
+      formData,
+      {
+        headers: {
+          'Content-Type': 'multipart/form-data',
+        },
+      }
+    );
+    return response.data;
+  }
+}
+
+// Export singleton instance
+export const linkService = new LinkService();
