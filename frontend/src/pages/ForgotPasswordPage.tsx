@@ -1,5 +1,6 @@
 import { useState, FormEvent, useEffect } from 'react';
 import { Link } from 'react-router-dom';
+import { authService } from '../services/authService';
 
 export function ForgotPasswordPage() {
   const [email, setEmail] = useState('');
@@ -18,11 +19,7 @@ export function ForgotPasswordPage() {
     setLoading(true);
 
     try {
-      // TODO: Implement password reset request API call
-      // await authService.requestPasswordReset({ email });
-
-      // For now, just simulate success
-      await new Promise(resolve => setTimeout(resolve, 1000));
+      await authService.requestPasswordReset(email);
       setSent(true);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to send reset email');

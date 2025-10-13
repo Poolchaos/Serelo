@@ -166,3 +166,65 @@ class ResendVerificationResponse(BaseModel):
                 "message": "Verification email sent"
             }
         }
+
+
+class PasswordResetRequest(BaseModel):
+    """Request schema for requesting a password reset."""
+
+    email: EmailStr
+
+    class Config:
+        json_schema_extra = {
+            "example": {
+                "email": "user@example.com"
+            }
+        }
+
+
+class PasswordResetResponse(BaseModel):
+    """Response schema for password reset request."""
+
+    message: str
+
+    class Config:
+        json_schema_extra = {
+            "example": {
+                "message": "If an account exists with this email, a password reset link has been sent"
+            }
+        }
+
+
+class PasswordResetConfirmRequest(BaseModel):
+    """Request schema for confirming a password reset."""
+
+    token: str = Field(..., min_length=1)
+    new_password: str = Field(..., min_length=8)
+
+    @field_validator("new_password")
+    @classmethod
+    def validate_password(cls, v: str) -> str:
+        """Validate password meets minimum requirements."""
+        if len(v) < 8:
+            raise ValueError("Password must be at least 8 characters long")
+        return v
+
+    class Config:
+        json_schema_extra = {
+            "example": {
+                "token": "abc123def456...",
+                "new_password": "NewSecurePass123!"
+            }
+        }
+
+
+class PasswordResetConfirmResponse(BaseModel):
+    """Response schema for successful password reset."""
+
+    message: str
+
+    class Config:
+        json_schema_extra = {
+            "example": {
+                "message": "Password reset successfully"
+            }
+        }

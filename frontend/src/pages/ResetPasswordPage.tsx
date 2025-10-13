@@ -1,5 +1,6 @@
 import { useState, FormEvent, useEffect } from 'react';
 import { useNavigate, useSearchParams, Link } from 'react-router-dom';
+import { authService } from '../services/authService';
 
 export function ResetPasswordPage() {
   const [password, setPassword] = useState('');
@@ -33,19 +34,22 @@ export function ResetPasswordPage() {
       return;
     }
 
+    if (!token) {
+      setError('Invalid or missing reset token');
+      return;
+    }
+
     setLoading(true);
 
     try {
-      // TODO: Implement password reset confirmation API call
-      // await authService.confirmPasswordReset({ token, password });
-
-      // For now, just simulate success
-      await new Promise(resolve => setTimeout(resolve, 1000));
+      await authService.confirmPasswordReset(token, password);
       setSuccess(true);
 
       // Redirect to login after a delay
       setTimeout(() => {
-        navigate('/login');
+        navigate('/login', { 
+          state: { message: 'Password reset successfully. Please login with your new password.' } 
+        });
       }, 2000);
     } catch (err) {
       if (err instanceof Error) {

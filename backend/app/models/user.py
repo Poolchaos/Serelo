@@ -41,6 +41,8 @@ class User(BaseModel):
     is_verified: bool = False  # Email verification status
     verification_token: Optional[str] = None  # Single-use verification token
     verification_token_expires: Optional[datetime] = None  # Token expiry
+    password_reset_token: Optional[str] = None  # Single-use password reset token
+    password_reset_token_expires: Optional[datetime] = None  # Token expiry (1 hour)
     created_at: datetime = Field(default_factory=datetime.utcnow)
     updated_at: datetime = Field(default_factory=datetime.utcnow)
 

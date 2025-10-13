@@ -345,6 +345,88 @@ class AuthService {
   isAuthenticated(): boolean {
     return !!this.getAccessToken();
   }
+
+  /**
+   * Request password reset email
+   * Always returns success to prevent email enumeration
+   */
+  async requestPasswordReset(email: string): Promise<{ message: string }> {
+    try {
+      auditLogger.logAuthEvent(
+        'password_reset',
+        `Password reset requested for: ${email}`,
+        { email }
+      );
+
+      const response = await fetch(`${this.apiBaseUrl}/api/v1/auth/password-reset/request`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ email }),
+      });
+
+      if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.detail || 'Failed to request password reset');
+      }
+
+      const data = await response.json();
+      return data;
+    } catch (error) {
+      console.error('[Auth] Password reset request error:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Confirm password reset with token and new password
+   */
+  async confirmPasswordReset(token: string, newPassword: string): Promise<{ message: string }> {
+    try {
+      auditLogger.logAuthEvent(
+        'password_reset',
+        'Password reset confirmation attempt',
+        {}
+      );
+
+      const response = await fetch(`${this.apiBaseUrl}/api/v1/auth/password-reset/confirm`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ token, new_password: newPassword }),
+      });
+
+      if (!response.ok) {
+        const error = await response.json();
+
+        auditLogger.logAuthEvent(
+          'failed_login',
+          'Password reset confirmation failed',
+          { failureReason: error.detail || 'Token validation failed' },
+          'warn'
+        );
+
+        throw new Error(error.detail || 'Failed to reset password');
+      }
+
+      const data = await response.json();
+
+      auditLogger.logAuthEvent(
+        'password_reset',
+        'Password reset completed successfully',
+        {}
+      );
+
+      return data;
+    } catch (error) {
+      console.error('[Auth] Password reset confirmation error:', error);
+      throw error;
+    }
+  }
 }
 
 // Export singleton instance
