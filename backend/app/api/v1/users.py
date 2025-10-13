@@ -296,3 +296,218 @@ async def change_password(
     return PasswordChangeResponse(
         message="Password updated successfully"
     )
+
+
+@router.get(
+    "/me/activity",
+    summary="Get recent user activity",
+    responses={
+        401: {"description": "Unauthorized - invalid or missing token"},
+    },
+)
+async def get_activity(
+    current_user: Annotated[dict, Depends(get_current_user)],
+    limit: int = 10
+):
+    """Get recent activity for the authenticated user.
+
+    Returns a timeline of recent actions including:
+    - Projects created
+    - Posts generated
+    - Sources uploaded
+
+    Args:
+        current_user: Current authenticated user (injected by dependency)
+        limit: Maximum number of activities to return (default 10)
+
+    Returns:
+        List of activity items sorted by timestamp (newest first)
+    """
+    db = get_database()
+    user_id = ObjectId(current_user["_id"])
+
+    activities = []
+
+    # Get recent projects (with creation date)
+    recent_projects = await db.projects.find(
+        {"userId": user_id}
+    ).sort("createdAt", -1).limit(limit).to_list(length=limit)
+
+    for project in recent_projects:
+        activities.append({
+            "id": f"project_{project['_id']}",
+            "type": "project_created",
+            "title": "Created project",
+            "subtitle": project["name"],
+            "timestamp": project["createdAt"].isoformat(),
+            "project_id": str(project["_id"])
+        })
+
+    # Get recent posts (with creation date)
+    recent_posts = await db.posts.find(
+        {"userId": user_id, "deletedAt": None}
+    ).sort("createdAt", -1).limit(limit).to_list(length=limit)
+
+    for post in recent_posts:
+        # Get project name for context
+        project = await db.projects.find_one({"_id": post["projectId"]})
+        project_name = project["name"] if project else "Unknown Project"
+
+        activities.append({
+            "id": f"post_{post['_id']}",
+            "type": "post_generated",
+            "title": "Generated post",
+            "subtitle": f"{post['title'][:50]}..." if len(post.get('title', '')) > 50 else post.get('title', 'Untitled'),
+            "timestamp": post["createdAt"].isoformat(),
+            "project_id": str(post["projectId"]),
+            "project_name": project_name
+        })
+
+    # Get recent sources (with upload date)
+    recent_sources = await db.sources.find(
+        {"userId": user_id}
+    ).sort("uploadedAt", -1).limit(limit).to_list(length=limit)
+
+    for source in recent_sources:
+        # Get project name for context
+        project = await db.projects.find_one({"_id": source["projectId"]})
+        project_name = project["name"] if project else "Unknown Project"
+
+        activities.append({
+            "id": f"source_{source['_id']}",
+            "type": "source_uploaded",
+            "title": "Uploaded source",
+            "subtitle": source["filename"],
+            "timestamp": source["uploadedAt"].isoformat(),
+            "project_id": str(source["projectId"]),
+            "project_name": project_name
+        })
+
+    # Sort all activities by timestamp (newest first) and limit
+    activities.sort(key=lambda x: x["timestamp"], reverse=True)
+
+    return activities[:limit]
+
+
+@router.get(
+    "/me/stats",
+    summary="Get user statistics for dashboard",
+    responses={
+        401: {"description": "Unauthorized - invalid or missing token"},
+    },
+)
+async def get_stats(
+    current_user: Annotated[dict, Depends(get_current_user)],
+    days: int = 30
+):
+    """Get user statistics for dashboard charts and metrics.
+
+    Returns:
+    - Posts generated per day (for chart)
+    - Total metrics (projects, sources, posts, storage)
+    - Average posts per project
+
+    Args:
+        current_user: Current authenticated user (injected by dependency)
+        days: Number of days to include in statistics (default 30)
+
+    Returns:
+        Statistics object with posts timeline and aggregated metrics
+    """
+    db = get_database()
+    user_id = ObjectId(current_user["_id"])
+
+    # Calculate date range
+    from datetime import timedelta
+    end_date = datetime.utcnow()
+    start_date = end_date - timedelta(days=days)
+
+    # Get posts per day
+    posts_timeline_pipeline = [
+        {
+            "$match": {
+                "userId": user_id,
+                "deletedAt": None,
+                "createdAt": {"$gte": start_date}
+            }
+        },
+        {
+            "$group": {
+                "_id": {
+                    "$dateToString": {
+                        "format": "%Y-%m-%d",
+                        "date": "$createdAt"
+                    }
+                },
+                "count": {"$sum": 1}
+            }
+        },
+        {"$sort": {"_id": 1}}
+    ]
+
+    posts_timeline = await db.posts.aggregate(posts_timeline_pipeline).to_list(length=days)
+
+    # Format timeline data with all days (fill gaps with 0)
+    timeline_data = []
+    current_date = start_date
+    timeline_dict = {item["_id"]: item["count"] for item in posts_timeline}
+
+    while current_date <= end_date:
+        date_str = current_date.strftime("%Y-%m-%d")
+        timeline_data.append({
+            "date": date_str,
+            "count": timeline_dict.get(date_str, 0)
+        })
+        current_date += timedelta(days=1)
+
+    # Get total counts
+    total_projects = await db.projects.count_documents({"userId": user_id})
+    total_sources = await db.sources.count_documents({"userId": user_id})
+    total_posts = await db.posts.count_documents({
+        "userId": user_id,
+        "deletedAt": None
+    })
+
+    # Calculate storage usage
+    storage_pipeline = [
+        {"$match": {"userId": user_id}},
+        {"$group": {"_id": None, "total": {"$sum": "$fileSize"}}}
+    ]
+    storage_result = await db.sources.aggregate(storage_pipeline).to_list(length=1)
+    storage_bytes = storage_result[0]["total"] if storage_result else 0
+    storage_mb = round(storage_bytes / (1024 * 1024), 2)
+
+    # Calculate average posts per project
+    avg_posts_per_project = round(total_posts / total_projects, 1) if total_projects > 0 else 0
+
+    # Calculate total word count from all posts
+    word_count_pipeline = [
+        {
+            "$match": {
+                "userId": user_id,
+                "deletedAt": None
+            }
+        },
+        {
+            "$group": {
+                "_id": None,
+                "total": {"$sum": "$wordCount"}
+            }
+        }
+    ]
+    word_count_result = await db.posts.aggregate(word_count_pipeline).to_list(length=1)
+    total_word_count = word_count_result[0]["total"] if word_count_result else 0
+
+    return {
+        "posts_timeline": timeline_data,
+        "totals": {
+            "projects": total_projects,
+            "sources": total_sources,
+            "posts": total_posts,
+            "storage_mb": storage_mb,
+            "word_count": total_word_count
+        },
+        "averages": {
+            "posts_per_project": avg_posts_per_project
+        }
+    }

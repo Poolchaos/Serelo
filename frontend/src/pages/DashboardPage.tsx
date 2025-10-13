@@ -10,21 +10,13 @@ import { useUserPlan } from '../hooks/useUserPlan';
 import { Layout } from '../components/layout/Layout';
 import { projectService, Project } from '../services/projectService';
 import { CreateProjectModal } from '../components/CreateProjectModal';
-
-interface RecentActivity {
-  id: string;
-  type: 'project_created' | 'post_generated' | 'post_exported';
-  title: string;
-  subtitle: string;
-  timestamp: string;
-  project_id?: string;
-}
+import { userService, UserActivity } from '../services/userService';
 
 export function DashboardPage() {
   const { user } = useAuth();
   const { usage, subscription } = useUserPlan(); // Use live billing data
   const [projects, setProjects] = useState<Project[]>([]);
-  const [recentActivity, setRecentActivity] = useState<RecentActivity[]>([]);
+  const [recentActivity, setRecentActivity] = useState<UserActivity[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isModalOpen, setIsModalOpen] = useState(false);
 
@@ -37,28 +29,14 @@ export function DashboardPage() {
     try {
       setIsLoading(true);
 
-      // Load recent projects
-      const projectsData = await projectService.getProjects();
-      setProjects(projectsData.slice(0, 6)); // Show only 6 most recent
+      // Load recent projects and activities in parallel
+      const [projectsData, activitiesData] = await Promise.all([
+        projectService.getProjects(),
+        userService.getActivity(8) // Get 8 most recent activities
+      ]);
 
-      // Load recent activities (mock data for now since API doesn't exist yet)
-      const mockActivities: RecentActivity[] = [
-        {
-          id: '1',
-          type: 'project_created',
-          title: 'Created project',
-          subtitle: projectsData[0]?.name || 'My Project',
-          timestamp: new Date().toISOString(),
-        },
-        {
-          id: '2',
-          type: 'post_generated',
-          title: 'Generated content',
-          subtitle: '5 new posts created',
-          timestamp: new Date(Date.now() - 86400000).toISOString(), // Yesterday
-        },
-      ];
-      setRecentActivity(mockActivities);
+      setProjects(projectsData.slice(0, 6)); // Show only 6 most recent
+      setRecentActivity(activitiesData);
     } catch (error) {
       console.error('Error loading dashboard data:', error);
     } finally {
@@ -71,13 +49,14 @@ export function DashboardPage() {
     setProjects([newProject, ...projects.slice(0, 5)]); // Keep only 6 projects in view
     setIsModalOpen(false);
 
-    // Add activity
-    const newActivity: RecentActivity = {
+    // Add activity to local state (will be refreshed from API on next load)
+    const newActivity: UserActivity = {
       id: Date.now().toString(),
       type: 'project_created',
       title: 'Created project',
       subtitle: newProject.name,
       timestamp: new Date().toISOString(),
+      project_id: newProject.id,
     };
     setRecentActivity([newActivity, ...recentActivity.slice(0, 7)]);
   };
@@ -121,10 +100,18 @@ export function DashboardPage() {
             </svg>
           </div>
         );
-      case 'post_exported':
+      case 'source_uploaded':
         return (
           <div className="flex h-8 w-8 items-center justify-center rounded-full bg-purple-100">
             <svg className="h-4 w-4 text-purple-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+            </svg>
+          </div>
+        );
+      case 'post_exported':
+        return (
+          <div className="flex h-8 w-8 items-center justify-center rounded-full bg-orange-100">
+            <svg className="h-4 w-4 text-orange-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
             </svg>
           </div>
