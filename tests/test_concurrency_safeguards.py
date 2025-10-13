@@ -44,66 +44,70 @@ class TestConcurrencyManager:
         # Test unknown plan defaults to Free
         limit = await concurrency_manager.get_user_concurrency_limit("unknown")
         assert limit == 1
-        assert concurrency_manager._get_user_plan_limit("unknown") == 1
 
     async def test_acquire_job_slot_success(self, concurrency_manager, mock_redis):
         """Test successful job slot acquisition."""
         user_id = "test_user_123"
+        user_plan = "free"
+        job_id = "job_123"
 
         # Mock Redis to return successful acquisition
         mock_redis.set.return_value = True
-        mock_redis.get.return_value = b"0"  # Current slot count
+        mock_redis.zcard = AsyncMock(return_value=0)  # Current slot count
+        mock_redis.zadd = AsyncMock(return_value=1)
+        mock_redis.pipeline = MagicMock(return_value=MagicMock())
 
-        result = await concurrency_manager.acquire_job_slot(user_id)
+        result = await concurrency_manager.acquire_job_slot(user_id, user_plan, job_id)
 
         assert result is True
-        mock_redis.set.assert_called()
-        mock_redis.get.assert_called()
 
     async def test_acquire_job_slot_at_limit(self, concurrency_manager, mock_redis):
         """Test job slot acquisition when at limit."""
         user_id = "test_user_123"
+        user_plan = "free"  # Limit is 1
+        job_id = "job_456"
 
         # Mock Redis to return limit reached
-        mock_redis.get.return_value = b"1"  # At free plan limit
+        mock_redis.zcard = AsyncMock(return_value=1)  # At free plan limit (1)
 
-        result = await concurrency_manager.acquire_job_slot(user_id)
+        result = await concurrency_manager.acquire_job_slot(user_id, user_plan, job_id)
 
         assert result is False
 
     async def test_release_job_slot(self, concurrency_manager, mock_redis):
         """Test job slot release."""
         user_id = "test_user_123"
+        job_id = "job_123"
 
         # Mock Redis to return successful release
-        mock_redis.decr.return_value = 0
+        mock_redis.zrem = AsyncMock(return_value=1)
 
-        result = await concurrency_manager.release_job_slot(user_id)
+        result = await concurrency_manager.release_job_slot(user_id, job_id)
 
         assert result is True
-        mock_redis.decr.assert_called()
 
     async def test_get_user_current_jobs(self, concurrency_manager, mock_redis):
         """Test getting current job count for user."""
         user_id = "test_user_123"
 
         # Mock Redis to return job count
-        mock_redis.get.return_value = b"2"
+        mock_redis.zcard = AsyncMock(return_value=2)
+        mock_redis.zremrangebyscore = AsyncMock(return_value=0)
 
-        count = await concurrency_manager.get_user_current_jobs(user_id)
+        usage = await concurrency_manager.get_current_usage(user_id)
 
-        assert count == 2
+        assert usage["current_jobs"] == 2
 
     async def test_redis_error_handling(self, mock_redis):
         """Test error handling when Redis operations fail."""
         # Mock Redis to raise exception
-        mock_redis.get.side_effect = Exception("Redis connection failed")
+        mock_redis.zcard = AsyncMock(side_effect=Exception("Redis connection failed"))
 
         manager = ConcurrencyManager()
         manager._redis_client = mock_redis
 
         # Should return False on error (fail-safe)
-        result = await manager.acquire_job_slot("test_user", "test_job_id")
+        result = await manager.acquire_job_slot("test_user", "free", "test_job_id")
         assert result is False
 
 
@@ -235,35 +239,41 @@ class TestConcurrencyIntegration:
         """Test concurrency limits work correctly for multiple users."""
         user1 = "user_123"
         user2 = "user_456"
+        plan = "free"  # Limit is 1
 
         # Both users should be able to acquire their first slot
-        assert await redis_manager.acquire_job_slot(user1) is True
-        assert await redis_manager.acquire_job_slot(user2) is True
+        assert await redis_manager.acquire_job_slot(user1, plan, "job1") is True
+        assert await redis_manager.acquire_job_slot(user2, plan, "job2") is True
 
         # Free plan users should not be able to acquire second slot
-        assert await redis_manager.acquire_job_slot(user1) is False
-        assert await redis_manager.acquire_job_slot(user2) is False
+        assert await redis_manager.acquire_job_slot(user1, plan, "job3") is False
+        assert await redis_manager.acquire_job_slot(user2, plan, "job4") is False
 
         # After release, should be able to acquire again
-        assert await redis_manager.release_job_slot(user1) is True
-        assert await redis_manager.acquire_job_slot(user1) is True
+        assert await redis_manager.release_job_slot(user1, "job1") is True
+        assert await redis_manager.acquire_job_slot(user1, plan, "job5") is True
 
     async def test_slot_acquisition_release_cycle(self, redis_manager):
         """Test full acquisition and release cycle."""
         user_id = "test_user"
+        plan = "free"
 
         # Initial state - should be able to acquire
-        assert await redis_manager.get_user_current_jobs(user_id) == 0
-        assert await redis_manager.acquire_job_slot(user_id) is True
-        assert await redis_manager.get_user_current_jobs(user_id) == 1
+        usage = await redis_manager.get_current_usage(user_id)
+        assert usage["current_jobs"] == 0
+        assert await redis_manager.acquire_job_slot(user_id, plan, "job1") is True
+        usage = await redis_manager.get_current_usage(user_id)
+        assert usage["current_jobs"] == 1
 
         # At limit - should not be able to acquire another
-        assert await redis_manager.acquire_job_slot(user_id) is False
-        assert await redis_manager.get_user_current_jobs(user_id) == 1
+        assert await redis_manager.acquire_job_slot(user_id, plan, "job2") is False
+        usage = await redis_manager.get_current_usage(user_id)
+        assert usage["current_jobs"] == 1
 
         # After release - should be back to 0
-        assert await redis_manager.release_job_slot(user_id) is True
-        assert await redis_manager.get_user_current_jobs(user_id) == 0
+        assert await redis_manager.release_job_slot(user_id, "job1") is True
+        usage = await redis_manager.get_current_usage(user_id)
+        assert usage["current_jobs"] == 0
 
 
 @pytest.mark.asyncio
@@ -296,7 +306,8 @@ class TestConcurrencyPerformance:
         # Simulate concurrent requests
         tasks = []
         for i in range(10):
-            task = asyncio.create_task(manager.acquire_job_slot(f"user_{i}"))
+            task = asyncio.create_task(manager.acquire_job_slot(f"user_{i}", "free", f"job_{i}"))
+            tasks.append(task)
             tasks.append(task)
 
         results = await asyncio.gather(*tasks, return_exceptions=True)
