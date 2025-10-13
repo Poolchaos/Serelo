@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useParams, useNavigate, Link } from 'react-router-dom';
+import { useParams, Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { Sparkles, Loader2, Table, Archive, ArrowLeft } from 'lucide-react';
 import { projectService, Project } from '../services/projectService';
@@ -9,10 +9,10 @@ import { jobService } from '../services/jobService';
 import { useEventSource } from '../hooks/useEventSource';
 import { useUserPlan } from '../hooks/useUserPlan';
 import { SourcesList } from '../components/sources/SourcesList';
+import { PostsList } from '../components/posts/PostsList';
 
 export function ProjectDetailPage() {
   const { projectId } = useParams<{ projectId: string }>();
-  const navigate = useNavigate();
 
   const [project, setProject] = useState<Project | null>(null);
   const [sources, setSources] = useState<Source[]>([]);
@@ -499,67 +499,13 @@ export function ProjectDetailPage() {
             />
           )}
 
-          {/* Generated Posts Section */}
-          <div className="card">
-            <div className="flex justify-between items-center mb-4">
-              <h2 className="text-lg font-bold text-gray-900">Generated Posts</h2>
-              {posts.length > 0 && (
-                <div className="flex gap-2">
-                  <button
-                    onClick={handleExportCSV}
-                    className="flex items-center gap-2 px-4 py-2 text-sm text-blue-600 hover:text-blue-700 hover:bg-blue-50 rounded-lg transition-colors"
-                    title="Export posts metadata as CSV"
-                  >
-                    <Table className="w-4 h-4" />
-                    Export CSV
-                  </button>
-                  <button
-                    onClick={() => handleExportZIP('markdown')}
-                    className="flex items-center gap-2 px-4 py-2 text-sm text-green-600 hover:text-green-700 hover:bg-green-50 rounded-lg transition-colors"
-                    title="Export all posts as ZIP archive"
-                  >
-                    <Archive className="w-4 h-4" />
-                    Export ZIP
-                  </button>
-                </div>
-              )}
-            </div>
-
-            {posts.length === 0 ? (
-              <p className="text-gray-600 text-center py-8">
-                No posts yet. Select sources above and generate your first post!
-              </p>
-            ) : (
-              <div className="space-y-4">
-                {posts.map((post) => (
-                  <div key={post.id} className="card hover:shadow-lg transition-shadow">
-                    <h3 className="font-bold text-lg text-gray-900 mb-2">
-                      {post.title || 'Untitled Post'}
-                    </h3>
-                    <p className="text-gray-600 text-sm mb-3 line-clamp-3">
-                      {post.bodyMd ? post.bodyMd.substring(0, 200) + '...' : 'No content available'}
-                    </p>
-                    <div className="flex gap-2 text-xs text-gray-500 mb-3">
-                      <span className="px-2 py-1 bg-blue-100 text-blue-700 rounded">
-                        {post.status}
-                      </span>
-                      {post.wordCount > 0 && (
-                        <span className="px-2 py-1 bg-green-100 text-green-700 rounded">
-                          {post.wordCount} words
-                        </span>
-                      )}
-                    </div>
-                    <button
-                      onClick={() => navigate(`/posts/${post.id}`)}
-                      className="btn btn-secondary text-sm"
-                    >
-                      View Full Post
-                    </button>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
+          {/* Generated Posts Section - Enhanced with PostsList Component */}
+          <PostsList
+            posts={posts}
+            onPostsChange={setPosts}
+            onExportCSV={handleExportCSV}
+            onExportZIP={handleExportZIP}
+          />
         </div>
       </main>
     </div>

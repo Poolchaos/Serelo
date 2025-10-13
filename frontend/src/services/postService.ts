@@ -120,6 +120,13 @@ class PostService {
       }, intervalMs);
     });
   }
+
+  /**
+   * Delete a post
+   */
+  async deletePost(postId: string): Promise<void> {
+    await apiClient.delete(`/api/v1/posts/${postId}`);
+  }
 }
 
 // Export singleton instance
