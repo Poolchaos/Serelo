@@ -1,15 +1,15 @@
 # TODO Scan Report - Complete Codebase Analysis
 
-**Date**: 2025-01-XX
-**Status**: 1/9 Critical TODOs Resolved ✅
+**Date**: October 13, 2025  
+**Status**: 3/9 Critical TODOs Resolved ✅ (Updated)
 
 ## Executive Summary
 
 Comprehensive scan of the entire Serelo codebase identified **9 TODO comments** and **ZERO production mock data issues**. All mock/placeholder data found (50+ matches) were in test files or legitimate UI placeholders, which is expected and correct.
 
 ### Priority Breakdown
-- 🔴 **CRITICAL (Production Impact)**: 3 items → 1 resolved ✅
-- 🟡 **IMPORTANT (Configuration)**: 2 items
+- 🔴 **CRITICAL (Production Impact)**: 3 items → **3 resolved ✅** (100% complete!)
+- 🟡 **IMPORTANT (Configuration)**: 2 items → Deferred to deployment
 - 🟢 **NICE-TO-HAVE**: 4 items
 
 ---
@@ -17,7 +17,7 @@ Comprehensive scan of the entire Serelo codebase identified **9 TODO comments** 
 ## 🔴 CRITICAL TODOs (Production Impact)
 
 ### 1. ✅ RESOLVED - Job Cancellation API
-**Location**: `frontend/src/pages/ProjectDetailPage.tsx:198`
+**Location**: `frontend/src/pages/ProjectDetailPage.tsx:198`  
 **Original TODO**: `// TODO: Call API to cancel the job`
 
 **Status**: ✅ **COMPLETED** (Commit: c5e7d7e)
@@ -35,19 +35,30 @@ Comprehensive scan of the entire Serelo codebase identified **9 TODO comments** 
 
 ---
 
-### 2. ❌ PENDING - Password Reset Request
-**Location**: `frontend/src/pages/ForgotPasswordPage.tsx:21`
-**TODO**: `// TODO: Implement password reset request API call`
+### 2. ✅ RESOLVED - Password Reset Request
+**Location**: `frontend/src/pages/ForgotPasswordPage.tsx:21`  
+**Original TODO**: `// TODO: Implement password reset request API call`
 
-**Current State**: Form UI exists but submits to console.log only
+**Status**: ✅ **COMPLETED** (Commit: 9d2b529)
 
-**Required Implementation**:
-1. **Backend**: Create `POST /api/v1/auth/password-reset/request` endpoint
-   - Accept email address
-   - Generate secure token (UUID + expiry timestamp)
-   - Store token in database with 1-hour expiry
-   - Send email with reset link (requires email service)
-   - Return success message (don't reveal if email exists - security)
+**Implementation**:
+- Backend: `POST /api/v1/auth/password-reset/request` endpoint
+  * Generates secure 32-byte token with `secrets.token_urlsafe()`
+  * 1-hour token expiry stored in DB
+  * Generic success message (email enumeration protection)
+  * Logs reset link to console (email service not configured)
+  * User model fields: `password_reset_token`, `password_reset_token_expires`
+  
+- Frontend: `authService.requestPasswordReset(email)` method
+  * Integrated with ForgotPasswordPage
+  * Shows success screen with instructions
+  * Proper error handling
+
+**Test Coverage**: ✅ 8 automated tests added (Commit: c1bbb40)
+- Email enumeration protection test
+- Valid/invalid token tests
+- Token expiry tests
+- Single-use token verification
 
 2. **Frontend**: Update `ForgotPasswordPage.tsx`
    - Create `authService.requestPasswordReset(email)` method
