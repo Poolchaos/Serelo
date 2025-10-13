@@ -1,12 +1,15 @@
 """Job status API endpoints for tracking async tasks."""
 from typing import List
+from datetime import datetime
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from bson import ObjectId
+from celery.result import AsyncResult
 
 from app.api.v1.users import get_current_user
 from app.db.mongodb import get_database
 from app.schemas.job import JobResponse, JobStatus
 from app.core.strings import JOB_STRINGS
+from app.core.celery_app import celery_app
 
 router = APIRouter(prefix="/jobs", tags=["jobs"])
 
@@ -138,3 +141,83 @@ async def get_jobs(
         transformed_jobs.append(JobResponse(**transformed_job))
 
     return transformed_jobs
+
+
+@router.post("/{job_id}/cancel", response_model=dict)
+async def cancel_job(
+    job_id: str,
+    current_user: dict = Depends(get_current_user)
+):
+    """
+    Cancel a running or pending job.
+
+    Users can only cancel their own jobs.
+    Returns 404 if job doesn't exist or belongs to another user.
+    Returns 400 if job is already completed or failed.
+    """
+    db = get_database()
+
+    # Validate ObjectId format
+    try:
+        job_oid = ObjectId(job_id)
+    except Exception:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=JOB_STRINGS["NOT_FOUND"]
+        )
+
+    # Find job with ownership check
+    job = await db.jobs.find_one({
+        "_id": job_oid,
+        "userId": ObjectId(current_user["_id"])
+    })
+
+    if not job:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=JOB_STRINGS["NOT_FOUND"]
+        )
+
+    # Check if job can be cancelled
+    current_status = job.get("status")
+    if current_status not in [JobStatus.PENDING.value, JobStatus.RUNNING.value]:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Cannot cancel job with status: {current_status}. Job is already {current_status.lower()}."
+        )
+
+    # Revoke Celery task if it exists
+    celery_task_id = job.get("celeryTaskId")
+    if celery_task_id:
+        try:
+            # Revoke the task (terminate=True will kill running task)
+            celery_app.control.revoke(celery_task_id, terminate=True, signal='SIGKILL')
+        except Exception as e:
+            # Log but don't fail - still update job status
+            print(f"Warning: Failed to revoke Celery task {celery_task_id}: {e}")
+
+    # Update job status to FAILED with cancellation message
+    update_result = await db.jobs.update_one(
+        {"_id": job_oid},
+        {
+            "$set": {
+                "status": JobStatus.FAILED.value,
+                "errorMessage": "Job cancelled by user",
+                "updatedAt": datetime.utcnow(),
+                "completedAt": datetime.utcnow()
+            }
+        }
+    )
+
+    if update_result.modified_count == 0:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to update job status"
+        )
+
+    return {
+        "success": True,
+        "message": "Job cancelled successfully",
+        "job_id": job_id,
+        "cancelled_at": datetime.utcnow().isoformat()
+    }

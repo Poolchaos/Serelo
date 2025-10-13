@@ -195,15 +195,18 @@ export function ProjectDetailPage() {
     if (!activeJobId) return;
 
     try {
-      // TODO: Call API to cancel the job
-      // await jobService.cancelJob(activeJobId);
+      // Cancel the job via API
+      await jobService.cancelJob(activeJobId);
 
-      toast.success('Generation cancelled');
+      toast.success('Generation cancelled successfully');
       setGenerating(false);
       setProgress(0);
       setProgressMessage('');
       setGenerationStartTime(null);
       setActiveJobId(null);
+      
+      // Refresh project data to show updated status
+      loadProjectData();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Failed to cancel generation');
     }

@@ -60,6 +60,14 @@ class JobService {
 
     return [...pendingJobs, ...runningJobs];
   }
+
+  /**
+   * Cancel a running or pending job
+   */
+  async cancelJob(jobId: string): Promise<{ success: boolean; message: string }> {
+    const response = await apiClient.post<{ success: boolean; message: string }>(`/api/v1/jobs/${jobId}/cancel`);
+    return response.data;
+  }
 }
 
 export const jobService = new JobService();
