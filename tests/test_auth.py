@@ -64,9 +64,10 @@ async def test_register_success(client: AsyncClient, test_user_data):
 
     assert response.status_code == 201
     data = response.json()
-    assert data["message"] == "Account created successfully"
-    assert "user_id" in data
-    assert len(data["user_id"]) > 0
+    assert "Account created successfully" in data["message"]  # Message includes verification text
+    assert "user" in data
+    assert data["user"]["id"]  # User ID exists
+    assert data["user"]["email"] == test_user_data["email"]
 
 
 @pytest.mark.asyncio

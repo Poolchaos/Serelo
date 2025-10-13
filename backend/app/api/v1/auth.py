@@ -44,7 +44,7 @@ security = HTTPBearer()
 from app.core.rate_limit import limiter
 
 
-@router.post("/register", response_model=RegisterResponse)
+@router.post("/register", response_model=RegisterResponse, status_code=status.HTTP_201_CREATED)
 async def register_user(request: RegisterRequest, db=Depends(get_database)):
     """Register a new user account."""
     try:

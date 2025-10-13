@@ -1,6 +1,6 @@
 # Development Guide - Serelo
 
-**Last Updated**: October 13, 2025  
+**Last Updated**: October 13, 2025
 **Audience**: Developers and AI Assistants
 
 ---

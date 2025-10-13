@@ -76,6 +76,8 @@ def test_user_data():
     return {
         "email": "test@example.com",
         "password": "SecurePass123!",
+        "first_name": "Test",
+        "last_name": "User",
     }
 
 
@@ -97,6 +99,8 @@ async def authenticated_client(test_db) -> AsyncGenerator:
             json={
                 "email": "test@example.com",
                 "password": "SecurePass123!",
+                "first_name": "Test",
+                "last_name": "User",
             },
         )
 
@@ -127,6 +131,8 @@ async def second_user_client(test_db) -> AsyncGenerator:
             json={
                 "email": "second@example.com",
                 "password": "SecurePass456!",
+                "first_name": "Second",
+                "last_name": "User",
             },
         )
 
