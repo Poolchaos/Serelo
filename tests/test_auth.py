@@ -226,3 +226,221 @@ async def test_health_check(client: AsyncClient):
     assert "status" in data
     assert "mongodb" in data
     assert data["mongodb"] is True  # Should be connected in tests
+
+
+# Password Reset Flow Tests
+
+
+@pytest.mark.asyncio
+async def test_password_reset_request_success(client: AsyncClient, test_user: dict):
+    """Test password reset request with existing email."""
+    # Request password reset for existing user
+    response = await client.post(
+        "/api/v1/auth/password-reset/request",
+        json={"email": test_user["email"]}
+    )
+
+    assert response.status_code == 200
+    data = response.json()
+    assert "message" in data
+    assert "password reset link" in data["message"].lower()
+
+
+@pytest.mark.asyncio
+async def test_password_reset_request_non_existent_email(client: AsyncClient):
+    """Test password reset request with non-existent email (should still return success)."""
+    # Request password reset for non-existent email
+    # Should return success to prevent email enumeration
+    response = await client.post(
+        "/api/v1/auth/password-reset/request",
+        json={"email": "nonexistent@example.com"}
+    )
+
+    assert response.status_code == 200
+    data = response.json()
+    assert "message" in data
+    # Should return same generic message (security feature)
+    assert "password reset link" in data["message"].lower()
+
+
+@pytest.mark.asyncio
+async def test_password_reset_confirm_success(client: AsyncClient, test_user: dict, db):
+    """Test successful password reset with valid token."""
+    from datetime import datetime, timedelta
+    import secrets
+    from bson import ObjectId
+
+    # Generate reset token and store in DB
+    reset_token = secrets.token_urlsafe(32)
+    reset_expires = datetime.utcnow() + timedelta(hours=1)
+
+    await db.users.update_one(
+        {"email": test_user["email"]},
+        {
+            "$set": {
+                "password_reset_token": reset_token,
+                "password_reset_token_expires": reset_expires
+            }
+        }
+    )
+
+    # Confirm password reset
+    new_password = "NewSecurePass123!"
+    response = await client.post(
+        "/api/v1/auth/password-reset/confirm",
+        json={
+            "token": reset_token,
+            "new_password": new_password
+        }
+    )
+
+    assert response.status_code == 200
+    data = response.json()
+    assert "message" in data
+    assert "reset successfully" in data["message"].lower()
+
+    # Verify token was invalidated
+    user = await db.users.find_one({"email": test_user["email"]})
+    assert user["password_reset_token"] is None
+    assert user["password_reset_token_expires"] is None
+
+    # Verify can login with new password
+    login_response = await client.post(
+        "/api/v1/auth/login",
+        json={
+            "email": test_user["email"],
+            "password": new_password
+        }
+    )
+    assert login_response.status_code == 200
+
+
+@pytest.mark.asyncio
+async def test_password_reset_confirm_invalid_token(client: AsyncClient):
+    """Test password reset with invalid token fails."""
+    response = await client.post(
+        "/api/v1/auth/password-reset/confirm",
+        json={
+            "token": "invalid-token-12345",
+            "new_password": "NewSecurePass123!"
+        }
+    )
+
+    assert response.status_code == 400
+    data = response.json()
+    assert "invalid or expired" in data["detail"].lower()
+
+
+@pytest.mark.asyncio
+async def test_password_reset_confirm_expired_token(client: AsyncClient, test_user: dict, db):
+    """Test password reset with expired token fails."""
+    from datetime import datetime, timedelta
+    import secrets
+
+    # Generate expired token
+    reset_token = secrets.token_urlsafe(32)
+    reset_expires = datetime.utcnow() - timedelta(hours=1)  # Already expired
+
+    await db.users.update_one(
+        {"email": test_user["email"]},
+        {
+            "$set": {
+                "password_reset_token": reset_token,
+                "password_reset_token_expires": reset_expires
+            }
+        }
+    )
+
+    # Try to reset password with expired token
+    response = await client.post(
+        "/api/v1/auth/password-reset/confirm",
+        json={
+            "token": reset_token,
+            "new_password": "NewSecurePass123!"
+        }
+    )
+
+    assert response.status_code == 400
+    data = response.json()
+    assert "expired" in data["detail"].lower()
+
+    # Verify expired token was cleaned up
+    user = await db.users.find_one({"email": test_user["email"]})
+    assert user["password_reset_token"] is None
+    assert user["password_reset_token_expires"] is None
+
+
+@pytest.mark.asyncio
+async def test_password_reset_single_use_token(client: AsyncClient, test_user: dict, db):
+    """Test that reset token can only be used once."""
+    from datetime import datetime, timedelta
+    import secrets
+
+    # Generate reset token
+    reset_token = secrets.token_urlsafe(32)
+    reset_expires = datetime.utcnow() + timedelta(hours=1)
+
+    await db.users.update_one(
+        {"email": test_user["email"]},
+        {
+            "$set": {
+                "password_reset_token": reset_token,
+                "password_reset_token_expires": reset_expires
+            }
+        }
+    )
+
+    # First reset should succeed
+    new_password = "NewSecurePass123!"
+    response1 = await client.post(
+        "/api/v1/auth/password-reset/confirm",
+        json={
+            "token": reset_token,
+            "new_password": new_password
+        }
+    )
+    assert response1.status_code == 200
+
+    # Second attempt with same token should fail
+    response2 = await client.post(
+        "/api/v1/auth/password-reset/confirm",
+        json={
+            "token": reset_token,
+            "new_password": "AnotherPassword123!"
+        }
+    )
+    assert response2.status_code == 400
+    data = response2.json()
+    assert "invalid or expired" in data["detail"].lower()
+
+
+@pytest.mark.asyncio
+async def test_password_reset_validation_too_short(client: AsyncClient, test_user: dict, db):
+    """Test password reset validation - password too short."""
+    from datetime import datetime, timedelta
+    import secrets
+
+    # Generate reset token
+    reset_token = secrets.token_urlsafe(32)
+    reset_expires = datetime.utcnow() + timedelta(hours=1)
+
+    await db.users.update_one(
+        {"email": test_user["email"]},
+        {
+            "$set": {
+                "password_reset_token": reset_token,
+                "password_reset_token_expires": reset_expires
+            }
+        }
+    )
+
+    # Try to set password that's too short
+    response = await client.post(
+        "/api/v1/auth/password-reset/confirm",
+        json={
+            "token": reset_token,
+            "new_password": "short"  # Less than 8 characters
+        }
+    )
+
+    assert response.status_code == 422  # Validation error
