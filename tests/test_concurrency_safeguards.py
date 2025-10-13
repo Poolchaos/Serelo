@@ -271,19 +271,19 @@ class TestConcurrencyIntegration:
         class PipelineMock:
             def __init__(self):
                 self.operations = []
-            
+
             def zadd(self, key, mapping, nx=False):
                 self.operations.append(('zadd', key, mapping, nx))
                 return self
-            
+
             def zrem(self, key, *members):
                 self.operations.append(('zrem', key, members))
                 return self
-            
+
             def delete(self, key):
                 self.operations.append(('delete', key))
                 return self
-            
+
             async def execute(self):
                 results = []
                 for op in self.operations:
@@ -297,7 +297,7 @@ class TestConcurrencyIntegration:
                         results.append(1)  # delete always succeeds
                 self.operations = []  # Clear for next pipeline
                 return results
-        
+
         # Function to create new pipeline instances
         def create_pipeline():
             return PipelineMock()

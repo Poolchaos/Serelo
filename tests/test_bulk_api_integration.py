@@ -3,7 +3,7 @@ import pytest
 import asyncio
 from io import BytesIO
 from unittest.mock import patch, AsyncMock, MagicMock
-from fastapi.testclient import TestClient
+from httpx import AsyncClient
 from fastapi import UploadFile
 
 # These imports will be resolved when run from the backend directory
@@ -20,16 +20,6 @@ class TestBulkGenerationAPI:
     """Test the bulk generation API endpoints."""
 
     @pytest.fixture
-    def client(self):
-        """Create test client."""
-        return TestClient(app)
-
-    @pytest.fixture
-    def auth_headers(self):
-        """Mock authentication headers."""
-        return {"Authorization": "Bearer test_token"}
-
-    @pytest.fixture
     def sample_csv_content(self):
         """Sample CSV content for testing."""
         return """topic,voice,custom_instructions,source_filenames
@@ -43,9 +33,16 @@ Security best practices,Witty,Include common vulnerabilities,"security.pdf,owasp
         csv_bytes = sample_csv_content.encode('utf-8')
         return BytesIO(csv_bytes)
 
-    def test_download_csv_template(self, client):
+    class TestBulkGenerationAPI:
+      """Test the bulk generation API endpoints."""
+
+    async def test_download_csv_template(self, authenticated_client):
         """Test CSV template download endpoint."""
-        response = client.get("/api/v1/posts/bulk-template")
+        response = await authenticated_client.get("/api/v1/posts/bulk-csv-template")
+
+        if response.status_code != 200:
+            print(f"Response status: {response.status_code}")
+            print(f"Response body: {response.text}")
 
         assert response.status_code == 200
         assert response.headers["content-type"] == "text/csv; charset=utf-8"
@@ -63,22 +60,22 @@ Security best practices,Witty,Include common vulnerabilities,"security.pdf,owasp
         assert len(lines) > 1
         assert "The benefits of using asynchronous APIs" in content
 
-    @patch('app.api.v1.posts.get_current_user')
     @patch('app.api.v1.posts.get_database')
     @patch('app.api.v1.posts.get_concurrency_manager')
     @patch('app.api.v1.posts.get_system_safeguards')
-    def test_bulk_generation_successful_upload(
+    async def test_bulk_generation_successful_upload(
         self,
         mock_safeguards,
         mock_concurrency,
         mock_db,
-        mock_user,
-        client,
+        authenticated_client,
         sample_csv_file
     ):
         """Test successful bulk generation request."""
-        # Mock authentication
-        mock_user.return_value = {"_id": "user123", "plan": "pro"}
+        # Get actual user from authenticated client
+        user_response = await authenticated_client.get("/api/v1/auth/profile")
+        user_data = user_response.json()
+        user_id = user_data["_id"]
 
         # Mock database
         mock_db_instance = AsyncMock()
@@ -87,7 +84,7 @@ Security best practices,Witty,Include common vulnerabilities,"security.pdf,owasp
         # Mock project exists
         mock_db_instance.projects.find_one.return_value = {
             "_id": "project123",
-            "userId": "user123",
+            "userId": user_id,
             "name": "Test Project"
         }
 
@@ -122,7 +119,7 @@ Security best practices,Witty,Include common vulnerabilities,"security.pdf,owasp
             "default_target_length": "medium"
         }
 
-        response = client.post(
+        response = await authenticated_client.post(
             "/api/v1/posts/projects/project123/generate-bulk",
             files=files,
             data=data
@@ -136,19 +133,14 @@ Security best practices,Witty,Include common vulnerabilities,"security.pdf,owasp
         assert len(response_data["individualJobs"]) == 3
         assert len(response_data["postsStatus"]) == 3
 
-    @patch('app.api.v1.posts.get_current_user')
     @patch('app.api.v1.posts.get_system_safeguards')
-    def test_bulk_generation_size_limit_exceeded(
+    async def test_bulk_generation_size_limit_exceeded(
         self,
         mock_safeguards,
-        mock_user,
-        client,
+        authenticated_client,
         sample_csv_file
     ):
         """Test bulk generation with size limit exceeded."""
-        # Mock authentication
-        mock_user.return_value = {"_id": "user123", "plan": "free"}
-
         # Mock safeguards to reject large request
         mock_safeguards_instance = AsyncMock()
         mock_safeguards.return_value = mock_safeguards_instance
@@ -158,7 +150,7 @@ Security best practices,Witty,Include common vulnerabilities,"security.pdf,owasp
         files = {"csv_file": ("test.csv", sample_csv_file, "text/csv")}
         data = {"default_voice": "Professional"}
 
-        response = client.post(
+        response = await authenticated_client.post(
             "/api/v1/posts/projects/project123/generate-bulk",
             files=files,
             data=data
@@ -167,19 +159,14 @@ Security best practices,Witty,Include common vulnerabilities,"security.pdf,owasp
         assert response.status_code == 413
         assert "exceeds maximum" in response.json()["detail"]
 
-    @patch('app.api.v1.posts.get_current_user')
     @patch('app.api.v1.posts.get_system_safeguards')
-    def test_bulk_generation_system_at_capacity(
+    async def test_bulk_generation_system_at_capacity(
         self,
         mock_safeguards,
-        mock_user,
-        client,
+        authenticated_client,
         sample_csv_file
     ):
         """Test bulk generation when system is at capacity."""
-        # Mock authentication
-        mock_user.return_value = {"_id": "user123", "plan": "pro"}
-
         # Mock safeguards to reject due to capacity
         mock_safeguards_instance = AsyncMock()
         mock_safeguards.return_value = mock_safeguards_instance
@@ -189,7 +176,7 @@ Security best practices,Witty,Include common vulnerabilities,"security.pdf,owasp
         files = {"csv_file": ("test.csv", sample_csv_file, "text/csv")}
         data = {"default_voice": "Professional"}
 
-        response = client.post(
+        response = await authenticated_client.post(
             "/api/v1/posts/projects/project123/generate-bulk",
             files=files,
             data=data
@@ -198,7 +185,7 @@ Security best practices,Witty,Include common vulnerabilities,"security.pdf,owasp
         assert response.status_code == 503
         assert "at capacity" in response.json()["detail"]
 
-    def test_bulk_generation_invalid_csv(self, client):
+    async def test_bulk_generation_invalid_csv(self, authenticated_client):
         """Test bulk generation with invalid CSV file."""
         # Create invalid CSV
         invalid_csv = BytesIO(b"invalid,csv,content\nno topic column")
@@ -206,7 +193,7 @@ Security best practices,Witty,Include common vulnerabilities,"security.pdf,owasp
         files = {"csv_file": ("test.csv", invalid_csv, "text/csv")}
         data = {"default_voice": "Professional"}
 
-        response = client.post(
+        response = await authenticated_client.post(
             "/api/v1/posts/projects/project123/generate-bulk",
             files=files,
             data=data
@@ -215,14 +202,14 @@ Security best practices,Witty,Include common vulnerabilities,"security.pdf,owasp
         assert response.status_code == 400
         assert "validation error" in response.json()["detail"]
 
-    def test_bulk_generation_empty_file(self, client):
+    async def test_bulk_generation_empty_file(self, authenticated_client):
         """Test bulk generation with empty CSV file."""
         empty_csv = BytesIO(b"")
 
         files = {"csv_file": ("test.csv", empty_csv, "text/csv")}
         data = {"default_voice": "Professional"}
 
-        response = client.post(
+        response = await authenticated_client.post(
             "/api/v1/posts/projects/project123/generate-bulk",
             files=files,
             data=data
@@ -231,12 +218,13 @@ Security best practices,Witty,Include common vulnerabilities,"security.pdf,owasp
         assert response.status_code == 400
         assert "empty" in response.json()["detail"]
 
-    @patch('app.api.v1.posts.get_current_user')
     @patch('app.api.v1.posts.get_database')
-    def test_bulk_job_progress_retrieval(self, mock_db, mock_user, client):
+    async def test_bulk_job_progress_retrieval(self, mock_db, authenticated_client):
         """Test bulk job progress endpoint."""
-        # Mock authentication
-        mock_user.return_value = {"_id": "user123"}
+        # Get actual user from authenticated client
+        user_response = await authenticated_client.get("/api/v1/auth/profile")
+        user_data = user_response.json()
+        user_id = user_data["_id"]
 
         # Mock database
         mock_db_instance = AsyncMock()
@@ -245,7 +233,7 @@ Security best practices,Witty,Include common vulnerabilities,"security.pdf,owasp
         # Mock bulk job
         mock_db_instance.jobs.find_one.return_value = {
             "_id": "bulk_job_123",
-            "userId": "user123",
+            "userId": user_id,
             "jobType": "bulk_generation",
             "status": "running",
             "totalItems": 3,
@@ -274,7 +262,7 @@ Security best practices,Witty,Include common vulnerabilities,"security.pdf,owasp
             }
         ])
 
-        response = client.get("/api/v1/posts/bulk-jobs/bulk_job_123/progress")
+        response = await authenticated_client.get("/api/v1/posts/bulk-jobs/bulk_job_123/progress")
 
         assert response.status_code == 200
         progress_data = response.json()
@@ -286,13 +274,9 @@ Security best practices,Witty,Include common vulnerabilities,"security.pdf,owasp
         assert progress_data["pendingPosts"] == 1
         assert progress_data["overallStatus"] == "running"
 
-    @patch('app.api.v1.posts.get_current_user')
     @patch('app.api.v1.posts.get_system_safeguards')
-    def test_system_health_endpoint(self, mock_safeguards, mock_user, client):
+    async def test_system_health_endpoint(self, mock_safeguards, authenticated_client):
         """Test system health monitoring endpoint."""
-        # Mock authentication
-        mock_user.return_value = {"_id": "admin123"}
-
         # Mock safeguards health data
         mock_safeguards_instance = AsyncMock()
         mock_safeguards.return_value = mock_safeguards_instance
@@ -306,7 +290,7 @@ Security best practices,Witty,Include common vulnerabilities,"security.pdf,owasp
             "max_pending_jobs": 2000
         }
 
-        response = client.get("/api/v1/posts/system/health")
+        response = await authenticated_client.get("/api/v1/posts/system/health")
 
         assert response.status_code == 200
         health_data = response.json()
@@ -315,13 +299,9 @@ Security best practices,Witty,Include common vulnerabilities,"security.pdf,owasp
         assert health_data["metrics"]["pending_jobs"] == 50
         assert health_data["metrics"]["capacity_used_percent"] == 3.75
 
-    def test_system_health_near_capacity(self, client):
+    async def test_system_health_near_capacity(self, authenticated_client):
         """Test system health when near capacity."""
-        with patch('app.api.v1.posts.get_current_user') as mock_user, \
-             patch('app.api.v1.posts.get_system_safeguards') as mock_safeguards:
-
-            # Mock authentication
-            mock_user.return_value = {"_id": "admin123"}
+        with patch('app.api.v1.posts.get_system_safeguards') as mock_safeguards:
 
             # Mock high capacity usage
             mock_safeguards_instance = AsyncMock()
@@ -332,7 +312,7 @@ Security best practices,Witty,Include common vulnerabilities,"security.pdf,owasp
                 "running_jobs": 100
             }
 
-            response = client.get("/api/v1/posts/system/health")
+            response = await authenticated_client.get("/api/v1/posts/system/health")
 
             assert response.status_code == 200
             health_data = response.json()
@@ -343,17 +323,13 @@ Security best practices,Witty,Include common vulnerabilities,"security.pdf,owasp
 class TestBulkGenerationSSE:
     """Test Server-Sent Events for bulk generation progress."""
 
-    @pytest.fixture
-    def client(self):
-        """Create test client."""
-        return TestClient(app)
-
-    @patch('app.api.v1.posts.get_current_user')
     @patch('app.api.v1.posts.get_database')
-    def test_sse_stream_endpoint(self, mock_db, mock_user, client):
+    async def test_sse_stream_endpoint(self, mock_db, authenticated_client):
         """Test SSE stream endpoint exists and responds."""
-        # Mock authentication
-        mock_user.return_value = {"_id": "user123"}
+        # Get actual user from authenticated client
+        user_response = await authenticated_client.get("/api/v1/auth/profile")
+        user_data = user_response.json()
+        user_id = user_data["_id"]
 
         # Mock database
         mock_db_instance = AsyncMock()
@@ -362,13 +338,13 @@ class TestBulkGenerationSSE:
         # Mock bulk job exists
         mock_db_instance.jobs.find_one.return_value = {
             "_id": "bulk_job_123",
-            "userId": "user123",
+            "userId": user_id,
             "jobType": "bulk_generation",
             "status": "running"
         }
 
         # Test that endpoint exists and returns proper content type
-        response = client.get("/api/v1/posts/bulk-jobs/bulk_job_123/progress/stream")
+        response = await authenticated_client.get("/api/v1/posts/bulk-jobs/bulk_job_123/progress/stream")
 
         # Should start streaming (may get partial response in test)
         assert response.status_code in [200, 206]  # 206 for partial content in streaming

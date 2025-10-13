@@ -21,18 +21,20 @@ class EmailService:
         self.from_name = os.getenv("FROM_NAME", "Serelo")
         self.frontend_url = os.getenv("FRONTEND_URL", "http://localhost:3000")
 
-    async def send_verification_email(self, to_email: str, verification_token: str) -> bool:
+    async def send_verification_email(self, to_email: str, verification_token: str, user_name: str = None) -> bool:
         """Send email verification email to user.
 
         Args:
             to_email: Recipient email address
             verification_token: Unique verification token
+            user_name: Optional user name for personalization
 
         Returns:
             True if email sent successfully, False otherwise
         """
         verification_url = f"{self.frontend_url}/auth/verify-email?token={verification_token}"
 
+        greeting = f"Hello {user_name}," if user_name else "Hello,"
         subject = "Verify your Serelo account"
 
         # HTML email template
@@ -47,6 +49,7 @@ class EmailService:
             <div style="max-width: 600px; margin: 0 auto; padding: 20px;">
                 <h1 style="color: #2563eb;">Welcome to Serelo!</h1>
 
+                <p>{greeting}</p>
                 <p>Thank you for creating your Serelo account. To get started, please verify your email address by clicking the button below:</p>
 
                 <div style="text-align: center; margin: 30px 0;">

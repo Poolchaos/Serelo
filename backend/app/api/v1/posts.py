@@ -243,6 +243,29 @@ async def create_post_generation(
     )
 
 
+@router.get("/bulk-csv-template")
+async def download_bulk_csv_template():
+    """
+    Download a CSV template for bulk post generation.
+
+    Returns a CSV file with example data showing the required format:
+    - topic (required): Main topic/title for the post
+    - voice (optional): Professional, Casual, Witty, Technical
+    - custom_instructions (optional): Specific guidance for the post
+    - source_filenames (optional): Comma-separated list of source files
+    """
+    template_content = generate_csv_template()
+
+    from fastapi.responses import Response
+    return Response(
+        content=template_content,
+        media_type="text/csv",
+        headers={
+            "Content-Disposition": "attachment; filename=bulk-generation-template.csv"
+        }
+    )
+
+
 @router.get("/{post_id}", response_model=PostResponse)
 async def get_post(
     post_id: str,
@@ -973,30 +996,6 @@ async def export_project_posts(
             "Content-Disposition": f'attachment; filename="{zip_filename}"'
         }
     )
-
-
-@router.get("/bulk-csv-template")
-async def download_bulk_csv_template():
-    """
-    Download a CSV template for bulk post generation.
-
-    Returns a CSV file with example data showing the required format:
-    - topic (required): Main topic/title for the post
-    - voice (optional): Professional, Casual, Witty, Technical
-    - custom_instructions (optional): Specific guidance for the post
-    - source_filenames (optional): Comma-separated list of source files
-    """
-    template_content = generate_csv_template()
-
-    from fastapi.responses import Response
-    return Response(
-        content=template_content,
-        media_type="text/csv",
-        headers={
-            "Content-Disposition": "attachment; filename=bulk-generation-template.csv"
-        }
-    )
-
 
 @router.post("/projects/{project_id}/generate-bulk", response_model=BulkJobResponse, status_code=status.HTTP_202_ACCEPTED)
 @limiter.limit("3/hour")  # Lower limit for bulk operations
