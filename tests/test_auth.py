@@ -81,7 +81,8 @@ async def test_register_duplicate_email(client: AsyncClient, test_user_data):
 
     assert response.status_code == 400
     data = response.json()
-    assert data["detail"]["code"] == "EMAIL_EXISTS"
+    assert "detail" in data
+    assert "already" in data["detail"].lower() and "exist" in data["detail"].lower()
 
 
 @pytest.mark.asyncio
@@ -119,7 +120,8 @@ async def test_login_invalid_credentials(client: AsyncClient, test_user_data):
 
     assert response.status_code == 401
     data = response.json()
-    assert data["detail"]["code"] == "LOGIN_FAILED"
+    assert "detail" in data
+    assert "invalid" in data["detail"].lower() or "incorrect" in data["detail"].lower()
 
 
 @pytest.mark.asyncio

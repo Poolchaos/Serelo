@@ -226,7 +226,8 @@ async def login_user(request: LoginRequest, response: Response, db=Depends(get_d
 async def refresh_token(
     request: Request,
     response: Response,
-    refresh_token: Optional[str] = Cookie(None)
+    refresh_token: Optional[str] = Cookie(None),
+    db=Depends(get_database)
 ) -> TokenResponse:
     """Obtain a new access token using a refresh token from cookie.
 
@@ -267,9 +268,30 @@ async def refresh_token(
         )
 
     # Create new tokens
-    token_data = {"sub": payload["sub"], "email": payload["email"]}
+    token_data = {"sub": payload["sub"]}
     new_access_token = create_access_token(token_data)
     new_refresh_token = create_refresh_token(token_data)
+
+    # Get user from database
+    from bson import ObjectId
+    user_doc = await db.users.find_one({"_id": ObjectId(payload["sub"])})
+    
+    if not user_doc:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="User not found"
+        )
+    
+    user = UserInDB(**user_doc)
+    user_response = UserResponse(
+        id=str(user.id) if user.id else str(user_doc.get("_id")),
+        email=user.email,
+        first_name=user.first_name,
+        last_name=user.last_name,
+        plan=user.plan,
+        is_verified=user.is_verified,
+        created_at=user.created_at,
+    )
 
     # Set new refresh token as HttpOnly cookie
     response.set_cookie(
@@ -284,6 +306,9 @@ async def refresh_token(
 
     return TokenResponse(
         access_token=new_access_token,
+        token_type="bearer",
+        expires_in=30 * 60,  # 30 minutes
+        user=user_response
     )
 
 
