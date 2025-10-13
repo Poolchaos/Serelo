@@ -23,21 +23,27 @@ class TestConcurrencyManager:
     @pytest.fixture
     async def concurrency_manager(self, mock_redis):
         """Create a ConcurrencyManager with mocked Redis."""
-        manager = ConcurrencyManager(mock_redis)
+        manager = ConcurrencyManager()
+        manager._redis_client = mock_redis
         return manager
 
     async def test_get_user_plan_limits(self, concurrency_manager):
         """Test plan-based concurrency limits."""
         # Test Free plan
-        assert concurrency_manager._get_user_plan_limit("free") == 1
+        limit = await concurrency_manager.get_user_concurrency_limit("free")
+        assert limit == 1
 
         # Test Starter plan
-        assert concurrency_manager._get_user_plan_limit("starter") == 3
+        limit = await concurrency_manager.get_user_concurrency_limit("starter")
+        assert limit == 3
 
         # Test Pro plan
-        assert concurrency_manager._get_user_plan_limit("pro") == 10
+        limit = await concurrency_manager.get_user_concurrency_limit("pro")
+        assert limit == 10
 
         # Test unknown plan defaults to Free
+        limit = await concurrency_manager.get_user_concurrency_limit("unknown")
+        assert limit == 1
         assert concurrency_manager._get_user_plan_limit("unknown") == 1
 
     async def test_acquire_job_slot_success(self, concurrency_manager, mock_redis):
@@ -93,10 +99,11 @@ class TestConcurrencyManager:
         # Mock Redis to raise exception
         mock_redis.get.side_effect = Exception("Redis connection failed")
 
-        manager = ConcurrencyManager(mock_redis)
+        manager = ConcurrencyManager()
+        manager._redis_client = mock_redis
 
         # Should return False on error (fail-safe)
-        result = await manager.acquire_job_slot("test_user")
+        result = await manager.acquire_job_slot("test_user", "test_job_id")
         assert result is False
 
 
@@ -220,7 +227,9 @@ class TestConcurrencyIntegration:
         mock_redis.set = mock_set
         mock_redis.decr = mock_decr
 
-        return ConcurrencyManager(mock_redis)
+        manager = ConcurrencyManager()
+        manager._redis_client = mock_redis
+        return manager
 
     async def test_multiple_user_concurrency(self, redis_manager):
         """Test concurrency limits work correctly for multiple users."""
@@ -281,7 +290,8 @@ class TestConcurrencyPerformance:
         mock_redis.get = mock_get
         mock_redis.set = mock_set
 
-        manager = ConcurrencyManager(mock_redis)
+        manager = ConcurrencyManager()
+        manager._redis_client = mock_redis
 
         # Simulate concurrent requests
         tasks = []

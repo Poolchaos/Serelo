@@ -44,7 +44,7 @@ router = APIRouter(prefix="/posts", tags=["Posts"])
 from app.core.rate_limit import limiter
 
 
-@router.post("/generate", response_model=PostGenerateResponse, status_code=status.HTTP_202_ACCEPTED)
+@router.post("/generate", response_model=PostGenerateResponse, status_code=status.HTTP_202_ACCEPTED, response_model_by_alias=True)
 @limiter.limit("10/hour")
 async def create_post_generation(
     request: Request,
@@ -627,7 +627,7 @@ async def update_post_status(
     return _transform_post_doc(updated_post)
 
 
-@router.post("/{post_id}/regenerate", response_model=PostGenerateResponse, status_code=status.HTTP_202_ACCEPTED)
+@router.post("/{post_id}/regenerate", response_model=PostGenerateResponse, status_code=status.HTTP_202_ACCEPTED, response_model_by_alias=True)
 @limiter.limit("10/hour")
 async def regenerate_post(
     post_id: str,

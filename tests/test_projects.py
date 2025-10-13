@@ -27,6 +27,8 @@ async def authenticated_client(test_db, test_user_data: dict) -> AsyncGenerator[
         json={
             "email": test_user_data["email"],
             "password": test_user_data["password"],
+            "first_name": test_user_data.get("first_name", "Test"),
+            "last_name": test_user_data.get("last_name", "User"),
         },
     )
     assert register_response.status_code == 201
@@ -76,6 +78,8 @@ async def second_user_client(test_db) -> AsyncGenerator[tuple[AsyncClient, dict]
         json={
             "email": "second.user@example.com",
             "password": "SecurePass456!",
+            "first_name": "Second",
+            "last_name": "User",
         },
     )
     assert register_response.status_code == 201

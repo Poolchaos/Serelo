@@ -46,8 +46,8 @@ class TestRateLimitingConfiguration:
         from app.api.v1 import auth
 
         # Check that register, login, and refresh functions exist
-        assert hasattr(auth, 'register'), "Register endpoint should exist"
-        assert hasattr(auth, 'login'), "Login endpoint should exist"
+        assert hasattr(auth, 'register_user'), "Register endpoint should exist"
+        assert hasattr(auth, 'login_user'), "Login endpoint should exist"
         assert hasattr(auth, 'refresh_token'), "Refresh token endpoint should exist"
 
         # Since limiter is disabled in tests, we just verify endpoints respond normally
@@ -58,7 +58,8 @@ class TestRateLimitingConfiguration:
                 json={
                     "email": "ratelimit_config_test@example.com",
                     "password": "SecurePass123!@#",
-                    "fullName": "Rate Limit Config Test"
+                    "first_name": "Rate",
+                    "last_name": "Limit"
                 }
             )
             assert response.status_code in [201, 409], f"Register should work in tests, got {response.status_code}"
@@ -90,7 +91,8 @@ class TestRateLimitingConfiguration:
                 json={
                     "email": "ratelimitread@example.com",
                     "password": "SecurePass123!@#",
-                    "fullName": "Rate Limit Read Test"
+                    "first_name": "Rate",
+                    "last_name": "Limit"
                 }
             )
             # Register might return 409 if user already exists from previous test run

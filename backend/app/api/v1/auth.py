@@ -275,13 +275,13 @@ async def refresh_token(
     # Get user from database
     from bson import ObjectId
     user_doc = await db.users.find_one({"_id": ObjectId(payload["sub"])})
-    
+
     if not user_doc:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="User not found"
         )
-    
+
     user = UserInDB(**user_doc)
     user_response = UserResponse(
         id=str(user.id) if user.id else str(user_doc.get("_id")),
