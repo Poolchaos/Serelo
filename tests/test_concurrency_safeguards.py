@@ -13,11 +13,23 @@ class TestConcurrencyManager:
     @pytest.fixture
     async def mock_redis(self):
         """Create a mock Redis client."""
+        # Create pipeline mock
+        pipeline_mock = MagicMock()
+        pipeline_mock.zrem = MagicMock(return_value=None)
+        pipeline_mock.delete = MagicMock(return_value=None)
+        pipeline_mock.zadd = MagicMock(return_value=None)
+        pipeline_mock.execute = AsyncMock(return_value=[1, 1])
+
         redis_mock = AsyncMock()
         redis_mock.set = AsyncMock(return_value=True)
         redis_mock.get = AsyncMock(return_value=None)
         redis_mock.delete = AsyncMock(return_value=1)
         redis_mock.decr = AsyncMock(return_value=2)
+        redis_mock.zcard = AsyncMock(return_value=0)
+        redis_mock.zadd = AsyncMock(return_value=1)
+        redis_mock.zrem = AsyncMock(return_value=1)
+        redis_mock.zremrangebyscore = AsyncMock(return_value=0)
+        redis_mock.pipeline = MagicMock(return_value=pipeline_mock)
         return redis_mock
 
     @pytest.fixture
@@ -209,27 +221,95 @@ class TestConcurrencyIntegration:
 
     @pytest.fixture
     async def redis_manager(self):
-        """Create a concurrency manager with real Redis-like behavior."""
-        # Mock Redis with in-memory dict for testing
-        redis_state = {}
+        """Create a concurrency manager with real Redis-like behavior using sorted sets."""
+        # Mock Redis with in-memory dict for testing sorted sets
+        redis_state = {}  # semaphore_key -> set of job_ids
 
-        async def mock_get(key):
-            return redis_state.get(key, b"0")
+        async def mock_zcard(key):
+            """Return the number of elements in the sorted set."""
+            return len(redis_state.get(key, set()))
 
-        async def mock_set(key, value, ex=None):
-            redis_state[key] = value.encode() if isinstance(value, str) else value
+        async def mock_zadd(key, mapping, nx=False):
+            """Add members to a sorted set. Returns number of NEW elements added."""
+            if key not in redis_state:
+                redis_state[key] = set()
+            new_count = 0
+            for member in mapping:
+                if member not in redis_state[key]:
+                    redis_state[key].add(member)
+                    new_count += 1
+                elif not nx:
+                    # Element exists, update allowed (but doesn't count as new)
+                    pass
+            return new_count
+
+        async def mock_zrem(key, *members):
+            """Remove members from a sorted set."""
+            if key not in redis_state:
+                return 0
+            count = 0
+            for member in members:
+                if member in redis_state[key]:
+                    redis_state[key].remove(member)
+                    count += 1
+            return count
+
+        async def mock_zremrangebyscore(key, min_score, max_score):
+            """Remove all members in a sorted set within the given scores (for cleanup)."""
+            # For testing, we'll just return 0 (no expired jobs)
+            return 0
+
+        async def mock_setex(key, time, value):
+            """Set key with expiration."""
             return True
 
-        async def mock_decr(key):
-            current = int(redis_state.get(key, b"0"))
-            new_value = max(0, current - 1)
-            redis_state[key] = str(new_value).encode()
-            return new_value
+        async def mock_expire(key, time):
+            """Set expiration on key."""
+            return True
+
+        # Create pipeline mock that actually executes operations
+        class PipelineMock:
+            def __init__(self):
+                self.operations = []
+            
+            def zadd(self, key, mapping, nx=False):
+                self.operations.append(('zadd', key, mapping, nx))
+                return self
+            
+            def zrem(self, key, *members):
+                self.operations.append(('zrem', key, members))
+                return self
+            
+            def delete(self, key):
+                self.operations.append(('delete', key))
+                return self
+            
+            async def execute(self):
+                results = []
+                for op in self.operations:
+                    if op[0] == 'zadd':
+                        result = await mock_zadd(op[1], op[2], op[3])
+                        results.append(result)
+                    elif op[0] == 'zrem':
+                        result = await mock_zrem(op[1], *op[2])
+                        results.append(result)
+                    elif op[0] == 'delete':
+                        results.append(1)  # delete always succeeds
+                self.operations = []  # Clear for next pipeline
+                return results
+        
+        # Function to create new pipeline instances
+        def create_pipeline():
+            return PipelineMock()
 
         mock_redis = MagicMock()
-        mock_redis.get = mock_get
-        mock_redis.set = mock_set
-        mock_redis.decr = mock_decr
+        mock_redis.zcard = mock_zcard
+        mock_redis.zadd = mock_zadd
+        mock_redis.zrem = mock_zrem
+        mock_redis.zremrangebyscore = mock_zremrangebyscore
+        mock_redis.setex = mock_setex
+        mock_redis.expire = mock_expire
+        mock_redis.pipeline = create_pipeline
 
         manager = ConcurrencyManager()
         manager._redis_client = mock_redis
@@ -282,23 +362,51 @@ class TestConcurrencyPerformance:
 
     async def test_concurrent_slot_acquisition(self):
         """Test performance under concurrent slot acquisition."""
-        # Mock Redis with thread-safe operations
+        # Mock Redis with thread-safe operations using sorted sets
         import threading
-        redis_state = {}
+        redis_state = {}  # key -> set of members
         lock = threading.Lock()
 
-        async def mock_get(key):
+        async def mock_zcard(key):
+            """Return the number of elements in the sorted set."""
             with lock:
-                return redis_state.get(key, b"0")
+                return len(redis_state.get(key, set()))
 
-        async def mock_set(key, value, ex=None):
+        async def mock_zadd(key, mapping, nx=False):
+            """Add members to a sorted set."""
             with lock:
-                redis_state[key] = value.encode() if isinstance(value, str) else value
-                return True
+                if key not in redis_state:
+                    redis_state[key] = set()
+                for member in mapping:
+                    redis_state[key].add(member)
+                return len(mapping)
+
+        async def mock_zremrangebyscore(key, min_score, max_score):
+            """Remove all members in a sorted set within the given scores."""
+            return 0
+
+        async def mock_setex(key, time, value):
+            """Set key with expiration."""
+            return True
+
+        async def mock_expire(key, time):
+            """Set expiration on key."""
+            return True
+
+        # Create pipeline mock
+        pipeline_mock = MagicMock()
+        pipeline_mock.zadd = MagicMock(return_value=None)
+        pipeline_mock.zrem = MagicMock(return_value=None)
+        pipeline_mock.delete = MagicMock(return_value=None)
+        pipeline_mock.execute = AsyncMock(return_value=[1, 1])
 
         mock_redis = MagicMock()
-        mock_redis.get = mock_get
-        mock_redis.set = mock_set
+        mock_redis.zcard = mock_zcard
+        mock_redis.zadd = mock_zadd
+        mock_redis.zremrangebyscore = mock_zremrangebyscore
+        mock_redis.setex = mock_setex
+        mock_redis.expire = mock_expire
+        mock_redis.pipeline = MagicMock(return_value=pipeline_mock)
 
         manager = ConcurrencyManager()
         manager._redis_client = mock_redis
@@ -307,7 +415,6 @@ class TestConcurrencyPerformance:
         tasks = []
         for i in range(10):
             task = asyncio.create_task(manager.acquire_job_slot(f"user_{i}", "free", f"job_{i}"))
-            tasks.append(task)
             tasks.append(task)
 
         results = await asyncio.gather(*tasks, return_exceptions=True)
