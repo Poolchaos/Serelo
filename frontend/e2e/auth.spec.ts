@@ -210,7 +210,7 @@ test.describe('Authentication - Password Reset Flow', () => {
 
   test('should handle password reset confirmation', async ({ page }) => {
     // Mock the password reset confirmation API BEFORE navigation
-    await page.route('**/api/v1/auth/confirm-password-reset', async (route) => {
+    await page.route('**/api/v1/auth/password-reset/confirm', async (route) => {
       await route.fulfill({
         status: 200,
         contentType: 'application/json',
@@ -231,11 +231,11 @@ test.describe('Authentication - Password Reset Flow', () => {
     // Click submit button
     await page.click('button[type="submit"]');
 
-    // Wait for React state to update and success message to appear
-    await expect(page.locator('[data-testid="success-message"]')).toBeVisible({ timeout: 10000 });
+    // Wait for success message to appear (after API completes and React re-renders)
+    await expect(page.locator('[data-testid="success-message"]')).toBeVisible({ timeout: 5000 });
 
-    // Wait for redirect to login
-    await expect(page).toHaveURL(/\/login/, { timeout: 10000 });
+    // Wait for redirect to login (happens after 2 second delay in component)
+    await expect(page).toHaveURL(/\/login/, { timeout: 5000 });
   });
 });
 
