@@ -66,6 +66,16 @@ class SourceService {
   }
 
   /**
+   * Download a source file
+   */
+  async downloadSource(sourceId: string): Promise<Blob> {
+    const response = await apiClient.get(`/api/v1/sources/${sourceId}/download`, {
+      responseType: 'blob',
+    });
+    return response.data;
+  }
+
+  /**
    * Delete a source file
    */
   async deleteSource(sourceId: string): Promise<void> {

@@ -1,13 +1,14 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
-import { Sparkles, Loader2, Check, Table, Archive, ArrowLeft } from 'lucide-react';
+import { Sparkles, Loader2, Table, Archive, ArrowLeft } from 'lucide-react';
 import { projectService, Project } from '../services/projectService';
 import { sourceService, Source } from '../services/sourceService';
 import { postService, Post } from '../services/postService';
 import { jobService } from '../services/jobService';
 import { useEventSource } from '../hooks/useEventSource';
 import { useUserPlan } from '../hooks/useUserPlan';
+import { SourcesList } from '../components/sources/SourcesList';
 
 export function ProjectDetailPage() {
   const { projectId } = useParams<{ projectId: string }>();
@@ -142,48 +143,6 @@ export function ProjectDetailPage() {
     }
   };
 
-  const handleFileUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
-    if (!projectId || !event.target.files || event.target.files.length === 0) {
-      return;
-    }
-
-    const file = event.target.files[0];
-    const maxSize = 10 * 1024 * 1024; // 10MB
-
-    if (file.size > maxSize) {
-      toast.error('File size must be less than 10MB');
-      return;
-    }
-
-    try {
-      setUploading(true);
-      const newSource = await sourceService.uploadSource(projectId, file);
-      setSources([...sources, newSource]);
-      toast.success(`Uploaded ${file.name}`);
-      // Reset file input
-      event.target.value = '';
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Failed to upload file');
-    } finally {
-      setUploading(false);
-    }
-  };
-
-  const handleDeleteSource = async (sourceId: string) => {
-    if (!confirm('Are you sure you want to delete this source?')) {
-      return;
-    }
-
-    try {
-      await sourceService.deleteSource(sourceId);
-      setSources(sources.filter(s => s.id !== sourceId));
-      setSelectedSources(selectedSources.filter(id => id !== sourceId));
-      toast.success('Source deleted');
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Failed to delete source');
-    }
-  };
-
   const handleGeneratePost = async () => {
     if (!projectId) return;
 
@@ -224,14 +183,6 @@ export function ProjectDetailPage() {
       setProgress(0);
       setProgressMessage('');
     }
-  };
-
-  const toggleSourceSelection = (sourceId: string) => {
-    setSelectedSources(prev =>
-      prev.includes(sourceId)
-        ? prev.filter(id => id !== sourceId)
-        : [...prev, sourceId]
-    );
   };
 
   if (loading) {
@@ -535,71 +486,18 @@ export function ProjectDetailPage() {
             </div>
           </div>
 
-          {/* Sources Section - Secondary */}
-          <div className="card">
-            <div className="flex justify-between items-center mb-4">
-              <div>
-                <h2 className="text-lg font-bold text-gray-900">Source Files (Optional)</h2>
-                <p className="text-sm text-gray-600">Upload documents to ground your posts with factual content</p>
-              </div>
-              <label className="btn btn-secondary cursor-pointer">
-                {uploading ? 'Uploading...' : '+ Upload File'}
-                <input
-                  type="file"
-                  className="hidden"
-                  accept=".pdf,.docx,.md,.csv"
-                  onChange={handleFileUpload}
-                  disabled={uploading}
-                />
-              </label>
-            </div>
-
-            {sources.length === 0 ? (
-              <p className="text-gray-600 text-center py-8">
-                No sources yet. Upload PDF, DOCX, MD, or CSV files to ground your posts.
-              </p>
-            ) : (
-              <>
-                <div className="space-y-2">
-                  {sources.map((source) => (
-                    <div
-                      key={source.id}
-                      className="flex items-center justify-between p-3 bg-gray-50 rounded-lg hover:bg-gray-100"
-                    >
-                      <div className="flex items-center gap-3">
-                        <input
-                          type="checkbox"
-                          checked={selectedSources.includes(source.id)}
-                          onChange={() => toggleSourceSelection(source.id)}
-                          className="w-4 h-4"
-                          title="Select to use this source in generation"
-                        />
-                        <div>
-                          <p className="font-medium text-gray-900">{source.filename}</p>
-                          <p className="text-sm text-gray-500">
-                            {(source.fileSize / 1024).toFixed(1)} KB
-                            {source.wordCount && ` • ${source.wordCount.toLocaleString()} words`}
-                          </p>
-                        </div>
-                      </div>
-                      <button
-                        onClick={() => handleDeleteSource(source.id)}
-                        className="btn btn-danger text-sm"
-                      >
-                        Delete
-                      </button>
-                    </div>
-                  ))}
-                </div>
-                {selectedSources.length > 0 && (
-                  <p className="text-sm text-blue-600 mt-3 font-medium flex items-center gap-1.5">
-                    <Check className="w-4 h-4" />
-                    {selectedSources.length} source{selectedSources.length !== 1 ? 's' : ''} selected for grounding
-                  </p>
-                )}
-              </>
-            )}
-          </div>
+          {/* Sources Section - Enhanced with SourcesList Component */}
+          {projectId && (
+            <SourcesList
+              projectId={projectId}
+              sources={sources}
+              selectedSources={selectedSources}
+              onSourcesChange={setSources}
+              onSelectionChange={setSelectedSources}
+              uploading={uploading}
+              setUploading={setUploading}
+            />
+          )}
 
           {/* Generated Posts Section */}
           <div className="card">

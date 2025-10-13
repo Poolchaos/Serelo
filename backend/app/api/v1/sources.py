@@ -498,6 +498,88 @@ async def update_source(
     )
 
 
+@router.get(
+    "/sources/{source_id}/download",
+    summary="Download source file",
+    responses={
+        200: {"description": "File download stream"},
+        404: {"description": "Source not found"},
+    },
+)
+async def download_source(
+    source_id: str,
+    current_user: dict = Depends(get_current_user),
+):
+    """
+    Download the original source file from S3/MinIO storage.
+
+    Returns the file as a streaming response with appropriate headers.
+    """
+    from fastapi.responses import StreamingResponse
+    import io
+
+    db = get_database()
+
+    # Validate source ID
+    try:
+        source_oid = ObjectId(source_id)
+    except Exception:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=SOURCE_STRINGS["SOURCE_NOT_FOUND"],
+        )
+
+    # Query source with ownership validation
+    source = await db.sources.find_one(
+        {"_id": source_oid, "userId": ObjectId(current_user["_id"])}
+    )
+
+    if not source:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=SOURCE_STRINGS["SOURCE_NOT_FOUND"],
+        )
+
+    # Download file from S3
+    try:
+        file_bytes = await s3_client.get_file(source["s3Key"])
+
+        if file_bytes is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="File not found in storage",
+            )
+
+        file_stream = io.BytesIO(file_bytes)
+
+        # Determine content type based on file type
+        content_type_map = {
+            "pdf": "application/pdf",
+            "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            "md": "text/markdown",
+            "csv": "text/csv",
+        }
+
+        content_type = content_type_map.get(
+            source.get("fileType", "").lower(),
+            "application/octet-stream"
+        )
+
+        return StreamingResponse(
+            file_stream,
+            media_type=content_type,
+            headers={
+                "Content-Disposition": f"attachment; filename=\"{source['filename']}\"",
+                "Content-Length": str(source["fileSize"]),
+            }
+        )
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to download file: {str(e)}",
+        )
+
+
 @router.delete(
     "/sources/{source_id}",
     response_model=SourceDeleteResponse,
