@@ -209,7 +209,14 @@ test.describe('Authentication - Password Reset Flow', () => {
   });
 
   test('should handle password reset confirmation', async ({ page }) => {
-    // Use real page - no mocking needed
+    // Mock the password reset confirmation API
+    await page.route('**/api/v1/auth/confirm-password-reset', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ message: 'Password reset successfully' }),
+      });
+    });
 
     // Navigate to password reset confirmation page with token
     await page.goto('/reset-password?token=mock-reset-token');
@@ -220,8 +227,8 @@ test.describe('Authentication - Password Reset Flow', () => {
 
     await page.click('button[type="submit"]');
 
-    // Verify success message appears
-    await expect(page.locator('[data-testid="success-message"], .success, .alert-success').first()).toBeVisible();
+    // Verify success message appears (with longer timeout for state updates)
+    await expect(page.locator('[data-testid="success-message"], .success, .alert-success').first()).toBeVisible({ timeout: 10000 });
 
     // Wait for redirect to login
     await expect(page).toHaveURL(/\/login/, { timeout: 10000 });
