@@ -9,6 +9,7 @@ import { Layout } from '../components/layout/Layout';
 import { LinkLibraryTable } from '../components/links/LinkLibraryTable';
 import { AddLinkModal } from '../components/links/AddLinkModal';
 import { EditLinkModal } from '../components/links/EditLinkModal';
+import { CSVImportModal } from '../components/links/CSVImportModal';
 import { linkService, InternalLink } from '../services/linkService';
 
 export function LinkLibraryPage() {
@@ -19,6 +20,7 @@ export function LinkLibraryPage() {
 
   const [showAddModal, setShowAddModal] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
+  const [showCSVModal, setShowCSVModal] = useState(false);
   const [selectedLink, setSelectedLink] = useState<InternalLink | null>(null);
 
   useEffect(() => {
@@ -102,6 +104,29 @@ export function LinkLibraryPage() {
     }
   };
 
+  const handleCSVImport = async (file: File, skipDuplicates: boolean) => {
+    if (!projectId) throw new Error('Project ID not found');
+
+    try {
+      const result = await linkService.importCSV(projectId, file, skipDuplicates);
+      
+      // Reload links to show imported ones
+      await loadLinks();
+      
+      // Show success message
+      if (result.success > 0) {
+        toast.success(`Successfully imported ${result.success} link${result.success > 1 ? 's' : ''}`);
+      }
+      
+      return result;
+    } catch (err) {
+      console.error('Failed to import CSV:', err);
+      const errorMessage = err instanceof Error ? err.message : 'Failed to import CSV';
+      toast.error(errorMessage);
+      throw err; // Re-throw so modal can show error
+    }
+  };
+
   if (error) {
     return (
       <Layout>
@@ -149,7 +174,7 @@ export function LinkLibraryPage() {
             <div className="flex gap-3">
               <button
                 className="btn btn-outline"
-                onClick={() => toast.success('CSV import coming soon!')}
+                onClick={() => setShowCSVModal(true)}
               >
                 <svg className="w-5 h-5 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
@@ -268,7 +293,7 @@ export function LinkLibraryPage() {
               </button>
               <button
                 className="btn btn-outline"
-                onClick={() => toast.success('CSV import coming soon!')}
+                onClick={() => setShowCSVModal(true)}
               >
                 Import from CSV
               </button>
@@ -302,6 +327,11 @@ export function LinkLibraryPage() {
           setSelectedLink(null);
         }}
         onSubmit={handleEditSubmit}
+      />
+      <CSVImportModal
+        isOpen={showCSVModal}
+        onClose={() => setShowCSVModal(false)}
+        onSubmit={handleCSVImport}
       />
     </Layout>
   );
