@@ -25,11 +25,15 @@ async def close_db_at_session_end():
     """Close database connection at the end of the test session."""
     yield
     # Teardown: drop the entire test database and close connection
-    db = get_database()
-    client = db.client
-    await client.drop_database("serelo_test_db")
-    await close_mongo_connection()
-    print("\n✨ Test database 'serelo_test_db' dropped after test session")
+    try:
+        db = get_database()
+        client = db.client
+        await client.drop_database("serelo_test_db")
+        await close_mongo_connection()
+        print("\n✨ Test database 'serelo_test_db' dropped after test session")
+    except RuntimeError:
+        # Database was never initialized (no tests used it)
+        pass
 
 
 @pytest.fixture(scope="function")
@@ -54,6 +58,12 @@ async def test_db():
 
 
 @pytest.fixture
+async def db(test_db):
+    """Alias for test_db fixture for backward compatibility."""
+    return test_db
+
+
+@pytest.fixture
 async def client(test_db) -> AsyncGenerator:
     """Create async HTTP client for testing."""
     async with AsyncClient(app=app, base_url="http://test") as ac:
@@ -67,6 +77,14 @@ def test_user_data():
         "email": "test@example.com",
         "password": "SecurePass123!",
     }
+
+
+@pytest.fixture
+async def test_user(client: AsyncClient, test_user_data: dict):
+    """Create a test user in the database and return user data."""
+    # Register the user
+    await client.post("/api/v1/auth/register", json=test_user_data)
+    return test_user_data
 
 
 @pytest.fixture
