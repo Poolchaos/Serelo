@@ -16,6 +16,7 @@ import { ProfilePage } from './pages/ProfilePage';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { PublicRoute } from './components/PublicRoute';
 import { ErrorBoundary } from './components/common/ErrorBoundary';
+import { ScrollToTop } from './components/common/ScrollToTop';
 import { AuthProvider } from './contexts/AuthContext';
 import { securityHeadersService } from './services/securityService';
 import { useAccessibility } from './hooks/useAccessibility';
@@ -53,6 +54,7 @@ function App() {
       <AuthProvider>
         <div id="app-root">
           <BrowserRouter>
+            <ScrollToTop />
             <div id="main-content" role="main">
               <Toaster
                 position="top-right"

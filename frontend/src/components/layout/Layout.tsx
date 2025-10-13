@@ -5,6 +5,7 @@
 import { ReactNode } from 'react';
 import { Header } from './Header';
 import { Breadcrumb } from '../common/Breadcrumb';
+import { BackToTopButton } from '../common/BackToTopButton';
 
 interface LayoutProps {
   children: ReactNode;
@@ -36,6 +37,8 @@ export function Layout({
       <main className={`max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 ${showBreadcrumbs ? 'pb-8' : 'py-8'} ${className}`}>
         {children}
       </main>
+
+      <BackToTopButton />
     </div>
   );
 }
