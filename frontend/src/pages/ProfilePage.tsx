@@ -7,6 +7,7 @@ import { Layout } from '../components/layout/Layout';
 import { userService, UserProfile } from '../services/userService';
 import toast from 'react-hot-toast';
 import { User, Lock, Bell } from 'lucide-react';
+import { SkeletonStatCard, SkeletonInput, SkeletonButton } from '../components/common/Skeleton';
 
 export function ProfilePage() {
   const [activeTab, setActiveTab] = useState('profile');
@@ -116,10 +117,38 @@ export function ProfilePage() {
   if (loading) {
     return (
       <Layout>
-        <div className="flex items-center justify-center min-h-[400px]">
-          <div className="text-center">
-            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mx-auto"></div>
-            <p className="mt-2 text-gray-600">Loading profile...</p>
+        <div className="max-w-4xl mx-auto space-y-8">
+          {/* Header Skeleton */}
+          <div>
+            <div className="h-9 w-64 bg-gray-200 rounded animate-pulse mb-2"></div>
+            <div className="h-5 w-96 bg-gray-200 rounded animate-pulse"></div>
+          </div>
+
+          {/* Stats Cards Skeleton */}
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+            {Array.from({ length: 4 }).map((_, i) => (
+              <SkeletonStatCard key={i} />
+            ))}
+          </div>
+
+          {/* Tabs Skeleton */}
+          <div className="border-b border-gray-200">
+            <div className="flex space-x-8">
+              {Array.from({ length: 3 }).map((_, i) => (
+                <div key={i} className="h-10 w-32 bg-gray-200 rounded animate-pulse"></div>
+              ))}
+            </div>
+          </div>
+
+          {/* Content Skeleton */}
+          <div className="card">
+            <div className="h-6 w-48 bg-gray-200 rounded animate-pulse mb-6"></div>
+            <div className="space-y-6">
+              {Array.from({ length: 3 }).map((_, i) => (
+                <SkeletonInput key={i} />
+              ))}
+              <SkeletonButton />
+            </div>
           </div>
         </div>
       </Layout>

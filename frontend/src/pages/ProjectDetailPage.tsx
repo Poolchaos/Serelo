@@ -11,6 +11,7 @@ import { useUserPlan } from '../hooks/useUserPlan';
 import { SourcesList } from '../components/sources/SourcesList';
 import { PostsList } from '../components/posts/PostsList';
 import { GenerationProgress } from '../components/generation/GenerationProgress';
+import { Skeleton } from '../components/common/Skeleton';
 
 export function ProjectDetailPage() {
   const { projectId } = useParams<{ projectId: string }>();
@@ -214,8 +215,63 @@ export function ProjectDetailPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-gray-100 flex items-center justify-center">
-        <p className="text-gray-600">Loading project...</p>
+      <div className="min-h-screen bg-gray-100">
+        {/* Navigation Bar Skeleton */}
+        <nav className="bg-white shadow-sm">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div className="flex justify-between h-16 items-center">
+              <div className="flex items-center gap-4">
+                <Skeleton className="h-4 w-20" />
+                <Skeleton className="h-6 w-48" />
+              </div>
+            </div>
+          </div>
+        </nav>
+
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            {/* Left Column - Generation Form Skeleton */}
+            <div className="lg:col-span-2 space-y-6">
+              <div className="card">
+                <div className="space-y-4">
+                  <Skeleton className="h-6 w-32" />
+                  <Skeleton className="h-10 w-full" />
+                  <Skeleton className="h-24 w-full" />
+                  <Skeleton className="h-12 w-full" />
+                </div>
+              </div>
+
+              {/* Sources Skeleton */}
+              <div className="card">
+                <div className="space-y-4">
+                  <Skeleton className="h-6 w-40" />
+                  <div className="space-y-2">
+                    {[1, 2, 3].map((i) => (
+                      <Skeleton key={i} className="h-16 w-full" />
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Right Column - Posts Skeleton */}
+            <div className="space-y-6">
+              <div className="card">
+                <div className="space-y-4">
+                  <Skeleton className="h-6 w-32" />
+                  <div className="space-y-3">
+                    {[1, 2, 3].map((i) => (
+                      <div key={i} className="space-y-2">
+                        <Skeleton className="h-5 w-3/4" />
+                        <Skeleton className="h-4 w-1/2" />
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
     );
   }

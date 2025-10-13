@@ -47,8 +47,8 @@ export function ResetPasswordPage() {
 
       // Redirect to login after a delay
       setTimeout(() => {
-        navigate('/login', { 
-          state: { message: 'Password reset successfully. Please login with your new password.' } 
+        navigate('/login', {
+          state: { message: 'Password reset successfully. Please login with your new password.' }
         });
       }, 2000);
     } catch (err) {

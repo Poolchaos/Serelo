@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { Project } from '../../services/projectService';
 import { ProjectCard } from './ProjectCard';
 import { CreateProjectModal } from '../CreateProjectModal';
+import { SkeletonProjectCard } from '../common/Skeleton';
 
 interface ProjectsListProps {
   projects: Project[];
@@ -47,10 +48,31 @@ export function ProjectsList({
 
   if (isLoading) {
     return (
-      <div className="flex items-center justify-center py-12">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto"></div>
-          <p className="mt-4 text-gray-600">Loading projects...</p>
+      <div className="space-y-6">
+        {/* Header */}
+        <div className="flex items-center justify-between">
+          <div>
+            <h2 className="text-2xl font-bold text-gray-900">Projects</h2>
+            <p className="mt-1 text-sm text-gray-600">
+              Manage your content projects and organize your sources
+            </p>
+          </div>
+          <button
+            disabled
+            className="inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-blue-400 cursor-not-allowed"
+          >
+            <svg className="w-5 h-5 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
+            </svg>
+            New Project
+          </button>
+        </div>
+
+        {/* Projects Grid Skeleton */}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {Array.from({ length: 6 }).map((_, i) => (
+            <SkeletonProjectCard key={i} />
+          ))}
         </div>
       </div>
     );

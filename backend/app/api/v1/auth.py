@@ -491,23 +491,23 @@ async def request_password_reset(
 ):
     """
     Request a password reset link.
-    
+
     For security reasons, always returns success even if email doesn't exist.
     This prevents email enumeration attacks.
     """
     try:
         users_collection = db.users
-        
+
         # Find user by email
         user = await users_collection.find_one({"email": request.email})
-        
+
         # Always return success message to prevent email enumeration
         # But only send email if user exists
         if user:
             # Generate secure reset token (32 bytes = 64 hex chars)
             reset_token = secrets.token_urlsafe(32)
             reset_expires = datetime.utcnow() + timedelta(hours=1)
-            
+
             # Store token in database
             await users_collection.update_one(
                 {"_id": user["_id"]},
@@ -519,18 +519,18 @@ async def request_password_reset(
                     }
                 }
             )
-            
+
             # Send password reset email
             try:
                 # Note: This will log a warning since email service is not configured
                 # The endpoint will still work, but email won't be sent
                 frontend_url = os.getenv("FRONTEND_URL", "http://localhost:5173")
                 reset_link = f"{frontend_url}/reset-password?token={reset_token}"
-                
+
                 # For now, just log the reset link since email service is not configured
                 logger.info(f"Password reset requested for {request.email}")
                 logger.info(f"Reset link (email service not configured): {reset_link}")
-                
+
                 # TODO: Uncomment when email service is configured
                 # await email_service.send_password_reset_email(
                 #     to_email=request.email,
@@ -540,12 +540,12 @@ async def request_password_reset(
             except Exception as e:
                 logger.error(f"Failed to send password reset email: {e}")
                 # Don't raise exception - we still saved the token
-        
+
         # Always return success message (security best practice)
         return PasswordResetResponse(
             message="If an account exists with this email, a password reset link has been sent"
         )
-        
+
     except Exception as e:
         logger.error(f"Password reset request error: {e}")
         # Still return success to prevent information disclosure
@@ -561,24 +561,24 @@ async def confirm_password_reset(
 ):
     """
     Confirm password reset with token and set new password.
-    
+
     Validates token, checks expiry, and updates user's password.
     Token is single-use and will be invalidated after successful reset.
     """
     try:
         users_collection = db.users
-        
+
         # Find user by reset token
         user = await users_collection.find_one({
             "password_reset_token": request.token
         })
-        
+
         if not user:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="Invalid or expired password reset token"
             )
-        
+
         # Check if token is expired
         token_expires = user.get("password_reset_token_expires")
         if not token_expires or datetime.utcnow() > token_expires:
@@ -597,10 +597,10 @@ async def confirm_password_reset(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="Password reset token has expired. Please request a new one."
             )
-        
+
         # Hash new password
         hashed_password = hash_password(request.new_password)
-        
+
         # Update password and invalidate token (single-use)
         await users_collection.update_one(
             {"_id": user["_id"]},
@@ -613,13 +613,13 @@ async def confirm_password_reset(
                 }
             }
         )
-        
+
         logger.info(f"Password reset successful for user: {user.get('email')}")
-        
+
         return PasswordResetConfirmResponse(
             message="Password reset successfully. You can now login with your new password."
         )
-        
+
     except HTTPException:
         raise
     except Exception as e:

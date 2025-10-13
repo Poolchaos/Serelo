@@ -12,6 +12,12 @@ import { projectService, Project } from '../services/projectService';
 import { CreateProjectModal } from '../components/CreateProjectModal';
 import { userService, UserActivity, UserStats } from '../services/userService';
 import { PostsChart } from '../components/dashboard/PostsChart';
+import {
+  SkeletonStatCard,
+  SkeletonProjectCard,
+  SkeletonListItem,
+  SkeletonChart
+} from '../components/common/Skeleton';
 
 export function DashboardPage() {
   const { user } = useAuth();
@@ -131,12 +137,49 @@ export function DashboardPage() {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mx-auto"></div>
-          <p className="mt-2 text-gray-600">Loading dashboard...</p>
+      <Layout showBreadcrumbs={false}>
+        <div className="space-y-8">
+          {/* Welcome Header Skeleton */}
+          <div className="mb-8">
+            <div className="h-9 w-64 bg-gray-200 rounded animate-pulse mb-2"></div>
+            <div className="h-5 w-96 bg-gray-200 rounded animate-pulse"></div>
+          </div>
+
+          {/* Stats Cards Skeleton */}
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
+            {Array.from({ length: 4 }).map((_, i) => (
+              <SkeletonStatCard key={i} />
+            ))}
+          </div>
+
+          {/* Chart Skeleton */}
+          <SkeletonChart className="mb-8" />
+
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            {/* Recent Projects Skeleton */}
+            <div className="lg:col-span-2">
+              <div className="h-7 w-48 bg-gray-200 rounded animate-pulse mb-4"></div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {Array.from({ length: 4 }).map((_, i) => (
+                  <SkeletonProjectCard key={i} />
+                ))}
+              </div>
+            </div>
+
+            {/* Recent Activity Skeleton */}
+            <div>
+              <div className="h-7 w-48 bg-gray-200 rounded animate-pulse mb-4"></div>
+              <div className="card">
+                <div className="divide-y">
+                  {Array.from({ length: 6 }).map((_, i) => (
+                    <SkeletonListItem key={i} className="border-b-0" />
+                  ))}
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
-      </div>
+      </Layout>
     );
   }
 
