@@ -204,7 +204,7 @@ export function ProjectDetailPage() {
       setProgressMessage('');
       setGenerationStartTime(null);
       setActiveJobId(null);
-      
+
       // Refresh project data to show updated status
       loadProjectData();
     } catch (err) {
