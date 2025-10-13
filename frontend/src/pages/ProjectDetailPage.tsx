@@ -10,6 +10,7 @@ import { useEventSource } from '../hooks/useEventSource';
 import { useUserPlan } from '../hooks/useUserPlan';
 import { SourcesList } from '../components/sources/SourcesList';
 import { PostsList } from '../components/posts/PostsList';
+import { GenerationProgress } from '../components/generation/GenerationProgress';
 
 export function ProjectDetailPage() {
   const { projectId } = useParams<{ projectId: string }>();
@@ -37,6 +38,7 @@ export function ProjectDetailPage() {
   const [activeJobId, setActiveJobId] = useState<string | null>(null);
   const [progress, setProgress] = useState(0);
   const [progressMessage, setProgressMessage] = useState('');
+  const [generationStartTime, setGenerationStartTime] = useState<Date | null>(null);
 
   useEffect(() => {
     if (projectId) {
@@ -68,6 +70,7 @@ export function ProjectDetailPage() {
             setGenerating(false);
             setProgress(0);
             setProgressMessage('');
+            setGenerationStartTime(null);
             toast.success('Post generated successfully!');
 
             // Refetch usage data to update counters
@@ -94,6 +97,7 @@ export function ProjectDetailPage() {
       setGenerating(false);
       setProgress(0);
       setProgressMessage('');
+      setGenerationStartTime(null);
     }
   }, [lastEvent, activeJobId, refetchUserPlan]);
 
@@ -156,6 +160,7 @@ export function ProjectDetailPage() {
       setGenerating(true);
       setProgress(0);
       setProgressMessage('Starting generation...');
+      setGenerationStartTime(new Date());
 
       const response = await postService.generatePost({
         projectId,
@@ -182,6 +187,25 @@ export function ProjectDetailPage() {
       setGenerating(false);
       setProgress(0);
       setProgressMessage('');
+      setGenerationStartTime(null);
+    }
+  };
+
+  const handleCancelGeneration = async () => {
+    if (!activeJobId) return;
+
+    try {
+      // TODO: Call API to cancel the job
+      // await jobService.cancelJob(activeJobId);
+
+      toast.success('Generation cancelled');
+      setGenerating(false);
+      setProgress(0);
+      setProgressMessage('');
+      setGenerationStartTime(null);
+      setActiveJobId(null);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Failed to cancel generation');
     }
   };
 
@@ -427,23 +451,13 @@ export function ProjectDetailPage() {
             </button>
 
             {/* Real-Time Progress Indicator */}
-            {generating && progress > 0 && (
-              <div className="mt-4 p-4 bg-blue-50 border border-blue-200 rounded-lg">
-                <div className="flex items-center justify-between mb-2">
-                  <span className="text-sm font-semibold text-blue-900">
-                    {progressMessage || 'Processing...'}
-                  </span>
-                  <span className="text-sm font-bold text-blue-700">
-                    {Math.round(progress)}%
-                  </span>
-                </div>
-                <div className="w-full bg-blue-200 rounded-full h-2.5">
-                  <div
-                    className="bg-blue-600 h-2.5 rounded-full transition-all duration-300 ease-out"
-                    style={{ width: `${progress}%` }}
-                  ></div>
-                </div>
-              </div>
+            {generating && generationStartTime && progress > 0 && (
+              <GenerationProgress
+                progress={progress}
+                message={progressMessage}
+                startTime={generationStartTime}
+                onCancel={handleCancelGeneration}
+              />
             )}
 
             {selectedSources.length === 0 && !generating && (
