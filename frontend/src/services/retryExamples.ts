@@ -1,6 +1,6 @@
 /**
  * Retry Utility - Usage Examples
- * 
+ *
  * This file demonstrates various ways to use the retry utility
  */
 
@@ -64,7 +64,7 @@ export async function fetchExternalAPI(url: string) {
     },
     { maxRetries: 2 }
   );
-  
+
   return response.json();
 }
 

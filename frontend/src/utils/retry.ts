@@ -1,6 +1,6 @@
 /**
  * Retry Utility
- * 
+ *
  * Provides retry logic with exponential backoff for failed API calls
  * Improves reliability and user experience when network issues occur
  */
@@ -28,7 +28,7 @@ const DEFAULT_OPTIONS: Required<RetryOptions> = {
  */
 function isRetryableError(error: unknown, retryableStatuses: number[]): boolean {
   const err = error as { response?: { status: number }; request?: unknown; code?: string };
-  
+
   // Network errors (no response)
   if (!err.response && err.request) {
     return true;
@@ -69,11 +69,11 @@ function sleep(ms: number): Promise<void> {
 
 /**
  * Execute a function with retry logic and exponential backoff
- * 
+ *
  * @param fn - Async function to execute
  * @param options - Retry configuration options
  * @returns Promise with function result
- * 
+ *
  * @example
  * ```typescript
  * const data = await withRetry(
@@ -131,18 +131,18 @@ export async function withRetry<T>(
 
 /**
  * Higher-order function to wrap an async function with retry logic
- * 
+ *
  * @param fn - Async function to wrap
  * @param options - Retry configuration options
  * @returns Wrapped function with retry logic
- * 
+ *
  * @example
  * ```typescript
  * const fetchUserWithRetry = withRetryWrapper(
  *   (id: string) => apiClient.get(`/users/${id}`),
  *   { maxRetries: 2 }
  * );
- * 
+ *
  * const user = await fetchUserWithRetry('123');
  * ```
  */
@@ -197,7 +197,7 @@ export const RetryPresets = {
 
 /**
  * Create a retry-enabled version of fetch
- * 
+ *
  * @example
  * ```typescript
  * const response = await retryFetch('https://api.example.com/data', {
