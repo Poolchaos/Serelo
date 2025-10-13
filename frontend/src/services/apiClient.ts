@@ -6,12 +6,57 @@
  * - Access token injection
  * - Token refresh on 401
  * - CSRF token refresh on 403
+ * - Retry logic with exponential backoff
  * - Credentials (cookies) included
  */
 
 import axios, { AxiosError, InternalAxiosRequestConfig } from 'axios';
 import { authService } from './authService';
 import { csrfService } from './csrfService';
+
+// Retry configuration
+const MAX_RETRIES = 3;
+const INITIAL_RETRY_DELAY = 1000; // 1 second
+const MAX_RETRY_DELAY = 10000; // 10 seconds
+const RETRY_BACKOFF_MULTIPLIER = 2;
+const RETRYABLE_STATUS_CODES = [408, 429, 500, 502, 503, 504];
+
+/**
+ * Calculate exponential backoff delay
+ */
+function calculateRetryDelay(attempt: number): number {
+  const delay = INITIAL_RETRY_DELAY * Math.pow(RETRY_BACKOFF_MULTIPLIER, attempt - 1);
+  return Math.min(delay, MAX_RETRY_DELAY);
+}
+
+/**
+ * Sleep for specified milliseconds
+ */
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/**
+ * Check if error is retryable
+ */
+function isRetryableError(error: AxiosError): boolean {
+  // Network errors (no response)
+  if (!error.response && error.request) {
+    return true;
+  }
+
+  // HTTP errors with retryable status codes
+  if (error.response && RETRYABLE_STATUS_CODES.includes(error.response.status)) {
+    return true;
+  }
+
+  // Connection timeout errors
+  if (error.code === 'ECONNABORTED' || error.code === 'ETIMEDOUT') {
+    return true;
+  }
+
+  return false;
+}
 
 // Create axios instance
 const apiClient = axios.create({
@@ -20,6 +65,7 @@ const apiClient = axios.create({
   headers: {
     'Content-Type': 'application/json',
   },
+  timeout: 30000, // 30 second timeout
 });
 
 // Request interceptor - Add tokens
@@ -49,14 +95,23 @@ apiClient.interceptors.request.use(
   }
 );
 
-// Response interceptor - Handle errors
+// Response interceptor - Handle errors and retries
 apiClient.interceptors.response.use(
   (response) => response,
   async (error: AxiosError) => {
-    const originalRequest = error.config as InternalAxiosRequestConfig & { _retry?: boolean; _csrfRetry?: boolean };
+    const originalRequest = error.config as InternalAxiosRequestConfig & { 
+      _retry?: boolean; 
+      _csrfRetry?: boolean;
+      _retryCount?: number;
+    };
 
     if (!originalRequest) {
       return Promise.reject(error);
+    }
+
+    // Initialize retry count
+    if (typeof originalRequest._retryCount === 'undefined') {
+      originalRequest._retryCount = 0;
     }
 
     // Handle CSRF token expiration (403 with CSRF_TOKEN_INVALID)
@@ -114,6 +169,28 @@ apiClient.interceptors.response.use(
         window.location.href = '/login';
         return Promise.reject(authError);
       }
+    }
+
+    // Handle retryable errors with exponential backoff
+    if (
+      isRetryableError(error) &&
+      originalRequest._retryCount < MAX_RETRIES &&
+      // Don't retry POST/PUT/DELETE by default (unless explicitly configured)
+      (originalRequest.method?.toUpperCase() === 'GET' || originalRequest.method?.toUpperCase() === 'HEAD')
+    ) {
+      originalRequest._retryCount++;
+      const delay = calculateRetryDelay(originalRequest._retryCount);
+
+      console.log(
+        `[API] Retrying request (${originalRequest._retryCount}/${MAX_RETRIES}) after ${delay}ms...`,
+        originalRequest.url
+      );
+
+      // Wait before retrying
+      await sleep(delay);
+
+      // Retry the request
+      return apiClient(originalRequest);
     }
 
     return Promise.reject(error);
