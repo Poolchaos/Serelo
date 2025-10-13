@@ -1,6 +1,6 @@
 /**
  * CSVImportModal Component
- * 
+ *
  * Modal for bulk importing links from CSV file
  */
 
@@ -42,7 +42,7 @@ export function CSVImportModal({ isOpen, onClose, onSubmit }: CSVImportModalProp
         setFile(null);
         return;
       }
-      
+
       // Validate file size (max 5MB)
       if (selectedFile.size > 5 * 1024 * 1024) {
         setError('File size must be less than 5MB');
@@ -70,7 +70,7 @@ export function CSVImportModal({ isOpen, onClose, onSubmit }: CSVImportModalProp
     try {
       const importResult = await onSubmit(file, skipDuplicates);
       setResult(importResult);
-      
+
       // If successful, reset file input
       if (importResult.failed === 0 || importResult.success > 0) {
         setFile(null);

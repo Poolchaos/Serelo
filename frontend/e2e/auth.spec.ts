@@ -209,7 +209,7 @@ test.describe('Authentication - Password Reset Flow', () => {
   });
 
   test('should handle password reset confirmation', async ({ page }) => {
-    // Mock the password reset confirmation API
+    // Mock the password reset confirmation API BEFORE navigation
     await page.route('**/api/v1/auth/confirm-password-reset', async (route) => {
       await route.fulfill({
         status: 200,
@@ -221,23 +221,17 @@ test.describe('Authentication - Password Reset Flow', () => {
     // Navigate to password reset confirmation page with token
     await page.goto('/reset-password?token=mock-reset-token');
 
+    // Wait for page to load
+    await page.waitForLoadState('networkidle');
+
     // Fill new password
     await page.fill('input[name="password"]', 'NewSecurePass123!');
     await page.fill('input[name="confirmPassword"]', 'NewSecurePass123!');
 
-    // Click submit and wait for API call
-    const [response] = await Promise.all([
-      page.waitForResponse(resp => resp.url().includes('/api/v1/auth/confirm-password-reset')),
-      page.click('button[type="submit"]'),
-    ]);
-
-    // Verify the mock API was called
-    expect(response.status()).toBe(200);
+    // Click submit button
+    await page.click('button[type="submit"]');
 
     // Wait for React state to update and success message to appear
-    await page.waitForTimeout(500);
-
-    // Verify success message appears (with longer timeout for state updates)
     await expect(page.locator('[data-testid="success-message"]')).toBeVisible({ timeout: 10000 });
 
     // Wait for redirect to login

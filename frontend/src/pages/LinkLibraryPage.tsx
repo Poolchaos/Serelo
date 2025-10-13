@@ -109,15 +109,15 @@ export function LinkLibraryPage() {
 
     try {
       const result = await linkService.importCSV(projectId, file, skipDuplicates);
-      
+
       // Reload links to show imported ones
       await loadLinks();
-      
+
       // Show success message
       if (result.success > 0) {
         toast.success(`Successfully imported ${result.success} link${result.success > 1 ? 's' : ''}`);
       }
-      
+
       return result;
     } catch (err) {
       console.error('Failed to import CSV:', err);
