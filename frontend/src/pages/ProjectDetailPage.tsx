@@ -5,12 +5,14 @@ import { Sparkles, Loader2, Table, Archive, ArrowLeft, Link2 } from 'lucide-reac
 import { projectService, Project } from '../services/projectService';
 import { sourceService, Source } from '../services/sourceService';
 import { postService, Post } from '../services/postService';
+import { linkService } from '../services/linkService';
 import { jobService } from '../services/jobService';
 import { useEventSource } from '../hooks/useEventSource';
 import { useUserPlan } from '../hooks/useUserPlan';
 import { SourcesList } from '../components/sources/SourcesList';
 import { PostsList } from '../components/posts/PostsList';
 import { GenerationProgress } from '../components/generation/GenerationProgress';
+import { LinkingConfigForm } from '../components/generation/LinkingConfigForm';
 import { Skeleton } from '../components/common/Skeleton';
 
 export function ProjectDetailPage() {
@@ -29,7 +31,15 @@ export function ProjectDetailPage() {
   const [topic, setTopic] = useState('');
   const [customInstructions, setCustomInstructions] = useState('');
   const [voice, setVoice] = useState<'Professional' | 'Casual' | 'Witty' | 'Technical'>('Professional');
-  const [targetLength, setTargetLength] = useState<'short' | 'medium' | 'long'>('medium');
+  const [targetLength, setTargetLength] = useState<'snippet' | 'feature' | 'deep-dive' | 'pillar'>('feature');
+
+  // Linking configuration
+  const [linkingConfig, setLinkingConfig] = useState({
+    enableInternalLinking: true,
+    enableExternalLinking: true,
+    internalLinksPerK: { min: 2, max: 4 },
+    externalLinksPerK: { min: 1, max: 2 },
+  });
 
   // Real-time SSE updates
   const { lastEvent } = useEventSource();
@@ -41,11 +51,31 @@ export function ProjectDetailPage() {
   const [progressMessage, setProgressMessage] = useState('');
   const [generationStartTime, setGenerationStartTime] = useState<Date | null>(null);
 
+  // Internal links count
+  const [internalLinksCount, setInternalLinksCount] = useState(0);
+
   useEffect(() => {
     if (projectId) {
       loadProjectData();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [projectId]);
+
+  // Fetch internal links count
+  useEffect(() => {
+    if (!projectId) return;
+
+    const fetchLinksCount = async () => {
+      try {
+        const response = await linkService.getLinks(projectId, { page: 1, pageSize: 1 });
+        setInternalLinksCount(response.total);
+      } catch (error) {
+        console.error('Failed to fetch internal links count:', error);
+        setInternalLinksCount(0);
+      }
+    };
+
+    fetchLinksCount();
   }, [projectId]);
 
   // Listen for SSE events for active job
@@ -170,6 +200,7 @@ export function ProjectDetailPage() {
         voice,
         customInstructions: customInstructions.trim() || undefined,
         targetLength,
+        linkingConfig,
       });
 
       // Track job ID for SSE event matching
@@ -459,12 +490,13 @@ export function ProjectDetailPage() {
               <select
                 id="targetLength"
                 value={targetLength}
-                onChange={(e) => setTargetLength(e.target.value as 'short' | 'medium' | 'long')}
+                onChange={(e) => setTargetLength(e.target.value as 'snippet' | 'feature' | 'deep-dive' | 'pillar')}
                 className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
               >
-                <option value="short">Short (500-800 words) - Quick read, ~3-5 min</option>
-                <option value="medium">Medium (1000-1500 words) - Standard depth, ~6-8 min</option>
-                <option value="long">Long (2000-3000 words) - Comprehensive, ~10-15 min</option>
+                <option value="snippet">Snippet (300-500 words) - Quick insight, ~2-3 min read</option>
+                <option value="feature">Feature (800-1200 words) - Standard article, ~4-6 min read</option>
+                <option value="deep-dive">Deep Dive (1500-2000 words) - Comprehensive guide, ~8-10 min read</option>
+                <option value="pillar">Pillar (2500+ words) - Evergreen content, ~12+ min read</option>
               </select>
             </div>
 
@@ -483,6 +515,17 @@ export function ProjectDetailPage() {
                 maxLength={500}
               />
               <p className="text-xs text-gray-500 mt-1">{customInstructions.length}/500 characters</p>
+            </div>
+
+            {/* Linking Configuration */}
+            <div className="mb-4 p-4 bg-white border border-gray-200 rounded-lg">
+              <LinkingConfigForm
+                config={linkingConfig}
+                onChange={setLinkingConfig}
+                disabled={generating}
+                availablePostsCount={internalLinksCount}
+                hasExternalLinks={false}
+              />
             </div>
 
             {/* Generate Button */}
@@ -510,7 +553,7 @@ export function ProjectDetailPage() {
             </button>
 
             {/* Real-Time Progress Indicator */}
-            {generating && generationStartTime && progress > 0 && (
+            {generating && generationStartTime && (
               <GenerationProgress
                 progress={progress}
                 message={progressMessage}

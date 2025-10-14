@@ -46,7 +46,7 @@ export function BulkGenerationComponent({ projectId, onJobCreated }: BulkGenerat
 
   // Form defaults
   const [defaultVoice, setDefaultVoice] = useState<'Professional' | 'Casual' | 'Witty' | 'Technical'>('Professional');
-  const [defaultTargetLength, setDefaultTargetLength] = useState<'short' | 'medium' | 'long'>('medium');
+  const [defaultTargetLength, setDefaultTargetLength] = useState<'snippet' | 'feature' | 'deep-dive' | 'pillar'>('feature');
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -364,12 +364,13 @@ export function BulkGenerationComponent({ projectId, onJobCreated }: BulkGenerat
                 </label>
                 <select
                   value={defaultTargetLength}
-                  onChange={(e) => setDefaultTargetLength(e.target.value as 'short' | 'medium' | 'long')}
+                  onChange={(e) => setDefaultTargetLength(e.target.value as 'snippet' | 'feature' | 'deep-dive' | 'pillar')}
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                 >
-                  <option value="short">Short (300-500 words)</option>
-                  <option value="medium">Medium (800-1200 words)</option>
-                  <option value="long">Long (1500-2500 words)</option>
+                  <option value="snippet">Snippet (300-500 words) - Quick insight</option>
+                  <option value="feature">Feature (800-1200 words) - Standard article</option>
+                  <option value="deep-dive">Deep Dive (1500-2000 words) - Comprehensive guide</option>
+                  <option value="pillar">Pillar (2500+ words) - Evergreen content</option>
                 </select>
               </div>
             </div>

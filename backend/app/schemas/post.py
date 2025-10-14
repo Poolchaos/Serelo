@@ -4,6 +4,8 @@ from typing import List, Optional
 
 from pydantic import BaseModel, Field
 
+from app.schemas.linking import LinkingConfiguration
+
 
 # Request schemas
 
@@ -14,7 +16,12 @@ class PostGenerateRequest(BaseModel):
     source_ids: Optional[List[str]] = Field(default=None, alias="sourceIds")  # Optional: enables brief-first workflow
     voice: str  # Professional, Casual, Witty, Technical
     custom_instructions: Optional[str] = Field(default=None, alias="customInstructions")
-    target_length: Optional[str] = Field(default="medium", alias="targetLength")  # short, medium, long
+    target_length: Optional[str] = Field(default="feature", alias="targetLength")  # snippet, feature, deep-dive, pillar
+    linking_config: Optional[LinkingConfiguration] = Field(
+        default=None,
+        alias="linkingConfig",
+        description="Configuration for automatic link insertion"
+    )
 
     class Config:
         populate_by_name = True

@@ -40,6 +40,18 @@ export function PostDetailPage() {
       setLoading(true);
       setError('');
       const data = await postService.getPost(postId);
+
+      // Clean up markdown content: remove code fences if present
+      if (data.bodyMd) {
+        // Remove ```markdown at start and ``` at end of each section
+        data.bodyMd = data.bodyMd
+          .replace(/```markdown\n/g, '')
+          .replace(/\n```\n/g, '\n\n')
+          .replace(/\n```$/g, '')
+          .replace(/^```markdown\n/g, '')
+          .trim();
+      }
+
       setPost(data);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load post');
@@ -637,46 +649,54 @@ ${post.bodyMd.split('\n').map(line => {
         </div>
       </nav>
 
-      <main className="max-w-4xl mx-auto py-6 sm:px-6 lg:px-8">
-        <div className="px-4 py-6 sm:px-0 space-y-6">
-          {/* Post Title */}
-          <div className="card">
-            <h1 className="text-3xl font-bold text-gray-900 mb-4">
+      <main className="max-w-5xl mx-auto py-8 sm:px-6 lg:px-8">
+        <div className="px-4 sm:px-0 space-y-8">
+          {/* Post Title and Metadata */}
+          <div className="bg-white shadow-sm rounded-lg border border-gray-200 p-8">
+            <h1 className="text-4xl font-bold text-gray-900 mb-6 leading-tight">
               {post.title || 'Untitled Post'}
             </h1>
 
             {/* Metadata */}
-            <div className="flex gap-3 mb-4">
-              <span className="px-3 py-1 bg-blue-100 text-blue-700 rounded-full text-sm font-medium">
+            <div className="flex flex-wrap gap-3 mb-6">
+              <span className="px-3 py-1.5 bg-blue-100 text-blue-700 rounded-full text-sm font-medium">
                 {post.status}
               </span>
-              <span className="px-3 py-1 bg-gray-100 text-gray-700 rounded-full text-sm">
-                {new Date(post.createdAt).toLocaleDateString()}
+              <span className="px-3 py-1.5 bg-gray-100 text-gray-700 rounded-full text-sm font-medium">
+                {new Date(post.createdAt).toLocaleDateString('en-US', {
+                  year: 'numeric',
+                  month: 'long',
+                  day: 'numeric'
+                })}
               </span>
               {post.wordCount > 0 && (
-                <span className="px-3 py-1 bg-green-100 text-green-700 rounded-full text-sm">
-                  {post.wordCount} words
+                <span className="px-3 py-1.5 bg-green-100 text-green-700 rounded-full text-sm font-medium">
+                  {post.wordCount.toLocaleString()} words · {Math.ceil(post.wordCount / 200)} min read
                 </span>
               )}
             </div>
 
             {/* Meta Description */}
             {post.metaDescription && (
-              <div className="mb-4">
-                <h3 className="font-semibold text-gray-700 mb-1">Meta Description:</h3>
-                <p className="text-gray-600 italic">{post.metaDescription}</p>
+              <div className="mb-6 p-4 bg-blue-50 border-l-4 border-blue-500 rounded">
+                <h3 className="font-semibold text-gray-900 mb-2 text-sm uppercase tracking-wide">
+                  Meta Description
+                </h3>
+                <p className="text-gray-700 leading-relaxed">{post.metaDescription}</p>
               </div>
             )}
 
             {/* Keywords */}
             {post.keywords && post.keywords.length > 0 && (
               <div>
-                <h3 className="font-semibold text-gray-700 mb-2">Keywords:</h3>
+                <h3 className="font-semibold text-gray-900 mb-3 text-sm uppercase tracking-wide">
+                  Keywords
+                </h3>
                 <div className="flex flex-wrap gap-2">
                   {post.keywords.map((keyword, index) => (
                     <span
                       key={index}
-                      className="px-2 py-1 bg-green-100 text-green-700 rounded text-sm"
+                      className="px-3 py-1 bg-gray-100 text-gray-700 rounded-full text-sm font-medium hover:bg-gray-200 transition-colors"
                     >
                       {keyword}
                     </span>
@@ -687,34 +707,100 @@ ${post.bodyMd.split('\n').map(line => {
           </div>
 
           {/* Post Content */}
-          <div className="card">
-            <h2 className="text-xl font-bold text-gray-900 mb-4">Content</h2>
-
+          <div className="bg-white shadow-sm rounded-lg border border-gray-200 p-8 md:p-12">
             {viewMode === 'rendered' ? (
-              <div className="prose max-w-none">
+              <div className="prose prose-slate max-w-none">
                 <ReactMarkdown
                   components={{
-                    h1: ({ children }) => <h1 className="text-3xl font-bold mt-6 mb-4 text-gray-900">{children}</h1>,
-                    h2: ({ children }) => <h2 className="text-2xl font-bold mt-5 mb-3 text-gray-800">{children}</h2>,
-                    h3: ({ children }) => <h3 className="text-xl font-semibold mt-4 mb-2 text-gray-800">{children}</h3>,
-                    p: ({ children }) => <p className="mb-4 text-gray-700 leading-relaxed">{children}</p>,
-                    ul: ({ children }) => <ul className="list-disc list-inside mb-4 space-y-2 text-gray-700">{children}</ul>,
-                    ol: ({ children }) => <ol className="list-decimal list-inside mb-4 space-y-2 text-gray-700">{children}</ol>,
-                    li: ({ children }) => <li className="ml-4">{children}</li>,
-                    strong: ({ children }) => <strong className="font-semibold text-gray-900">{children}</strong>,
-                    em: ({ children }) => <em className="italic text-gray-800">{children}</em>,
-                    code: ({ children }) => <code className="bg-gray-100 px-2 py-1 rounded text-sm font-mono text-gray-800">{children}</code>,
-                    pre: ({ children }) => <pre className="bg-gray-100 p-4 rounded-lg overflow-x-auto mb-4 text-gray-800">{children}</pre>,
-                    blockquote: ({ children }) => <blockquote className="border-l-4 border-blue-500 pl-4 italic text-gray-600 my-4">{children}</blockquote>,
-                    a: ({ href, children }) => <a href={href} className="text-blue-600 hover:text-blue-800 underline" target="_blank" rel="noopener noreferrer">{children}</a>,
+                    h1: ({ children }) => (
+                      <h1 className="text-3xl font-bold mt-8 mb-4 text-gray-900 border-b border-gray-200 pb-2">
+                        {children}
+                      </h1>
+                    ),
+                    h2: ({ children }) => (
+                      <h2 className="text-2xl font-bold mt-8 mb-4 text-gray-900">
+                        {children}
+                      </h2>
+                    ),
+                    h3: ({ children }) => (
+                      <h3 className="text-xl font-semibold mt-6 mb-3 text-gray-800">
+                        {children}
+                      </h3>
+                    ),
+                    h4: ({ children }) => (
+                      <h4 className="text-lg font-semibold mt-4 mb-2 text-gray-800">
+                        {children}
+                      </h4>
+                    ),
+                    p: ({ children }) => (
+                      <p className="mb-4 text-gray-700 leading-relaxed text-lg">
+                        {children}
+                      </p>
+                    ),
+                    ul: ({ children }) => (
+                      <ul className="list-disc pl-6 mb-6 space-y-2 text-gray-700 text-lg">
+                        {children}
+                      </ul>
+                    ),
+                    ol: ({ children }) => (
+                      <ol className="list-decimal pl-6 mb-6 space-y-2 text-gray-700 text-lg">
+                        {children}
+                      </ol>
+                    ),
+                    li: ({ children }) => (
+                      <li className="leading-relaxed">{children}</li>
+                    ),
+                    strong: ({ children }) => (
+                      <strong className="font-semibold text-gray-900">{children}</strong>
+                    ),
+                    em: ({ children }) => (
+                      <em className="italic text-gray-800">{children}</em>
+                    ),
+                    code: ({ children, className }) => {
+                      // Inline code only (no className means inline)
+                      if (!className) {
+                        return (
+                          <code className="bg-blue-50 text-blue-700 px-2 py-0.5 rounded text-base font-mono">
+                            {children}
+                          </code>
+                        );
+                      }
+                      // This is part of a code block, render without styling (pre handles it)
+                      return <code className={className}>{children}</code>;
+                    },
+                    pre: ({ children }) => (
+                      <pre className="bg-gray-50 border border-gray-200 p-4 rounded-lg my-6 overflow-x-auto">
+                        <code className="text-sm text-gray-800 font-mono block">
+                          {children}
+                        </code>
+                      </pre>
+                    ),
+                    blockquote: ({ children }) => (
+                      <blockquote className="border-l-4 border-blue-500 bg-blue-50 pl-4 pr-4 py-3 my-6 italic text-gray-700">
+                        {children}
+                      </blockquote>
+                    ),
+                    a: ({ href, children }) => (
+                      <a
+                        href={href}
+                        className="text-blue-600 hover:text-blue-800 underline font-medium"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        {children}
+                      </a>
+                    ),
+                    hr: () => (
+                      <hr className="my-8 border-t border-gray-300" />
+                    ),
                   }}
                 >
                   {post.bodyMd || 'No content available'}
                 </ReactMarkdown>
               </div>
             ) : (
-              <div className="bg-gray-50 p-4 rounded-lg border border-gray-200">
-                <pre className="text-sm text-gray-800 whitespace-pre-wrap font-mono leading-relaxed overflow-x-auto">
+              <div className="bg-gray-50 p-6 rounded-lg border border-gray-200">
+                <pre className="text-sm text-gray-800 whitespace-pre-wrap font-mono leading-relaxed">
                   {post.bodyMd || 'No content available'}
                 </pre>
               </div>

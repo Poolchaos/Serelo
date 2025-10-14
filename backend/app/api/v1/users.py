@@ -353,11 +353,12 @@ async def get_activity(
         project = await db.projects.find_one({"_id": post["projectId"]})
         project_name = project["name"] if project else "Unknown Project"
 
+        title = post.get('title') or 'Untitled'
         activities.append({
             "id": f"post_{post['_id']}",
             "type": "post_generated",
             "title": "Generated post",
-            "subtitle": f"{post['title'][:50]}..." if len(post.get('title', '')) > 50 else post.get('title', 'Untitled'),
+            "subtitle": f"{title[:50]}..." if len(title) > 50 else title,
             "timestamp": post["createdAt"].isoformat(),
             "project_id": str(post["projectId"]),
             "project_name": project_name

@@ -7,10 +7,7 @@ import { ForgotPasswordPage } from './pages/ForgotPasswordPage';
 import { ResetPasswordPage } from './pages/ResetPasswordPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { ProjectsPage } from './pages/ProjectsPage';
-import { ProjectDetailPage } from './pages/ProjectDetailPage';
 import { PostDetailPage } from './pages/PostDetailPage';
-import { LinkLibraryPage } from './pages/LinkLibraryPage';
-import { BulkGenerationPage } from './pages/BulkGenerationPage';
 import { GeneratePage } from './pages/GeneratePage';
 import { BillingPage } from './pages/BillingPage';
 import { ProfilePage } from './pages/ProfilePage';
@@ -22,6 +19,15 @@ import { AuthProvider } from './contexts/AuthContext';
 import { securityHeadersService } from './services/securityService';
 import { useAccessibility } from './hooks/useAccessibility';
 import { useAuth } from './hooks/useAuth';
+
+// New project tab components
+import { ProjectLayout } from './pages/projects/ProjectLayout';
+import { ProjectOverview } from './pages/projects/ProjectOverview';
+import { ProjectGenerate } from './pages/projects/ProjectGenerate';
+import { ProjectSources } from './pages/projects/ProjectSources';
+import { ProjectPosts } from './pages/projects/ProjectPosts';
+import { ProjectBulk } from './pages/projects/ProjectBulk';
+import { ProjectLinks } from './pages/projects/ProjectLinks';
 
 // Root redirect component that uses auth context
 function RootRedirect() {
@@ -129,30 +135,29 @@ function App() {
                   </ProtectedRoute>
                 }
               />
+
+              {/* Nested Project Routes with Tab Navigation */}
               <Route
                 path="/projects/:projectId"
                 element={
                   <ProtectedRoute>
-                    <ProjectDetailPage />
+                    <ProjectLayout />
                   </ProtectedRoute>
                 }
-              />
-              <Route
-                path="/projects/:projectId/links"
-                element={
-                  <ProtectedRoute>
-                    <LinkLibraryPage />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/projects/:projectId/bulk"
-                element={
-                  <ProtectedRoute>
-                    <BulkGenerationPage />
-                  </ProtectedRoute>
-                }
-              />
+              >
+                {/* Default tab - Overview */}
+                <Route index element={<ProjectOverview />} />
+                {/* Generate tab */}
+                <Route path="generate" element={<ProjectGenerate />} />
+                {/* Bulk tab (plan-gated) */}
+                <Route path="bulk" element={<ProjectBulk />} />
+                {/* Links tab */}
+                <Route path="links" element={<ProjectLinks />} />
+                {/* Sources tab */}
+                <Route path="sources" element={<ProjectSources />} />
+                {/* Posts tab */}
+                <Route path="posts" element={<ProjectPosts />} />
+              </Route>
               <Route
                 path="/generate"
                 element={

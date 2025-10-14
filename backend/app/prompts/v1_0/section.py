@@ -29,18 +29,19 @@ def get_section_prompt(
         sources: List of source dicts with 'title' and 'content' keys
         voice: Voice preset (Professional, Casual, Witty, Technical)
         previous_context: Content from previous sections for flow continuity
-        target_length: Target length preset (short/medium/long)
+        target_length: Target length preset (snippet/feature/deep-dive/pillar)
 
     Returns:
         Formatted prompt string for LLM
     """
     # Map target length to word counts
     length_config = {
-        "short": {"words": "150-200"},
-        "medium": {"words": "200-300"},
-        "long": {"words": "250-400"},
+        "snippet": {"words": "100-150"},
+        "feature": {"words": "200-300"},
+        "deep-dive": {"words": "300-400"},
+        "pillar": {"words": "350-500"},
     }
-    config = length_config.get(target_length, length_config["medium"])
+    config = length_config.get(target_length, length_config["feature"])
     # Format source materials (if available)
     if sources and len(sources) > 0:
         sources_text = "\n\n".join([
@@ -93,9 +94,8 @@ def get_section_prompt(
 {insufficient_check}
 
 **Output Format** (Markdown):
-Return ONLY the Markdown content for this section, starting with the heading. Example:
+Return ONLY the Markdown content for this section, starting with the heading. Do NOT wrap your response in code fences. Example:
 
-```markdown
 ## What is Python?
 
 Python is a high-level, interpreted programming language known for its simplicity and readability...
@@ -106,11 +106,11 @@ Python is a high-level, interpreted programming language known for its simplicit
 - Cross-platform support
 
 Python was created by Guido van Rossum in 1991...
-```
 
 **Rules**:
 - Start with the heading (## or ###)
 - No explanatory text outside the Markdown content
+- No code fences around the content (```markdown is forbidden)
 - Natural, readable prose (not bullet-point lists unless appropriate)
 - Cite specific facts/statistics from sources when available
 

@@ -26,7 +26,7 @@ from app.core.rate_limit import limiter
 @router.post(
     "",
     response_model=ProjectResponse,
-    response_model_by_alias=False,
+    response_model_by_alias=True,
     status_code=status.HTTP_201_CREATED,
     summary="Create a new project",
     responses={
@@ -77,7 +77,7 @@ async def create_project(
 @router.get(
     "",
     response_model=ProjectListResponse,
-    response_model_by_alias=False,
+    response_model_by_alias=True,
     summary="List all projects for current user",
     responses={
         401: {"description": "Unauthorized - authentication required"},
@@ -126,7 +126,7 @@ async def list_projects(
 @router.get(
     "/{project_id}",
     response_model=ProjectResponse,
-    response_model_by_alias=False,
+    response_model_by_alias=True,
     summary="Get a single project by ID",
     responses={
         401: {"description": "Unauthorized - authentication required"},
@@ -191,7 +191,7 @@ async def get_project(
 @router.put(
     "/{project_id}",
     response_model=ProjectResponse,
-    response_model_by_alias=False,
+    response_model_by_alias=True,
     summary="Update a project",
     responses={
         400: {"description": "Bad request - no fields to update"},
@@ -284,7 +284,7 @@ async def update_project(
 @router.delete(
     "/{project_id}",
     response_model=DeleteResponse,
-    response_model_by_alias=False,
+    response_model_by_alias=True,
     summary="Delete a project",
     responses={
         401: {"description": "Unauthorized - authentication required"},

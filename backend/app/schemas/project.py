@@ -46,6 +46,8 @@ class ProjectResponse(BaseModel):
 
     class Config:
         populate_by_name = True
+        # Serialize using aliases (camelCase) for API responses
+        by_alias = True
         json_schema_extra = {
             "example": {
                 "id": "507f1f77bcf86cd799439011",

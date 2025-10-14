@@ -180,7 +180,7 @@ export function GeneratePage() {
             <ul className="space-y-2 text-sm text-blue-800">
               <li>• Be specific about your topic and target audience</li>
               <li>• Include key points or requirements you want covered</li>
-              <li>• Mention the desired length (short, medium, long)</li>
+              <li>• Mention the desired length (snippet, feature, deep-dive, or pillar)</li>
               <li>• Specify any keywords or phrases to include</li>
               <li>• Consider your brand voice and style preferences</li>
             </ul>

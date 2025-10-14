@@ -18,11 +18,12 @@ def get_outline_prompt(
     """
     # Map target length to section count
     length_config = {
-        "short": {"sections": "3-5", "words_per_section": "150-200"},
-        "medium": {"sections": "5-7", "words_per_section": "200-300"},
-        "long": {"sections": "7-10", "words_per_section": "250-400"},
+        "snippet": {"sections": "2-3", "words_per_section": "100-150"},
+        "feature": {"sections": "4-6", "words_per_section": "200-300"},
+        "deep-dive": {"sections": "6-8", "words_per_section": "300-400"},
+        "pillar": {"sections": "8-12", "words_per_section": "350-500"},
     }
-    config = length_config.get(target_length, length_config["medium"])
+    config = length_config.get(target_length, length_config["feature"])
 
     # Format source materials for context
     if sources and len(sources) > 0:

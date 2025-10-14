@@ -174,6 +174,37 @@ export function PostsList({ posts, onPostsChange, onExportCSV, onExportZIP }: Po
     );
   };
 
+  const getLinkMetadataBadge = (linkMetadata?: {
+    internalLinksInserted?: number;
+    externalLinksInserted?: number;
+    warnings?: string[];
+  }) => {
+    if (!linkMetadata) return null;
+
+    const { internalLinksInserted = 0, externalLinksInserted = 0, warnings = [] } = linkMetadata;
+    const totalLinks = internalLinksInserted + externalLinksInserted;
+
+    if (totalLinks === 0) return null;
+
+    const hasWarnings = warnings.length > 0;
+
+    return (
+      <span
+        className={`px-2 py-0.5 text-xs font-medium rounded flex items-center gap-1 ${
+          hasWarnings
+            ? 'bg-yellow-100 text-yellow-800'
+            : 'bg-blue-100 text-blue-700'
+        }`}
+        title={hasWarnings ? warnings.join('; ') : undefined}
+      >
+        {hasWarnings && <AlertCircle className="w-3 h-3" />}
+        🔗 {internalLinksInserted > 0 && `${internalLinksInserted} internal`}
+        {internalLinksInserted > 0 && externalLinksInserted > 0 && ', '}
+        {externalLinksInserted > 0 && `${externalLinksInserted} external`}
+      </span>
+    );
+  };
+
   const formatDate = (dateString: string) => {
     const date = new Date(dateString);
     const now = new Date();
@@ -447,6 +478,7 @@ export function PostsList({ posts, onPostsChange, onExportCSV, onExportZIP }: Po
                         {post.voice}
                       </span>
                     )}
+                    {getLinkMetadataBadge(post.linkMetadata)}
                   </div>
 
                   {/* Preview */}

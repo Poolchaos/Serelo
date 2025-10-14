@@ -19,7 +19,7 @@ import json
 import logging
 import re
 from datetime import datetime
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Any
 from bson import ObjectId
 from pymongo import MongoClient
 
@@ -27,6 +27,8 @@ from app.core.celery_app import celery_app
 from app.core.config import settings
 from app.core.llm import get_llm_provider, LLMMessage, LLMInsufficientDataError
 from app.core.redis_events import publish_job_event
+from app.core.linking import process_link_opportunities
+from app.schemas.linking import LinkingConfiguration, LinkMetadata
 from app.prompts import (
     get_system_prompt,
     get_outline_prompt,
@@ -156,7 +158,7 @@ def _generate_outline(
     topic: str,
     sources: List[Dict[str, str]],
     voice: str,
-    target_length: str = "medium",
+    target_length: str = "feature",
 ) -> Dict:
     """
     Stage 1: Generate outline structure (H1, H2s, H3s).
@@ -254,7 +256,7 @@ def _generate_sections(
     voice: str,
     job_id: str,
     user_id: str,
-    target_length: str = "medium",
+    target_length: str = "feature",
 ) -> Dict:
     """
     Stage 2: Draft content for each section sequentially.
@@ -604,7 +606,8 @@ def generate_post(
     source_ids: List[str],
     topic: str,
     voice: str,
-    target_length: str = "medium",
+    target_length: str = "feature",
+    linking_config: Optional[Dict[str, Any]] = None,
 ):
     """
     Main Celery task for 3-stage post generation pipeline.
@@ -616,14 +619,16 @@ def generate_post(
         source_ids: List of source document IDs to use
         topic: User-specified topic/title
         voice: Voice preset (Professional, Casual, Witty, Technical)
-        target_length: Target word count (short: 500-800, medium: 1000-1500, long: 2000-3000)
+        target_length: Target word count (snippet: 300-500, feature: 800-1200, deep-dive: 1500-2000, pillar: 2500+)
+        linking_config: Optional dict with linking configuration (enableInternalLinking, densities, etc.)
 
     Pipeline:
         1. Load and validate source content
         2. Stage 1: Generate outline (H1, H2s, H3s)
         3. Stage 2: Draft sections sequentially with context continuity
         4. Stage 3: Generate SEO metadata
-        5. Update post and job with results
+        5. Stage 4: Process link opportunities (if enabled)
+        6. Update post and job with results
 
     Error Handling:
         - LLMInsufficientDataError: Mark as FAILED with user-friendly message
@@ -723,6 +728,75 @@ def generate_post(
         metadata_result = _generate_metadata(provider, full_draft)
         metadata_tokens = metadata_result["tokens"]
 
+        # Stage 4: Process link opportunities (if linking enabled)
+        link_metadata = None
+        final_body_md = full_draft  # Default to unmodified content
+
+        if linking_config:
+            try:
+                _publish_event_sync(
+                    user_id=user_id,
+                    job_id=job_id,
+                    event_type="job_update",
+                    status="processing",
+                    progress=0.90,
+                    message="Processing link opportunities..."
+                )
+                _update_job(job_id, {
+                    "progress": 90,
+                    "logs": ["Processing link opportunities..."]
+                })
+
+                # Parse linking config from dict
+                config = LinkingConfiguration(**linking_config)
+
+                # Load link library for this project
+                db = _get_mongo_db()
+                project_id = ObjectId(db.posts.find_one({"_id": ObjectId(post_id)})["projectId"])
+                link_library_docs = list(db.internal_links.find({"projectId": project_id}))
+
+                # Convert to InternalLink models
+                from app.models.internal_link import InternalLink
+                link_library = []
+                for doc in link_library_docs:
+                    doc["_id"] = str(doc["_id"])
+                    doc["projectId"] = str(doc["projectId"])
+                    link_library.append(InternalLink(**doc))
+
+                logger.info(f"Loaded {len(link_library)} links from library for project {project_id}")
+
+                # Process links
+                final_body_md, link_metadata = process_link_opportunities(
+                    content=full_draft,
+                    word_count=total_words,
+                    link_library=link_library,
+                    config=config
+                )
+
+                # Log linking results
+                internal_count = link_metadata.internal_links_inserted
+                external_count = link_metadata.external_links_inserted
+
+                if internal_count > 0 or external_count > 0:
+                    link_message = f"✓ {internal_count} internal, {external_count} external links added"
+                    _add_job_log(job_id, link_message)
+                    logger.info(f"Linking complete: {internal_count} internal, {external_count} external")
+                else:
+                    _add_job_log(job_id, "No links added (no opportunities matched)")
+                    logger.info("Linking complete: no links added")
+
+                # Log warnings if any
+                if link_metadata.warnings:
+                    for warning in link_metadata.warnings:
+                        logger.warning(f"Linking warning: {warning}")
+
+            except Exception as e:
+                # Don't fail generation if linking fails
+                logger.error(f"Link processing failed: {e}", exc_info=True)
+                _add_job_log(job_id, f"⚠ Link processing failed: {str(e)}")
+                final_body_md = full_draft  # Use original content
+                link_metadata = None
+
         # Calculate total statistics
         end_time = datetime.utcnow()
         generation_time = (end_time - start_time).total_seconds()
@@ -765,11 +839,12 @@ def generate_post(
             "logs": ["Saving generated content..."]
         })
 
-        _update_post(post_id, {
+        # Prepare post update data
+        post_update = {
             "status": PostStatus.GENERATED.value,
             "title": outline["h1"],
             "slug": metadata_result["url_slug"],
-            "bodyMd": full_draft,
+            "bodyMd": final_body_md,  # Use linked content if available
             "wordCount": total_words,
             "contentBlocks": content_blocks,
             "seoMetadata": {
@@ -787,7 +862,13 @@ def generate_post(
                 "generationTimeSeconds": generation_time,
                 "estimatedCostUsd": estimated_cost,
             },
-        })
+        }
+
+        # Add link metadata if available
+        if link_metadata:
+            post_update["linkMetadata"] = link_metadata.model_dump(by_alias=True)
+
+        _update_post(post_id, post_update)
 
         # Mark job as COMPLETED
         _update_job(job_id, {

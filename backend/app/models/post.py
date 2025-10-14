@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field
 from bson import ObjectId
 
 from app.models.user import PyObjectId
+from app.schemas.linking import LinkMetadata
 
 
 class PostStatus(str, Enum):
@@ -127,6 +128,7 @@ class Post(BaseModel):
     ai_provider_details: Optional[AIProviderDetails] = Field(default=None, alias="aiProviderDetails")
     content_blocks: List[ContentBlock] = Field(default_factory=list, alias="contentBlocks")
     seo_metadata: Optional[SEOMetadata] = Field(default=None, alias="seoMetadata")
+    link_metadata: Optional[LinkMetadata] = Field(default=None, alias="linkMetadata")
 
     # Embedded documents
     seo: Optional[SEOData] = None

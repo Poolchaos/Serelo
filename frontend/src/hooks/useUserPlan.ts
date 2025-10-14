@@ -4,6 +4,7 @@
  */
 import { useState, useEffect, useCallback } from 'react';
 import { useAuth } from './useAuth';
+import { httpClient } from '../services/httpClient';
 
 export interface PlanInfo {
   plan_type: 'free' | 'starter' | 'pro';
@@ -48,28 +49,17 @@ export interface UserPlanData {
 const API_BASE = '/api/v1';
 
 export function useUserPlan(): UserPlanData {
-  const { user, token } = useAuth();
+  const { user } = useAuth();
   const [subscription, setSubscription] = useState<SubscriptionInfo | null>(null);
   const [usage, setUsage] = useState<UsageInfo | null>(null);
   const [plans, setPlans] = useState<PlanInfo[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const getAuthHeaders = useCallback(() => {
-    return {
-      'Authorization': `Bearer ${token}`,
-      'Content-Type': 'application/json',
-    };
-  }, [token]);
-
   const fetchPlans = useCallback(async () => {
     try {
-      const response = await fetch(`${API_BASE}/billing/plans`);
-      if (!response.ok) {
-        throw new Error('Failed to fetch plans');
-      }
-      const plansData = await response.json();
-      setPlans(plansData);
+      const response = await httpClient.get<PlanInfo[]>(`${API_BASE}/billing/plans`);
+      setPlans(response.data);
     } catch (err) {
       console.error('Error fetching plans:', err);
       setError(err instanceof Error ? err.message : 'Failed to load plans');
@@ -77,44 +67,24 @@ export function useUserPlan(): UserPlanData {
   }, []);
 
   const fetchSubscription = useCallback(async () => {
-    if (!token) return;
-
     try {
-      const response = await fetch(`${API_BASE}/billing/subscription`, {
-        headers: getAuthHeaders(),
-      });
-
-      if (!response.ok) {
-        throw new Error('Failed to fetch subscription');
-      }
-
-      const subscriptionData = await response.json();
-      setSubscription(subscriptionData);
+      const response = await httpClient.get<SubscriptionInfo>(`${API_BASE}/billing/subscription`);
+      setSubscription(response.data);
     } catch (err) {
       console.error('Error fetching subscription:', err);
       setError(err instanceof Error ? err.message : 'Failed to load subscription');
     }
-  }, [token, getAuthHeaders]);
+  }, []);
 
   const fetchUsage = useCallback(async () => {
-    if (!token) return;
-
     try {
-      const response = await fetch(`${API_BASE}/billing/usage`, {
-        headers: getAuthHeaders(),
-      });
-
-      if (!response.ok) {
-        throw new Error('Failed to fetch usage');
-      }
-
-      const usageData = await response.json();
-      setUsage(usageData);
+      const response = await httpClient.get<UsageInfo>(`${API_BASE}/billing/usage`);
+      setUsage(response.data);
     } catch (err) {
       console.error('Error fetching usage:', err);
       setError(err instanceof Error ? err.message : 'Failed to load usage');
     }
-  }, [token, getAuthHeaders]);
+  }, []);
 
   const refetch = useCallback(async () => {
     setIsLoading(true);
@@ -134,8 +104,6 @@ export function useUserPlan(): UserPlanData {
   }, [fetchPlans, fetchSubscription, fetchUsage]);
 
   const checkUsageLimit = useCallback(async (): Promise<boolean> => {
-    if (!token) return false;
-
     try {
       // This would typically be called before performing an action
       // For now, we'll just check current usage vs limits
@@ -146,7 +114,7 @@ export function useUserPlan(): UserPlanData {
       console.error('Error checking usage limit:', err);
       return false;
     }
-  }, [token, usage]);
+  }, [usage]);
 
   const getUsageWarningMessage = useCallback((): string | null => {
     if (!usage) return null;

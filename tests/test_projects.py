@@ -133,11 +133,11 @@ class TestProjectCreation:
 
         assert data["name"] == "My First Project"
         assert data["description"] == "A project for testing content generation"
-        assert data["user_id"] == user_data["user"]["id"]
+        assert data["userId"] == user_data["user"]["id"]
         assert "id" in data
         assert ObjectId.is_valid(data["id"])
-        assert "created_at" in data
-        assert "updated_at" in data
+        assert "createdAt" in data
+        assert "updatedAt" in data
 
     async def test_create_project_minimal(self, authenticated_client):
         """Test project creation with only required fields."""
@@ -155,7 +155,7 @@ class TestProjectCreation:
 
         assert data["name"] == "Minimal Project"
         assert data["description"] is None
-        assert data["user_id"] == user_data["user"]["id"]
+        assert data["userId"] == user_data["user"]["id"]
 
     async def test_create_project_name_too_short(self, authenticated_client):
         """Test project creation fails with name too short."""
@@ -249,7 +249,7 @@ class TestProjectListing:
 
         # Verify all projects belong to this user
         for project in data["projects"]:
-            assert project["user_id"] == user_data["user"]["id"]
+            assert project["userId"] == user_data["user"]["id"]
 
         # Verify reverse chronological order (newest first)
         returned_names = [p["name"] for p in data["projects"]]
@@ -272,14 +272,14 @@ class TestProjectListing:
         assert response1.status_code == 200
         data1 = response1.json()
         assert data1["total"] == 2
-        assert all(p["user_id"] == user1_data["user"]["id"] for p in data1["projects"])
+        assert all(p["userId"] == user1_data["user"]["id"] for p in data1["projects"])
 
         # User 2 lists projects
         response2 = await client2.get("/api/v1/projects")
         assert response2.status_code == 200
         data2 = response2.json()
         assert data2["total"] == 1
-        assert all(p["user_id"] == user2_data["user"]["id"] for p in data2["projects"])
+        assert all(p["userId"] == user2_data["user"]["id"] for p in data2["projects"])
 
     async def test_list_projects_unauthorized(self, client):
         """Test listing projects fails without authentication."""
@@ -317,7 +317,7 @@ class TestProjectRetrieval:
         assert data["id"] == project_id
         assert data["name"] == "Retrievable Project"
         assert data["description"] == "Testing GET by ID"
-        assert data["user_id"] == user_data["user"]["id"]
+        assert data["userId"] == user_data["user"]["id"]
 
     async def test_get_project_not_found(self, authenticated_client):
         """Test retrieving a non-existent project returns 404."""
@@ -392,7 +392,7 @@ class TestProjectUpdate:
         )
         assert create_response.status_code == 201
         project_id = create_response.json()["id"]
-        original_created_at = create_response.json()["created_at"]
+        original_created_at = create_response.json()["createdAt"]
 
         # Update the project
         response = await client.put(
@@ -405,8 +405,8 @@ class TestProjectUpdate:
         assert data["id"] == project_id
         assert data["name"] == "Updated Name"
         assert data["description"] == "Updated description"
-        assert data["created_at"] == original_created_at
-        assert data["updated_at"] > original_created_at  # Updated timestamp changed
+        assert data["createdAt"] == original_created_at
+        assert data["updatedAt"] > original_created_at  # Updated timestamp changed
 
     async def test_update_project_name_only(self, authenticated_client):
         """Test updating only the project name."""

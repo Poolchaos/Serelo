@@ -6,6 +6,17 @@
 
 import apiClient from './apiClient';
 
+export interface LinkMetadata {
+  internalLinksInserted: number;
+  externalLinksInserted: number;
+  densityPerK: number;
+  internalDensityPerK: number;
+  externalDensityPerK: number;
+  opportunitiesFound: number;
+  opportunitiesMatched: number;
+  warnings: string[];
+}
+
 export interface Post {
   id: string;
   projectId: string;
@@ -17,8 +28,16 @@ export interface Post {
   metaDescription?: string;
   keywords?: string[];
   voice: 'Professional' | 'Casual' | 'Witty' | 'Technical';
+  linkMetadata?: LinkMetadata;  // Optional: Linking metadata from generation
   createdAt: string;
   updatedAt: string;
+}
+
+export interface LinkingConfig {
+  enableInternalLinking: boolean;
+  enableExternalLinking: boolean;
+  internalLinksPerK: { min: number; max: number };
+  externalLinksPerK: { min: number; max: number };
 }
 
 export interface GeneratePostRequest {
@@ -27,7 +46,8 @@ export interface GeneratePostRequest {
   sourceIds?: string[];  // Optional: Grounding sources
   voice: 'Professional' | 'Casual' | 'Witty' | 'Technical';
   customInstructions?: string;  // Optional: Additional guidance
-  targetLength?: 'short' | 'medium' | 'long';  // Optional: Target word count range
+  targetLength?: 'snippet' | 'feature' | 'deep-dive' | 'pillar';  // Optional: Target word count range
+  linkingConfig?: LinkingConfig;  // Optional: Automatic linking configuration
 }
 
 export interface GeneratePostResponse {

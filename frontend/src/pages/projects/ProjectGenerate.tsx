@@ -1,0 +1,387 @@
+import { useState, useEffect } from 'react';
+import { useOutletContext, useParams, useNavigate } from 'react-router-dom';
+import toast from 'react-hot-toast';
+import { Sparkles, Loader2 } from 'lucide-react';
+import { postService, Post } from '../../services/postService';
+import { jobService } from '../../services/jobService';
+import { linkService } from '../../services/linkService';
+import { useEventSource } from '../../hooks/useEventSource';
+import { useUserPlan } from '../../hooks/useUserPlan';
+import { GenerationProgress } from '../../components/generation/GenerationProgress';
+import { LinkingConfigForm } from '../../components/generation/LinkingConfigForm';
+import { PostGenerationSuccessModal } from '../../components/generation/PostGenerationSuccessModal';
+import { ProjectContextType } from './ProjectLayout';
+
+/**
+ * ProjectGenerate Component
+ *
+ * Single post generation form with brief-first approach.
+ * Route: /projects/:id/generate
+ */
+export function ProjectGenerate() {
+  const { projectId } = useParams<{ projectId: string }>();
+  const { sources, posts: _posts, setPosts, refreshPosts } = useOutletContext<ProjectContextType>();
+  const { lastEvent } = useEventSource();
+  const { refetch: refetchUserPlan } = useUserPlan();
+  const navigate = useNavigate();
+
+  // Form state
+  const [selectedSources, setSelectedSources] = useState<string[]>([]);
+  const [topic, setTopic] = useState('');
+  const [customInstructions, setCustomInstructions] = useState('');
+  const [voice, setVoice] = useState<'Professional' | 'Casual' | 'Witty' | 'Technical'>('Professional');
+  const [targetLength, setTargetLength] = useState<'snippet' | 'feature' | 'deep-dive' | 'pillar'>('feature');
+  const [linkingConfig, setLinkingConfig] = useState({
+    enableInternalLinking: true,
+    enableExternalLinking: true,
+    internalLinksPerK: { min: 2, max: 4 },
+    externalLinksPerK: { min: 1, max: 2 },
+  });
+
+  // Generation state
+  const [generating, setGenerating] = useState(false);
+  const [activeJobId, setActiveJobId] = useState<string | null>(null);
+  const [progress, setProgress] = useState(0);
+  const [progressMessage, setProgressMessage] = useState('');
+  const [generationStartTime, setGenerationStartTime] = useState<Date | null>(null);
+
+  // Success modal state
+  const [showSuccessModal, setShowSuccessModal] = useState(false);
+  const [generatedPost, setGeneratedPost] = useState<Post | null>(null);
+
+  // Internal links count
+  const [internalLinksCount, setInternalLinksCount] = useState(0);
+
+  // Fetch internal links count
+  useEffect(() => {
+    if (!projectId) return;
+
+    const fetchLinksCount = async () => {
+      try {
+        const response = await linkService.getLinks(projectId, { page: 1, pageSize: 1 });
+        setInternalLinksCount(response.total);
+      } catch (error) {
+        console.error('Failed to fetch internal links count:', error);
+        setInternalLinksCount(0);
+      }
+    };
+
+    fetchLinksCount();
+  }, [projectId]);
+
+  // Check for active jobs on mount
+  useEffect(() => {
+    if (projectId) {
+      checkActiveJobs();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [projectId]);
+
+  // Listen for SSE events
+  useEffect(() => {
+    if (!lastEvent || !activeJobId) return;
+    if (lastEvent.jobId !== activeJobId) return;
+
+    if (lastEvent.type === 'job_update') {
+      setProgress((lastEvent.progress || 0) * 100);
+      setProgressMessage(lastEvent.message || '');
+    } else if (lastEvent.type === 'job_complete') {
+      if (lastEvent.postId) {
+        postService.getPost(lastEvent.postId)
+          .then(post => {
+            setPosts(prev => [post, ...prev]);
+            setGeneratedPost(post);
+            setShowSuccessModal(true);
+            resetGenerationState();
+            refetchUserPlan().catch(console.error);
+          })
+          .catch(() => {
+            toast.error('Post generated but failed to load. Please refresh.');
+            resetGenerationState();
+            refreshPosts();
+          });
+      }
+    } else if (lastEvent.type === 'job_failed') {
+      toast.error(`Generation failed: ${lastEvent.error || 'Unknown error'}`);
+      resetGenerationState();
+    }
+  }, [lastEvent, activeJobId, setPosts, refetchUserPlan, refreshPosts]);
+
+  const checkActiveJobs = async () => {
+    if (!projectId) return;
+
+    try {
+      const activeJobs = await jobService.getActiveJobs(projectId);
+      const activeGenerationJob = activeJobs.find(
+        job => job.jobType === 'POST_GENERATION' && (job.status === 'RUNNING' || job.status === 'PENDING')
+      );
+
+      if (activeGenerationJob) {
+        setActiveJobId(activeGenerationJob.id);
+        setGenerating(true);
+        setProgress(activeGenerationJob.progress * 100);
+        setGenerationStartTime(new Date());
+
+        const lastLog = activeGenerationJob.logs[activeGenerationJob.logs.length - 1];
+        setProgressMessage(lastLog || 'Generation in progress...');
+
+        toast.success('Resuming post generation tracking', { duration: 2000 });
+      }
+    } catch (err) {
+      console.error('[ProjectGenerate] Error checking active jobs:', err);
+    }
+  };
+
+  const resetGenerationState = () => {
+    setActiveJobId(null);
+    setGenerating(false);
+    setProgress(0);
+    setProgressMessage('');
+    setGenerationStartTime(null);
+  };
+
+  const handleGeneratePost = async () => {
+    if (!projectId) return;
+
+    if (!topic.trim()) {
+      toast.error('Please enter a topic for your post');
+      return;
+    }
+
+    try {
+      setGenerating(true);
+      setProgress(0);
+      setProgressMessage('Starting generation...');
+      setGenerationStartTime(new Date());
+
+      const response = await postService.generatePost({
+        projectId,
+        topic: topic.trim(),
+        sourceIds: selectedSources.length > 0 ? selectedSources : undefined,
+        voice,
+        customInstructions: customInstructions.trim() || undefined,
+        targetLength,
+        linkingConfig,
+      });
+
+      setActiveJobId(response.jobId);
+
+      // Don't reset form yet - wait for completion
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Failed to generate post');
+      resetGenerationState();
+    }
+  };
+
+  const resetFormFields = () => {
+    setTopic('');
+    setCustomInstructions('');
+    setSelectedSources([]);
+    setVoice('Professional');
+    setTargetLength('feature');
+  };
+
+  const handleViewPost = () => {
+    setShowSuccessModal(false);
+    // Navigate to Posts tab
+    navigate(`/projects/${projectId}/posts`);
+  };
+
+  const handleGenerateAnother = () => {
+    setShowSuccessModal(false);
+    setGeneratedPost(null);
+    resetFormFields();
+    // Scroll to top
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleCancelGeneration = async () => {
+    if (!activeJobId) return;
+
+    try {
+      await jobService.cancelJob(activeJobId);
+      toast.success('Generation cancelled');
+      resetGenerationState();
+      refreshPosts();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Failed to cancel generation');
+    }
+  };
+
+  return (
+    <div className="max-w-4xl mx-auto space-y-6">
+      {/* Main Generation Form */}
+      <div className="card border-2 border-blue-200 bg-blue-50">
+        <h2 className="text-xl font-bold text-gray-900 mb-4">Generate Post</h2>
+
+        {/* Topic Input */}
+        <div className="mb-4">
+          <label htmlFor="topic" className="block text-sm font-semibold text-gray-900 mb-2">
+            What do you want to write about? <span className="text-red-500">*</span>
+          </label>
+          <input
+            id="topic"
+            type="text"
+            value={topic}
+            onChange={(e) => setTopic(e.target.value)}
+            placeholder="E.g., 'The benefits of AI in healthcare' or 'How to optimize your workflow'"
+            className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+            maxLength={200}
+            disabled={generating}
+          />
+          <p className="text-xs text-gray-500 mt-1">{topic.length}/200 characters</p>
+        </div>
+
+        {/* Voice Selection */}
+        <div className="mb-4">
+          <label htmlFor="voice" className="block text-sm font-semibold text-gray-900 mb-2">
+            Voice / Tone
+          </label>
+          <select
+            id="voice"
+            value={voice}
+            onChange={(e) => setVoice(e.target.value as typeof voice)}
+            className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+            disabled={generating}
+          >
+            <option value="Professional">Professional - Clear, authoritative, formal</option>
+            <option value="Casual">Casual - Friendly, conversational, relaxed</option>
+            <option value="Witty">Witty - Clever, engaging, humorous</option>
+            <option value="Technical">Technical - Precise, detailed, expert-level</option>
+          </select>
+        </div>
+
+        {/* Target Length */}
+        <div className="mb-4">
+          <label htmlFor="targetLength" className="block text-sm font-semibold text-gray-900 mb-2">
+            Target Length
+          </label>
+          <select
+            id="targetLength"
+            value={targetLength}
+            onChange={(e) => setTargetLength(e.target.value as typeof targetLength)}
+            className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+            disabled={generating}
+          >
+            <option value="snippet">Snippet (300-500 words) - Quick insight, ~2-3 min read</option>
+            <option value="feature">Feature (800-1200 words) - Standard article, ~4-6 min read</option>
+            <option value="deep-dive">Deep Dive (1500-2000 words) - Comprehensive guide, ~8-10 min read</option>
+            <option value="pillar">Pillar (2500+ words) - Evergreen content, ~12+ min read</option>
+          </select>
+        </div>
+
+        {/* Custom Instructions */}
+        <div className="mb-4">
+          <label htmlFor="customInstructions" className="block text-sm font-semibold text-gray-900 mb-2">
+            Additional Instructions (Optional)
+          </label>
+          <textarea
+            id="customInstructions"
+            value={customInstructions}
+            onChange={(e) => setCustomInstructions(e.target.value)}
+            placeholder="E.g., 'Focus on practical examples' or 'Include statistics from recent studies'"
+            className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+            rows={3}
+            maxLength={500}
+            disabled={generating}
+          />
+          <p className="text-xs text-gray-500 mt-1">{customInstructions.length}/500 characters</p>
+        </div>
+
+        {/* Source Selection */}
+        {sources.length > 0 && (
+          <div className="mb-4">
+            <label className="block text-sm font-semibold text-gray-900 mb-2">
+              Ground with Sources (Optional)
+            </label>
+            <div className="max-h-40 overflow-y-auto border border-gray-300 rounded-lg p-3 bg-white">
+              {sources.map((source) => (
+                <label key={source.id} className="flex items-center gap-2 p-2 hover:bg-gray-50 rounded cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={selectedSources.includes(source.id)}
+                    onChange={(e) => {
+                      if (e.target.checked) {
+                        setSelectedSources(prev => [...prev, source.id]);
+                      } else {
+                        setSelectedSources(prev => prev.filter(id => id !== source.id));
+                      }
+                    }}
+                    disabled={generating}
+                    className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                  />
+                  <span className="text-sm text-gray-700">{source.filename}</span>
+                </label>
+              ))}
+            </div>
+            {selectedSources.length > 0 && (
+              <p className="text-xs text-blue-600 mt-1">
+                {selectedSources.length} source{selectedSources.length !== 1 ? 's' : ''} selected
+              </p>
+            )}
+          </div>
+        )}
+
+        {/* Linking Configuration */}
+        <div className="mb-4 p-4 bg-white border border-gray-200 rounded-lg">
+          <LinkingConfigForm
+            config={linkingConfig}
+            onChange={setLinkingConfig}
+            disabled={generating}
+            availablePostsCount={internalLinksCount}
+            hasExternalLinks={false} // TODO: Implement external links tracking
+          />
+        </div>
+
+        {/* Generate Button */}
+        <button
+          onClick={handleGeneratePost}
+          disabled={!topic.trim() || generating}
+          className="btn btn-primary w-full text-lg flex items-center justify-center gap-2"
+        >
+          {generating ? (
+            <>
+              <Loader2 className="w-5 h-5 animate-spin" />
+              Generating Post...
+            </>
+          ) : selectedSources.length > 0 ? (
+            <>
+              <Sparkles className="w-5 h-5" />
+              Generate Post (grounded with {selectedSources.length} source{selectedSources.length !== 1 ? 's' : ''})
+            </>
+          ) : (
+            <>
+              <Sparkles className="w-5 h-5" />
+              Generate Post from Brief
+            </>
+          )}
+        </button>
+
+        {/* Progress Indicator */}
+        {generating && generationStartTime && (
+          <GenerationProgress
+            progress={progress}
+            message={progressMessage}
+            startTime={generationStartTime}
+            onCancel={handleCancelGeneration}
+          />
+        )}
+
+        {selectedSources.length === 0 && !generating && sources.length > 0 && (
+          <p className="text-sm text-gray-600 mt-3 text-center">
+            💡 <strong>Tip:</strong> Select source files above to ground your post with specific information.
+          </p>
+        )}
+      </div>
+
+      {/* Success Modal */}
+      <PostGenerationSuccessModal
+        isOpen={showSuccessModal}
+        post={generatedPost}
+        onViewPost={handleViewPost}
+        onGenerateAnother={handleGenerateAnother}
+        onClose={() => setShowSuccessModal(false)}
+      />
+    </div>
+  );
+}

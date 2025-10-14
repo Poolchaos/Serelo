@@ -217,16 +217,24 @@ async def create_post_generation(
 
     # Enqueue Celery task (async, returns immediately)
     # Ensure all arguments are JSON-serializable (convert ObjectIds to strings)
+    task_args = [
+        post_id,  # Already a string
+        job_id,  # Already a string
+        str(user_id),  # Convert ObjectId to string for JSON serialization
+        gen_request.source_ids or [],  # List of strings (or empty list)
+        gen_request.topic,  # String
+        gen_request.voice,  # String
+        gen_request.target_length or "medium",  # String: short, medium, long
+    ]
+
+    # Add linking config if provided (convert to dict for JSON serialization)
+    if gen_request.linking_config:
+        task_args.append(gen_request.linking_config.model_dump(by_alias=True))
+    else:
+        task_args.append(None)
+
     task = generate_post.apply_async(
-        args=[
-            post_id,  # Already a string
-            job_id,  # Already a string
-            str(user_id),  # Convert ObjectId to string for JSON serialization
-            gen_request.source_ids or [],  # List of strings (or empty list)
-            gen_request.topic,  # String
-            gen_request.voice,  # String
-            gen_request.target_length or "medium",  # String: short, medium, long
-        ],
+        args=task_args,
         queue="generation",  # Dedicated queue for generation tasks
     )
 
@@ -733,7 +741,9 @@ async def regenerate_post(
             str(user_id),  # Convert ObjectId to string for JSON serialization
             gen_config["sourceIds"] or [],  # List of strings (or empty list)
             gen_config["topic"],  # String
-            gen_config["voice"]  # String
+            gen_config["voice"],  # String
+            "medium",  # Default target length
+            None,  # No linking config for regeneration (for now)
         ],
         queue="generation",
     )

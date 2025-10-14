@@ -46,7 +46,7 @@ Each link in your library consists of:
 ```
 Source Page: /blog/content-marketing-guide
 Target URL: https://yoursite.com/seo-services
-Anchor Texts: 
+Anchor Texts:
   - "SEO services"
   - "our SEO offerings"
   - "professional SEO help"
