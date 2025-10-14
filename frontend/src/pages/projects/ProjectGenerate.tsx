@@ -183,8 +183,10 @@ export function ProjectGenerate() {
 
   const handleViewPost = () => {
     setShowSuccessModal(false);
-    // Navigate to Posts tab
-    navigate(`/projects/${projectId}/posts`);
+    // Navigate to the specific post detail page
+    if (generatedPost) {
+      navigate(`/posts/${generatedPost.id}`);
+    }
   };
 
   const handleGenerateAnother = () => {

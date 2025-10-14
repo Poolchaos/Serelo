@@ -28,6 +28,17 @@ from app.core.config import settings
 from app.core.llm import get_llm_provider, LLMMessage, LLMInsufficientDataError
 from app.core.redis_events import publish_job_event
 from app.core.linking import process_link_opportunities
+from app.core.quality import (
+    SectionContext,
+    calculate_section_budgets,
+    validate_section,
+    score_post_quality,
+    passes_quality_gate,
+    detect_content_domain,
+    generate_guardrails_requirements,
+    validate_guardrails_compliance,
+    extract_technical_metadata_from_section,
+)
 from app.schemas.linking import LinkingConfiguration, LinkMetadata
 from app.prompts import (
     get_system_prompt,
@@ -159,6 +170,7 @@ def _generate_outline(
     sources: List[Dict[str, str]],
     voice: str,
     target_length: str = "feature",
+    core_angle: Optional[str] = None,
 ) -> Dict:
     """
     Stage 1: Generate outline structure (H1, H2s, H3s).
@@ -166,6 +178,8 @@ def _generate_outline(
     Returns dict with:
         - h1: Main title
         - sections: List of dicts with 'h2' and 'h3s' keys
+        - coreAngle: Verified focus angle
+        - (per section) needsTechnicalDetails: Boolean flag
 
     Raises:
         LLMInsufficientDataError: [NEEDS_INPUT] signal detected
@@ -174,7 +188,7 @@ def _generate_outline(
     import asyncio
 
     system = get_system_prompt()
-    outline_prompt = get_outline_prompt(topic, sources, voice, target_length)
+    outline_prompt = get_outline_prompt(topic, sources, voice, target_length, core_angle)
 
     messages = [
         LLMMessage(role="system", content=system),
@@ -257,18 +271,28 @@ def _generate_sections(
     job_id: str,
     user_id: str,
     target_length: str = "feature",
+    section_budgets: Optional[List] = None,
+    domain: Optional[str] = None,
 ) -> Dict:
     """
-    Stage 2: Draft content for each section sequentially.
+    Stage 2: Draft content for each section sequentially with quality controls.
 
     Provides previous section context for continuity.
     Updates job progress with per-section descriptive messages.
     Publishes SSE events for real-time progress tracking.
 
+    NEW: Integrates quality controls:
+    - Section budgets for word limits
+    - Context accumulation to prevent redundancy
+    - Validation with retry logic
+    - Technical metadata extraction
+
     Returns dict with:
         - content_blocks: List of dicts with heading, level, content, word_count
         - full_draft: Combined Markdown content
         - tokens: Total token usage across all sections
+        - section_context: SectionContext object with accumulated metadata
+        - validation_stats: Dict with retry counts and validation results
 
     Raises:
         LLMInsufficientDataError: [NEEDS_INPUT] signal detected
@@ -279,6 +303,14 @@ def _generate_sections(
     content_blocks = []
     full_draft_parts = []
     previous_context = None
+
+    # Initialize quality context tracking
+    section_context = SectionContext()
+    validation_stats = {
+        "total_retries": 0,
+        "failed_validations": 0,
+        "passed_validations": 0
+    }
 
     # Track token usage across all sections
     total_prompt_tokens = 0
@@ -291,7 +323,10 @@ def _generate_sections(
     total_sections = h1_count + h2_count + h3_count
     section_num = 0
 
-    logger.info(f"Stage 2: Drafting {total_sections} sections...")
+    logger.info(f"Stage 2: Drafting {total_sections} sections with quality controls...")
+
+    # Get budget for H1 (index 0)
+    h1_budget = section_budgets[0] if section_budgets else None
 
     # Draft H1 introduction
     section_num += 1
@@ -311,6 +346,7 @@ def _generate_sections(
         "logs": [section_message]
     })
 
+    # Generate H1 with budget if available
     section_prompt = get_section_prompt(
         heading=outline["h1"],
         heading_level="H1",
@@ -318,6 +354,8 @@ def _generate_sections(
         voice=voice,
         previous_context=None,
         target_length=target_length,
+        word_budget=(h1_budget.min_words, h1_budget.max_words) if h1_budget else None,
+        domain=domain,
     )
 
     messages = [
@@ -351,10 +389,18 @@ def _generate_sections(
     full_draft_parts.append(h1_content)
     previous_context = h1_content[-500:] if len(h1_content) > 500 else h1_content
 
-    # Draft each H2 section (and nested H3s)
-    for section in outline["sections"]:
+    # Add H1 to context (no validation for intro)
+    section_context.add_section(outline["h1"], h1_content)
+
+    # Draft each H2 section (and nested H3s) with validation
+    h2_budget_offset = 1  # H1 is index 0
+    for section_idx, section in enumerate(outline["sections"]):
         h2_heading = section["h2"]
         section_num += 1
+
+        # Get budget for this H2
+        budget_idx = h2_budget_offset + section_idx
+        h2_budget = section_budgets[budget_idx] if section_budgets and budget_idx < len(section_budgets) else None
 
         # Update progress with descriptive message and SSE event
         progress_value = int((section_num / total_sections) * 70) + 10
@@ -373,37 +419,89 @@ def _generate_sections(
             "logs": [section_message]
         })
 
-        # Draft H2 content
-        section_prompt = get_section_prompt(
-            heading=h2_heading,
-            heading_level="H2",
-            sources=sources,
-            voice=voice,
-            previous_context=previous_context,
-            target_length=target_length,
-        )
+        # Draft H2 content with quality controls and retry logic
+        max_retries = 3
+        h2_content = None
+        validation_passed = False
 
-        messages = [
-            LLMMessage(role="system", content=system),
-            LLMMessage(role="user", content=section_prompt),
-        ]
-
-        loop = asyncio.new_event_loop()
-        asyncio.set_event_loop(loop)
-        try:
-            response = loop.run_until_complete(
-                provider.generate(
-                    messages,
-                    temperature=0.5,  # APPROVED
-                )
+        for attempt in range(max_retries):
+            # Draft H2 with context and exclusions
+            section_prompt = get_section_prompt(
+                heading=h2_heading,
+                heading_level="H2",
+                sources=sources,
+                voice=voice,
+                previous_context=section_context.get_previous_summaries() if attempt > 0 else previous_context,
+                target_length=target_length,
+                word_budget=(h2_budget.min_words, h2_budget.max_words) if h2_budget else None,
+                excluded_concepts=list(section_context.generated_concepts) if attempt > 0 else None,
+                technical_requirements={
+                    "needsDataInputs": section.get("needsTechnicalDetails", False),
+                    "needsIntegrations": section.get("needsTechnicalDetails", False),
+                    "needsKPIs": section.get("needsTechnicalDetails", False),
+                } if section.get("needsTechnicalDetails") else None,
+                domain=domain,
             )
-        finally:
-            loop.close()
 
-        h2_content = response.content.strip()
-        total_prompt_tokens += response.prompt_tokens
-        total_completion_tokens += response.completion_tokens
+            messages = [
+                LLMMessage(role="system", content=system),
+                LLMMessage(role="user", content=section_prompt),
+            ]
 
+            loop = asyncio.new_event_loop()
+            asyncio.set_event_loop(loop)
+            try:
+                response = loop.run_until_complete(
+                    provider.generate(
+                        messages,
+                        temperature=0.5,
+                    )
+                )
+            finally:
+                loop.close()
+
+            h2_content = response.content.strip()
+            total_prompt_tokens += response.prompt_tokens
+            total_completion_tokens += response.completion_tokens
+
+            # Validate section if budget provided
+            if h2_budget:
+                validation_result = validate_section(
+                    content=h2_content,
+                    word_budget=(h2_budget.min_words, h2_budget.max_words),
+                    section_context=section_context,
+                    technical_requirements={
+                        "needsDataInputs": section.get("needsTechnicalDetails", False),
+                        "needsIntegrations": section.get("needsTechnicalDetails", False),
+                        "needsKPIs": section.get("needsTechnicalDetails", False),
+                    } if section.get("needsTechnicalDetails") else None
+                )
+
+                if validation_result.passed:
+                    validation_passed = True
+                    validation_stats["passed_validations"] += 1
+                    logger.info(f"Section '{h2_heading}' passed validation on attempt {attempt + 1}")
+                    break
+                else:
+                    validation_stats["failed_validations"] += 1
+                    validation_stats["total_retries"] += 1
+                    logger.warning(
+                        f"Section '{h2_heading}' failed validation (attempt {attempt + 1}/{max_retries}): "
+                        f"{validation_result.issues}"
+                    )
+
+                    if attempt < max_retries - 1:
+                        # Retry with stricter prompt
+                        continue
+                    else:
+                        # Accept content after max retries
+                        logger.error(f"Section '{h2_heading}' failed validation after {max_retries} attempts, accepting anyway")
+                        break
+            else:
+                # No budget, accept content
+                break
+
+        # Store H2 content
         content_blocks.append({
             "heading": h2_heading,
             "level": 2,
@@ -413,7 +511,11 @@ def _generate_sections(
         full_draft_parts.append(h2_content)
         previous_context = h2_content[-500:] if len(h2_content) > 500 else h2_content
 
-        # Draft H3 subsections if present
+        # Extract technical metadata and add to context
+        tech_meta = extract_technical_metadata_from_section(h2_content)
+        section_context.add_section(h2_heading, h2_content, tech_meta)
+
+        # Draft H3 subsections if present (simplified - no validation for H3s)
         for h3_heading in section.get("h3s", []):
             section_num += 1
 
@@ -477,7 +579,9 @@ def _generate_sections(
 
     logger.info(
         f"Sections drafted: {len(content_blocks)} blocks, {total_words} words, "
-        f"{total_prompt_tokens + total_completion_tokens} tokens"
+        f"{total_prompt_tokens + total_completion_tokens} tokens, "
+        f"Quality stats: {validation_stats['passed_validations']} passed, "
+        f"{validation_stats['failed_validations']} failed, {validation_stats['total_retries']} retries"
     )
 
     return {
@@ -487,7 +591,9 @@ def _generate_sections(
             "prompt": total_prompt_tokens,
             "completion": total_completion_tokens,
             "total": total_prompt_tokens + total_completion_tokens,
-        }
+        },
+        "section_context": section_context,
+        "validation_stats": validation_stats,
     }
 
 
@@ -688,6 +794,15 @@ def generate_post(
             # Brief-first generation (no sources)
             _add_job_log(job_id, "Generating post from topic only (no source documents)")
 
+        # Stage 0: Detect domain for compliance guardrails
+        domain, domain_confidence = detect_content_domain(topic, sources)
+        guardrails_metadata = None
+
+        if domain:
+            logger.info(f"Detected domain: {domain} (confidence: {domain_confidence:.2f})")
+            guardrails_metadata = generate_guardrails_requirements(domain, domain_confidence)
+            _add_job_log(job_id, f"⚠ Sensitive domain detected: {domain} - compliance checks will be applied")
+
         # Stage 1: Generate outline
         _publish_event_sync(
             user_id=user_id,
@@ -701,16 +816,31 @@ def generate_post(
             "progress": 10,
             "logs": ["Generating outline..."]
         })
-        outline_result = _generate_outline(provider, topic, sources, voice, target_length)
+        outline_result = _generate_outline(provider, topic, sources, voice, target_length, core_angle=None)
         outline = outline_result["outline"]
         outline_tokens = outline_result["tokens"]
 
-        # Stage 2: Draft sections
+        # Calculate section budgets after outline generated
+        section_headings = [outline["h1"]] + [s["h2"] for s in outline["sections"]]
+        section_budgets = calculate_section_budgets(
+            target_length=target_length,
+            num_sections=len(section_headings),
+            headings=section_headings
+        )
+        logger.info(f"Calculated budgets for {len(section_budgets)} sections")
+
+        # Stage 2: Draft sections with quality controls
         # Progress 10-80% handled inside _generate_sections (with SSE events)
-        sections_result = _generate_sections(provider, outline, sources, voice, job_id, user_id, target_length)
+        sections_result = _generate_sections(
+            provider, outline, sources, voice, job_id, user_id, target_length,
+            section_budgets=section_budgets,
+            domain=domain
+        )
         content_blocks = sections_result["content_blocks"]
         full_draft = sections_result["full_draft"]
         sections_tokens = sections_result["tokens"]
+        section_context = sections_result["section_context"]
+        validation_stats = sections_result["validation_stats"]
 
         # Stage 3: Generate metadata
         _publish_event_sync(
@@ -825,6 +955,52 @@ def generate_post(
 
         total_words = sum(block["wordCount"] for block in content_blocks)
 
+        # Stage 5: Calculate quality score
+        logger.info("Calculating quality score...")
+        post_dict_for_scoring = {
+            "content": final_body_md,
+            "technicalMetadata": section_context.get_covered_technical_elements(),
+            "sectionBudgets": [
+                {
+                    "sectionIndex": b.section_index,
+                    "heading": b.heading,
+                    "minWords": b.min_words,
+                    "maxWords": b.max_words,
+                    "actualWords": next(
+                        (cb["wordCount"] for cb in content_blocks if cb["heading"] == b.heading),
+                        None
+                    )
+                }
+                for b in section_budgets
+            ]
+        }
+
+        quality_score = score_post_quality(post_dict_for_scoring, target_length)
+        passes_gate = passes_quality_gate(quality_score)
+
+        logger.info(
+            f"Quality Score: {quality_score.overall_score:.1f}/100 "
+            f"(Length: {quality_score.length_compliance:.1f}, Redundancy: {quality_score.redundancy_score:.1f}, "
+            f"Completeness: {quality_score.completeness_score:.1f}, Focus: {quality_score.focus_score:.1f}, "
+            f"Actionability: {quality_score.actionability_score:.1f})"
+        )
+
+        if not passes_gate:
+            _add_job_log(job_id, f"⚠ Quality score {quality_score.overall_score:.1f}/100 below threshold (75)")
+            if quality_score.issues:
+                for issue in quality_score.issues[:3]:  # Log first 3 issues
+                    _add_job_log(job_id, f"  - {issue}")
+        else:
+            _add_job_log(job_id, f"✓ Quality score: {quality_score.overall_score:.1f}/100")
+
+        # Validate guardrails if domain detected
+        if domain and guardrails_metadata:
+            compliant, compliance_issues = validate_guardrails_compliance(final_body_md, domain)
+            if not compliant:
+                _add_job_log(job_id, f"⚠ Compliance issues detected for {domain} domain:")
+                for issue in compliance_issues[:2]:
+                    _add_job_log(job_id, f"  - {issue}")
+
         # Update post with generated content
         _publish_event_sync(
             user_id=user_id,
@@ -862,7 +1038,39 @@ def generate_post(
                 "generationTimeSeconds": generation_time,
                 "estimatedCostUsd": estimated_cost,
             },
+            "qualityScore": {
+                "overallScore": quality_score.overall_score,
+                "lengthCompliance": quality_score.length_compliance,
+                "redundancyScore": quality_score.redundancy_score,
+                "completenessScore": quality_score.completeness_score,
+                "focusScore": quality_score.focus_score,
+                "actionabilityScore": quality_score.actionability_score,
+                "issues": quality_score.issues,
+            },
+            "sectionBudgets": [
+                {
+                    "sectionIndex": b.section_index,
+                    "heading": b.heading,
+                    "minWords": b.min_words,
+                    "maxWords": b.max_words,
+                    "actualWords": next(
+                        (cb["wordCount"] for cb in content_blocks if cb["heading"] == b.heading),
+                        None
+                    )
+                }
+                for b in section_budgets
+            ],
+            "validationStats": validation_stats,
         }
+
+        # Add guardrails metadata if domain detected
+        if guardrails_metadata:
+            post_update["guardrailsMetadata"] = {
+                "dataPrivacyNotes": guardrails_metadata["dataPrivacyNotes"],
+                "complianceRequirements": guardrails_metadata["complianceRequirements"],
+                "humanReviewRequired": guardrails_metadata["humanReviewRequired"],
+                "auditTrailNotes": guardrails_metadata["auditTrailNotes"],
+            }
 
         # Add link metadata if available
         if link_metadata:

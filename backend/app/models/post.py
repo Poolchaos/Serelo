@@ -95,6 +95,8 @@ class GenerationConfig(BaseModel):
     topic: str  # User-specified topic/title
     source_ids: List[str] = Field(alias="sourceIds")  # Source document IDs used
     voice: str  # Voice preset: Professional, Casual, Witty, Technical
+    target_length: str = Field(default="feature", alias="targetLength")  # snippet, feature, deep-dive, pillar
+    core_angle: Optional[str] = Field(default=None, alias="coreAngle")  # Specific angle/focus for the post
     custom_instructions: Optional[str] = Field(default=None, alias="customInstructions")
 
     class Config:
@@ -106,6 +108,63 @@ class SEOMetadata(BaseModel):
     seo_title: Optional[str] = Field(default=None, alias="seoTitle")  # 50-60 chars
     meta_description: Optional[str] = Field(default=None, alias="metaDescription")  # 150-160 chars
     url_slug: Optional[str] = Field(default=None, alias="urlSlug")  # kebab-case slug
+
+    class Config:
+        populate_by_name = True
+
+
+class KPIMetric(BaseModel):
+    """Key performance indicator for implementation tracking."""
+    metric: str  # "turnaround time", "cost per claim", etc.
+    direction: str  # "↑" (increase), "↓" (decrease), "→" (stable)
+    target: Optional[str] = None  # "< 24 hours", "20% reduction", etc.
+
+    class Config:
+        populate_by_name = True
+
+
+class TechnicalMetadata(BaseModel):
+    """Technical implementation details for use-case posts."""
+    data_inputs: List[str] = Field(default_factory=list, alias="dataInputs")  # ["EHR data", "lab results"]
+    integrations: List[str] = Field(default_factory=list)  # ["FHIR/HL7", "PACS/DICOM"]
+    kpis: List[KPIMetric] = Field(default_factory=list)  # Measurable success metrics
+
+    class Config:
+        populate_by_name = True
+
+
+class GuardrailsMetadata(BaseModel):
+    """Compliance and safety considerations for sensitive domains."""
+    data_privacy_notes: Optional[str] = Field(default=None, alias="dataPrivacyNotes")
+    compliance_requirements: List[str] = Field(default_factory=list, alias="complianceRequirements")  # ["HIPAA", "GDPR"]
+    human_review_required: bool = Field(default=False, alias="humanReviewRequired")
+    audit_trail_notes: Optional[str] = Field(default=None, alias="auditTrailNotes")
+
+    class Config:
+        populate_by_name = True
+
+
+class SectionBudget(BaseModel):
+    """Word budget allocation for a section."""
+    section_index: int = Field(alias="sectionIndex")  # 0-based index
+    heading: str  # Section heading text
+    min_words: int = Field(alias="minWords")
+    max_words: int = Field(alias="maxWords")
+    actual_words: Optional[int] = Field(default=None, alias="actualWords")  # Filled after generation
+
+    class Config:
+        populate_by_name = True
+
+
+class ContentQualityScore(BaseModel):
+    """Post-generation quality metrics."""
+    overall_score: float = Field(alias="overallScore")  # 0-100
+    length_compliance: float = Field(alias="lengthCompliance")  # 0-100
+    redundancy_score: float = Field(alias="redundancyScore")  # 0-100 (higher = less redundant)
+    completeness_score: float = Field(alias="completenessScore")  # 0-100
+    focus_score: float = Field(alias="focusScore")  # 0-100
+    actionability_score: float = Field(alias="actionabilityScore")  # 0-100
+    issues: List[str] = Field(default_factory=list)  # Human-readable quality issues
 
     class Config:
         populate_by_name = True
@@ -129,6 +188,12 @@ class Post(BaseModel):
     content_blocks: List[ContentBlock] = Field(default_factory=list, alias="contentBlocks")
     seo_metadata: Optional[SEOMetadata] = Field(default=None, alias="seoMetadata")
     link_metadata: Optional[LinkMetadata] = Field(default=None, alias="linkMetadata")
+
+    # Quality & Implementation Metadata (Release 0.6)
+    technical_metadata: Optional[TechnicalMetadata] = Field(default=None, alias="technicalMetadata")
+    guardrails_metadata: Optional[GuardrailsMetadata] = Field(default=None, alias="guardrailsMetadata")
+    section_budgets: List[SectionBudget] = Field(default_factory=list, alias="sectionBudgets")
+    quality_score: Optional[ContentQualityScore] = Field(default=None, alias="qualityScore")
 
     # Embedded documents
     seo: Optional[SEOData] = None
