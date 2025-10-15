@@ -2,12 +2,20 @@
 
 **Version:** 1.0
 **Date:** October 15, 2025
-**Status:** Planning
+**Status:** Planning → See Implementation Plan
 **Priority:** High (Pre-Launch Critical)
+
+> **📋 Implementation Guide**: For technical details, code paths, feature flags, and rollout steps, see [`TRUST_AND_SAFETY_IMPLEMENTATION_PLAN.md`](./TRUST_AND_SAFETY_IMPLEMENTATION_PLAN.md)
+
+---
 
 ## Executive Summary
 
-This document defines the policies, technical systems, and operational procedures necessary to prevent abuse, ensure user safety, and maintain the integrity of our AI generation service. AI safety is a **proactive defense strategy**, not a reactive afterthought.
+This document defines the **strategic vision and policies** for Trust & Safety. For **implementation details** (exact file paths, API integrations, test cases, canary rollout), see the companion implementation plan.
+
+This document covers *why* we need Trust & Safety controls and *what* threats we're addressing. The implementation plan covers *how* to build them and *when* to roll them out.
+
+AI safety is a **proactive defense strategy**, not a reactive afterthought.
 
 ---
 
@@ -361,7 +369,27 @@ By implementing this comprehensive plan, we:
 
 | Version | Date | Author | Changes |
 |---------|------|--------|---------|
-| 1.0 | Oct 15, 2025 | Product Team | Initial plan based on planning AI recommendations |
+| 1.0 | Oct 15, 2025 | Product Team | Initial strategic plan |
+| 1.1 | Oct 15, 2025 | Engineering Team | Added reference to implementation plan |
+
+**Related Documents**:
+- **📋 [`TRUST_AND_SAFETY_IMPLEMENTATION_PLAN.md`](./TRUST_AND_SAFETY_IMPLEMENTATION_PLAN.md)** - Implementation guide with code paths, feature flags, rollout strategy
+- `docs/plans/authentication.md` - User identity verification
+- `docs/plans/rate-limiting.md` - Resource abuse prevention
+- `RELEASE_0.5_PLAN.md` - Trust & Safety implementation timeline
+
+**Status**: 📋 Strategic Plan (Complete) → See Implementation Plan for Technical Details
+
+---
+
+## How to Use These Documents
+
+- **This document**: Read for strategic context, threat model, policy definitions
+- **Implementation plan**: Use for building features, writing code, deploying to production
+- **Team roles**:
+  - Product/Legal: Focus on this document (policies, messaging)
+  - Engineering: Focus on implementation plan (code, tests, rollout)
+  - Both: Review together for alignment
 
 **Related Documents**:
 - `docs/plans/authentication.md` - User identity verification

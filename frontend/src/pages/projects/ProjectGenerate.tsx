@@ -157,7 +157,7 @@ export function ProjectGenerate() {
             setGeneratedPost(post);
             setShowSuccessModal(true);
             resetGenerationState();
-            
+
             // Refresh usage with a small delay to ensure DB has been updated
             setTimeout(() => {
               refetchUserPlan().catch(console.error);

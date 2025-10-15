@@ -1,8 +1,8 @@
 # Trust & Safety Implementation Plan
 
-**Version:** 2.0 (Implementation-Ready)  
-**Date:** October 15, 2025  
-**Status:** Ready for Review → Canary Rollout  
+**Version:** 2.0 (Implementation-Ready)
+**Date:** October 15, 2025
+**Status:** Ready for Review → Canary Rollout
 **Priority:** 🔴 Critical (Pre-Scale Requirement)
 
 ---
@@ -800,32 +800,32 @@ MODERATION_CATEGORIES = [
 ```python
 def calculate_risk_score(user: User, ip: str, email: str, device_id: str | None) -> int:
     score = 0
-    
+
     # Email signals
     if is_disposable_email(email):
         score += 30
     if email_domain_age(email) < 30:  # days
         score += 20
-    
+
     # IP signals
     ip_rep = get_ip_reputation(ip)
     if ip_rep.fraud_score > 50:
         score += 40
     if ip_rep.vpn or ip_rep.proxy:
         score += 20
-    
+
     # Velocity signals
     if count_signups_from_ip(ip, hours=24) > 5:
         score += 50
     if count_failed_logins(user.email, hours=1) > 3:
         score += 20
-    
+
     # Device signals
     if device_id and count_accounts_on_device(device_id) > 1:
         score += 30
     elif not device_id:
         score += 10  # No fingerprint
-    
+
     return min(score, 100)  # Cap at 100
 ```
 
