@@ -1426,16 +1426,19 @@ def generate_post(
             db = _get_mongo_db()
             user_object_id = ObjectId(user_id)
 
-            # Increment posts_used for the user's subscription
+            # Increment posts_used for the user's ACTIVE subscription only
             result = db.subscriptions.update_one(
-                {"user_id": user_object_id},
+                {
+                    "user_id": user_object_id,
+                    "status": "active"  # Only update active subscriptions
+                },
                 {"$inc": {"posts_used": 1}}
             )
 
             if result.matched_count > 0:
                 logger.info(f"Incremented posts_used for user {user_id}")
             else:
-                logger.warning(f"No subscription found for user {user_id} - usage not tracked")
+                logger.warning(f"No active subscription found for user {user_id} - usage not tracked")
         except Exception as e:
             # Don't fail the generation if usage tracking fails
             logger.error(f"Failed to track usage for user {user_id}: {e}")

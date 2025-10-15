@@ -7,7 +7,7 @@ import { jobService } from '../../services/jobService';
 import { linkService } from '../../services/linkService';
 import { useEventSource } from '../../hooks/useEventSource';
 import { useUserPlan } from '../../hooks/useUserPlan';
-import { GenerationProgress } from '../../components/generation/GenerationProgress';
+import { GenerationBlockingModal } from '../../components/generation/GenerationBlockingModal';
 import { LinkingConfigForm } from '../../components/generation/LinkingConfigForm';
 import { PostGenerationSuccessModal } from '../../components/generation/PostGenerationSuccessModal';
 import { ProjectContextType } from './ProjectLayout';
@@ -157,7 +157,11 @@ export function ProjectGenerate() {
             setGeneratedPost(post);
             setShowSuccessModal(true);
             resetGenerationState();
-            refetchUserPlan().catch(console.error);
+            
+            // Refresh usage with a small delay to ensure DB has been updated
+            setTimeout(() => {
+              refetchUserPlan().catch(console.error);
+            }, 500);
           })
           .catch(() => {
             toast.error('Post generated but failed to load. Please refresh.');
@@ -439,22 +443,21 @@ export function ProjectGenerate() {
           )}
         </button>
 
-        {/* Progress Indicator */}
-        {generating && generationStartTime && (
-          <GenerationProgress
-            progress={progress}
-            message={progressMessage}
-            startTime={generationStartTime}
-            onCancel={handleCancelGeneration}
-          />
-        )}
-
         {selectedSources.length === 0 && !generating && sources.length > 0 && (
           <p className="text-sm text-gray-600 mt-3 text-center">
             💡 <strong>Tip:</strong> Select source files above to ground your post with specific information.
           </p>
         )}
       </div>
+
+      {/* Generation Blocking Modal */}
+      <GenerationBlockingModal
+        isOpen={generating}
+        progress={progress}
+        message={progressMessage}
+        startTime={generationStartTime}
+        onCancel={handleCancelGeneration}
+      />
 
       {/* Success Modal */}
       <PostGenerationSuccessModal
