@@ -183,3 +183,38 @@ async def second_user_project(second_user_client):
     )
     assert response.status_code == 201
     return response.json()
+
+
+# Trust & Safety Test Fixtures
+
+
+@pytest.fixture
+def enable_email_validation(monkeypatch):
+    """Enable email validation service for testing."""
+    monkeypatch.setenv("TANDS_EMAIL_VALIDATION_ENABLED", "true")
+    monkeypatch.setenv("TANDS_EMAIL_VALIDATION_BLOCK_DISPOSABLE", "true")
+    monkeypatch.setenv("TANDS_EMAIL_VALIDATION_MONITOR_ONLY", "false")
+    yield
+
+
+@pytest.fixture
+def enable_captcha(monkeypatch):
+    """Enable CAPTCHA service for testing."""
+    monkeypatch.setenv("TANDS_CAPTCHA_ENABLED", "true")
+    monkeypatch.setenv("TANDS_CAPTCHA_MONITOR_ONLY", "false")
+    yield
+
+
+@pytest.fixture
+def enable_moderation(monkeypatch):
+    """Enable moderation service for testing."""
+    monkeypatch.setenv("TANDS_MODERATION_INPUT", "true")
+    monkeypatch.setenv("TANDS_MODERATION_OUTPUT", "true")
+    monkeypatch.setenv("TANDS_MODERATION_MONITOR_ONLY", "false")
+    yield
+
+
+@pytest.fixture
+def mock_test_db(test_db):
+    """Alias for test_db to use in T&S service tests with proper DB initialization."""
+    return test_db

@@ -94,7 +94,7 @@ class TestEmailFormatValidation:
         for email in invalid_emails:
             result = email_service.check_email(email)
             assert result.is_valid is False, f"Email {email} should be invalid"
-            assert "Invalid email format" in result.get("reason", "")
+            assert "Invalid email format" in getattr(result, "reason", "")
 
 
 # ============================================================================
@@ -104,7 +104,7 @@ class TestEmailFormatValidation:
 class TestDisposableEmailDetection:
     """Test disposable email domain detection"""
 
-    def test_popular_disposable_domains_detected(self, email_service):
+    def test_popular_disposable_domains_detected(self, email_service_enforcement_mode):
         """Test that popular disposable domains are detected"""
         disposable_emails = [
             "test@guerrillamail.com",
@@ -115,11 +115,11 @@ class TestDisposableEmailDetection:
         ]
 
         for email in disposable_emails:
-            result = email_service.check_email(email)
+            result = email_service_enforcement_mode.check_email(email)
             assert result.is_disposable is True, f"{email} should be detected as disposable"
-            assert result.get("domain") in email
+            assert result.domain in email
 
-    def test_legitimate_domains_not_flagged(self, email_service):
+    def test_legitimate_domains_not_flagged(self, email_service_enforcement_mode):
         """Test that legitimate domains are not flagged"""
         legitimate_emails = [
             "user@gmail.com",
@@ -130,10 +130,10 @@ class TestDisposableEmailDetection:
         ]
 
         for email in legitimate_emails:
-            result = email_service.check_email(email)
+            result = email_service_enforcement_mode.check_email(email)
             assert result.is_disposable is False, f"{email} should not be flagged as disposable"
 
-    def test_case_insensitive_domain_matching(self, email_service):
+    def test_case_insensitive_domain_matching(self, email_service_enforcement_mode):
         """Test that domain matching is case-insensitive"""
         emails = [
             "test@GuerRillaMail.com",
@@ -142,7 +142,7 @@ class TestDisposableEmailDetection:
         ]
 
         for email in emails:
-            result = email_service.check_email(email)
+            result = email_service_enforcement_mode.check_email(email)
             assert result.is_disposable is True, f"{email} should be detected (case-insensitive)"
 
 
@@ -161,7 +161,7 @@ class TestMonitorOnlyMode:
 
         assert result.is_disposable is True
         assert result.should_block is False, "Monitor mode should never block"
-        assert "would be blocked" in result.get("reason", "").lower()
+        assert "would be blocked" in getattr(result, "reason", "").lower()
 
     def test_enforcement_mode_blocks_disposable(self, email_service_enforcement_mode):
         """Test that enforcement mode blocks disposable emails"""
@@ -171,7 +171,7 @@ class TestMonitorOnlyMode:
 
         assert result.is_disposable is True
         assert result.should_block is True, "Enforcement mode should block disposable emails"
-        assert "disposable email" in result.get("reason", "").lower()
+        assert "disposable email" in getattr(result, "reason", "").lower()
 
     def test_enforcement_mode_allows_legitimate(self, email_service_enforcement_mode):
         """Test that enforcement mode allows legitimate emails"""
@@ -197,7 +197,7 @@ class TestAuditLoggingIntegration:
         mock_audit.log_event = AsyncMock()
         mock_get_audit.return_value = mock_audit
 
-        result = email_service.check_email(
+        result = email_service_enforcement_mode.check_email(
             "test@guerrillamail.com",
             ip_address="203.0.113.1"
         )
@@ -216,7 +216,7 @@ class TestAuditLoggingIntegration:
         email = "spam@mailinator.com"
         ip = "10.0.0.1"
 
-        result = email_service.check_email(email, ip_address=ip)
+        result = email_service_enforcement_mode.check_email(email, ip_address=ip)
 
         # Verify result contains expected fields
         assert hasattr(result, "email") or result.is_disposable is True
@@ -356,7 +356,7 @@ class TestGetEmailValidationService:
 class TestSpecificDisposableDomains:
     """Test detection of specific known disposable domains"""
 
-    def test_guerrillamail_variants(self, email_service):
+    def test_guerrillamail_variants(self, email_service_enforcement_mode):
         """Test GuerrillaMail and its variants"""
         domains = [
             "guerrillamail.com",
@@ -366,10 +366,10 @@ class TestSpecificDisposableDomains:
         ]
 
         for domain in domains:
-            result = email_service.check_email(f"test@{domain}")
+            result = email_service_enforcement_mode.check_email(f"test@{domain}")
             assert result.is_disposable is True, f"{domain} should be detected"
 
-    def test_ten_minute_mail_variants(self, email_service):
+    def test_ten_minute_mail_variants(self, email_service_enforcement_mode):
         """Test 10MinuteMail variants"""
         domains = [
             "10minutemail.com",
@@ -378,10 +378,10 @@ class TestSpecificDisposableDomains:
         ]
 
         for domain in domains:
-            result = email_service.check_email(f"user@{domain}")
+            result = email_service_enforcement_mode.check_email(f"user@{domain}")
             assert result.is_disposable is True, f"{domain} should be detected"
 
-    def test_mailinator_variants(self, email_service):
+    def test_mailinator_variants(self, email_service_enforcement_mode):
         """Test Mailinator and related services"""
         domains = [
             "mailinator.com",
@@ -390,5 +390,5 @@ class TestSpecificDisposableDomains:
         ]
 
         for domain in domains:
-            result = email_service.check_email(f"spam@{domain}")
+            result = email_service_enforcement_mode.check_email(f"spam@{domain}")
             assert result.is_disposable is True, f"{domain} should be detected"

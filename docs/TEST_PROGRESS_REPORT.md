@@ -112,15 +112,15 @@ async def mock_openai(monkeypatch):
         @property
         def results(self):
             return [MockResult()]
-    
+
     class MockResult:
         flagged = False
         categories = {...}
         category_scores = {...}
-    
+
     async def mock_create(*args, **kwargs):
         return MockModeration()
-    
+
     # Patch the moderations.create method
     monkeypatch.setattr("openai.resources.moderations.AsyncModerations.create", mock_create)
 ```
@@ -203,7 +203,7 @@ docker-compose exec api pytest tests/test_email_validation_service.py::TestEmail
 ## Estimated Time to Complete
 
 - **Priority 1** (Enable services): 1 hour
-- **Priority 2** (Fix mocks): 2 hours  
+- **Priority 2** (Fix mocks): 2 hours
 - **Priority 3** (Remaining fixes): 1 hour
 - **Priority 4** (Coverage validation): 30 min
 

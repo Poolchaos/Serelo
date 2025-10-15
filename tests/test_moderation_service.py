@@ -563,7 +563,7 @@ class TestCategoryDetection:
             )
 
             # Check that category_scores exists and has expected categories
-            assert "category_scores" in result
+            assert hasattr(result, "category_scores")
             scores = result.category_scores
 
             # At minimum, should have major categories
