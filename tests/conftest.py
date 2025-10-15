@@ -8,6 +8,10 @@ os.environ["JWT_SECRET_KEY"] = "test_secret_key_for_testing_only"
 os.environ["CELERY_TASK_ALWAYS_EAGER"] = "True"  # Run Celery tasks synchronously in tests
 os.environ["MONGODB_DB_NAME"] = "serelo_test_db"  # Use separate test database
 
+# Mock external API keys for T&S services
+os.environ["OPENAI_API_KEY"] = "sk-test-mock-key-for-testing-only"  # Required for ModerationService
+os.environ["HCAPTCHA_SECRET_KEY"] = "0x0000000000000000000000000000000000000000"  # Test key from hCaptcha docs
+
 import asyncio
 from typing import AsyncGenerator, Generator
 
