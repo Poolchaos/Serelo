@@ -5,6 +5,7 @@
 import { useState, useEffect } from 'react';
 import { Layout } from '../components/layout/Layout';
 import { useUserPlan } from '../hooks/useUserPlan';
+import { toast } from 'react-hot-toast';
 
 interface PlanTier {
   id: string;
@@ -60,7 +61,7 @@ export function BillingPage() {
       }
     } catch (error) {
       console.error('Error loading plans:', error);
-      // Fallback to static plans
+      // Fallback to static plans (accurate as of 2025-10-14)
       setPlans([
         {
           id: 'free',
@@ -70,9 +71,11 @@ export function BillingPage() {
           posts_limit: 10,
           features: [
             '10 posts per month',
-            'Basic AI generation',
-            'Email support',
-            'Standard templates'
+            'Single post generation',
+            'Core SEO metadata',
+            '4 voice presets',
+            'Basic HTML/Markdown export',
+            'Community support'
           ]
         },
         {
@@ -83,11 +86,12 @@ export function BillingPage() {
           posts_limit: 100,
           features: [
             '100 posts per month',
-            'Advanced AI generation',
-            'Priority support',
-            'Premium templates',
-            'Bulk generation',
-            'Export to WordPress'
+            'Bulk CSV generation (100 posts/batch)',
+            'WordPress publishing',
+            'Post regeneration',
+            'HTML/Markdown/ZIP export',
+            'Advanced SEO analysis',
+            'Email support'
           ],
           popular: true
         },
@@ -99,12 +103,13 @@ export function BillingPage() {
           posts_limit: 250,
           features: [
             '250 posts per month',
-            'Premium AI models',
-            'Dedicated support',
-            'Custom templates',
-            'Advanced analytics',
-            'API access',
-            'White-label options'
+            'Everything in Starter',
+            'Bulk generation (500 posts/batch)',
+            'White-label exports (no branding)',
+            'Increased rate limits (50/hr)',
+            'Priority support',
+            '🚀 Team collaboration (coming soon)',
+            '🚀 Advanced analytics (coming soon)'
           ]
         }
       ]);
@@ -120,20 +125,31 @@ export function BillingPage() {
           'Content-Type': 'application/json',
           'Authorization': `Bearer ${localStorage.getItem('access_token')}`,
         },
-        body: JSON.stringify({ plan_id: planId }),
+        body: JSON.stringify({ plan_type: planId }),
       });
 
-      if (response.ok) {
-        const data = await response.json();
-        if (data.checkout_url) {
-          window.location.href = data.checkout_url;
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}));
+        // Handle both string and object detail formats
+        let errorMessage = 'Failed to create checkout session';
+        if (typeof errorData.detail === 'string') {
+          errorMessage = errorData.detail;
+        } else if (errorData.detail?.message) {
+          errorMessage = errorData.detail.message;
         }
+        toast.error(errorMessage);
+        return;
+      }
+
+      const data = await response.json();
+      if (data.checkout_url) {
+        window.location.href = data.checkout_url;
       } else {
-        throw new Error('Failed to create checkout session');
+        toast.error('Checkout URL not received. Please try again.');
       }
     } catch (error) {
       console.error('Error creating checkout:', error);
-      alert('Failed to start checkout process. Please try again.');
+      toast.error('Unable to connect to payment service. Please check your connection and try again.');
     } finally {
       setIsLoading(false);
     }

@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { Sparkles, Loader2, Table, Archive, ArrowLeft, Link2 } from 'lucide-react';
@@ -15,8 +15,66 @@ import { GenerationProgress } from '../components/generation/GenerationProgress'
 import { LinkingConfigForm } from '../components/generation/LinkingConfigForm';
 import { Skeleton } from '../components/common/Skeleton';
 
+/**
+ * Validates user input for topic and custom instructions
+ * Checks for common corruption patterns and invalid characters
+ */
+function validateInput(value: string, fieldName: string): { isValid: boolean; error?: string } {
+  const trimmed = value.trim();
+
+  // Check for error message patterns
+  if (
+    trimmed.includes('Generation failed:') ||
+    trimmed.includes('Invalid format specifier') ||
+    trimmed.includes('Error:') ||
+    trimmed.startsWith('Traceback')
+  ) {
+    return {
+      isValid: false,
+      error: `${fieldName} contains an error message. Please enter a valid ${fieldName.toLowerCase()}.`,
+    };
+  }
+
+  // Check for excessive special characters (likely corruption)
+  const specialCharsRatio = (trimmed.match(/[^a-zA-Z0-9\s\-:,.'!?]/g) || []).length / trimmed.length;
+  if (specialCharsRatio > 0.3) {
+    return {
+      isValid: false,
+      error: `${fieldName} contains too many special characters. Please simplify your input.`,
+    };
+  }
+
+  // Check for excessive line breaks
+  const lineBreaks = (trimmed.match(/\n/g) || []).length;
+  if (fieldName === 'Topic' && lineBreaks > 2) {
+    return {
+      isValid: false,
+      error: 'Topic should be concise (max 2 lines). Please shorten your topic.',
+    };
+  }
+
+  // Check length limits
+  if (fieldName === 'Topic' && trimmed.length > 200) {
+    return {
+      isValid: false,
+      error: 'Topic is too long (max 200 characters). Please shorten your topic.',
+    };
+  }
+
+  if (fieldName === 'Additional Instructions' && trimmed.length > 2000) {
+    return {
+      isValid: false,
+      error: 'Additional Instructions are too long (max 2000 characters). Please shorten your instructions.',
+    };
+  }
+
+  return { isValid: true };
+}
+
 export function ProjectDetailPage() {
   const { projectId } = useParams<{ projectId: string }>();
+
+  const progressRef = useRef<HTMLDivElement>(null);
 
   const [project, setProject] = useState<Project | null>(null);
   const [sources, setSources] = useState<Source[]>([]);
@@ -178,6 +236,19 @@ export function ProjectDetailPage() {
     }
   };
 
+  // Auto-scroll to progress indicator when generation starts
+  useEffect(() => {
+    if (generating && progressRef.current) {
+      // Use requestAnimationFrame to ensure DOM has updated
+      requestAnimationFrame(() => {
+        progressRef.current?.scrollIntoView({
+          behavior: 'smooth',
+          block: 'center'
+        });
+      });
+    }
+  }, [generating]);
+
   const handleGeneratePost = async () => {
     if (!projectId) return;
 
@@ -185,6 +256,22 @@ export function ProjectDetailPage() {
     if (!topic.trim()) {
       toast.error('Please enter a topic for your post');
       return;
+    }
+
+    // Validate topic for corruption/invalid patterns
+    const topicValidation = validateInput(topic, 'Topic');
+    if (!topicValidation.isValid) {
+      toast.error(topicValidation.error || 'Invalid topic');
+      return;
+    }
+
+    // Validate custom instructions if provided
+    if (customInstructions.trim()) {
+      const instructionsValidation = validateInput(customInstructions, 'Additional Instructions');
+      if (!instructionsValidation.isValid) {
+        toast.error(instructionsValidation.error || 'Invalid additional instructions');
+        return;
+      }
     }
 
     try {
@@ -512,9 +599,9 @@ export function ProjectDetailPage() {
                 placeholder="E.g., 'Focus on practical examples' or 'Include statistics from recent studies'"
                 className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                 rows={3}
-                maxLength={500}
+                maxLength={2000}
               />
-              <p className="text-xs text-gray-500 mt-1">{customInstructions.length}/500 characters</p>
+              <p className="text-xs text-gray-500 mt-1">{customInstructions.length}/2000 characters</p>
             </div>
 
             {/* Linking Configuration */}
@@ -553,14 +640,16 @@ export function ProjectDetailPage() {
             </button>
 
             {/* Real-Time Progress Indicator */}
-            {generating && generationStartTime && (
-              <GenerationProgress
-                progress={progress}
-                message={progressMessage}
-                startTime={generationStartTime}
-                onCancel={handleCancelGeneration}
-              />
-            )}
+            <div ref={progressRef}>
+              {generating && generationStartTime && (
+                <GenerationProgress
+                  progress={progress}
+                  message={progressMessage}
+                  startTime={generationStartTime}
+                  onCancel={handleCancelGeneration}
+                />
+              )}
+            </div>
 
             {selectedSources.length === 0 && !generating && (
               <p className="text-sm text-gray-600 mt-3 text-center">

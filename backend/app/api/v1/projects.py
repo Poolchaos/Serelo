@@ -108,11 +108,28 @@ async def list_projects(
 
     projects = []
     async for project_doc in cursor:
+        project_id = project_doc["_id"]
+
+        # Count sources for this project
+        sources_count = await db.sources.count_documents({"projectId": project_id})
+
+        # Count total posts for this project
+        posts_count = await db.posts.count_documents({"projectId": project_id})
+
+        # Count published posts
+        published_count = await db.posts.count_documents({
+            "projectId": project_id,
+            "status": "published"
+        })
+
         projects.append(ProjectResponse(
-            id=str(project_doc["_id"]),
+            id=str(project_id),
             user_id=str(project_doc["userId"]),
             name=project_doc["name"],
             description=project_doc.get("description"),
+            sources_count=sources_count,
+            posts_count=posts_count,
+            published_count=published_count,
             created_at=project_doc["createdAt"].isoformat(),
             updated_at=project_doc["updatedAt"].isoformat(),
         ))
@@ -178,11 +195,26 @@ async def get_project(
             },
         )
 
+    # Count sources for this project
+    sources_count = await db.sources.count_documents({"projectId": ObjectId(project_id)})
+
+    # Count total posts for this project
+    posts_count = await db.posts.count_documents({"projectId": ObjectId(project_id)})
+
+    # Count published posts
+    published_count = await db.posts.count_documents({
+        "projectId": ObjectId(project_id),
+        "status": "published"
+    })
+
     return ProjectResponse(
         id=str(project_doc["_id"]),
         user_id=str(project_doc["userId"]),
         name=project_doc["name"],
         description=project_doc.get("description"),
+        sources_count=sources_count,
+        posts_count=posts_count,
+        published_count=published_count,
         created_at=project_doc["createdAt"].isoformat(),
         updated_at=project_doc["updatedAt"].isoformat(),
     )
@@ -271,11 +303,26 @@ async def update_project(
             },
         )
 
+    # Count sources for this project
+    sources_count = await db.sources.count_documents({"projectId": ObjectId(project_id)})
+
+    # Count total posts for this project
+    posts_count = await db.posts.count_documents({"projectId": ObjectId(project_id)})
+
+    # Count published posts
+    published_count = await db.posts.count_documents({
+        "projectId": ObjectId(project_id),
+        "status": "published"
+    })
+
     return ProjectResponse(
         id=str(result["_id"]),
         user_id=str(result["userId"]),
         name=result["name"],
         description=result.get("description"),
+        sources_count=sources_count,
+        posts_count=posts_count,
+        published_count=published_count,
         created_at=result["createdAt"].isoformat(),
         updated_at=result["updatedAt"].isoformat(),
     )

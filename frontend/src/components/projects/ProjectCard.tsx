@@ -84,19 +84,19 @@ export function ProjectCard({ project, onDelete, onEdit }: ProjectCardProps) {
         <div className="grid grid-cols-3 gap-4 mt-4 pt-4 border-t border-gray-100">
           <div className="text-center">
             <div className="text-2xl font-bold text-gray-900">
-              {project.sources_count || 0}
+              {project.sourcesCount || 0}
             </div>
             <div className="text-xs text-gray-500 mt-1">Sources</div>
           </div>
           <div className="text-center">
             <div className="text-2xl font-bold text-gray-900">
-              {project.posts_count || 0}
+              {project.postsCount || 0}
             </div>
             <div className="text-xs text-gray-500 mt-1">Posts</div>
           </div>
           <div className="text-center">
             <div className="text-2xl font-bold text-green-600">
-              {project.published_count || 0}
+              {project.publishedCount || 0}
             </div>
             <div className="text-xs text-gray-500 mt-1">Published</div>
           </div>

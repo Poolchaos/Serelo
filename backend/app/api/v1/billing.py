@@ -44,7 +44,7 @@ async def get_plans():
 
 @router.get("/subscription", response_model=SubscriptionInfo)
 async def get_subscription(
-    current_user: User = Depends(get_current_user),
+    current_user: dict = Depends(get_current_user),
     db = Depends(get_database)
 ):
     """Get current user's subscription information."""
@@ -83,7 +83,7 @@ async def get_subscription(
 
 @router.get("/usage", response_model=UsageInfo)
 async def get_usage(
-    current_user: User = Depends(get_current_user),
+    current_user: dict = Depends(get_current_user),
     db = Depends(get_database)
 ):
     """Get current user's usage information."""
@@ -103,7 +103,7 @@ async def get_usage(
 @router.post("/checkout", response_model=CreateCheckoutResponse)
 async def create_checkout(
     request: CreateCheckoutRequest,
-    current_user: User = Depends(get_current_user),
+    current_user: dict = Depends(get_current_user),
     db = Depends(get_database)
 ):
     """Create a Paystack checkout session for subscription."""
@@ -118,8 +118,8 @@ async def create_checkout(
     # Initialize Paystack transaction
     try:
         transaction_data = await paystack_service.initialize_transaction(
-            email=current_user.email,
-            amount=plan_info["price"],
+            email=current_user["email"],
+            amount=float(plan_info["price"]),
             plan_type=request.plan_type,
             callback_url=request.callback_url or f"{settings.FRONTEND_URL}/billing/success"
         )
@@ -127,9 +127,9 @@ async def create_checkout(
         # Store transaction record
         transactions_collection = db.payment_transactions
         transaction = PaymentTransaction(
-            user_id=PyObjectId(current_user.id),
+            user_id=PyObjectId(current_user["_id"]),
             reference=transaction_data["reference"],
-            amount=plan_info["price"],
+            amount=float(plan_info["price"]),
             status=PaymentStatus.PENDING,
             plan_type=request.plan_type,
             paystack_reference=transaction_data["reference"]
@@ -140,10 +140,12 @@ async def create_checkout(
         return CreateCheckoutResponse(
             checkout_url=transaction_data["authorization_url"],
             reference=transaction_data["reference"],
-            amount=int(plan_info["price"] * 100)  # Convert to kobo
+            amount=int(float(plan_info["price"]) * 100)  # Convert to kobo
         )
 
     except Exception as e:
+        import traceback
+        traceback.print_exc()
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Failed to create checkout session: {str(e)}"
@@ -153,7 +155,7 @@ async def create_checkout(
 @router.post("/verify-payment/{reference}")
 async def verify_payment(
     reference: str,
-    current_user: User = Depends(get_current_user),
+    current_user: dict = Depends(get_current_user),
     db = Depends(get_database)
 ):
     """Verify payment and activate subscription."""
@@ -163,7 +165,7 @@ async def verify_payment(
     # Find transaction
     transaction_doc = await transactions_collection.find_one({
         "reference": reference,
-        "user_id": PyObjectId(current_user.id)
+        "user_id": PyObjectId(current_user["_id"])
     })
 
     if not transaction_doc:
@@ -211,7 +213,7 @@ async def verify_payment(
         # Cancel any existing active subscriptions
         await subscriptions_collection.update_many(
             {
-                "user_id": PyObjectId(current_user.id),
+                "user_id": PyObjectId(current_user["_id"]),
                 "status": SubscriptionStatus.ACTIVE
             },
             {
@@ -225,14 +227,14 @@ async def verify_payment(
 
         # Create new subscription
         subscription = Subscription(
-            user_id=PyObjectId(current_user.id),
+            user_id=PyObjectId(current_user["_id"]),
             plan_type=transaction.plan_type,
             status=SubscriptionStatus.ACTIVE,
             posts_used=0,
             posts_limit=plan_info["post_limit"],
             billing_cycle_start=billing_cycle_start,
             billing_cycle_end=billing_cycle_end,
-            amount=plan_info["price"],
+            amount=float(plan_info["price"]),
             next_billing_date=billing_cycle_end,
             paystack_customer_code=paystack_data.get("customer", {}).get("customer_code")
         )
@@ -258,14 +260,14 @@ async def verify_payment(
 
 @router.get("/history", response_model=List[BillingHistoryItem])
 async def get_billing_history(
-    current_user: User = Depends(get_current_user),
+    current_user: dict = Depends(get_current_user),
     db = Depends(get_database)
 ):
     """Get user's billing history."""
     transactions_collection = db.payment_transactions
 
     transactions = await transactions_collection.find({
-        "user_id": PyObjectId(current_user.id)
+        "user_id": PyObjectId(current_user["_id"])
     }).sort("created_at", -1).limit(50).to_list(50)
 
     history = []
@@ -287,7 +289,7 @@ async def get_billing_history(
 @router.post("/cancel-subscription")
 async def cancel_subscription(
     request: CancelSubscriptionRequest,
-    current_user: User = Depends(get_current_user),
+    current_user: dict = Depends(get_current_user),
     db = Depends(get_database)
 ):
     """Cancel current subscription."""
@@ -295,7 +297,7 @@ async def cancel_subscription(
 
     # Find active subscription
     subscription_doc = await subscriptions_collection.find_one({
-        "user_id": PyObjectId(current_user.id),
+        "user_id": PyObjectId(current_user["_id"]),
         "status": SubscriptionStatus.ACTIVE
     })
 

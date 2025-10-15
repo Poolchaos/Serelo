@@ -1,0 +1,220 @@
+"""
+Plan-based feature gating system.
+
+Provides centralized feature access control based on subscription tiers.
+Ensures billing integrity by enforcing feature access at the backend level.
+"""
+from enum import Enum
+from functools import wraps
+from typing import List
+
+from fastapi import HTTPException, status
+
+from app.schemas.billing import PlanType
+
+
+class Feature(str, Enum):
+    """
+    Available features that can be gated by plan tier.
+
+    Features are organized by tier:
+    - Core: Available to all users (Free, Starter, Professional)
+    - Starter+: Available to Starter and Professional
+    - Professional: Available to Professional only
+    """
+    # Core features (always available)
+    SINGLE_POST_GENERATION = "single_post_generation"
+    CORE_SEO_METADATA = "core_seo_metadata"
+    BASIC_EXPORT = "basic_export"
+    VOICE_PRESETS = "voice_presets"
+    CUSTOM_INSTRUCTIONS = "custom_instructions"
+
+    # Starter+ features
+    BULK_GENERATION = "bulk_generation"
+    WORDPRESS_PUBLISHING = "wordpress_publishing"
+    CUSTOM_TEMPLATES = "custom_templates"
+    POST_REGENERATION = "post_regeneration"
+    ADVANCED_SEO_ANALYSIS = "advanced_seo_analysis"
+    HTML_EXPORT = "html_export"
+    ZIP_EXPORT = "zip_export"
+
+    # Professional features
+    TEAM_COLLABORATION = "team_collaboration"
+    ADVANCED_ANALYTICS = "advanced_analytics"
+    WHITE_LABEL_EXPORTS = "white_label_exports"
+    INCREASED_RATE_LIMITS = "increased_rate_limits"
+    API_KEY_ACCESS = "api_key_access"
+    PRIORITY_SUPPORT = "priority_support"
+
+
+# Feature to plan mapping
+FEATURE_PLANS: dict[Feature, List[PlanType]] = {
+    # Core features (Free, Starter, Pro)
+    Feature.SINGLE_POST_GENERATION: [PlanType.FREE, PlanType.STARTER, PlanType.PRO],
+    Feature.CORE_SEO_METADATA: [PlanType.FREE, PlanType.STARTER, PlanType.PRO],
+    Feature.BASIC_EXPORT: [PlanType.FREE, PlanType.STARTER, PlanType.PRO],
+    Feature.VOICE_PRESETS: [PlanType.FREE, PlanType.STARTER, PlanType.PRO],
+    Feature.CUSTOM_INSTRUCTIONS: [PlanType.FREE, PlanType.STARTER, PlanType.PRO],
+
+    # Starter+ features
+    Feature.BULK_GENERATION: [PlanType.STARTER, PlanType.PRO],
+    Feature.WORDPRESS_PUBLISHING: [PlanType.STARTER, PlanType.PRO],
+    Feature.CUSTOM_TEMPLATES: [PlanType.STARTER, PlanType.PRO],
+    Feature.POST_REGENERATION: [PlanType.STARTER, PlanType.PRO],
+    Feature.ADVANCED_SEO_ANALYSIS: [PlanType.STARTER, PlanType.PRO],
+    Feature.HTML_EXPORT: [PlanType.STARTER, PlanType.PRO],
+    Feature.ZIP_EXPORT: [PlanType.STARTER, PlanType.PRO],
+
+    # Professional features
+    Feature.TEAM_COLLABORATION: [PlanType.PRO],
+    Feature.ADVANCED_ANALYTICS: [PlanType.PRO],
+    Feature.WHITE_LABEL_EXPORTS: [PlanType.PRO],
+    Feature.INCREASED_RATE_LIMITS: [PlanType.PRO],
+    Feature.API_KEY_ACCESS: [PlanType.PRO],
+    Feature.PRIORITY_SUPPORT: [PlanType.PRO],
+}
+
+
+# Plan-based bulk generation limits
+BULK_GENERATION_LIMITS: dict[PlanType, int] = {
+    PlanType.FREE: 0,  # No bulk generation for free tier
+    PlanType.STARTER: 100,
+    PlanType.PRO: 500,
+}
+
+
+# Plan-based rate limits (posts per hour)
+RATE_LIMITS: dict[PlanType, int] = {
+    PlanType.FREE: 5,
+    PlanType.STARTER: 20,
+    PlanType.PRO: 50,
+}
+
+
+def has_feature_access(user_plan: PlanType, feature: Feature) -> bool:
+    """
+    Check if a user's plan includes access to a specific feature.
+
+    Args:
+        user_plan: User's current subscription plan
+        feature: Feature to check access for
+
+    Returns:
+        True if user has access, False otherwise
+
+    Example:
+        >>> has_feature_access(PlanType.FREE, Feature.BULK_GENERATION)
+        False
+        >>> has_feature_access(PlanType.STARTER, Feature.BULK_GENERATION)
+        True
+    """
+    allowed_plans = FEATURE_PLANS.get(feature, [])
+    return user_plan in allowed_plans
+
+
+def get_bulk_generation_limit(user_plan: PlanType) -> int:
+    """
+    Get the maximum number of posts allowed in a bulk generation request.
+
+    Args:
+        user_plan: User's current subscription plan
+
+    Returns:
+        Maximum posts allowed per bulk request
+    """
+    return BULK_GENERATION_LIMITS.get(user_plan, 0)
+
+
+def get_rate_limit(user_plan: PlanType) -> int:
+    """
+    Get the rate limit (posts per hour) for a user's plan.
+
+    Args:
+        user_plan: User's current subscription plan
+
+    Returns:
+        Posts per hour allowed
+    """
+    return RATE_LIMITS.get(user_plan, 5)  # Default to most restrictive
+
+
+def require_feature(feature: Feature):
+    """
+    Decorator to gate API endpoints by feature access.
+
+    Checks if the authenticated user's plan includes access to the feature.
+    Raises 403 Forbidden if access is denied.
+
+    Usage:
+        @router.post("/bulk-generate")
+        @require_feature(Feature.BULK_GENERATION)
+        async def bulk_generate(
+            request: BulkRequest,
+            current_user: dict = Depends(get_current_user),
+            db = Depends(get_database)
+        ):
+            # Implementation
+            pass
+
+    Args:
+        feature: Feature enum value to check
+
+    Raises:
+        HTTPException: 403 if user doesn't have access
+    """
+    def decorator(func):
+        @wraps(func)
+        async def wrapper(*args, **kwargs):
+            # Extract current_user from kwargs (injected by Depends)
+            current_user = kwargs.get("current_user")
+
+            if not current_user:
+                raise HTTPException(
+                    status_code=status.HTTP_401_UNAUTHORIZED,
+                    detail="Authentication required"
+                )
+
+            # Get user's plan (from subscription or default to FREE)
+            from app.core.feature_utils import get_user_plan
+            user_plan = await get_user_plan(current_user, kwargs.get("db"))
+
+            # Check feature access
+            if not has_feature_access(user_plan, feature):
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail=f"This feature requires a higher plan tier. Please upgrade to access {feature.value.replace('_', ' ')}."
+                )
+
+            # Store plan in kwargs for endpoint use
+            kwargs["user_plan"] = user_plan
+
+            return await func(*args, **kwargs)
+
+        return wrapper
+    return decorator
+
+
+def check_bulk_generation_limit(user_plan: PlanType, num_posts: int) -> None:
+    """
+    Validate that bulk generation request is within plan limits.
+
+    Args:
+        user_plan: User's current subscription plan
+        num_posts: Number of posts in the bulk request
+
+    Raises:
+        HTTPException: 403 if exceeds plan limit
+    """
+    limit = get_bulk_generation_limit(user_plan)
+
+    if num_posts > limit:
+        if limit == 0:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Bulk generation is not available on the Free plan. Please upgrade to Starter or Professional."
+            )
+        else:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=f"Your plan allows up to {limit} posts per bulk request. You requested {num_posts}. Please upgrade to Professional for higher limits."
+            )

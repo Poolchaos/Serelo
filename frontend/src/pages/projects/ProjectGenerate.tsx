@@ -13,6 +13,62 @@ import { PostGenerationSuccessModal } from '../../components/generation/PostGene
 import { ProjectContextType } from './ProjectLayout';
 
 /**
+ * Validates user input for topic and custom instructions
+ * Checks for common corruption patterns and invalid characters
+ */
+function validateInput(value: string, fieldName: string): { isValid: boolean; error?: string } {
+  const trimmed = value.trim();
+
+  // Check for error message patterns
+  if (
+    trimmed.includes('Generation failed:') ||
+    trimmed.includes('Invalid format specifier') ||
+    trimmed.includes('Error:') ||
+    trimmed.startsWith('Traceback')
+  ) {
+    return {
+      isValid: false,
+      error: `${fieldName} contains an error message. Please enter a valid ${fieldName.toLowerCase()}.`,
+    };
+  }
+
+  // Check for excessive special characters (likely corruption)
+  const specialCharsRatio = (trimmed.match(/[^a-zA-Z0-9\s\-:,.'!?]/g) || []).length / trimmed.length;
+  if (specialCharsRatio > 0.3) {
+    return {
+      isValid: false,
+      error: `${fieldName} contains too many special characters. Please simplify your input.`,
+    };
+  }
+
+  // Check for excessive line breaks
+  const lineBreaks = (trimmed.match(/\n/g) || []).length;
+  if (fieldName === 'Topic' && lineBreaks > 2) {
+    return {
+      isValid: false,
+      error: 'Topic should be concise (max 2 lines). Please shorten your topic.',
+    };
+  }
+
+  // Check length limits
+  if (fieldName === 'Topic' && trimmed.length > 200) {
+    return {
+      isValid: false,
+      error: 'Topic is too long (max 200 characters). Please shorten your topic.',
+    };
+  }
+
+  if (fieldName === 'Additional Instructions' && trimmed.length > 2000) {
+    return {
+      isValid: false,
+      error: 'Additional Instructions are too long (max 2000 characters). Please shorten your instructions.',
+    };
+  }
+
+  return { isValid: true };
+}
+
+/**
  * ProjectGenerate Component
  *
  * Single post generation form with brief-first approach.
@@ -22,7 +78,7 @@ export function ProjectGenerate() {
   const { projectId } = useParams<{ projectId: string }>();
   const { sources, posts: _posts, setPosts, refreshPosts } = useOutletContext<ProjectContextType>();
   const { lastEvent } = useEventSource();
-  const { refetch: refetchUserPlan } = useUserPlan();
+  const { usage, refetch: refetchUserPlan } = useUserPlan();
   const navigate = useNavigate();
 
   // Form state
@@ -68,6 +124,14 @@ export function ProjectGenerate() {
 
     fetchLinksCount();
   }, [projectId]);
+
+  // Redirect to billing if quota exceeded
+  useEffect(() => {
+    if (usage && usage.posts_remaining <= 0) {
+      toast.error('You have reached your monthly post limit. Please upgrade your plan.');
+      navigate('/billing');
+    }
+  }, [usage, navigate]);
 
   // Check for active jobs on mount
   useEffect(() => {
@@ -146,6 +210,22 @@ export function ProjectGenerate() {
     if (!topic.trim()) {
       toast.error('Please enter a topic for your post');
       return;
+    }
+
+    // Validate topic for corruption/invalid patterns
+    const topicValidation = validateInput(topic, 'Topic');
+    if (!topicValidation.isValid) {
+      toast.error(topicValidation.error || 'Invalid topic');
+      return;
+    }
+
+    // Validate custom instructions if provided
+    if (customInstructions.trim()) {
+      const instructionsValidation = validateInput(customInstructions, 'Additional Instructions');
+      if (!instructionsValidation.isValid) {
+        toast.error(instructionsValidation.error || 'Invalid additional instructions');
+        return;
+      }
     }
 
     try {
@@ -284,10 +364,10 @@ export function ProjectGenerate() {
             placeholder="E.g., 'Focus on practical examples' or 'Include statistics from recent studies'"
             className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
             rows={3}
-            maxLength={500}
+            maxLength={2000}
             disabled={generating}
           />
-          <p className="text-xs text-gray-500 mt-1">{customInstructions.length}/500 characters</p>
+          <p className="text-xs text-gray-500 mt-1">{customInstructions.length}/2000 characters</p>
         </div>
 
         {/* Source Selection */}

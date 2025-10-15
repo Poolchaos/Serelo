@@ -4,6 +4,11 @@ Section drafting prompt - Stage 2 of the generation pipeline.
 Generates content for individual sections with context continuity.
 """
 
+import logging
+from .gold_standard import FRAMEWORK_CONSTRAINTS, is_framework_topic
+
+logger = logging.getLogger(__name__)
+
 
 def get_section_prompt(
     heading: str,
@@ -11,11 +16,13 @@ def get_section_prompt(
     sources: list[dict],
     voice: str,
     previous_context: str | None = None,
-    target_length: str = "medium",
+    target_length: str = "feature",
     word_budget: tuple[int, int] | None = None,
     excluded_concepts: list[str] | None = None,
     technical_requirements: dict | None = None,
     domain: str | None = None,
+    custom_instructions: str | None = None,
+    topic: str | None = None,
 ) -> str:
     """
     Generate prompt for Stage 2: Section content drafting.
@@ -29,6 +36,7 @@ def get_section_prompt(
     - Excludes concepts already covered in previous sections
     - Enforces technical requirements (data, integrations, KPIs)
     - Adds compliance notes for sensitive domains
+    - Applies user-provided custom instructions
 
     Args:
         heading: Section heading text (e.g., "What is Python?")
@@ -41,10 +49,89 @@ def get_section_prompt(
         excluded_concepts: Optional list of concepts to avoid repeating
         technical_requirements: Optional dict with needsDataInputs, needsIntegrations, needsKPIs
         domain: Optional domain for compliance notes (healthcare, finance, legal)
+        custom_instructions: Optional user-provided specific guidance
 
     Returns:
         Formatted prompt string for LLM
     """
+    # Detect if this is a framework post
+    # Framework enforcement is disabled if user provides custom structure in Additional Instructions
+    is_framework = False
+    if topic:
+        is_framework = is_framework_topic(topic, custom_instructions)
+        logger.info(f"[SECTION] Framework detection for topic '{topic}': {is_framework}, heading='{heading}'")
+        if custom_instructions and not is_framework:
+            logger.info(f"[SECTION] Framework detection disabled - user provided custom structure")
+
+    # Add framework-specific enforcement if detected
+    framework_enforcement = ""
+    if is_framework:
+        logger.info(f"[SECTION] ✅ INJECTING ZERO-DEVIATION CONTRACT for heading '{heading}'")
+        # Determine stage-specific requirements
+        stage_specific_note = ""
+        heading_lower = heading.lower()
+
+        if "stage 3" in heading_lower or "pilot" in heading_lower or "build" in heading_lower or "configure" in heading_lower:
+            stage_specific_note = """
+**STAGE 3 SPECIFIC REQUIREMENT**:
+You MUST include a one-line note about "Buy vs Build (speed vs control)" within your 2 sentences.
+This note must ONLY appear in Stage 3. Do NOT mention it in any other stage.
+"""
+        elif "stage 4" in heading_lower or "deploy" in heading_lower or "monitor" in heading_lower:
+            stage_specific_note = """
+**STAGE 4 SPECIFIC REQUIREMENT**:
+You MUST explicitly mention: human-in-the-loop, audit trail, and HIPAA (by name) within your 2 sentences.
+These elements must ONLY appear in Stage 4. Do NOT mention them in other stages.
+"""
+        elif "stage 5" in heading_lower or "scale" in heading_lower or "decision" in heading_lower:
+            stage_specific_note = """
+**STAGE 5 SPECIFIC REQUIREMENT**:
+You MUST explicitly mention: ROI assessment and governance within your 2 sentences.
+These elements must ONLY appear in Stage 5. Do NOT mention them in other stages.
+"""
+
+        framework_enforcement = f"""
+═══════════════════════════════════════════════════════════════════════════
+INSTRUCTION: ZERO-DEVIATION CONTRACT — FRAMEWORK STAGE (STRICT ENFORCEMENT)
+THIS IS AN INSTRUCTION BLOCK. DO NOT COPY THIS HEADING INTO YOUR OUTPUT.
+DO NOT USE EMOJIS IN YOUR OUTPUT UNLESS SPECIFICALLY REQUESTED.
+═══════════════════════════════════════════════════════════════════════════
+
+YOU ARE WRITING **ONE STAGE** OF A 5-STAGE EXECUTIVE FRAMEWORK POST.
+
+ABSOLUTE RULES (ANY VIOLATION = REJECTION):
+
+1. Write EXACTLY 2 sentences (not 3, not 1, exactly 2):
+   • Sentence 1: What to do for this stage (actionable, specific guidance)
+   • Sentence 2: What can go wrong if this is not done right (specific risk/pitfall)
+
+2. Add EXACTLY 1 KPI line immediately after the 2 sentences:
+   Format: **KPI**: [Unique Metric Name] (e.g., < [specific target] or > [specific target])
+
+3. Total output for this stage: ~50-60 words MAX (2 sentences + KPI line)
+
+4. DO NOT USE EMOJIS unless user explicitly requests them in Additional Instructions.
+
+5. DO NOT WRITE ANY OF THE FOLLOWING (AUTOMATIC REJECTION):
+   ❌ Subsections, subheadings, or H3s under this stage
+   ❌ Bullet lists or numbered lists expanding on the stage
+   ❌ Subsections, subheadings, or H3s under this stage
+   ❌ Bullet lists or numbered lists expanding on the stage
+   ❌ "Implementation tips" or "common pitfalls" as separate paragraphs
+   ❌ Multiple paragraphs beyond the required 2 sentences
+   ❌ Vendor names: Salesforce, AWS, Azure, Epic, Google, OpenAI, Microsoft
+   ❌ Buzzwords: synergy, paradigm shift, revolutionary, game-changer
+   ❌ Technical jargon dumps (FHIR/HL7, PACS/DICOM, etc.) unless genuinely essential to the 2-sentence guidance
+
+5. Your KPI must be UNIQUE to this stage (not duplicated across stages)
+{stage_specific_note}
+EXAMPLE OF PERFECT OUTPUT:
+Select a high-impact clinical or operational problem that can be tackled in 30-45 days—ideally one where existing data pipelines are stable and stakeholders are aligned. Choosing a low-impact use case or one with fragmented data will prolong time-to-value and erode confidence in your AI roadmap. **KPI**: Time-to-Go-Live (e.g., < 30-45 days from concept to pilot)
+
+YOUR OUTPUT MUST MATCH THIS EXACT STRUCTURE: 2 sentences + 1 KPI line. NOTHING MORE.
+═══════════════════════════════════════════════════════════════════════════
+"""
+
     # Use explicit word budget if provided, otherwise fall back to length config
     if word_budget:
         min_words, max_words = word_budget
@@ -130,8 +217,29 @@ These elements are REQUIRED for this section. Include them naturally in your con
         if domain.lower() in compliance_notes:
             compliance_section = f"\n{compliance_notes[domain.lower()]}\n"
 
-    prompt = f"""Draft content for the following section heading:
+    # Include custom user instructions if provided
+    custom_section = ""
+    if custom_instructions:
+        custom_section = f"""
+**USER INSTRUCTIONS** (HIGHEST PRIORITY):
+{custom_instructions}
 
+Follow these instructions precisely while maintaining the structure and requirements above.
+"""
+
+    # Add anti-repetition and brevity constraints
+    brevity_section = f"""
+**BREVITY & CLARITY RULES**:
+- STRICT: Do not exceed the word budget ({words_range} words)
+- Each sentence must add NEW information (no repetition)
+- Avoid phrases like "In today's digital age", "In conclusion", "It's important to note"
+- Get straight to the point - no throat-clearing
+- FORBIDDEN vendor names: {", ".join(FRAMEWORK_CONSTRAINTS["forbidden_elements"]["vendor_names"])}
+- FORBIDDEN buzzwords: {", ".join(FRAMEWORK_CONSTRAINTS["forbidden_elements"]["buzzwords"])}
+"""
+
+    prompt = f"""Draft content for the following section heading:
+{framework_enforcement}
 **Heading**: {heading}
 **Level**: {heading_level}
 **Voice**: {voice}
@@ -142,6 +250,8 @@ These elements are REQUIRED for this section. Include them naturally in your con
 {exclusions_section}
 {technical_section}
 {compliance_section}
+{custom_section}
+{brevity_section}
 **Instructions**:
 1. Write focused, non-redundant content for THIS section only
 {sources_instruction}
@@ -156,6 +266,7 @@ These elements are REQUIRED for this section. Include them naturally in your con
 7. DO NOT repeat concepts listed in "CONCEPTS ALREADY COVERED" section
 8. MUST include all items from "TECHNICAL REQUIREMENTS" if specified
 9. Stay tightly focused on this section's specific topic - avoid tangents
+10. **DO NOT USE EMOJIS** unless user explicitly requests them in Additional Instructions
 {insufficient_check}
 
 **Output Format** (Markdown):

@@ -52,7 +52,7 @@ class Settings(BaseSettings):
     EMAIL_FROM_NAME: str = "Serelo"
 
     # Frontend Configuration
-    FRONTEND_URL: str = "http://localhost:5173"
+    FRONTEND_URL: str = "http://localhost:3000"
 
     model_config = SettingsConfigDict(
         env_file="../.env",  # Look in project root

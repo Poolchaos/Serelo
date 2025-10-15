@@ -4,13 +4,19 @@ Outline generation prompt - Stage 1 of the generation pipeline.
 Creates the structural skeleton (H1, H2s, optional H3s) that guides section drafting.
 """
 
+import logging
+from .gold_standard import is_framework_topic, get_framework_specific_instructions
+
+logger = logging.getLogger(__name__)
+
 
 def get_outline_prompt(
     topic: str,
     sources: list[dict],
     voice: str,
-    target_length: str = "medium",
+    target_length: str = "feature",
     core_angle: str | None = None,
+    custom_instructions: str | None = None,
 ) -> str:
     """
     Generate prompt for Stage 1: Outline generation.
@@ -24,6 +30,7 @@ def get_outline_prompt(
         voice: Voice preset
         target_length: Target length preset
         core_angle: Specific angle to focus on (optional)
+        custom_instructions: User-provided specific guidance (optional)
     """
     # Map target length to section count
     length_config = {
@@ -33,6 +40,67 @@ def get_outline_prompt(
         "pillar": {"sections": "7-10", "words_per_section": "300-350", "total_words": "2500-3500"},
     }
     config = length_config.get(target_length, length_config["feature"])
+
+    # Detect if this is a framework-style post
+    # Framework enforcement is disabled if user provides custom structure in Additional Instructions
+    is_framework = is_framework_topic(topic, custom_instructions)
+
+    # DIAGNOSTIC LOGGING
+    logger.info(f"[OUTLINE] Framework detection for topic '{topic}': {is_framework}")
+    if custom_instructions and not is_framework:
+        logger.info(f"[OUTLINE] Framework detection disabled - user provided custom structure")
+
+    # Add framework-specific instructions if detected
+    framework_instructions = ""
+    framework_config_override = {}
+    if is_framework:
+        logger.info("[OUTLINE] ✅ INJECTING ZERO-DEVIATION CONTRACT into outline prompt")
+        # Override config for framework posts
+        framework_config_override = {
+            "sections": 5,
+            "words_per_section": 100,  # 5 stages * 100 words = 500 words total
+            "total_words": 500
+        }
+        framework_instructions = f"""
+═══════════════════════════════════════════════════════════════════════════
+INSTRUCTION: ZERO-DEVIATION CONTRACT — FRAMEWORK POST (STRICT ENFORCEMENT)
+THIS IS AN INSTRUCTION BLOCK. DO NOT COPY THIS HEADING INTO YOUR OUTPUT.
+DO NOT USE EMOJIS IN YOUR OUTPUT UNLESS SPECIFICALLY REQUESTED.
+═══════════════════════════════════════════════════════════════════════════
+
+YOU ARE GENERATING AN EXECUTIVE FRAMEWORK POST.
+
+MANDATORY OUTPUT STRUCTURE (NOTHING ELSE):
+{{
+  "h1": "Title (50-70 chars, NO EMOJIS)",
+  "coreAngle": "Brief angle description",
+  "sections": [
+    {{"h2": "Stage 1 — Use Case Selection", "h3s": [], "needsTechnicalDetails": false}},
+    {{"h2": "Stage 2 — Data Access & Integration", "h3s": [], "needsTechnicalDetails": false}},
+    {{"h2": "Stage 3 — Pilot Build or Configure", "h3s": [], "needsTechnicalDetails": false}},
+    {{"h2": "Stage 4 — Deploy + Monitor", "h3s": [], "needsTechnicalDetails": false}},
+    {{"h2": "Stage 5 — Scale Decision", "h3s": [], "needsTechnicalDetails": false}}
+  ]
+}}
+
+CRITICAL: sections array MUST have EXACTLY 5 objects. NO MORE. NO LESS.
+CRITICAL: ALL h3s arrays MUST be empty []. NO SUBSECTIONS ALLOWED.
+CRITICAL: ALL needsTechnicalDetails MUST be false.
+CRITICAL: DO NOT USE EMOJIS unless user explicitly requests them in Additional Instructions.
+
+IF YOU RETURN MORE THAN 5 SECTIONS, YOUR OUTPUT WILL BE REJECTED.
+IF YOU ADD ANY H3 SUBSECTIONS, YOUR OUTPUT WILL BE REJECTED.
+IF YOU ADD SECTIONS LIKE "KPI Alignment", "Data Availability", "FHIR/HL7", "Claims Feeds", "Model Setup", "Workflow Fit", "Real-Time Feedback", "Audit Trail", "ROI Analysis", "Change Management", "Governance" — YOUR OUTPUT WILL BE REJECTED.
+
+THE 5 STAGES ARE THE ENTIRE BODY. NOTHING ELSE.
+
+{get_framework_specific_instructions()}
+
+═══════════════════════════════════════════════════════════════════════════
+"""
+
+    # Use framework config override if available
+    effective_config = {**config, **framework_config_override}
 
     # Format source materials for context
     if sources and len(sources) > 0:
@@ -46,10 +114,10 @@ def get_outline_prompt(
 **Instructions**:
 1. Analyze the provided source materials carefully
 2. Create a focused, non-redundant outline with:
-   - One H1 title (engaging, SEO-friendly, 50-70 characters)
-   - {config["sections"]} H2 sections (target {config["words_per_section"]} words per section)
+   - One H1 title (engaging, SEO-friendly, 50-70 characters, NO EMOJIS unless requested)
+   - {effective_config["sections"]} H2 sections (target {effective_config["words_per_section"]} words per section)
    - Optional H3 subsections under H2s if needed for complex topics
-   - **Target total post length: {config["total_words"]} words**
+   - **Target total post length: {effective_config["total_words"]} words**
 3. Each H2 section must cover a DISTINCT aspect (no repetition or overlap)
 4. Focus on ONE clear angle - avoid trying to cover everything about the topic
 5. Ensure outline flows logically and covers key points from sources
@@ -66,10 +134,10 @@ def get_outline_prompt(
 **Instructions**:
 1. Use your knowledge to create a focused, non-redundant outline on the topic
 2. Create an outline with:
-   - One H1 title (engaging, SEO-friendly, 50-70 characters)
-   - {config["sections"]} H2 sections (target {config["words_per_section"]} words per section)
+   - One H1 title (engaging, SEO-friendly, 50-70 characters, NO EMOJIS unless requested)
+   - {effective_config["sections"]} H2 sections (target {effective_config["words_per_section"]} words per section)
    - Optional H3 subsections under H2s if needed for complex topics
-   - **Target total post length: {config["total_words"]} words**
+   - **Target total post length: {effective_config["total_words"]} words**
 3. Each H2 section must cover a DISTINCT aspect (no repetition or overlap)
 4. Focus on ONE clear angle - avoid trying to cover everything about the topic
 5. Ensure outline flows logically and provides valuable insights
@@ -84,12 +152,13 @@ OUTPUT RULES (CRITICAL):
 - Use null for unknown scalars; use empty arrays [] for none
 - Do not include trailing commas; ensure valid UTF-8
 - Be literal; temperature 0; no stylistic variation
-
+{framework_instructions}
 TASK: Generate a blog post outline for this topic.
 
 Topic: {topic}
 Voice: {voice}
 {f'Core Angle: {core_angle}' if core_angle else 'Core Angle: Comprehensive overview'}
+{f'**User Instructions**: {custom_instructions}' if custom_instructions else ''}
 
 {sources_section}
 

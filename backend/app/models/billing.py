@@ -51,7 +51,7 @@ class Subscription(BaseModel):
     paystack_plan_code: Optional[str] = None
 
     # Billing details
-    amount: Optional[Decimal] = None  # Monthly amount in ZAR
+    amount: Optional[float] = None  # Monthly amount in ZAR
     next_billing_date: Optional[datetime] = None
 
     # Metadata
@@ -75,7 +75,7 @@ class PaymentTransaction(BaseModel):
 
     # Transaction details
     reference: str = Field(..., index=True)
-    amount: Decimal  # Amount in ZAR
+    amount: float  # Amount in ZAR
     status: PaymentStatus
     plan_type: PlanType
 

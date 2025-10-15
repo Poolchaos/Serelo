@@ -114,7 +114,29 @@ export function AuthProvider({ children }: AuthProviderProps) {
       const existingToken = authService.getAccessToken();
       if (existingToken) {
         setToken(existingToken);
-        // Will trigger user fetch via useEffect below
+        // Fetch user immediately if token exists
+        try {
+          const response = await httpClient.get<User>('/api/v1/users/me');
+          setUser(response.data);
+        } catch (error) {
+          console.error('Error fetching user during init:', error);
+          if (error instanceof HttpError && error.status === 401) {
+            // Token expired, try refresh
+            try {
+              const refreshSuccess = await authService.refreshAccessToken();
+              if (refreshSuccess) {
+                const newToken = authService.getAccessToken();
+                setToken(newToken);
+                const userResponse = await httpClient.get<User>('/api/v1/users/me');
+                setUser(userResponse.data);
+              }
+            } catch (refreshError) {
+              console.log('Refresh token failed, user needs to login');
+              setToken(null);
+              setUser(null);
+            }
+          }
+        }
       } else {
         // Try to refresh token on app start
         try {
@@ -122,6 +144,8 @@ export function AuthProvider({ children }: AuthProviderProps) {
           if (refreshSuccess) {
             const newToken = authService.getAccessToken();
             setToken(newToken);
+            const userResponse = await httpClient.get<User>('/api/v1/users/me');
+            setUser(userResponse.data);
           }
         } catch (error) {
           console.log('No valid refresh token found');
@@ -133,12 +157,12 @@ export function AuthProvider({ children }: AuthProviderProps) {
     initializeAuth();
   }, []);
 
-  // Fetch user when token changes
+  // Fetch user when token changes (for login flow)
   useEffect(() => {
-    if (token && !user) {
+    if (token && !user && !isLoading) {
       refetchUser();
     }
-  }, [token, user, refetchUser]);
+  }, [token, user, isLoading, refetchUser]);
 
   // Start automatic token refresh when authenticated
   useEffect(() => {

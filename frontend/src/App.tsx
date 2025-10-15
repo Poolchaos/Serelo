@@ -10,6 +10,8 @@ import { ProjectsPage } from './pages/ProjectsPage';
 import { PostDetailPage } from './pages/PostDetailPage';
 import { GeneratePage } from './pages/GeneratePage';
 import { BillingPage } from './pages/BillingPage';
+import { BillingSuccessPage } from './pages/BillingSuccessPage';
+import { BillingCancelledPage } from './pages/BillingCancelledPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { PublicRoute } from './components/PublicRoute';
@@ -171,6 +173,22 @@ function App() {
                 element={
                   <ProtectedRoute>
                     <BillingPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/billing/success"
+                element={
+                  <ProtectedRoute>
+                    <BillingSuccessPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/billing/cancelled"
+                element={
+                  <ProtectedRoute>
+                    <BillingCancelledPage />
                   </ProtectedRoute>
                 }
               />

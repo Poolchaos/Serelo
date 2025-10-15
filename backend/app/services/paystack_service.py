@@ -4,7 +4,6 @@ import hmac
 import json
 import logging
 from datetime import datetime, timedelta
-from decimal import Decimal
 from typing import Optional, Dict, Any
 
 import httpx
@@ -107,14 +106,14 @@ class PaystackService:
     async def initialize_transaction(
         self,
         email: str,
-        amount: Decimal,
+        amount: float,
         plan_type: PlanType,
         callback_url: Optional[str] = None,
         customer_code: Optional[str] = None,
     ) -> Dict[str, Any]:
         """Initialize a Paystack transaction."""
         # Convert ZAR to kobo (cents)
-        amount_kobo = int(amount * 100)
+        amount_kobo = int(float(amount) * 100)
 
         data = {
             "email": email,
@@ -122,7 +121,7 @@ class PaystackService:
             "currency": "ZAR",
             "metadata": {
                 "plan_type": plan_type.value,
-                "cancel_action": f"{settings.FRONTEND_URL}/billing"
+                "cancel_action": f"{settings.FRONTEND_URL}/billing/cancelled"
             }
         }
 

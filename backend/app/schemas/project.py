@@ -41,6 +41,9 @@ class ProjectResponse(BaseModel):
     user_id: str = Field(alias="userId")
     name: str
     description: Optional[str]
+    sources_count: int = Field(default=0, alias="sourcesCount")
+    posts_count: int = Field(default=0, alias="postsCount")
+    published_count: int = Field(default=0, alias="publishedCount")
     created_at: str = Field(alias="createdAt")
     updated_at: str = Field(alias="updatedAt")
 
@@ -54,6 +57,9 @@ class ProjectResponse(BaseModel):
                 "userId": "507f1f77bcf86cd799439012",
                 "name": "My SaaS Blog",
                 "description": "Technical blog for our SaaS product",
+                "sourcesCount": 5,
+                "postsCount": 12,
+                "publishedCount": 8,
                 "createdAt": "2025-10-08T12:00:00",
                 "updatedAt": "2025-10-08T12:00:00"
             }

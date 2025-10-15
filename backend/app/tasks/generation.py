@@ -47,6 +47,7 @@ from app.prompts import (
     get_metadata_prompt,
     get_active_version,
 )
+from app.prompts.v1_0.gold_standard import is_framework_topic
 from app.models.job import JobStatus, JobType
 from app.models.post import PostStatus
 
@@ -164,6 +165,178 @@ def _get_source_content(source_ids: List[str]) -> List[Dict[str, str]]:
     return source_data
 
 
+def validate_total_constraints(
+    content_blocks: list,
+    target_length: str,
+    custom_instructions: str | None = None,
+    topic: str | None = None,
+) -> tuple[bool, list[str]]:
+    """
+    Validate entire post against constraints BEFORE saving.
+
+    This is the critical gatekeeper that blocks constraint-violating posts.
+
+    Checks:
+    - Total word count within target range
+    - Total section count within limits
+    - Framework post specific constraints (if applicable)
+    - Custom instruction constraints (if user provided them)
+
+    Args:
+        content_blocks: List of section dicts with 'wordCount' key
+        target_length: Target length preset (snippet/feature/deep-dive/pillar)
+        custom_instructions: Optional user-provided constraints
+        topic: Optional topic (for framework detection)
+
+    Returns:
+        Tuple of (is_valid, list_of_violations)
+        - is_valid: True if all constraints met, False if any violated
+        - list_of_violations: Empty if valid, otherwise list of violation messages
+    """
+    violations = []
+    total_words = sum(block["wordCount"] for block in content_blocks)
+    total_sections = len(content_blocks)
+
+    # Target configurations with HARD limits
+    target_config = {
+        "snippet": {"min": 300, "max": 500, "max_sections": 7},
+        "feature": {"min": 800, "max": 1200, "max_sections": 10},
+        "deep-dive": {"min": 1500, "max": 2000, "max_sections": 12},
+        "pillar": {"min": 2500, "max": 3500, "max_sections": 15},
+    }
+
+    config = target_config.get(target_length, target_config["feature"])
+
+    # Check word count (allow 10% overflow tolerance)
+    max_allowed = int(config["max"] * 1.1)
+    if total_words < config["min"]:
+        violations.append(
+            f"Post too short: {total_words} words (minimum: {config['min']} words)"
+        )
+    elif total_words > max_allowed:
+        violations.append(
+            f"Post too long: {total_words} words (maximum: {config['max']} words, "
+            f"strict limit: {max_allowed} with 10% tolerance)"
+        )
+
+    # Check section count
+    if total_sections > config["max_sections"]:
+        violations.append(
+            f"Too many sections: {total_sections} sections "
+            f"(maximum: {config['max_sections']} sections)"
+        )
+
+    # Check framework-specific constraints
+    if topic and is_framework_topic(topic, custom_instructions):
+        # Framework posts must be 300-500 words and exactly 5 sections
+        if total_words < 300 or total_words > 550:  # 10% tolerance
+            violations.append(
+                f"Framework post word count violation: {total_words} words "
+                f"(required: 300-500 words for framework posts)"
+            )
+        # Framework can have more sections due to H3s under stages
+        # So we check H2 count separately if needed
+        h2_count = sum(1 for block in content_blocks if block.get("level") == "H2")
+        if h2_count > 5:
+            violations.append(
+                f"Framework post has too many H2 sections: {h2_count} "
+                f"(framework posts must have exactly 5 stages/H2s)"
+            )
+
+    # Check custom instruction constraints (if user provided specific structure)
+    if custom_instructions:
+        custom_violations = _validate_custom_structure(
+            content_blocks, custom_instructions
+        )
+        violations.extend(custom_violations)
+
+    is_valid = len(violations) == 0
+
+    if not is_valid:
+        logger.error(
+            f"[VALIDATION] Post constraint violations detected:\n  - "
+            + "\n  - ".join(violations)
+        )
+    else:
+        logger.info(
+            f"[VALIDATION] ✅ Post passed all constraints: "
+            f"{total_words} words, {total_sections} sections"
+        )
+
+    return (is_valid, violations)
+
+
+def _validate_custom_structure(
+    content_blocks: list,
+    custom_instructions: str
+) -> list[str]:
+    """
+    Validate content against user's EXPLICIT custom structure constraints.
+
+    Only validates clear, unambiguous constraints:
+    - "EXACTLY 5 sections" → checks section count
+    - "5 sections maximum" → checks section count
+    - "Maximum 2 sentences per section" → checks sentence count
+
+    Ignores descriptive/formatting instructions like:
+    - "List 10 items" (content formatting, not structure)
+    - "Group into 3 categories" (organizational guidance)
+    - "each 1 sentence: what + KPI" (list item formatting)
+
+    Returns list of violation messages (empty if valid).
+    """
+    violations = []
+    text = custom_instructions.lower()
+    import re
+
+    # ONLY validate if user explicitly says "X sections" or "X areas" as structure constraint
+    # Pattern: "exactly N sections/areas" or "N sections/areas max/maximum"
+    explicit_section_patterns = [
+        r"exactly\s+(\d+)\s+(?:sections|areas)",
+        r"(\d+)\s+(?:sections|areas)\s+(?:max|maximum|only)",
+        r"(?:max|maximum)\s+(\d+)\s+(?:sections|areas)",
+    ]
+
+    for pattern in explicit_section_patterns:
+        match = re.search(pattern, text)
+        if match:
+            expected_sections = int(match.group(1))
+            actual_sections = len(content_blocks)
+            # Allow 1 section tolerance (for intro/outro flexibility)
+            max_allowed = expected_sections + 1
+            if actual_sections > max_allowed:
+                violations.append(
+                    f"User requested maximum {expected_sections} sections, but post has "
+                    f"{actual_sections} sections"
+                )
+            break
+
+    # ONLY validate if user explicitly says "X sentences per section" as constraint
+    # Pattern: "N sentences per section" or "maximum N sentences per section"
+    explicit_sentence_patterns = [
+        r"(?:max|maximum)\s+(\d+)\s+sentences?\s+per\s+section",
+        r"(\d+)\s+sentences?\s+per\s+section\s+(?:max|maximum)",
+    ]
+
+    for pattern in explicit_sentence_patterns:
+        match = re.search(pattern, text)
+        if match:
+            max_sentences = int(match.group(1))
+            # Allow 50% tolerance for natural language flow
+            tolerance = int(max_sentences * 1.5)
+            for block in content_blocks:
+                sentence_count = len(re.findall(r'[.!?]+', block.get("content", "")))
+                if sentence_count > tolerance:
+                    violations.append(
+                        f"Section '{block.get('heading', 'Untitled')}' has "
+                        f"{sentence_count} sentences (user maximum: {max_sentences}, "
+                        f"tolerance: {tolerance})"
+                    )
+            break
+
+    return violations
+
+
 def _generate_outline(
     provider,
     topic: str,
@@ -171,6 +344,7 @@ def _generate_outline(
     voice: str,
     target_length: str = "feature",
     core_angle: Optional[str] = None,
+    custom_instructions: Optional[str] = None,
 ) -> Dict:
     """
     Stage 1: Generate outline structure (H1, H2s, H3s).
@@ -188,7 +362,7 @@ def _generate_outline(
     import asyncio
 
     system = get_system_prompt()
-    outline_prompt = get_outline_prompt(topic, sources, voice, target_length, core_angle)
+    outline_prompt = get_outline_prompt(topic, sources, voice, target_length, core_angle, custom_instructions)
 
     messages = [
         LLMMessage(role="system", content=system),
@@ -238,18 +412,53 @@ def _generate_outline(
         if not isinstance(section, dict) or "h2" not in section:
             raise ValueError(f"Section {i} missing required 'h2' field")
 
-    # Enforce maximum 10 H2 sections (APPROVED cost control)
+    # ═══════════════════════════════════════════════════════════════════
+    # CRITICAL: OUTLINE SECTION COUNT VALIDATION (Fix #2)
+    # Prevents outline from creating 20-30 sections due to H3 expansion
+    # ═══════════════════════════════════════════════════════════════════
+
+    # Count total sections (H2s + all H3s)
     h2_count = len(outline["sections"])
-    if h2_count > 10:
-        logger.warning(
-            f"Outline has {h2_count} H2 sections, exceeding max of 10. "
-            "Truncating to first 10 sections."
+    h3_count = sum(len(section.get("h3s", [])) for section in outline["sections"])
+    total_sections = h2_count + h3_count
+
+    # Define max sections based on target length
+    max_sections_config = {
+        "snippet": 7,
+        "feature": 10,
+        "deep-dive": 12,
+        "pillar": 15,
+    }
+    max_allowed_sections = max_sections_config.get(target_length, 10)
+
+    if total_sections > max_allowed_sections:
+        logger.error(
+            f"[OUTLINE] ❌ Outline has too many sections: {total_sections} "
+            f"({h2_count} H2s + {h3_count} H3s) - maximum allowed: {max_allowed_sections}"
         )
-        outline["sections"] = outline["sections"][:10]
+
+        # Strategy: Remove H3 subsections first, then truncate H2s if still over
+        if h3_count > 0:
+            logger.warning(
+                f"[OUTLINE] Removing {h3_count} H3 subsections to reduce section count"
+            )
+            for section in outline["sections"]:
+                section["h3s"] = []
+            total_sections = h2_count
+
+        # If still over limit after removing H3s, truncate H2s
+        if total_sections > max_allowed_sections:
+            logger.warning(
+                f"[OUTLINE] Truncating H2 sections from {h2_count} to {max_allowed_sections}"
+            )
+            outline["sections"] = outline["sections"][:max_allowed_sections]
+            h2_count = len(outline["sections"])
+            total_sections = h2_count
 
     logger.info(
-        f"Outline generated: H1='{outline['h1']}', "
-        f"{len(outline['sections'])} sections, "
+        f"[OUTLINE] Outline validated: H1='{outline['h1']}', "
+        f"{h2_count} H2 sections, {h3_count} H3 subsections, "
+        f"{total_sections} total sections (limit: {max_allowed_sections}), "
         f"{response.total_tokens} tokens"
     )
 
@@ -273,6 +482,8 @@ def _generate_sections(
     target_length: str = "feature",
     section_budgets: Optional[List] = None,
     domain: Optional[str] = None,
+    custom_instructions: Optional[str] = None,
+    topic: Optional[str] = None,
 ) -> Dict:
     """
     Stage 2: Draft content for each section sequentially with quality controls.
@@ -356,6 +567,8 @@ def _generate_sections(
         target_length=target_length,
         word_budget=(h1_budget.min_words, h1_budget.max_words) if h1_budget else None,
         domain=domain,
+        custom_instructions=custom_instructions,
+        topic=topic,
     )
 
     messages = [
@@ -420,9 +633,10 @@ def _generate_sections(
         })
 
         # Draft H2 content with quality controls and retry logic
-        max_retries = 3
+        max_retries = 5  # Increased from 3 to 5 for better compliance
         h2_content = None
         validation_passed = False
+        constraint_violation_prefix = None  # For retry emphasis
 
         for attempt in range(max_retries):
             # Draft H2 with context and exclusions
@@ -441,7 +655,13 @@ def _generate_sections(
                     "needsKPIs": section.get("needsTechnicalDetails", False),
                 } if section.get("needsTechnicalDetails") else None,
                 domain=domain,
+                custom_instructions=custom_instructions,
+                topic=topic,
             )
+
+            # If retry due to constraint violation, add strong warning prefix
+            if attempt > 0 and constraint_violation_prefix:
+                section_prompt = constraint_violation_prefix + "\n\n" + section_prompt
 
             messages = [
                 LLMMessage(role="system", content=system),
@@ -485,18 +705,71 @@ def _generate_sections(
                 else:
                     validation_stats["failed_validations"] += 1
                     validation_stats["total_retries"] += 1
+
+                    section_words = validation_result.metrics.get("word_count", 0)
+                    min_allowed = int(h2_budget.min_words * 0.9)  # 10% tolerance
+                    max_allowed = int(h2_budget.max_words * 1.1)  # 10% tolerance
+
                     logger.warning(
                         f"Section '{h2_heading}' failed validation (attempt {attempt + 1}/{max_retries}): "
                         f"{validation_result.issues}"
                     )
 
                     if attempt < max_retries - 1:
-                        # Retry with stricter prompt
+                        # Retry with STRONG constraint emphasis
+                        if section_words > max_allowed:
+                            overage = section_words - max_allowed
+                            constraint_violation_prefix = f"""
+🚨 CRITICAL CONSTRAINT VIOLATION 🚨
+
+Your previous section had {section_words} words.
+The ABSOLUTE MAXIMUM is {max_allowed} words (you wrote {overage} words over).
+
+THIS SECTION WILL BE REJECTED IF IT EXCEEDS {max_allowed} WORDS.
+
+REQUIRED ACTIONS:
+1. Count words as you write
+2. Remove redundant explanations
+3. Use shorter, more concise sentences
+4. Focus ONLY on core message
+5. Remove non-essential examples
+6. Stop writing immediately when you reach {max_allowed} words
+
+HARD LIMIT: {max_allowed} words. NO EXCEPTIONS.
+"""
+                        else:
+                            # Other validation issues (redundancy, missing elements)
+                            constraint_violation_prefix = f"""
+🚨 VALIDATION FAILURE 🚨
+
+Your previous section failed validation:
+{chr(10).join('- ' + issue for issue in validation_result.issues)}
+
+THIS SECTION WILL BE REJECTED IF IT FAILS VALIDATION AGAIN.
+
+Fix all issues above and regenerate the section.
+"""
                         continue
                     else:
-                        # Accept content after max retries
-                        logger.error(f"Section '{h2_heading}' failed validation after {max_retries} attempts, accepting anyway")
-                        break
+                        # REJECT post after max retries (changed from "accepting anyway")
+                        error_msg = (
+                            f"Section '{h2_heading}' failed validation after {max_retries} attempts. "
+                            f"Issues: {', '.join(validation_result.issues)}. "
+                            f"Word count: {section_words} (budget: {h2_budget.min_words}-{h2_budget.max_words})"
+                        )
+                        logger.error(f"[SECTION-VALIDATION] ❌ {error_msg}")
+
+                        # Publish failure event (caller will handle job/post updates)
+                        _publish_event_sync(
+                            user_id=user_id,
+                            job_id=job_id,
+                            event_type="job_failed",
+                            status="failed",
+                            message=f"Section word count exceeded budget after {max_retries} attempts. Please try generating again with shorter sections."
+                        )
+
+                        # Raise exception - caller will handle job/post status updates
+                        raise ValueError(f"Section generation failed: {error_msg}")
             else:
                 # No budget, accept content
                 break
@@ -542,6 +815,8 @@ def _generate_sections(
                 voice=voice,
                 previous_context=previous_context,
                 target_length=target_length,
+                custom_instructions=custom_instructions,
+                topic=topic,
             )
 
             messages = [
@@ -573,6 +848,13 @@ def _generate_sections(
             })
             full_draft_parts.append(h3_content)
             previous_context = h3_content[-500:] if len(h3_content) > 500 else h3_content
+
+    # For framework posts, add the mandatory CTA
+    # Framework enforcement is disabled if user provides custom structure in Additional Instructions
+    if topic and is_framework_topic(topic, custom_instructions):
+        logger.info("[GENERATION] ✅ Adding mandatory CTA for framework post")
+        cta_text = "\n\n**Run this framework with one use case this week to avoid 12-month AI failures.**"
+        full_draft_parts.append(cta_text)
 
     full_draft = "\n\n".join(full_draft_parts)
     total_words = sum(block["wordCount"] for block in content_blocks)
@@ -713,6 +995,7 @@ def generate_post(
     topic: str,
     voice: str,
     target_length: str = "feature",
+    custom_instructions: Optional[str] = None,
     linking_config: Optional[Dict[str, Any]] = None,
 ):
     """
@@ -726,6 +1009,7 @@ def generate_post(
         topic: User-specified topic/title
         voice: Voice preset (Professional, Casual, Witty, Technical)
         target_length: Target word count (snippet: 300-500, feature: 800-1200, deep-dive: 1500-2000, pillar: 2500+)
+        custom_instructions: Optional user-provided specific guidance for content structure, style, or requirements
         linking_config: Optional dict with linking configuration (enableInternalLinking, densities, etc.)
 
     Pipeline:
@@ -816,7 +1100,7 @@ def generate_post(
             "progress": 10,
             "logs": ["Generating outline..."]
         })
-        outline_result = _generate_outline(provider, topic, sources, voice, target_length, core_angle=None)
+        outline_result = _generate_outline(provider, topic, sources, voice, target_length, core_angle=None, custom_instructions=custom_instructions)
         outline = outline_result["outline"]
         outline_tokens = outline_result["tokens"]
 
@@ -825,7 +1109,7 @@ def generate_post(
         section_budgets = calculate_section_budgets(
             target_length=target_length,
             num_sections=len(section_headings),
-            headings=section_headings
+            section_headings=section_headings
         )
         logger.info(f"Calculated budgets for {len(section_budgets)} sections")
 
@@ -834,13 +1118,52 @@ def generate_post(
         sections_result = _generate_sections(
             provider, outline, sources, voice, job_id, user_id, target_length,
             section_budgets=section_budgets,
-            domain=domain
+            domain=domain,
+            custom_instructions=custom_instructions,
+            topic=topic
         )
         content_blocks = sections_result["content_blocks"]
         full_draft = sections_result["full_draft"]
         sections_tokens = sections_result["tokens"]
         section_context = sections_result["section_context"]
         validation_stats = sections_result["validation_stats"]
+
+        # ═══════════════════════════════════════════════════════════════════
+        # CRITICAL: POST-GENERATION CONSTRAINT VALIDATION (Fix #1)
+        # This is the gatekeeper that blocks constraint-violating posts
+        # ═══════════════════════════════════════════════════════════════════
+        logger.info("[VALIDATION] Validating total post constraints...")
+        is_valid, violations = validate_total_constraints(
+            content_blocks=content_blocks,
+            target_length=target_length,
+            custom_instructions=custom_instructions,
+            topic=topic
+        )
+
+        if not is_valid:
+            # Post violates constraints - REJECT and fail the job
+            violation_msg = "Post violated constraints:\n  - " + "\n  - ".join(violations)
+            logger.error(f"[VALIDATION] ❌ {violation_msg}")
+
+            _publish_event_sync(
+                user_id=user_id,
+                job_id=job_id,
+                event_type="job_failed",
+                status="failed",
+                message=f"Generated post violated constraints. {violations[0]}"
+            )
+            _update_job(job_id, {
+                "status": JobStatus.FAILED,
+                "error": violation_msg,
+                "progress": 100
+            })
+            _update_post(post_id, {
+                "status": PostStatus.FAILED
+            })
+
+            raise ValueError(f"Post generation failed: {violation_msg}")
+
+        logger.info(f"[VALIDATION] ✅ Post passed all constraint checks")
 
         # Stage 3: Generate metadata
         _publish_event_sync(
