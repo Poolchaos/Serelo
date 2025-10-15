@@ -57,11 +57,26 @@ async def get_subscription(
     })
 
     if not subscription_doc:
-        # Return free plan as default
+        # Count existing posts for this user
+        posts_collection = db.posts
+        existing_posts_count = await posts_collection.count_documents({"userId": current_user["_id"]})
+
+        # Create a free plan subscription for the user with actual post count
+        new_subscription = Subscription(
+            user_id=current_user["_id"],
+            plan_type=PlanType.FREE,
+            status=SubscriptionStatus.ACTIVE,
+            posts_used=existing_posts_count,
+            posts_limit=PLAN_DEFINITIONS[PlanType.FREE]["post_limit"]
+        )
+
+        await subscriptions_collection.insert_one(new_subscription.dict())
+
+        # Return the newly created subscription
         return SubscriptionInfo(
             plan_type=PlanType.FREE,
             status=SubscriptionStatus.ACTIVE,
-            posts_used=0,
+            posts_used=existing_posts_count,
             posts_limit=PLAN_DEFINITIONS[PlanType.FREE]["post_limit"]
         )
 
@@ -210,6 +225,24 @@ async def verify_payment(
 
         plan_info = PLAN_DEFINITIONS[transaction.plan_type]
 
+        # Get current posts_used from existing subscription before cancelling
+        existing_subscription = await subscriptions_collection.find_one({
+            "user_id": PyObjectId(current_user["_id"]),
+            "status": SubscriptionStatus.ACTIVE
+        })
+
+        # Calculate posts to carry over, excluding the free plan's 10 posts
+        if existing_subscription:
+            current_posts_used = existing_subscription.get("posts_used", 0)
+            existing_plan_type = existing_subscription.get("plan_type")
+
+            # If upgrading from free plan, subtract the 10 free posts
+            if existing_plan_type == PlanType.FREE:
+                free_plan_limit = PLAN_DEFINITIONS[PlanType.FREE]["post_limit"]
+                current_posts_used = max(0, current_posts_used - free_plan_limit)
+        else:
+            current_posts_used = 0
+
         # Cancel any existing active subscriptions
         await subscriptions_collection.update_many(
             {
@@ -225,12 +258,12 @@ async def verify_payment(
             }
         )
 
-        # Create new subscription
+        # Create new subscription with transferred posts_used count
         subscription = Subscription(
             user_id=PyObjectId(current_user["_id"]),
             plan_type=transaction.plan_type,
             status=SubscriptionStatus.ACTIVE,
-            posts_used=0,
+            posts_used=current_posts_used,
             posts_limit=plan_info["post_limit"],
             billing_cycle_start=billing_cycle_start,
             billing_cycle_end=billing_cycle_end,
