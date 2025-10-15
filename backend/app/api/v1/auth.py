@@ -45,9 +45,29 @@ from app.core.rate_limit import limiter
 
 
 @router.post("/register", response_model=RegisterResponse, status_code=status.HTTP_201_CREATED)
-async def register_user(request: RegisterRequest, db=Depends(get_database)):
+async def register_user(request: RegisterRequest, req: Request, db=Depends(get_database)):
     """Register a new user account."""
     try:
+        # T&S: Verify CAPTCHA to prevent bot signups
+        from app.services.captcha_service import get_captcha_service
+
+        captcha_service = get_captcha_service()
+        user_ip = req.client.host if req.client else None
+        captcha_result = await captcha_service.verify_captcha(
+            token=request.captcha_token or "",
+            user_ip=user_ip
+        )
+
+        if not captcha_result.success:
+            logger.warning(
+                f"Registration BLOCKED: CAPTCHA verification failed - {request.email} "
+                f"(errors: {captcha_result.error_codes})"
+            )
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=captcha_service.get_user_friendly_error_message(captcha_result)
+            )
+
         # Check if user already exists
         users_collection = db.users
         existing_user = await users_collection.find_one({"email": request.email})
@@ -56,6 +76,22 @@ async def register_user(request: RegisterRequest, db=Depends(get_database)):
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail=AUTH_STRINGS["EMAIL_ALREADY_REGISTERED"]
+            )
+
+        # T&S: Check for disposable email addresses
+        from app.services.email_validation_service import get_email_validation_service
+
+        email_validator = get_email_validation_service()
+        validation_result = email_validator.check_email(request.email, ip_address=user_ip)
+
+        if validation_result.should_block:
+            logger.warning(
+                f"Registration BLOCKED: Disposable email detected - {request.email} "
+                f"(domain: {validation_result.domain})"
+            )
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=email_validator.get_user_friendly_error_message()
             )
 
         # Generate verification token
@@ -121,9 +157,29 @@ async def register_user(request: RegisterRequest, db=Depends(get_database)):
 
 
 @router.post("/login", response_model=TokenResponse)
-async def login_user(request: LoginRequest, response: Response, db=Depends(get_database)):
+async def login_user(request: LoginRequest, req: Request, response: Response, db=Depends(get_database)):
     """Authenticate user and return access/refresh tokens."""
     try:
+        # T&S: Verify CAPTCHA to prevent brute force attacks
+        from app.services.captcha_service import get_captcha_service
+
+        captcha_service = get_captcha_service()
+        user_ip = req.client.host if req.client else None
+        captcha_result = await captcha_service.verify_captcha(
+            token=request.captcha_token or "",
+            user_ip=user_ip
+        )
+
+        if not captcha_result.success:
+            logger.warning(
+                f"Login BLOCKED: CAPTCHA verification failed - {request.email} "
+                f"(errors: {captcha_result.error_codes})"
+            )
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=captcha_service.get_user_friendly_error_message(captcha_result)
+            )
+
         logger.info(f"Login attempt for email: {request.email}")
 
         # Find user by email

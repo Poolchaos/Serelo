@@ -22,6 +22,14 @@ services:
       - TEST_MODE=true
       - PAYSTACK_SECRET_KEY=${PAYSTACK_SECRET_KEY:-}
       - PAYSTACK_PUBLIC_KEY=${PAYSTACK_PUBLIC_KEY:-}
+      # Trust & Safety: Email Validation
+      - TANDS_EMAIL_VALIDATION_ENABLED=true
+      - TANDS_EMAIL_VALIDATION_BLOCK_DISPOSABLE=true
+      - TANDS_EMAIL_VALIDATION_MONITOR_ONLY=true
+      # Trust & Safety: CAPTCHA
+      - TANDS_CAPTCHA_ENABLED=true
+      - TANDS_CAPTCHA_MONITOR_ONLY=true
+      - HCAPTCHA_SECRET_KEY=${HCAPTCHA_SECRET_KEY:-}
     volumes:
       - ./backend/app:/app/app
       - ./tests:/app/tests
@@ -47,6 +55,10 @@ services:
       - JWT_SECRET_KEY=${JWT_SECRET_KEY}
       - OPENAI_API_KEY=${OPENAI_API_KEY}
       - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}
+      # Trust & Safety: Content Moderation
+      - TANDS_MODERATION_INPUT=true
+      - TANDS_MODERATION_OUTPUT=true
+      - TANDS_MODERATION_MONITOR_ONLY=true
     volumes:
       - ./backend/app:/app/app
     depends_on:

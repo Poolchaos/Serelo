@@ -1058,6 +1058,42 @@ def generate_post(
         _add_job_log(job_id, "Initializing AI provider...")
         provider = get_llm_provider()
 
+        # ========== INPUT MODERATION: Check before LLM call ==========
+        from app.services.moderation_service import get_moderation_service
+
+        moderation_service = get_moderation_service()
+        moderation_result = asyncio.run(moderation_service.check_generation_input(
+            topic=topic,
+            custom_instructions=custom_instructions
+        ))
+
+        if moderation_result.decision == "block":
+            error_msg = moderation_service.get_user_friendly_error_message(moderation_result)
+            logger.warning(f"Input moderation BLOCKED generation: job={job_id}, categories={moderation_result.get_flagged_categories()}")
+            _add_job_log(job_id, f"Content policy check: Request blocked")
+
+            # Mark job as FAILED with policy violation
+            _update_job(job_id, {
+                "status": JobStatus.FAILED.value,
+                "errorMessage": error_msg,
+                "completedAt": datetime.utcnow(),
+                "logs": [f"Generation blocked due to content policy violation"]
+            })
+            _update_post(post_id, {"status": PostStatus.FAILED.value})
+
+            _publish_event_sync(
+                user_id=user_id,
+                job_id=job_id,
+                event_type="job_failed",
+                status="failed",
+                error=error_msg
+            )
+
+            raise ValueError(f"Content policy violation: {moderation_result.get_flagged_categories()}")
+
+        logger.info(f"Input moderation PASSED: job={job_id}")
+        _add_job_log(job_id, "Content policy check: Passed")
+
         # Load source content (if provided)
         sources = []
         if source_ids and len(source_ids) > 0:
@@ -1323,6 +1359,33 @@ def generate_post(
                 _add_job_log(job_id, f"⚠ Compliance issues detected for {domain} domain:")
                 for issue in compliance_issues[:2]:
                     _add_job_log(job_id, f"  - {issue}")
+
+        # OUTPUT MODERATION: Check generated content before saving
+        output_moderation_result = asyncio.run(moderation_service.check_generation_output(final_body_md))
+
+        if output_moderation_result.decision == "block":
+            error_msg = moderation_service.get_user_friendly_error_message(output_moderation_result)
+            logger.warning(
+                f"Output BLOCKED for user {user_id}, job {job_id}. "
+                f"Flagged categories: {output_moderation_result.get_flagged_categories()}"
+            )
+            _update_job(job_id, {
+                "status": "failed",
+                "error": error_msg,
+                "progress": 0,
+            })
+            _publish_event_sync(
+                user_id=user_id,
+                channel=f"job:{job_id}",
+                event="job_failed",
+                message=error_msg
+            )
+            raise ValueError(f"Output moderation blocked: {error_msg}")
+
+        logger.info(
+            f"Output moderation PASSED for user {user_id}, job {job_id}. "
+            f"Decision: {output_moderation_result.decision}"
+        )
 
         # Update post with generated content
         _publish_event_sync(

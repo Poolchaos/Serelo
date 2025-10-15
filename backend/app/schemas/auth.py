@@ -13,6 +13,7 @@ class RegisterRequest(BaseModel):
     password: str = Field(..., min_length=8)
     first_name: str = Field(..., min_length=1, max_length=50)
     last_name: str = Field(..., min_length=1, max_length=50)
+    captcha_token: Optional[str] = None  # hCaptcha response token
 
     @field_validator("password")
     @classmethod
@@ -28,7 +29,8 @@ class RegisterRequest(BaseModel):
                 "email": "newuser@example.com",
                 "password": "SecurePass123!",
                 "first_name": "John",
-                "last_name": "Doe"
+                "last_name": "Doe",
+                "captcha_token": "optional-captcha-token-here"
             }
         }
 
@@ -60,12 +62,14 @@ class LoginRequest(BaseModel):
 
     email: EmailStr
     password: str
+    captcha_token: Optional[str] = None  # hCaptcha response token
 
     class Config:
         json_schema_extra = {
             "example": {
                 "email": "user@example.com",
-                "password": "SecurePass123!"
+                "password": "SecurePass123!",
+                "captcha_token": "optional-captcha-token-here"
             }
         }
 
