@@ -10,7 +10,7 @@ import os
 from typing import List, Optional
 from datetime import datetime
 
-from fastapi import APIRouter, HTTPException, status, Depends, Request, Query
+from fastapi import APIRouter, HTTPException, status, Depends, Request, Query, Header
 from fastapi.responses import RedirectResponse
 from motor.motor_asyncio import AsyncIOMotorDatabase
 from bson import ObjectId
@@ -39,7 +39,7 @@ router = APIRouter(prefix="/social", tags=["Social Media"])
 # ============================================================================
 
 async def get_current_user(
-    authorization: str = Depends(lambda req: req.headers.get("Authorization")),
+    authorization: Optional[str] = Header(None, alias="Authorization"),
     db: AsyncIOMotorDatabase = Depends(get_database),
 ):
     """Extract and validate user from JWT token."""
