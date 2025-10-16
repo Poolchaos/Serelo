@@ -833,13 +833,13 @@ async def create_scheduled_post(
 ):
     """
     Schedule a post for publication to social media accounts.
-    
+
     Args:
         data: Post content, account IDs, and scheduled time
-        
+
     Returns:
         The created scheduled post with ID
-        
+
     Raises:
         400: If scheduled time is in the past
         400: If account IDs are invalid or not owned by user
@@ -852,7 +852,7 @@ async def create_scheduled_post(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="Scheduled time must be in the future"
             )
-        
+
         # Validate account ownership
         account_ids = [ObjectId(acc_id) for acc_id in data.account_ids]
         accounts_cursor = db.social_accounts.find({
@@ -860,13 +860,13 @@ async def create_scheduled_post(
             "user_id": user["_id"]
         })
         accounts = await accounts_cursor.to_list(length=len(account_ids))
-        
+
         if len(accounts) != len(account_ids):
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="One or more accounts not found or not owned by user"
             )
-        
+
         # Check quota (posts published this month)
         quota = await get_or_create_quota(str(user["_id"]), user.get("plan", "free"), db)
         if not quota.is_within_limit("posts"):
@@ -874,7 +874,7 @@ async def create_scheduled_post(
                 status_code=status.HTTP_429_TOO_MANY_REQUESTS,
                 detail=f"Monthly post quota exceeded ({quota.posts_published_this_month}/{quota.max_posts_per_month})"
             )
-        
+
         # Create scheduled post
         scheduled_post = ScheduledPost(
             user_id=user["_id"],
@@ -885,12 +885,12 @@ async def create_scheduled_post(
             scheduled_for=data.scheduled_for,
             status=PublishStatus.SCHEDULED,
         )
-        
+
         result = await db.scheduled_posts.insert_one(scheduled_post.model_dump(by_alias=True, exclude={"id"}))
         scheduled_post.id = result.inserted_id
-        
+
         logger.info(f"Created scheduled post {result.inserted_id} for user {user['_id']}")
-        
+
         # Return response with account details
         response_data = scheduled_post.model_dump(by_alias=True)
         response_data["id"] = str(response_data.pop("_id"))
@@ -903,9 +903,9 @@ async def create_scheduled_post(
             }
             for acc in accounts
         ]
-        
+
         return response_data
-        
+
     except HTTPException:
         raise
     except Exception as e:
@@ -927,34 +927,34 @@ async def list_scheduled_posts(
 ):
     """
     List scheduled posts for the current user.
-    
+
     Query params:
         status: Filter by status (scheduled, published, failed, cancelled)
         platform: Filter by platform (facebook, linkedin)
         dateFrom: Filter posts scheduled after this date
         dateTo: Filter posts scheduled before this date
-        
+
     Returns:
         List of scheduled posts with account details
     """
     try:
         # Build query
         query = {"user_id": user["_id"]}
-        
+
         if status_filter:
             query["status"] = status_filter
-        
+
         if date_from or date_to:
             query["scheduled_for"] = {}
             if date_from:
                 query["scheduled_for"]["$gte"] = date_from
             if date_to:
                 query["scheduled_for"]["$lte"] = date_to
-        
+
         # Get scheduled posts
         cursor = db.scheduled_posts.find(query).sort("scheduled_for", 1)
         scheduled_posts = await cursor.to_list(length=1000)
-        
+
         # If platform filter, need to filter by accounts
         if platform:
             filtered_posts = []
@@ -966,19 +966,19 @@ async def list_scheduled_posts(
                     "platform": platform
                 })
                 platform_accounts = await accounts_cursor.to_list(length=100)
-                
+
                 if platform_accounts:
                     filtered_posts.append(post)
-            
+
             scheduled_posts = filtered_posts
-        
+
         # Populate account details
         result = []
         for post in scheduled_posts:
             account_ids = [ObjectId(acc_id) for acc_id in post["account_ids"]]
             accounts_cursor = db.social_accounts.find({"_id": {"$in": account_ids}})
             accounts = await accounts_cursor.to_list(length=100)
-            
+
             post_data = {
                 "id": str(post["_id"]),
                 "content": post["content"],
@@ -1004,9 +1004,9 @@ async def list_scheduled_posts(
                 "errorMessage": post.get("error_message"),
             }
             result.append(post_data)
-        
+
         return result
-        
+
     except Exception as e:
         logger.error(f"Error listing scheduled posts: {e}")
         raise HTTPException(
@@ -1027,18 +1027,18 @@ async def get_scheduled_post(
             "_id": ObjectId(post_id),
             "user_id": user["_id"]
         })
-        
+
         if not post:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail="Scheduled post not found"
             )
-        
+
         # Populate account details
         account_ids = [ObjectId(acc_id) for acc_id in post["account_ids"]]
         accounts_cursor = db.social_accounts.find({"_id": {"$in": account_ids}})
         accounts = await accounts_cursor.to_list(length=100)
-        
+
         return {
             "id": str(post["_id"]),
             "content": post["content"],
@@ -1063,7 +1063,7 @@ async def get_scheduled_post(
             "cancelledAt": post["cancelled_at"].isoformat() if post.get("cancelled_at") else None,
             "errorMessage": post.get("error_message"),
         }
-        
+
     except HTTPException:
         raise
     except Exception as e:
@@ -1083,7 +1083,7 @@ async def update_scheduled_post(
 ):
     """
     Update a scheduled post (reschedule or modify content).
-    
+
     Only allowed if the post status is SCHEDULED (not yet published or in progress).
     """
     try:
@@ -1092,26 +1092,26 @@ async def update_scheduled_post(
             "_id": ObjectId(post_id),
             "user_id": user["_id"]
         })
-        
+
         if not post:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail="Scheduled post not found"
             )
-        
+
         # Only allow updates if status is SCHEDULED
         if post["status"] != PublishStatus.SCHEDULED:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail=f"Cannot update post with status '{post['status']}'. Only scheduled posts can be updated."
             )
-        
+
         # Build update document
         update_doc = {"updated_at": datetime.utcnow()}
-        
+
         if data.content is not None:
             update_doc["content"] = data.content
-        
+
         if data.account_ids is not None:
             # Validate account ownership
             account_ids = [ObjectId(acc_id) for acc_id in data.account_ids]
@@ -1120,15 +1120,15 @@ async def update_scheduled_post(
                 "user_id": user["_id"]
             })
             accounts = await accounts_cursor.to_list(length=len(account_ids))
-            
+
             if len(accounts) != len(account_ids):
                 raise HTTPException(
                     status_code=status.HTTP_400_BAD_REQUEST,
                     detail="One or more accounts not found or not owned by user"
                 )
-            
+
             update_doc["account_ids"] = data.account_ids
-        
+
         if data.scheduled_for is not None:
             # Validate scheduled time is in the future
             if data.scheduled_for <= datetime.utcnow():
@@ -1137,29 +1137,29 @@ async def update_scheduled_post(
                     detail="Scheduled time must be in the future"
                 )
             update_doc["scheduled_for"] = data.scheduled_for
-        
+
         # Update post
         result = await db.scheduled_posts.update_one(
             {"_id": ObjectId(post_id)},
             {"$set": update_doc}
         )
-        
+
         if result.modified_count == 0:
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
                 detail="Failed to update scheduled post"
             )
-        
+
         logger.info(f"Updated scheduled post {post_id}")
-        
+
         # Return updated post
         updated_post = await db.scheduled_posts.find_one({"_id": ObjectId(post_id)})
-        
+
         # Populate account details
         account_ids = [ObjectId(acc_id) for acc_id in updated_post["account_ids"]]
         accounts_cursor = db.social_accounts.find({"_id": {"$in": account_ids}})
         accounts = await accounts_cursor.to_list(length=100)
-        
+
         return {
             "id": str(updated_post["_id"]),
             "content": updated_post["content"],
@@ -1184,7 +1184,7 @@ async def update_scheduled_post(
             "cancelledAt": updated_post["cancelled_at"].isoformat() if updated_post.get("cancelled_at") else None,
             "errorMessage": updated_post.get("error_message"),
         }
-        
+
     except HTTPException:
         raise
     except Exception as e:
@@ -1203,7 +1203,7 @@ async def cancel_scheduled_post(
 ):
     """
     Cancel a scheduled post.
-    
+
     Only allowed if the post status is SCHEDULED (not yet published or in progress).
     """
     try:
@@ -1212,20 +1212,20 @@ async def cancel_scheduled_post(
             "_id": ObjectId(post_id),
             "user_id": user["_id"]
         })
-        
+
         if not post:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail="Scheduled post not found"
             )
-        
+
         # Only allow cancellation if status is SCHEDULED
         if post["status"] != PublishStatus.SCHEDULED:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail=f"Cannot cancel post with status '{post['status']}'. Only scheduled posts can be cancelled."
             )
-        
+
         # Update status to CANCELLED
         result = await db.scheduled_posts.update_one(
             {"_id": ObjectId(post_id)},
@@ -1237,17 +1237,17 @@ async def cancel_scheduled_post(
                 }
             }
         )
-        
+
         if result.modified_count == 0:
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
                 detail="Failed to cancel scheduled post"
             )
-        
+
         logger.info(f"Cancelled scheduled post {post_id}")
-        
+
         return {"success": True, "message": "Scheduled post cancelled successfully"}
-        
+
     except HTTPException:
         raise
     except Exception as e:

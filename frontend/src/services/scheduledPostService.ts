@@ -1,6 +1,6 @@
 /**
  * Scheduled Post Service
- * 
+ *
  * API client for managing scheduled social media posts.
  */
 
@@ -67,12 +67,12 @@ export async function createScheduledPost(data: ScheduledPostCreate): Promise<Sc
  */
 export async function listScheduledPosts(filters?: ScheduledPostFilters): Promise<ScheduledPost[]> {
   const params = new URLSearchParams();
-  
+
   if (filters?.status) params.append('status', filters.status);
   if (filters?.platform) params.append('platform', filters.platform);
   if (filters?.dateFrom) params.append('dateFrom', filters.dateFrom);
   if (filters?.dateTo) params.append('dateTo', filters.dateTo);
-  
+
   const response = await apiClient.get(`/social/schedule?${params.toString()}`);
   return response.data;
 }
@@ -109,10 +109,10 @@ export async function cancelScheduledPost(id: string): Promise<{ success: boolea
 export async function getScheduledPostsForDate(date: Date): Promise<ScheduledPost[]> {
   const startOfDay = new Date(date);
   startOfDay.setHours(0, 0, 0, 0);
-  
+
   const endOfDay = new Date(date);
   endOfDay.setHours(23, 59, 59, 999);
-  
+
   return listScheduledPosts({
     dateFrom: startOfDay.toISOString(),
     dateTo: endOfDay.toISOString(),
@@ -134,7 +134,7 @@ export async function getScheduledPostsForDateRange(startDate: Date, endDate: Da
  */
 export async function getScheduledPostsCountByStatus(): Promise<Record<string, number>> {
   const posts = await listScheduledPosts();
-  
+
   const counts: Record<string, number> = {
     scheduled: 0,
     publishing: 0,
@@ -143,10 +143,10 @@ export async function getScheduledPostsCountByStatus(): Promise<Record<string, n
     failed: 0,
     cancelled: 0,
   };
-  
+
   posts.forEach(post => {
     counts[post.status] = (counts[post.status] || 0) + 1;
   });
-  
+
   return counts;
 }

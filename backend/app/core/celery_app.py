@@ -16,6 +16,7 @@ celery_app = Celery(
         "app.tasks.parsing",
         "app.tasks.generation",  # Release 0.5: AI post generation
         "app.tasks.cleanup",     # Background cleanup and monitoring
+        "app.tasks.social_publisher",  # Social media publishing worker
     ]
 )
 
@@ -38,6 +39,7 @@ celery_app.conf.task_routes = {
     "app.tasks.parsing.*": {"queue": "parsing"},
     "app.tasks.generation.*": {"queue": "generation"},  # Release 0.5: Dedicated generation queue
     "app.tasks.cleanup.*": {"queue": "maintenance"},    # Maintenance tasks
+    "app.tasks.social_publisher.*": {"queue": "publishing"},  # Social media publishing
 }
 
 # Celery Beat schedule for periodic tasks
@@ -57,5 +59,10 @@ celery_app.conf.beat_schedule = {
         'task': 'cleanup_old_jobs',
         'schedule': 86400.0,  # Once per day (24 hours)
         'kwargs': {'days_to_keep': 90}  # Keep jobs for 90 days
+    },
+    # Publish scheduled social media posts every minute
+    'publish-scheduled-posts': {
+        'task': 'publish_scheduled_posts',
+        'schedule': 60.0,  # Every minute (60 seconds)
     },
 }

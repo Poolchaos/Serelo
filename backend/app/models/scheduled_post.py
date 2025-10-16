@@ -26,7 +26,7 @@ class PublishStatus(str, Enum):
 class ScheduledPost(BaseModel):
     """
     A scheduled social media post.
-    
+
     Attributes:
         id: MongoDB ObjectId (optional, set after insert)
         user_id: User who created this scheduled post
@@ -43,7 +43,7 @@ class ScheduledPost(BaseModel):
         cancelled_at: When the post was cancelled (if cancelled)
         error_message: Error details if failed
     """
-    
+
     id: Optional[ObjectId] = Field(None, alias="_id")
     user_id: ObjectId = Field(..., alias="userId")
     post_id: Optional[ObjectId] = Field(None, alias="postId")
@@ -58,7 +58,7 @@ class ScheduledPost(BaseModel):
     published_at: Optional[datetime] = Field(None, alias="publishedAt")
     cancelled_at: Optional[datetime] = Field(None, alias="cancelledAt")
     error_message: Optional[str] = Field(None, alias="errorMessage")
-    
+
     class Config:
         populate_by_name = True
         arbitrary_types_allowed = True
@@ -70,31 +70,31 @@ class ScheduledPost(BaseModel):
 
 class ScheduledPostCreate(BaseModel):
     """Request schema for creating a scheduled post."""
-    
+
     content: str = Field(..., min_length=1, max_length=100000)
     post_id: Optional[str] = Field(None, alias="postId")
     profile_id: Optional[str] = Field(None, alias="profileId")
     account_ids: List[str] = Field(..., alias="accountIds", min_items=1)
     scheduled_for: datetime = Field(..., alias="scheduledFor")
-    
+
     class Config:
         populate_by_name = True
 
 
 class ScheduledPostUpdate(BaseModel):
     """Request schema for updating a scheduled post."""
-    
+
     content: Optional[str] = Field(None, min_length=1, max_length=100000)
     account_ids: Optional[List[str]] = Field(None, alias="accountIds", min_items=1)
     scheduled_for: Optional[datetime] = Field(None, alias="scheduledFor")
-    
+
     class Config:
         populate_by_name = True
 
 
 class ScheduledPostResponse(BaseModel):
     """Response schema for scheduled post with account details."""
-    
+
     id: str
     content: str
     post_id: Optional[str] = Field(None, alias="postId")
@@ -109,6 +109,6 @@ class ScheduledPostResponse(BaseModel):
     published_at: Optional[str] = Field(None, alias="publishedAt")
     cancelled_at: Optional[str] = Field(None, alias="cancelledAt")
     error_message: Optional[str] = Field(None, alias="errorMessage")
-    
+
     class Config:
         populate_by_name = True
