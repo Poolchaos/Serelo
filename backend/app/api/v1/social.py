@@ -520,3 +520,293 @@ async def get_quota_status(
             "end": quota.quota_period_end.isoformat(),
         }
     }
+
+
+# ============================================================================
+# Publishing Profiles Management
+# ============================================================================
+
+@router.post("/profiles")
+async def create_publishing_profile(
+    profile_data: dict,
+    user=Depends(get_current_user),
+    db: AsyncIOMotorDatabase = Depends(get_database),
+):
+    """
+    Create a new publishing profile.
+    
+    A publishing profile groups multiple social accounts for batch publishing.
+    """
+    from app.models.publishing_profile import PublishingProfileCreate, PublishingProfile
+    
+    try:
+        # Validate input
+        profile_create = PublishingProfileCreate(**profile_data)
+        
+        # Verify all account IDs belong to user
+        account_ids = [ObjectId(aid) for aid in profile_create.account_ids]
+        accounts_count = await db.connected_accounts.count_documents({
+            "_id": {"$in": account_ids},
+            "user_id": user["_id"]
+        })
+        
+        if accounts_count != len(account_ids):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="One or more account IDs are invalid or don't belong to you"
+            )
+        
+        # If this is set as default, unset other defaults
+        if profile_create.is_default:
+            await db.publishing_profiles.update_many(
+                {"user_id": user["_id"]},
+                {"$set": {"isDefault": False}}
+            )
+        
+        # Create profile
+        profile = PublishingProfile(
+            user_id=user["_id"],
+            name=profile_create.name,
+            description=profile_create.description,
+            account_ids=profile_create.account_ids,
+            is_default=profile_create.is_default,
+        )
+        
+        result = await db.publishing_profiles.insert_one(
+            profile.dict(by_alias=True, exclude={"id"})
+        )
+        
+        profile.id = result.inserted_id
+        
+        logger.info(f"Created publishing profile {profile.id} for user {user['_id']}")
+        
+        return {
+            "id": str(profile.id),
+            "name": profile.name,
+            "description": profile.description,
+            "accountIds": profile.account_ids,
+            "isDefault": profile.is_default,
+            "createdAt": profile.created_at.isoformat(),
+            "updatedAt": profile.updated_at.isoformat(),
+        }
+        
+    except Exception as e:
+        logger.error(f"Error creating publishing profile: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to create publishing profile"
+        )
+
+
+@router.get("/profiles")
+async def list_publishing_profiles(
+    user=Depends(get_current_user),
+    db: AsyncIOMotorDatabase = Depends(get_database),
+):
+    """
+    List all publishing profiles for the current user with account details.
+    """
+    try:
+        profiles = []
+        
+        async for profile_doc in db.publishing_profiles.find({"user_id": user["_id"]}):
+            # Get account details for this profile
+            account_ids = [ObjectId(aid) for aid in profile_doc.get("accountIds", [])]
+            accounts = []
+            
+            async for account_doc in db.connected_accounts.find({"_id": {"$in": account_ids}}):
+                accounts.append({
+                    "id": str(account_doc["_id"]),
+                    "platform": account_doc["platform"],
+                    "accountName": account_doc["accountName"],
+                    "accountType": account_doc["accountType"],
+                    "profileImageUrl": account_doc.get("profileImageUrl"),
+                    "status": account_doc["status"],
+                })
+            
+            profiles.append({
+                "id": str(profile_doc["_id"]),
+                "name": profile_doc["name"],
+                "description": profile_doc.get("description"),
+                "accountIds": profile_doc.get("accountIds", []),
+                "accounts": accounts,
+                "isDefault": profile_doc.get("isDefault", False),
+                "createdAt": profile_doc["createdAt"].isoformat(),
+                "updatedAt": profile_doc["updatedAt"].isoformat(),
+            })
+        
+        return {"profiles": profiles}
+        
+    except Exception as e:
+        logger.error(f"Error listing publishing profiles: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to list publishing profiles"
+        )
+
+
+@router.get("/profiles/{profile_id}")
+async def get_publishing_profile(
+    profile_id: str,
+    user=Depends(get_current_user),
+    db: AsyncIOMotorDatabase = Depends(get_database),
+):
+    """Get details of a specific publishing profile."""
+    try:
+        profile_doc = await db.publishing_profiles.find_one({
+            "_id": ObjectId(profile_id),
+            "user_id": user["_id"]
+        })
+        
+        if not profile_doc:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Publishing profile not found"
+            )
+        
+        # Get account details
+        account_ids = [ObjectId(aid) for aid in profile_doc.get("accountIds", [])]
+        accounts = []
+        
+        async for account_doc in db.connected_accounts.find({"_id": {"$in": account_ids}}):
+            accounts.append({
+                "id": str(account_doc["_id"]),
+                "platform": account_doc["platform"],
+                "accountName": account_doc["accountName"],
+                "accountType": account_doc["accountType"],
+                "profileImageUrl": account_doc.get("profileImageUrl"),
+                "status": account_doc["status"],
+            })
+        
+        return {
+            "id": str(profile_doc["_id"]),
+            "name": profile_doc["name"],
+            "description": profile_doc.get("description"),
+            "accountIds": profile_doc.get("accountIds", []),
+            "accounts": accounts,
+            "isDefault": profile_doc.get("isDefault", False),
+            "createdAt": profile_doc["createdAt"].isoformat(),
+            "updatedAt": profile_doc["updatedAt"].isoformat(),
+        }
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error fetching profile {profile_id}: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to fetch publishing profile"
+        )
+
+
+@router.put("/profiles/{profile_id}")
+async def update_publishing_profile(
+    profile_id: str,
+    profile_data: dict,
+    user=Depends(get_current_user),
+    db: AsyncIOMotorDatabase = Depends(get_database),
+):
+    """Update a publishing profile."""
+    from app.models.publishing_profile import PublishingProfileUpdate
+    
+    try:
+        # Verify profile exists and belongs to user
+        profile_doc = await db.publishing_profiles.find_one({
+            "_id": ObjectId(profile_id),
+            "user_id": user["_id"]
+        })
+        
+        if not profile_doc:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Publishing profile not found"
+            )
+        
+        # Validate update data
+        profile_update = PublishingProfileUpdate(**profile_data)
+        
+        # Build update dict (only include provided fields)
+        update_data = {"updatedAt": datetime.utcnow()}
+        
+        if profile_update.name is not None:
+            update_data["name"] = profile_update.name
+        
+        if profile_update.description is not None:
+            update_data["description"] = profile_update.description
+        
+        if profile_update.account_ids is not None:
+            # Verify all account IDs belong to user
+            account_ids = [ObjectId(aid) for aid in profile_update.account_ids]
+            accounts_count = await db.connected_accounts.count_documents({
+                "_id": {"$in": account_ids},
+                "user_id": user["_id"]
+            })
+            
+            if accounts_count != len(account_ids):
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="One or more account IDs are invalid or don't belong to you"
+                )
+            
+            update_data["accountIds"] = profile_update.account_ids
+        
+        if profile_update.is_default is not None:
+            # If setting as default, unset other defaults
+            if profile_update.is_default:
+                await db.publishing_profiles.update_many(
+                    {"user_id": user["_id"], "_id": {"$ne": ObjectId(profile_id)}},
+                    {"$set": {"isDefault": False}}
+                )
+            update_data["isDefault"] = profile_update.is_default
+        
+        # Update profile
+        await db.publishing_profiles.update_one(
+            {"_id": ObjectId(profile_id)},
+            {"$set": update_data}
+        )
+        
+        logger.info(f"Updated publishing profile {profile_id}")
+        
+        return {"success": True, "message": "Profile updated successfully"}
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error updating profile {profile_id}: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to update publishing profile"
+        )
+
+
+@router.delete("/profiles/{profile_id}")
+async def delete_publishing_profile(
+    profile_id: str,
+    user=Depends(get_current_user),
+    db: AsyncIOMotorDatabase = Depends(get_database),
+):
+    """Delete a publishing profile."""
+    try:
+        result = await db.publishing_profiles.delete_one({
+            "_id": ObjectId(profile_id),
+            "user_id": user["_id"]
+        })
+        
+        if result.deleted_count == 0:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Publishing profile not found"
+            )
+        
+        logger.info(f"Deleted publishing profile {profile_id}")
+        
+        return {"success": True, "message": "Profile deleted successfully"}
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error deleting profile {profile_id}: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to delete publishing profile"
+        )
