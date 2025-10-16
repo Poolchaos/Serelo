@@ -48,6 +48,7 @@ export interface GeneratePostRequest {
   customInstructions?: string;  // Optional: Additional guidance
   targetLength?: 'snippet' | 'feature' | 'deep-dive' | 'pillar';  // Optional: Target word count range
   linkingConfig?: LinkingConfig;  // Optional: Automatic linking configuration
+  channel?: 'blog' | 'linkedin' | 'facebook';  // Optional: Content channel (default: blog)
 }
 
 export interface GeneratePostResponse {

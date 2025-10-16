@@ -84,6 +84,7 @@ export function ProjectGenerate() {
   // Form state
   const [selectedSources, setSelectedSources] = useState<string[]>([]);
   const [topic, setTopic] = useState('');
+  const [channel, setChannel] = useState<'blog' | 'linkedin' | 'facebook'>('blog');
   const [customInstructions, setCustomInstructions] = useState('');
   const [voice, setVoice] = useState<'Professional' | 'Casual' | 'Witty' | 'Technical'>('Professional');
   const [targetLength, setTargetLength] = useState<'snippet' | 'feature' | 'deep-dive' | 'pillar'>('feature');
@@ -246,6 +247,7 @@ export function ProjectGenerate() {
         customInstructions: customInstructions.trim() || undefined,
         targetLength,
         linkingConfig,
+        channel,
       });
 
       setActiveJobId(response.jobId);
@@ -259,6 +261,7 @@ export function ProjectGenerate() {
 
   const resetFormFields = () => {
     setTopic('');
+    setChannel('blog');
     setCustomInstructions('');
     setSelectedSources([]);
     setVoice('Professional');
@@ -318,6 +321,34 @@ export function ProjectGenerate() {
           <p className="text-xs text-gray-500 mt-1">{topic.length}/200 characters</p>
         </div>
 
+        {/* Channel Selection */}
+        <div className="mb-4">
+          <label htmlFor="channel" className="block text-sm font-semibold text-gray-900 mb-2">
+            Content Channel
+          </label>
+          <select
+            id="channel"
+            value={channel}
+            onChange={(e) => setChannel(e.target.value as typeof channel)}
+            className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+            disabled={generating}
+          >
+            <option value="blog">Blog Post - Long-form SEO content for your website</option>
+            <option value="linkedin">LinkedIn Post - Professional networking content (3,000 char limit)</option>
+            <option value="facebook">Facebook Post - Social media engagement content (63,206 char limit)</option>
+          </select>
+          {channel === 'linkedin' && (
+            <p className="text-xs text-blue-600 mt-2 flex items-center gap-1">
+              <span className="font-medium">💡 LinkedIn Tip:</span> Posts perform best at 1,000-1,500 characters. Consider shorter, punchier content with line breaks for readability.
+            </p>
+          )}
+          {channel === 'facebook' && (
+            <p className="text-xs text-blue-600 mt-2 flex items-center gap-1">
+              <span className="font-medium">💡 Facebook Tip:</span> Posts under 250 characters get higher engagement. Use visuals and ask questions to drive interaction.
+            </p>
+          )}
+        </div>
+
         {/* Voice Selection */}
         <div className="mb-4">
           <label htmlFor="voice" className="block text-sm font-semibold text-gray-900 mb-2">
@@ -349,11 +380,32 @@ export function ProjectGenerate() {
             className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
             disabled={generating}
           >
-            <option value="snippet">Snippet (300-500 words) - Quick insight, ~2-3 min read</option>
-            <option value="feature">Feature (800-1200 words) - Standard article, ~4-6 min read</option>
-            <option value="deep-dive">Deep Dive (1500-2000 words) - Comprehensive guide, ~8-10 min read</option>
-            <option value="pillar">Pillar (2500+ words) - Evergreen content, ~12+ min read</option>
+            {channel === 'blog' ? (
+              <>
+                <option value="snippet">Snippet (300-500 words) - Quick insight, ~2-3 min read</option>
+                <option value="feature">Feature (800-1200 words) - Standard article, ~4-6 min read</option>
+                <option value="deep-dive">Deep Dive (1500-2000 words) - Comprehensive guide, ~8-10 min read</option>
+                <option value="pillar">Pillar (2500+ words) - Evergreen content, ~12+ min read</option>
+              </>
+            ) : channel === 'linkedin' ? (
+              <>
+                <option value="snippet">Short (500-800 characters) - Quick update or thought</option>
+                <option value="feature">Standard (1,000-1,500 characters) - Engaging post with value</option>
+                <option value="deep-dive">Long (2,000-3,000 characters) - In-depth insight or story</option>
+              </>
+            ) : (
+              <>
+                <option value="snippet">Short (100-250 characters) - Quick update or question</option>
+                <option value="feature">Standard (250-500 characters) - Story or announcement</option>
+                <option value="deep-dive">Long (500-1,000 characters) - Detailed post with context</option>
+              </>
+            )}
           </select>
+          {channel !== 'blog' && (
+            <p className="text-xs text-gray-500 mt-1">
+              Character counts are approximate. Actual length will be optimized for {channel === 'linkedin' ? 'LinkedIn' : 'Facebook'} engagement.
+            </p>
+          )}
         </div>
 
         {/* Custom Instructions */}
