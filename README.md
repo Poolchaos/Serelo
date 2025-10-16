@@ -4,6 +4,22 @@
 
 A production-grade content generation platform that eliminates AI hallucinations through strict source-first methodology and comprehensive link validation.
 
+[![Tests & Coverage](https://github.com/Poolchaos/serelo/actions/workflows/tests-docs.yml/badge.svg)](https://github.com/Poolchaos/serelo/actions/workflows/tests-docs.yml)
+[![Generation Quality](https://github.com/Poolchaos/serelo/actions/workflows/generation-quality.yml/badge.svg)](https://github.com/Poolchaos/serelo/actions/workflows/generation-quality.yml)
+[![Frontend E2E](https://github.com/Poolchaos/serelo/actions/workflows/frontend-e2e.yml/badge.svg)](https://github.com/Poolchaos/serelo/actions/workflows/frontend-e2e.yml)
+![Coverage](./docs/coverage.svg)
+![Python 3.11](https://img.shields.io/badge/python-3.11-blue)
+![FastAPI](https://img.shields.io/badge/FastAPI-0.115-009688)
+![React 18](https://img.shields.io/badge/React-18-61dafb)
+
+## 📊 Architecture & Documentation
+
+- **[Trust & Safety Architecture](./docs/diagrams/trust-and-safety-architecture.svg)** - Complete service architecture
+- **[Content Generation Flow](./docs/diagrams/content-generation-flow.svg)** - Sequence diagram showing user flows
+- **[Service Classes](./docs/diagrams/service-classes.svg)** - Class relationships and structure
+- **[Decision Flow](./docs/diagrams/decision-flow.svg)** - Trust & Safety decision tree
+- **[API Documentation](./docs/)** - Full API reference and guides
+
 ## 🎯 Project Status
 
 **Current Phase:** Release 0.4 Complete - Document Parsing Engine
@@ -56,12 +72,24 @@ A production-grade content generation platform that eliminates AI hallucinations
   - SEO metadata generation (title, description, slug)
   - 24 comprehensive tests (11 integration + 13 unit)
 
+- **Trust & Safety Services** 🛡️
+  - **Status:** ✅ Complete (October 2025) - 100/100 tests passing
+  - **Audit Log Service** - Centralized event logging with TTL (26 tests)
+  - **CAPTCHA Service** - hCaptcha integration with bot scoring (24 tests)
+  - **Email Validation** - Format validation & disposable domain detection (24 tests)
+  - **Moderation Service** - OpenAI content moderation for harmful content (26 tests)
+  - Monitor-only mode for all services (log without blocking)
+  - Fail-open policy ensures availability over security
+  - Comprehensive audit trail for compliance
+  - [View Architecture Diagram](./docs/diagrams/trust-and-safety-architecture.svg)
+
 - **Infrastructure:**
   - MongoDB integration with Motor (async)
   - MinIO/S3 for object storage
   - Redis broker for Celery task queue
   - Docker Compose development environment (5 services)
-  - 84/84 tests passing (60 existing + 24 new)
+  - **184/184 tests passing** (100 Trust & Safety + 84 existing)
+  - Automated test coverage reporting
 
 ### 📋 Upcoming Features
 - **Release 0.6:** Multi-Provider Support & Custom Voice Presets

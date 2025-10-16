@@ -1,0 +1,69 @@
+%% Content Generation Flow with Trust & Safety
+%% Shows how content flows through moderation checks
+
+sequenceDiagram
+    actor User
+    participant UI as Frontend
+    participant API as Backend API
+    participant MOD as Moderation Service
+    participant EMAIL as Email Validation
+    participant CAPTCHA as CAPTCHA Service
+    participant GEN as Content Generator
+    participant AUDIT as Audit Log
+
+    %% User registration/signup
+    User->>UI: Sign Up
+    UI->>API: POST /auth/register
+    API->>CAPTCHA: verify_captcha()
+    
+    alt CAPTCHA Success
+        CAPTCHA-->>API: ✅ Human verified
+        API->>EMAIL: check_email()
+        
+        alt Email Valid
+            EMAIL-->>API: ✅ Not disposable
+            EMAIL->>AUDIT: Log validation
+            API-->>UI: Account created
+            UI-->>User: Welcome!
+        else Email Invalid/Disposable
+            EMAIL-->>API: ❌ Disposable domain
+            EMAIL->>AUDIT: Log rejection
+            API-->>UI: Email blocked
+            UI-->>User: Use different email
+        end
+    else CAPTCHA Failed
+        CAPTCHA-->>API: ❌ Bot detected
+        CAPTCHA->>AUDIT: Log failure
+        API-->>UI: Verification failed
+        UI-->>User: Try again
+    end
+
+    %% Content generation
+    User->>UI: Request Content
+    UI->>API: POST /generate
+    API->>MOD: check_generation_input()
+    
+    alt Input Safe
+        MOD-->>API: ✅ Input allowed
+        MOD->>AUDIT: Log input check
+        API->>GEN: Generate content
+        GEN-->>API: Generated text
+        API->>MOD: check_generation_output()
+        
+        alt Output Safe
+            MOD-->>API: ✅ Output clean
+            MOD->>AUDIT: Log output check
+            API-->>UI: Return content
+            UI-->>User: Display posts
+        else Output Flagged
+            MOD-->>API: ❌ Harmful content
+            MOD->>AUDIT: Log blocked output
+            API-->>UI: Generation failed
+            UI-->>User: Content blocked
+        end
+    else Input Flagged
+        MOD-->>API: ❌ Harmful input
+        MOD->>AUDIT: Log blocked input
+        API-->>UI: Request rejected
+        UI-->>User: Topic not allowed
+    end

@@ -1,0 +1,66 @@
+%% Decision Tree for Trust & Safety Checks
+%% Shows the decision flow for blocking vs allowing content
+
+graph TD
+    START([User Action]) --> CAPTCHA{CAPTCHA<br/>Required?}
+    
+    CAPTCHA -->|Yes| VERIFY[Verify CAPTCHA Token]
+    CAPTCHA -->|No| EMAIL_CHECK
+    
+    VERIFY --> BOT{Is Bot<br/>Likely?}
+    BOT -->|Yes<br/>score < 0.5| MONITOR1{Monitor<br/>Mode?}
+    BOT -->|No<br/>score ≥ 0.5| EMAIL_CHECK
+    
+    MONITOR1 -->|Yes| LOG1[Log Warning] --> EMAIL_CHECK
+    MONITOR1 -->|No| BLOCK1[❌ Block Request]
+    
+    EMAIL_CHECK[Check Email] --> VALID{Valid<br/>Format?}
+    VALID -->|No| BLOCK2[❌ Block Invalid Email]
+    VALID -->|Yes| DISPOSABLE{Disposable<br/>Domain?}
+    
+    DISPOSABLE -->|Yes| MONITOR2{Monitor<br/>Mode?}
+    DISPOSABLE -->|No| INPUT_MOD
+    
+    MONITOR2 -->|Yes| LOG2[Log Warning] --> INPUT_MOD
+    MONITOR2 -->|No| BLOCK3[❌ Block Disposable Email]
+    
+    INPUT_MOD[Check Input Content] --> FLAGGED_IN{Content<br/>Flagged?}
+    FLAGGED_IN -->|Yes| MONITOR3{Monitor<br/>Mode?}
+    FLAGGED_IN -->|No| GENERATE
+    
+    MONITOR3 -->|Yes| LOG3[Log Warning] --> GENERATE
+    MONITOR3 -->|No| BLOCK4[❌ Block Harmful Input]
+    
+    GENERATE[Generate Content] --> OUTPUT_MOD[Check Output Content]
+    OUTPUT_MOD --> FLAGGED_OUT{Output<br/>Flagged?}
+    
+    FLAGGED_OUT -->|Yes| MONITOR4{Monitor<br/>Mode?}
+    FLAGGED_OUT -->|No| ALLOW
+    
+    MONITOR4 -->|Yes| LOG4[Log Warning] --> ALLOW
+    MONITOR4 -->|No| BLOCK5[❌ Block Harmful Output]
+    
+    ALLOW([✅ Allow & Return Content])
+    
+    %% All blocks lead to audit
+    BLOCK1 -.->|Audit| AUDIT[(Audit Log)]
+    BLOCK2 -.->|Audit| AUDIT
+    BLOCK3 -.->|Audit| AUDIT
+    BLOCK4 -.->|Audit| AUDIT
+    BLOCK5 -.->|Audit| AUDIT
+    LOG1 -.->|Audit| AUDIT
+    LOG2 -.->|Audit| AUDIT
+    LOG3 -.->|Audit| AUDIT
+    LOG4 -.->|Audit| AUDIT
+    ALLOW -.->|Audit| AUDIT
+    
+    %% Styling
+    classDef blockStyle fill:#FFCDD2,stroke:#C62828,stroke-width:2px
+    classDef allowStyle fill:#C8E6C9,stroke:#2E7D32,stroke-width:2px
+    classDef checkStyle fill:#FFF9C4,stroke:#F57F17,stroke-width:2px
+    classDef logStyle fill:#E1BEE7,stroke:#6A1B9A,stroke-width:2px
+    
+    class BLOCK1,BLOCK2,BLOCK3,BLOCK4,BLOCK5 blockStyle
+    class ALLOW allowStyle
+    class VERIFY,EMAIL_CHECK,INPUT_MOD,OUTPUT_MOD,GENERATE checkStyle
+    class LOG1,LOG2,LOG3,LOG4,AUDIT logStyle
