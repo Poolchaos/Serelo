@@ -86,6 +86,8 @@ export function ProjectGenerate() {
   const [topic, setTopic] = useState('');
   const [channel, setChannel] = useState<'blog' | 'linkedin' | 'facebook'>('blog');
   const [customInstructions, setCustomInstructions] = useState('');
+  const [includeImagePlaceholder, setIncludeImagePlaceholder] = useState(false);
+  const [linkAttachment, setLinkAttachment] = useState('');
   const [voice, setVoice] = useState<'Professional' | 'Casual' | 'Witty' | 'Technical'>('Professional');
   const [targetLength, setTargetLength] = useState<'snippet' | 'feature' | 'deep-dive' | 'pillar'>('feature');
   const [linkingConfig, setLinkingConfig] = useState({
@@ -247,7 +249,9 @@ export function ProjectGenerate() {
         customInstructions: customInstructions.trim() || undefined,
         targetLength,
         linkingConfig,
-        channel,
+        channel, // Content channel (blog, linkedin, facebook)
+        includeImagePlaceholder: channel !== 'blog' ? includeImagePlaceholder : undefined,
+        linkAttachment: channel !== 'blog' && linkAttachment.trim() ? linkAttachment.trim() : undefined,
       });
 
       setActiveJobId(response.jobId);
@@ -263,6 +267,8 @@ export function ProjectGenerate() {
     setTopic('');
     setChannel('blog');
     setCustomInstructions('');
+    setIncludeImagePlaceholder(false);
+    setLinkAttachment('');
     setSelectedSources([]);
     setVoice('Professional');
     setTargetLength('feature');
@@ -425,6 +431,54 @@ export function ProjectGenerate() {
           />
           <p className="text-xs text-gray-500 mt-1">{customInstructions.length}/2000 characters</p>
         </div>
+
+        {/* Social Media Specific Fields */}
+        {channel !== 'blog' && (
+          <div className="mb-4 p-4 bg-gray-50 rounded-lg border border-gray-200 space-y-4">
+            <h3 className="text-sm font-semibold text-gray-900 mb-3">
+              {channel === 'linkedin' ? 'LinkedIn' : 'Facebook'} Post Options
+            </h3>
+
+            {/* Image Placeholder */}
+            <div className="flex items-start gap-3">
+              <input
+                type="checkbox"
+                id="includeImagePlaceholder"
+                checked={includeImagePlaceholder}
+                onChange={(e) => setIncludeImagePlaceholder(e.target.checked)}
+                disabled={generating}
+                className="mt-1 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+              />
+              <div className="flex-1">
+                <label htmlFor="includeImagePlaceholder" className="text-sm font-medium text-gray-900 cursor-pointer">
+                  Include Image Placeholder
+                </label>
+                <p className="text-xs text-gray-600 mt-1">
+                  Adds an <code className="px-1 py-0.5 bg-gray-200 rounded text-xs">[IMAGE: description]</code> tag in the generated content where a visual would enhance engagement. You can replace this with an actual image later.
+                </p>
+              </div>
+            </div>
+
+            {/* Link Attachment */}
+            <div>
+              <label htmlFor="linkAttachment" className="block text-sm font-medium text-gray-900 mb-1.5">
+                Link Attachment (Optional)
+              </label>
+              <input
+                type="url"
+                id="linkAttachment"
+                value={linkAttachment}
+                onChange={(e) => setLinkAttachment(e.target.value)}
+                placeholder="https://example.com/article"
+                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                disabled={generating}
+              />
+              <p className="text-xs text-gray-600 mt-1">
+                Add a URL to include as a link preview. The platform will automatically generate a preview card with title, description, and thumbnail.
+              </p>
+            </div>
+          </div>
+        )}
 
         {/* Source Selection */}
         {sources.length > 0 && (

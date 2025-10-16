@@ -49,6 +49,8 @@ export interface GeneratePostRequest {
   targetLength?: 'snippet' | 'feature' | 'deep-dive' | 'pillar';  // Optional: Target word count range
   linkingConfig?: LinkingConfig;  // Optional: Automatic linking configuration
   channel?: 'blog' | 'linkedin' | 'facebook';  // Optional: Content channel (default: blog)
+  includeImagePlaceholder?: boolean;  // Optional: Add [IMAGE: description] tags for social posts
+  linkAttachment?: string;  // Optional: URL to attach as link preview (social only)
 }
 
 export interface GeneratePostResponse {
