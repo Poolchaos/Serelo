@@ -534,35 +534,35 @@ async def create_publishing_profile(
 ):
     """
     Create a new publishing profile.
-    
+
     A publishing profile groups multiple social accounts for batch publishing.
     """
     from app.models.publishing_profile import PublishingProfileCreate, PublishingProfile
-    
+
     try:
         # Validate input
         profile_create = PublishingProfileCreate(**profile_data)
-        
+
         # Verify all account IDs belong to user
         account_ids = [ObjectId(aid) for aid in profile_create.account_ids]
         accounts_count = await db.connected_accounts.count_documents({
             "_id": {"$in": account_ids},
             "user_id": user["_id"]
         })
-        
+
         if accounts_count != len(account_ids):
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="One or more account IDs are invalid or don't belong to you"
             )
-        
+
         # If this is set as default, unset other defaults
         if profile_create.is_default:
             await db.publishing_profiles.update_many(
                 {"user_id": user["_id"]},
                 {"$set": {"isDefault": False}}
             )
-        
+
         # Create profile
         profile = PublishingProfile(
             user_id=user["_id"],
@@ -571,15 +571,15 @@ async def create_publishing_profile(
             account_ids=profile_create.account_ids,
             is_default=profile_create.is_default,
         )
-        
+
         result = await db.publishing_profiles.insert_one(
             profile.dict(by_alias=True, exclude={"id"})
         )
-        
+
         profile.id = result.inserted_id
-        
+
         logger.info(f"Created publishing profile {profile.id} for user {user['_id']}")
-        
+
         return {
             "id": str(profile.id),
             "name": profile.name,
@@ -589,7 +589,7 @@ async def create_publishing_profile(
             "createdAt": profile.created_at.isoformat(),
             "updatedAt": profile.updated_at.isoformat(),
         }
-        
+
     except Exception as e:
         logger.error(f"Error creating publishing profile: {e}")
         raise HTTPException(
@@ -608,12 +608,12 @@ async def list_publishing_profiles(
     """
     try:
         profiles = []
-        
+
         async for profile_doc in db.publishing_profiles.find({"user_id": user["_id"]}):
             # Get account details for this profile
             account_ids = [ObjectId(aid) for aid in profile_doc.get("accountIds", [])]
             accounts = []
-            
+
             async for account_doc in db.connected_accounts.find({"_id": {"$in": account_ids}}):
                 accounts.append({
                     "id": str(account_doc["_id"]),
@@ -623,7 +623,7 @@ async def list_publishing_profiles(
                     "profileImageUrl": account_doc.get("profileImageUrl"),
                     "status": account_doc["status"],
                 })
-            
+
             profiles.append({
                 "id": str(profile_doc["_id"]),
                 "name": profile_doc["name"],
@@ -634,9 +634,9 @@ async def list_publishing_profiles(
                 "createdAt": profile_doc["createdAt"].isoformat(),
                 "updatedAt": profile_doc["updatedAt"].isoformat(),
             })
-        
+
         return {"profiles": profiles}
-        
+
     except Exception as e:
         logger.error(f"Error listing publishing profiles: {e}")
         raise HTTPException(
@@ -657,17 +657,17 @@ async def get_publishing_profile(
             "_id": ObjectId(profile_id),
             "user_id": user["_id"]
         })
-        
+
         if not profile_doc:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail="Publishing profile not found"
             )
-        
+
         # Get account details
         account_ids = [ObjectId(aid) for aid in profile_doc.get("accountIds", [])]
         accounts = []
-        
+
         async for account_doc in db.connected_accounts.find({"_id": {"$in": account_ids}}):
             accounts.append({
                 "id": str(account_doc["_id"]),
@@ -677,7 +677,7 @@ async def get_publishing_profile(
                 "profileImageUrl": account_doc.get("profileImageUrl"),
                 "status": account_doc["status"],
             })
-        
+
         return {
             "id": str(profile_doc["_id"]),
             "name": profile_doc["name"],
@@ -688,7 +688,7 @@ async def get_publishing_profile(
             "createdAt": profile_doc["createdAt"].isoformat(),
             "updatedAt": profile_doc["updatedAt"].isoformat(),
         }
-        
+
     except HTTPException:
         raise
     except Exception as e:
@@ -708,32 +708,32 @@ async def update_publishing_profile(
 ):
     """Update a publishing profile."""
     from app.models.publishing_profile import PublishingProfileUpdate
-    
+
     try:
         # Verify profile exists and belongs to user
         profile_doc = await db.publishing_profiles.find_one({
             "_id": ObjectId(profile_id),
             "user_id": user["_id"]
         })
-        
+
         if not profile_doc:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail="Publishing profile not found"
             )
-        
+
         # Validate update data
         profile_update = PublishingProfileUpdate(**profile_data)
-        
+
         # Build update dict (only include provided fields)
         update_data = {"updatedAt": datetime.utcnow()}
-        
+
         if profile_update.name is not None:
             update_data["name"] = profile_update.name
-        
+
         if profile_update.description is not None:
             update_data["description"] = profile_update.description
-        
+
         if profile_update.account_ids is not None:
             # Verify all account IDs belong to user
             account_ids = [ObjectId(aid) for aid in profile_update.account_ids]
@@ -741,15 +741,15 @@ async def update_publishing_profile(
                 "_id": {"$in": account_ids},
                 "user_id": user["_id"]
             })
-            
+
             if accounts_count != len(account_ids):
                 raise HTTPException(
                     status_code=status.HTTP_400_BAD_REQUEST,
                     detail="One or more account IDs are invalid or don't belong to you"
                 )
-            
+
             update_data["accountIds"] = profile_update.account_ids
-        
+
         if profile_update.is_default is not None:
             # If setting as default, unset other defaults
             if profile_update.is_default:
@@ -758,17 +758,17 @@ async def update_publishing_profile(
                     {"$set": {"isDefault": False}}
                 )
             update_data["isDefault"] = profile_update.is_default
-        
+
         # Update profile
         await db.publishing_profiles.update_one(
             {"_id": ObjectId(profile_id)},
             {"$set": update_data}
         )
-        
+
         logger.info(f"Updated publishing profile {profile_id}")
-        
+
         return {"success": True, "message": "Profile updated successfully"}
-        
+
     except HTTPException:
         raise
     except Exception as e:
@@ -791,17 +791,17 @@ async def delete_publishing_profile(
             "_id": ObjectId(profile_id),
             "user_id": user["_id"]
         })
-        
+
         if result.deleted_count == 0:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail="Publishing profile not found"
             )
-        
+
         logger.info(f"Deleted publishing profile {profile_id}")
-        
+
         return {"success": True, "message": "Profile deleted successfully"}
-        
+
     except HTTPException:
         raise
     except Exception as e:
@@ -809,4 +809,450 @@ async def delete_publishing_profile(
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Failed to delete publishing profile"
+        )
+
+
+# ============================================================================
+# Scheduled Post Publishing Endpoints
+# ============================================================================
+
+from app.models.scheduled_post import (
+    ScheduledPost,
+    ScheduledPostCreate,
+    ScheduledPostUpdate,
+    ScheduledPostResponse,
+    PublishStatus,
+)
+
+
+@router.post("/schedule", status_code=status.HTTP_201_CREATED)
+async def create_scheduled_post(
+    data: ScheduledPostCreate,
+    user=Depends(get_current_user),
+    db: AsyncIOMotorDatabase = Depends(get_database),
+):
+    """
+    Schedule a post for publication to social media accounts.
+    
+    Args:
+        data: Post content, account IDs, and scheduled time
+        
+    Returns:
+        The created scheduled post with ID
+        
+    Raises:
+        400: If scheduled time is in the past
+        400: If account IDs are invalid or not owned by user
+        429: If user has exceeded their publishing quota
+    """
+    try:
+        # Validate scheduled time is in the future
+        if data.scheduled_for <= datetime.utcnow():
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Scheduled time must be in the future"
+            )
+        
+        # Validate account ownership
+        account_ids = [ObjectId(acc_id) for acc_id in data.account_ids]
+        accounts_cursor = db.social_accounts.find({
+            "_id": {"$in": account_ids},
+            "user_id": user["_id"]
+        })
+        accounts = await accounts_cursor.to_list(length=len(account_ids))
+        
+        if len(accounts) != len(account_ids):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="One or more accounts not found or not owned by user"
+            )
+        
+        # Check quota (posts published this month)
+        quota = await get_or_create_quota(str(user["_id"]), user.get("plan", "free"), db)
+        if not quota.is_within_limit("posts"):
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail=f"Monthly post quota exceeded ({quota.posts_published_this_month}/{quota.max_posts_per_month})"
+            )
+        
+        # Create scheduled post
+        scheduled_post = ScheduledPost(
+            user_id=user["_id"],
+            post_id=ObjectId(data.post_id) if data.post_id else None,
+            content=data.content,
+            profile_id=data.profile_id,
+            account_ids=data.account_ids,
+            scheduled_for=data.scheduled_for,
+            status=PublishStatus.SCHEDULED,
+        )
+        
+        result = await db.scheduled_posts.insert_one(scheduled_post.model_dump(by_alias=True, exclude={"id"}))
+        scheduled_post.id = result.inserted_id
+        
+        logger.info(f"Created scheduled post {result.inserted_id} for user {user['_id']}")
+        
+        # Return response with account details
+        response_data = scheduled_post.model_dump(by_alias=True)
+        response_data["id"] = str(response_data.pop("_id"))
+        response_data["accounts"] = [
+            {
+                "id": str(acc["_id"]),
+                "platform": acc["platform"],
+                "account_name": acc.get("account_name", "Unknown"),
+                "profile_image_url": acc.get("profile_image_url"),
+            }
+            for acc in accounts
+        ]
+        
+        return response_data
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error creating scheduled post: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to create scheduled post"
+        )
+
+
+@router.get("/schedule")
+async def list_scheduled_posts(
+    status_filter: Optional[str] = Query(None, alias="status"),
+    platform: Optional[str] = Query(None),
+    date_from: Optional[datetime] = Query(None, alias="dateFrom"),
+    date_to: Optional[datetime] = Query(None, alias="dateTo"),
+    user=Depends(get_current_user),
+    db: AsyncIOMotorDatabase = Depends(get_database),
+):
+    """
+    List scheduled posts for the current user.
+    
+    Query params:
+        status: Filter by status (scheduled, published, failed, cancelled)
+        platform: Filter by platform (facebook, linkedin)
+        dateFrom: Filter posts scheduled after this date
+        dateTo: Filter posts scheduled before this date
+        
+    Returns:
+        List of scheduled posts with account details
+    """
+    try:
+        # Build query
+        query = {"user_id": user["_id"]}
+        
+        if status_filter:
+            query["status"] = status_filter
+        
+        if date_from or date_to:
+            query["scheduled_for"] = {}
+            if date_from:
+                query["scheduled_for"]["$gte"] = date_from
+            if date_to:
+                query["scheduled_for"]["$lte"] = date_to
+        
+        # Get scheduled posts
+        cursor = db.scheduled_posts.find(query).sort("scheduled_for", 1)
+        scheduled_posts = await cursor.to_list(length=1000)
+        
+        # If platform filter, need to filter by accounts
+        if platform:
+            filtered_posts = []
+            for post in scheduled_posts:
+                # Get accounts for this post
+                account_ids = [ObjectId(acc_id) for acc_id in post["account_ids"]]
+                accounts_cursor = db.social_accounts.find({
+                    "_id": {"$in": account_ids},
+                    "platform": platform
+                })
+                platform_accounts = await accounts_cursor.to_list(length=100)
+                
+                if platform_accounts:
+                    filtered_posts.append(post)
+            
+            scheduled_posts = filtered_posts
+        
+        # Populate account details
+        result = []
+        for post in scheduled_posts:
+            account_ids = [ObjectId(acc_id) for acc_id in post["account_ids"]]
+            accounts_cursor = db.social_accounts.find({"_id": {"$in": account_ids}})
+            accounts = await accounts_cursor.to_list(length=100)
+            
+            post_data = {
+                "id": str(post["_id"]),
+                "content": post["content"],
+                "postId": str(post["post_id"]) if post.get("post_id") else None,
+                "profileId": post.get("profile_id"),
+                "accountIds": post["account_ids"],
+                "accounts": [
+                    {
+                        "id": str(acc["_id"]),
+                        "platform": acc["platform"],
+                        "account_name": acc.get("account_name", "Unknown"),
+                        "profile_image_url": acc.get("profile_image_url"),
+                    }
+                    for acc in accounts
+                ],
+                "scheduledFor": post["scheduled_for"].isoformat(),
+                "status": post["status"],
+                "publishResults": post.get("publish_results", []),
+                "createdAt": post["created_at"].isoformat(),
+                "updatedAt": post["updated_at"].isoformat(),
+                "publishedAt": post["published_at"].isoformat() if post.get("published_at") else None,
+                "cancelledAt": post["cancelled_at"].isoformat() if post.get("cancelled_at") else None,
+                "errorMessage": post.get("error_message"),
+            }
+            result.append(post_data)
+        
+        return result
+        
+    except Exception as e:
+        logger.error(f"Error listing scheduled posts: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to list scheduled posts"
+        )
+
+
+@router.get("/schedule/{post_id}")
+async def get_scheduled_post(
+    post_id: str,
+    user=Depends(get_current_user),
+    db: AsyncIOMotorDatabase = Depends(get_database),
+):
+    """Get a specific scheduled post by ID."""
+    try:
+        post = await db.scheduled_posts.find_one({
+            "_id": ObjectId(post_id),
+            "user_id": user["_id"]
+        })
+        
+        if not post:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Scheduled post not found"
+            )
+        
+        # Populate account details
+        account_ids = [ObjectId(acc_id) for acc_id in post["account_ids"]]
+        accounts_cursor = db.social_accounts.find({"_id": {"$in": account_ids}})
+        accounts = await accounts_cursor.to_list(length=100)
+        
+        return {
+            "id": str(post["_id"]),
+            "content": post["content"],
+            "postId": str(post["post_id"]) if post.get("post_id") else None,
+            "profileId": post.get("profile_id"),
+            "accountIds": post["account_ids"],
+            "accounts": [
+                {
+                    "id": str(acc["_id"]),
+                    "platform": acc["platform"],
+                    "account_name": acc.get("account_name", "Unknown"),
+                    "profile_image_url": acc.get("profile_image_url"),
+                }
+                for acc in accounts
+            ],
+            "scheduledFor": post["scheduled_for"].isoformat(),
+            "status": post["status"],
+            "publishResults": post.get("publish_results", []),
+            "createdAt": post["created_at"].isoformat(),
+            "updatedAt": post["updated_at"].isoformat(),
+            "publishedAt": post["published_at"].isoformat() if post.get("published_at") else None,
+            "cancelledAt": post["cancelled_at"].isoformat() if post.get("cancelled_at") else None,
+            "errorMessage": post.get("error_message"),
+        }
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error getting scheduled post {post_id}: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to get scheduled post"
+        )
+
+
+@router.put("/schedule/{post_id}")
+async def update_scheduled_post(
+    post_id: str,
+    data: ScheduledPostUpdate,
+    user=Depends(get_current_user),
+    db: AsyncIOMotorDatabase = Depends(get_database),
+):
+    """
+    Update a scheduled post (reschedule or modify content).
+    
+    Only allowed if the post status is SCHEDULED (not yet published or in progress).
+    """
+    try:
+        # Get existing post
+        post = await db.scheduled_posts.find_one({
+            "_id": ObjectId(post_id),
+            "user_id": user["_id"]
+        })
+        
+        if not post:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Scheduled post not found"
+            )
+        
+        # Only allow updates if status is SCHEDULED
+        if post["status"] != PublishStatus.SCHEDULED:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Cannot update post with status '{post['status']}'. Only scheduled posts can be updated."
+            )
+        
+        # Build update document
+        update_doc = {"updated_at": datetime.utcnow()}
+        
+        if data.content is not None:
+            update_doc["content"] = data.content
+        
+        if data.account_ids is not None:
+            # Validate account ownership
+            account_ids = [ObjectId(acc_id) for acc_id in data.account_ids]
+            accounts_cursor = db.social_accounts.find({
+                "_id": {"$in": account_ids},
+                "user_id": user["_id"]
+            })
+            accounts = await accounts_cursor.to_list(length=len(account_ids))
+            
+            if len(accounts) != len(account_ids):
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="One or more accounts not found or not owned by user"
+                )
+            
+            update_doc["account_ids"] = data.account_ids
+        
+        if data.scheduled_for is not None:
+            # Validate scheduled time is in the future
+            if data.scheduled_for <= datetime.utcnow():
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="Scheduled time must be in the future"
+                )
+            update_doc["scheduled_for"] = data.scheduled_for
+        
+        # Update post
+        result = await db.scheduled_posts.update_one(
+            {"_id": ObjectId(post_id)},
+            {"$set": update_doc}
+        )
+        
+        if result.modified_count == 0:
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail="Failed to update scheduled post"
+            )
+        
+        logger.info(f"Updated scheduled post {post_id}")
+        
+        # Return updated post
+        updated_post = await db.scheduled_posts.find_one({"_id": ObjectId(post_id)})
+        
+        # Populate account details
+        account_ids = [ObjectId(acc_id) for acc_id in updated_post["account_ids"]]
+        accounts_cursor = db.social_accounts.find({"_id": {"$in": account_ids}})
+        accounts = await accounts_cursor.to_list(length=100)
+        
+        return {
+            "id": str(updated_post["_id"]),
+            "content": updated_post["content"],
+            "postId": str(updated_post["post_id"]) if updated_post.get("post_id") else None,
+            "profileId": updated_post.get("profile_id"),
+            "accountIds": updated_post["account_ids"],
+            "accounts": [
+                {
+                    "id": str(acc["_id"]),
+                    "platform": acc["platform"],
+                    "account_name": acc.get("account_name", "Unknown"),
+                    "profile_image_url": acc.get("profile_image_url"),
+                }
+                for acc in accounts
+            ],
+            "scheduledFor": updated_post["scheduled_for"].isoformat(),
+            "status": updated_post["status"],
+            "publishResults": updated_post.get("publish_results", []),
+            "createdAt": updated_post["created_at"].isoformat(),
+            "updatedAt": updated_post["updated_at"].isoformat(),
+            "publishedAt": updated_post["published_at"].isoformat() if updated_post.get("published_at") else None,
+            "cancelledAt": updated_post["cancelled_at"].isoformat() if updated_post.get("cancelled_at") else None,
+            "errorMessage": updated_post.get("error_message"),
+        }
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error updating scheduled post {post_id}: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to update scheduled post"
+        )
+
+
+@router.delete("/schedule/{post_id}")
+async def cancel_scheduled_post(
+    post_id: str,
+    user=Depends(get_current_user),
+    db: AsyncIOMotorDatabase = Depends(get_database),
+):
+    """
+    Cancel a scheduled post.
+    
+    Only allowed if the post status is SCHEDULED (not yet published or in progress).
+    """
+    try:
+        # Get existing post
+        post = await db.scheduled_posts.find_one({
+            "_id": ObjectId(post_id),
+            "user_id": user["_id"]
+        })
+        
+        if not post:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Scheduled post not found"
+            )
+        
+        # Only allow cancellation if status is SCHEDULED
+        if post["status"] != PublishStatus.SCHEDULED:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Cannot cancel post with status '{post['status']}'. Only scheduled posts can be cancelled."
+            )
+        
+        # Update status to CANCELLED
+        result = await db.scheduled_posts.update_one(
+            {"_id": ObjectId(post_id)},
+            {
+                "$set": {
+                    "status": PublishStatus.CANCELLED,
+                    "cancelled_at": datetime.utcnow(),
+                    "updated_at": datetime.utcnow()
+                }
+            }
+        )
+        
+        if result.modified_count == 0:
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail="Failed to cancel scheduled post"
+            )
+        
+        logger.info(f"Cancelled scheduled post {post_id}")
+        
+        return {"success": True, "message": "Scheduled post cancelled successfully"}
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error cancelling scheduled post {post_id}: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to cancel scheduled post"
         )

@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useParams, Link } from 'react-router-dom';
+import { useParams, Link, useNavigate } from 'react-router-dom';
 import ReactMarkdown from 'react-markdown';
 import jsPDF from 'jspdf';
 import { Document, Paragraph, TextRun, HeadingLevel, Packer } from 'docx';
@@ -14,17 +14,23 @@ import {
   Code2,
   ArrowLeft,
   FileType,
-  FileSpreadsheet
+  FileSpreadsheet,
+  Send,
 } from 'lucide-react';
 import { postService, Post } from '../services/postService';
+import PublisherModal, { PublishData } from '../components/social/PublisherModal';
+import { createScheduledPost } from '../services/scheduledPostService';
+import toast from 'react-hot-toast';
 
 export function PostDetailPage() {
   const { postId } = useParams<{ postId: string }>();
+  const navigate = useNavigate();
   const [post, setPost] = useState<Post | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [copied, setCopied] = useState(false);
   const [viewMode, setViewMode] = useState<'rendered' | 'markdown'>('rendered');
+  const [showPublisherModal, setShowPublisherModal] = useState(false);
 
   useEffect(() => {
     if (postId) {
@@ -471,6 +477,36 @@ ${post.bodyMd.split('\n').map(line => {
     URL.revokeObjectURL(url);
   };
 
+  const handlePublish = async (publishData: PublishData) => {
+    try {
+      // Create scheduled post
+      await createScheduledPost({
+        content: publishData.content,
+        postId: postId,
+        profileId: publishData.profileId,
+        accountIds: publishData.accountIds,
+        scheduledFor: publishData.scheduledFor || new Date().toISOString(),
+      });
+
+      if (publishData.publishNow) {
+        toast.success('Publishing to selected accounts...');
+        // Navigate to calendar to see status
+        setTimeout(() => {
+          navigate('/calendar');
+        }, 1500);
+      } else {
+        toast.success('Post scheduled successfully!');
+        // Navigate to calendar
+        setTimeout(() => {
+          navigate('/calendar');
+        }, 1500);
+      }
+    } catch (error) {
+      console.error('Error publishing post:', error);
+      throw error; // Let PublisherModal handle the error display
+    }
+  };
+
   if (loading) {
     return (
       <div className="min-h-screen bg-gray-100 flex items-center justify-center">
@@ -548,6 +584,16 @@ ${post.bodyMd.split('\n').map(line => {
                     Copy
                   </>
                 )}
+              </button>
+
+              {/* Publish Button */}
+              <button
+                onClick={() => setShowPublisherModal(true)}
+                className="btn btn-primary flex items-center gap-2"
+                title="Publish to social media"
+              >
+                <Send className="w-4 h-4" />
+                Publish
               </button>
 
               {/* Export Dropdown */}
@@ -808,6 +854,15 @@ ${post.bodyMd.split('\n').map(line => {
           </div>
         </div>
       </main>
+
+      {/* Publisher Modal */}
+      <PublisherModal
+        isOpen={showPublisherModal}
+        onClose={() => setShowPublisherModal(false)}
+        content={post.bodyMd || ''}
+        postTitle={post.title || undefined}
+        onPublish={handlePublish}
+      />
     </div>
   );
 }

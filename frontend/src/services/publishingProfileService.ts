@@ -99,11 +99,11 @@ export async function deletePublishingProfile(
  */
 export function getProfilePlatformDistribution(profile: PublishingProfile): Record<string, number> {
   const distribution: Record<string, number> = {};
-  
+
   profile.accounts.forEach((account) => {
     distribution[account.platform] = (distribution[account.platform] || 0) + 1;
   });
-  
+
   return distribution;
 }
 

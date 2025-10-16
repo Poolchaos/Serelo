@@ -17,7 +17,7 @@ from bson import ObjectId
 class PublishingProfile(BaseModel):
     """
     A publishing profile groups multiple social media accounts for batch publishing.
-    
+
     Attributes:
         id: MongoDB ObjectId (optional, set after insert)
         user_id: User who owns this profile
@@ -28,7 +28,7 @@ class PublishingProfile(BaseModel):
         created_at: Profile creation timestamp
         updated_at: Last update timestamp
     """
-    
+
     id: Optional[ObjectId] = Field(None, alias="_id")
     user_id: ObjectId = Field(..., alias="userId")
     name: str = Field(..., min_length=1, max_length=100)
@@ -37,7 +37,7 @@ class PublishingProfile(BaseModel):
     is_default: bool = Field(default=False, alias="isDefault")
     created_at: datetime = Field(default_factory=datetime.utcnow, alias="createdAt")
     updated_at: datetime = Field(default_factory=datetime.utcnow, alias="updatedAt")
-    
+
     class Config:
         populate_by_name = True
         arbitrary_types_allowed = True
@@ -49,31 +49,31 @@ class PublishingProfile(BaseModel):
 
 class PublishingProfileCreate(BaseModel):
     """Request schema for creating a publishing profile."""
-    
+
     name: str = Field(..., min_length=1, max_length=100)
     description: Optional[str] = Field(None, max_length=500)
     account_ids: List[str] = Field(..., alias="accountIds", min_items=1)
     is_default: bool = Field(default=False, alias="isDefault")
-    
+
     class Config:
         populate_by_name = True
 
 
 class PublishingProfileUpdate(BaseModel):
     """Request schema for updating a publishing profile."""
-    
+
     name: Optional[str] = Field(None, min_length=1, max_length=100)
     description: Optional[str] = Field(None, max_length=500)
     account_ids: Optional[List[str]] = Field(None, alias="accountIds", min_items=1)
     is_default: Optional[bool] = Field(None, alias="isDefault")
-    
+
     class Config:
         populate_by_name = True
 
 
 class PublishingProfileResponse(BaseModel):
     """Response schema for publishing profile with account details."""
-    
+
     id: str
     name: str
     description: Optional[str]
@@ -82,6 +82,6 @@ class PublishingProfileResponse(BaseModel):
     is_default: bool = Field(..., alias="isDefault")
     created_at: str = Field(..., alias="createdAt")
     updated_at: str = Field(..., alias="updatedAt")
-    
+
     class Config:
         populate_by_name = True

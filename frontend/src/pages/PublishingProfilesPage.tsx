@@ -35,7 +35,7 @@ const PublishingProfilesPage: React.FC = () => {
         listPublishingProfiles(),
         listConnectedAccounts(),
       ]);
-      
+
       setProfiles(profilesData);
       setAvailableAccounts(accountsData.accounts);
     } catch (error) {
