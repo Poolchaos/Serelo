@@ -13,6 +13,8 @@ import { BillingPage } from './pages/BillingPage';
 import { BillingSuccessPage } from './pages/BillingSuccessPage';
 import { BillingCancelledPage } from './pages/BillingCancelledPage';
 import { ProfilePage } from './pages/ProfilePage';
+import { SocialAccountsPage } from './pages/SocialAccountsPage';
+import { OAuthCallbackPage } from './pages/OAuthCallbackPage';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { PublicRoute } from './components/PublicRoute';
 import { ErrorBoundary } from './components/common/ErrorBoundary';
@@ -199,6 +201,18 @@ function App() {
                     <ProfilePage />
                   </ProtectedRoute>
                 }
+              />
+              <Route
+                path="/social-accounts"
+                element={
+                  <ProtectedRoute>
+                    <SocialAccountsPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/auth/:platform/callback"
+                element={<OAuthCallbackPage />}
               />
               <Route
                 path="/posts/:postId"

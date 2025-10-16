@@ -1,0 +1,402 @@
+/**
+ * Social Accounts Settings Page
+ * Manage connected social media accounts (Facebook, LinkedIn)
+ */
+
+import { useState, useEffect } from 'react';
+import { Layout } from '../components/layout/Layout';
+import {
+  socialMediaService,
+  ConnectedAccount,
+  QuotaStatus,
+  SocialPlatform
+} from '../services/socialMediaService';
+import { useOAuth } from '../hooks/useOAuth';
+import toast from 'react-hot-toast';
+import {
+  Facebook,
+  Linkedin,
+  CheckCircle,
+  XCircle,
+  AlertCircle,
+  Clock,
+  Loader2,
+  ExternalLink,
+  Trash2,
+  RefreshCw,
+  Plus,
+  Shield,
+  TrendingUp
+} from 'lucide-react';
+
+export function SocialAccountsPage() {
+  const [loading, setLoading] = useState(true);
+  const [accounts, setAccounts] = useState<ConnectedAccount[]>([]);
+  const [quota, setQuota] = useState<QuotaStatus | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [verifyingId, setVerifyingId] = useState<string | null>(null);
+
+  const { initiateOAuth, isConnecting } = useOAuth({
+    onSuccess: () => {
+      loadAccounts();
+    },
+  });
+
+  useEffect(() => {
+    document.title = 'Social Accounts - Serelo';
+    loadAccounts();
+    loadQuota();
+  }, []);
+
+  const loadAccounts = async () => {
+    try {
+      setLoading(true);
+      const response = await socialMediaService.listConnectedAccounts();
+      setAccounts(response.accounts);
+    } catch (error) {
+      console.error('Error loading accounts:', error);
+      toast.error('Failed to load connected accounts');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const loadQuota = async () => {
+    try {
+      const quotaData = await socialMediaService.getQuotaStatus();
+      setQuota(quotaData);
+    } catch (error) {
+      console.error('Error loading quota:', error);
+    }
+  };
+
+  const handleConnect = async (platform: SocialPlatform) => {
+    // Check quota before connecting
+    if (quota && !quota.within_limits.accounts) {
+      const maxAccounts = quota.limits.max_connected_accounts;
+      toast.error(
+        `Account limit reached. Your ${quota.plan} plan allows ${maxAccounts} connected account${maxAccounts === 1 ? '' : 's'}.`
+      );
+      return;
+    }
+
+    await initiateOAuth(platform);
+  };
+
+  const handleVerify = async (accountId: string) => {
+    try {
+      setVerifyingId(accountId);
+      await socialMediaService.verifyConnectedAccount(accountId);
+      toast.success('Account verified successfully');
+      await loadAccounts();
+    } catch (error) {
+      console.error('Error verifying account:', error);
+      toast.error('Failed to verify account');
+    } finally {
+      setVerifyingId(null);
+    }
+  };
+
+  const handleDisconnect = async (account: ConnectedAccount) => {
+    if (!confirm(`Are you sure you want to disconnect ${account.account_name}?`)) {
+      return;
+    }
+
+    try {
+      setDeletingId(account.id);
+      await socialMediaService.disconnectAccount(account.id);
+      toast.success('Account disconnected successfully');
+      await loadAccounts();
+      await loadQuota();
+    } catch (error) {
+      console.error('Error disconnecting account:', error);
+      toast.error('Failed to disconnect account');
+    } finally {
+      setDeletingId(null);
+    }
+  };
+
+  const getPlatformIcon = (platform: SocialPlatform) => {
+    const icons = {
+      facebook: Facebook,
+      linkedin: Linkedin,
+    };
+    return icons[platform];
+  };
+
+  const getStatusIcon = (status: string) => {
+    switch (status) {
+      case 'active':
+        return <CheckCircle className="w-5 h-5 text-green-500" />;
+      case 'expired':
+        return <Clock className="w-5 h-5 text-yellow-500" />;
+      case 'error':
+        return <XCircle className="w-5 h-5 text-red-500" />;
+      default:
+        return <AlertCircle className="w-5 h-5 text-gray-500" />;
+    }
+  };
+
+  const formatDate = (dateString: string) => {
+    return new Date(dateString).toLocaleDateString('en-US', {
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric',
+    });
+  };
+
+  if (loading) {
+    return (
+      <Layout>
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+          <div className="flex items-center justify-center h-64">
+            <Loader2 className="w-8 h-8 animate-spin text-blue-600" />
+          </div>
+        </div>
+      </Layout>
+    );
+  }
+
+  return (
+    <Layout>
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        {/* Header */}
+        <div className="mb-8">
+          <h1 className="text-3xl font-bold text-gray-900">Social Media Accounts</h1>
+          <p className="mt-2 text-gray-600">
+            Connect your social media accounts to publish and schedule content directly from Serelo.
+          </p>
+        </div>
+
+        {/* Quota Card */}
+        {quota && (
+          <div className="bg-gradient-to-r from-blue-50 to-indigo-50 rounded-lg p-6 mb-8 border border-blue-100">
+            <div className="flex items-start justify-between">
+              <div>
+                <div className="flex items-center gap-2 mb-2">
+                  <Shield className="w-5 h-5 text-blue-600" />
+                  <h2 className="text-lg font-semibold text-gray-900">
+                    {quota.plan.charAt(0).toUpperCase() + quota.plan.slice(1)} Plan
+                  </h2>
+                </div>
+                <div className="space-y-2">
+                  <div className="flex items-center gap-4">
+                    <span className="text-sm text-gray-600">Connected Accounts:</span>
+                    <span className="font-semibold text-gray-900">
+                      {quota.current_usage.connected_accounts} / {' '}
+                      {quota.limits.max_connected_accounts === 'unlimited'
+                        ? '∞'
+                        : quota.limits.max_connected_accounts}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-4">
+                    <span className="text-sm text-gray-600">Posts This Month:</span>
+                    <span className="font-semibold text-gray-900">
+                      {quota.current_usage.posts_published_this_month} / {' '}
+                      {quota.limits.max_posts_per_month === 'unlimited'
+                        ? '∞'
+                        : quota.limits.max_posts_per_month}
+                    </span>
+                  </div>
+                </div>
+              </div>
+              {!quota.within_limits.accounts && (
+                <div className="text-right">
+                  <p className="text-sm text-amber-700 font-medium mb-2">Limit Reached</p>
+                  <a
+                    href="/billing"
+                    className="text-sm text-blue-600 hover:text-blue-700 font-medium inline-flex items-center gap-1"
+                  >
+                    Upgrade Plan <ExternalLink className="w-3 h-3" />
+                  </a>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* Connect New Account Buttons */}
+        <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6 mb-8">
+          <h2 className="text-lg font-semibold text-gray-900 mb-4">Connect New Account</h2>
+          <div className="flex flex-wrap gap-4">
+            <button
+              onClick={() => handleConnect('facebook')}
+              disabled={isConnecting || (quota ? !quota.within_limits.accounts : false)}
+              className="flex items-center gap-3 px-6 py-3 bg-[#1877F2] hover:bg-[#0C63D4] disabled:bg-gray-300 disabled:cursor-not-allowed text-white font-medium rounded-lg transition-colors"
+            >
+              {isConnecting ? (
+                <Loader2 className="w-5 h-5 animate-spin" />
+              ) : (
+                <Facebook className="w-5 h-5" fill="currentColor" />
+              )}
+              Connect Facebook Page
+            </button>
+
+            <button
+              onClick={() => handleConnect('linkedin')}
+              disabled={isConnecting || (quota ? !quota.within_limits.accounts : false)}
+              className="flex items-center gap-3 px-6 py-3 bg-[#0A66C2] hover:bg-[#004182] disabled:bg-gray-300 disabled:cursor-not-allowed text-white font-medium rounded-lg transition-colors"
+            >
+              {isConnecting ? (
+                <Loader2 className="w-5 h-5 animate-spin" />
+              ) : (
+                <Linkedin className="w-5 h-5" fill="currentColor" />
+              )}
+              Connect LinkedIn Profile
+            </button>
+          </div>
+        </div>
+
+        {/* Connected Accounts List */}
+        <div className="space-y-4">
+          <h2 className="text-lg font-semibold text-gray-900">Connected Accounts ({accounts.length})</h2>
+
+          {accounts.length === 0 ? (
+            <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-12 text-center">
+              <div className="max-w-sm mx-auto">
+                <Plus className="w-16 h-16 text-gray-300 mx-auto mb-4" />
+                <h3 className="text-lg font-medium text-gray-900 mb-2">No accounts connected</h3>
+                <p className="text-gray-600 mb-6">
+                  Connect your first social media account to start publishing content directly from Serelo.
+                </p>
+                <button
+                  onClick={() => handleConnect('linkedin')}
+                  disabled={isConnecting}
+                  className="inline-flex items-center gap-2 px-6 py-3 bg-blue-600 hover:bg-blue-700 text-white font-medium rounded-lg transition-colors"
+                >
+                  <Plus className="w-5 h-5" />
+                  Connect Account
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="grid gap-4">
+              {accounts.map((account) => {
+                const PlatformIcon = getPlatformIcon(account.platform);
+                const needsReauth = socialMediaService.needsReverification(account);
+
+                return (
+                  <div
+                    key={account.id}
+                    className="bg-white rounded-lg shadow-sm border border-gray-200 p-6 hover:shadow-md transition-shadow"
+                  >
+                    <div className="flex items-start justify-between">
+                      {/* Account Info */}
+                      <div className="flex items-start gap-4 flex-1">
+                        {/* Platform Icon & Avatar */}
+                        <div className="relative">
+                          {account.profile_image_url ? (
+                            <img
+                              src={account.profile_image_url}
+                              alt={account.account_name}
+                              className="w-12 h-12 rounded-full object-cover"
+                            />
+                          ) : (
+                            <div className="w-12 h-12 rounded-full bg-gray-100 flex items-center justify-center">
+                              <PlatformIcon className="w-6 h-6" style={{ color: socialMediaService.getPlatformColor(account.platform) }} />
+                            </div>
+                          )}
+                          {/* Platform Badge */}
+                          <div
+                            className="absolute -bottom-1 -right-1 w-6 h-6 rounded-full flex items-center justify-center"
+                            style={{ backgroundColor: socialMediaService.getPlatformColor(account.platform) }}
+                          >
+                            <PlatformIcon className="w-3 h-3 text-white" fill="white" />
+                          </div>
+                        </div>
+
+                        {/* Account Details */}
+                        <div className="flex-1">
+                          <div className="flex items-center gap-2 mb-1">
+                            <h3 className="text-lg font-semibold text-gray-900">
+                              {account.account_name}
+                            </h3>
+                            {getStatusIcon(account.status)}
+                          </div>
+
+                          <div className="flex items-center gap-2 text-sm text-gray-600 mb-2">
+                            <span className="capitalize">{socialMediaService.getPlatformName(account.platform)}</span>
+                            <span>•</span>
+                            <span className="capitalize">{socialMediaService.formatAccountType(account.account_type)}</span>
+                            <span>•</span>
+                            <span className="capitalize">{socialMediaService.getStatusText(account.status)}</span>
+                          </div>
+
+                          <div className="flex items-center gap-4 text-sm text-gray-500">
+                            <div className="flex items-center gap-1">
+                              <TrendingUp className="w-4 h-4" />
+                              <span>{account.posts_published} posts published</span>
+                            </div>
+                            <span>•</span>
+                            <span>Connected {formatDate(account.connected_at)}</span>
+                          </div>
+
+                          {needsReauth && (
+                            <div className="mt-3 flex items-center gap-2 text-sm text-amber-700 bg-amber-50 px-3 py-2 rounded-md">
+                              <AlertCircle className="w-4 h-4" />
+                              <span>Token expiring soon. Please verify connection.</span>
+                            </div>
+                          )}
+
+                          {account.error_message && (
+                            <div className="mt-3 flex items-center gap-2 text-sm text-red-700 bg-red-50 px-3 py-2 rounded-md">
+                              <XCircle className="w-4 h-4" />
+                              <span>{account.error_message}</span>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Actions */}
+                      <div className="flex items-center gap-2 ml-4">
+                        <button
+                          onClick={() => handleVerify(account.id)}
+                          disabled={verifyingId === account.id}
+                          className="p-2 text-gray-600 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors disabled:opacity-50"
+                          title="Verify connection"
+                        >
+                          {verifyingId === account.id ? (
+                            <Loader2 className="w-5 h-5 animate-spin" />
+                          ) : (
+                            <RefreshCw className="w-5 h-5" />
+                          )}
+                        </button>
+
+                        <button
+                          onClick={() => handleDisconnect(account)}
+                          disabled={deletingId === account.id}
+                          className="p-2 text-gray-600 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors disabled:opacity-50"
+                          title="Disconnect account"
+                        >
+                          {deletingId === account.id ? (
+                            <Loader2 className="w-5 h-5 animate-spin" />
+                          ) : (
+                            <Trash2 className="w-5 h-5" />
+                          )}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        {/* Help Section */}
+        <div className="mt-8 bg-blue-50 rounded-lg p-6 border border-blue-100">
+          <h3 className="text-lg font-semibold text-gray-900 mb-2">Need Help?</h3>
+          <p className="text-gray-700 mb-4">
+            Learn more about connecting social media accounts and publishing content in our documentation.
+          </p>
+          <a
+            href="/docs/social-publishing"
+            className="inline-flex items-center gap-2 text-blue-600 hover:text-blue-700 font-medium"
+          >
+            View Documentation <ExternalLink className="w-4 h-4" />
+          </a>
+        </div>
+      </div>
+    </Layout>
+  );
+}
