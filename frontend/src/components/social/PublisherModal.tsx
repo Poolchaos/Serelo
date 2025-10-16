@@ -1,6 +1,6 @@
 /**
  * Publisher Modal Component
- * 
+ *
  * Modal for reviewing and scheduling social media posts.
  * Allows users to:
  * - Preview formatted content
@@ -15,8 +15,8 @@ import toast from 'react-hot-toast';
 import {
   listPublishingProfiles,
   PublishingProfile,
-} from '../services/publishingProfileService';
-import { ConnectedAccount } from '../services/socialMediaService';
+} from '../../services/publishingProfileService';
+import { ConnectedAccount } from '../../services/socialMediaService';
 
 interface PublisherModalProps {
   isOpen: boolean;
@@ -64,7 +64,7 @@ const PublisherModal: React.FC<PublisherModalProps> = ({
       setProfiles(profilesData);
 
       // Auto-select default profile if exists
-      const defaultProfile = profilesData.find((p) => p.isDefault);
+      const defaultProfile = profilesData.find((p: PublishingProfile) => p.isDefault);
       if (defaultProfile) {
         setSelectedProfileId(defaultProfile.id);
         setSelectedAccountIds(defaultProfile.accountIds);
@@ -105,8 +105,8 @@ const PublisherModal: React.FC<PublisherModalProps> = ({
 
   const getSelectedAccounts = (): ConnectedAccount[] => {
     const accountsMap = new Map<string, ConnectedAccount>();
-    profiles.forEach((profile) => {
-      profile.accounts.forEach((account) => {
+    profiles.forEach((profile: PublishingProfile) => {
+      profile.accounts.forEach((account: ConnectedAccount) => {
         accountsMap.set(account.id, account);
       });
     });
@@ -150,13 +150,13 @@ const PublisherModal: React.FC<PublisherModalProps> = ({
       };
 
       await onPublish(publishData);
-      
+
       toast.success(
         publishNow
           ? 'Publishing to selected accounts...'
           : 'Post scheduled successfully!'
       );
-      
+
       onClose();
     } catch (error) {
       console.error('Error publishing:', error);
