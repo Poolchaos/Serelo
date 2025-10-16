@@ -14,6 +14,7 @@ import { BillingSuccessPage } from './pages/BillingSuccessPage';
 import { BillingCancelledPage } from './pages/BillingCancelledPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { SocialAccountsPage } from './pages/SocialAccountsPage';
+import { CalendarPage } from './pages/CalendarPage';
 import { OAuthCallbackPage } from './pages/OAuthCallbackPage';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { PublicRoute } from './components/PublicRoute';
@@ -207,6 +208,14 @@ function App() {
                 element={
                   <ProtectedRoute>
                     <SocialAccountsPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/calendar"
+                element={
+                  <ProtectedRoute>
+                    <CalendarPage />
                   </ProtectedRoute>
                 }
               />
