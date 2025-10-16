@@ -15,11 +15,11 @@ sequenceDiagram
     User->>UI: Sign Up
     UI->>API: POST /auth/register
     API->>CAPTCHA: verify_captcha()
-    
+
     alt CAPTCHA Success
         CAPTCHA-->>API: ✅ Human verified
         API->>EMAIL: check_email()
-        
+
         alt Email Valid
             EMAIL-->>API: ✅ Not disposable
             EMAIL->>AUDIT: Log validation
@@ -42,14 +42,14 @@ sequenceDiagram
     User->>UI: Request Content
     UI->>API: POST /generate
     API->>MOD: check_generation_input()
-    
+
     alt Input Safe
         MOD-->>API: ✅ Input allowed
         MOD->>AUDIT: Log input check
         API->>GEN: Generate content
         GEN-->>API: Generated text
         API->>MOD: check_generation_output()
-        
+
         alt Output Safe
             MOD-->>API: ✅ Output clean
             MOD->>AUDIT: Log output check

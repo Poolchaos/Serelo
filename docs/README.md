@@ -215,17 +215,17 @@ class YourService:
     def __init__(self):
         self.enabled = os.getenv("YOUR_SERVICE_ENABLED", "false").lower() == "true"
         self.monitor_only = os.getenv("YOUR_SERVICE_MONITOR_ONLY", "false").lower() == "true"
-    
+
     async def check_something(self, data: str, user_id: str = None) -> YourServiceResult:
         if not self.enabled:
             return YourServiceResult(success=True, reason="Service disabled", should_block=False)
-        
+
         # Your logic here
         result = self._perform_check(data)
-        
+
         # Audit logging
         await self._log_check(result, user_id)
-        
+
         return result
 ```
 

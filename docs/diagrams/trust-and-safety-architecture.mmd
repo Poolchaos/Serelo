@@ -5,48 +5,48 @@ graph TB
     subgraph "Frontend Layer"
         UI[React Frontend]
     end
-    
+
     subgraph "API Layer"
         API[FastAPI Backend<br/>main.py]
     end
-    
+
     subgraph "Trust & Safety Services"
         AUDIT[Audit Log Service<br/>26/26 tests ✅]
         CAPTCHA[CAPTCHA Service<br/>24/24 tests ✅]
         EMAIL[Email Validation<br/>24/24 tests ✅]
         MOD[Moderation Service<br/>26/26 tests ✅]
     end
-    
+
     subgraph "External APIs"
         HCAPTCHA[hCaptcha API<br/>Bot Detection]
         OPENAI[OpenAI Moderation<br/>Content Safety]
     end
-    
+
     subgraph "Data Layer"
         MONGO[(MongoDB<br/>Audit Logs)]
     end
-    
+
     %% User flow
     UI -->|User Action| API
     API -->|Verify CAPTCHA| CAPTCHA
     API -->|Validate Email| EMAIL
     API -->|Check Content| MOD
-    
+
     %% Service interactions
     CAPTCHA -->|Verify Token| HCAPTCHA
     MOD -->|Check Content| OPENAI
-    
+
     %% Audit logging
     CAPTCHA -.->|Log Event| AUDIT
     EMAIL -.->|Log Event| AUDIT
     MOD -.->|Log Event| AUDIT
     AUDIT -->|Store| MONGO
-    
+
     %% Styling
     classDef serviceClass fill:#90EE90,stroke:#2E7D32,stroke-width:2px
     classDef externalClass fill:#FFE082,stroke:#F57F17,stroke-width:2px
     classDef dataClass fill:#81D4FA,stroke:#01579B,stroke-width:2px
-    
+
     class AUDIT,CAPTCHA,EMAIL,MOD serviceClass
     class HCAPTCHA,OPENAI externalClass
     class MONGO dataClass

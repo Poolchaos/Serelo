@@ -11,7 +11,7 @@ classDiagram
         +get_ip_events(ip_address)
         +ensure_indexes()
     }
-    
+
     class CaptchaService {
         -HCAPTCHA_SECRET_KEY: str
         -enabled: bool
@@ -20,7 +20,7 @@ classDiagram
         -_verify_with_hcaptcha(token, user_ip)
         -_log_verification(result, user_id, user_ip)
     }
-    
+
     class EmailValidationService {
         -DISPOSABLE_DOMAINS: set
         -enabled: bool
@@ -31,7 +31,7 @@ classDiagram
         -_is_disposable_domain(domain)
         -_log_validation(result, user_id, ip_address)
     }
-    
+
     class ModerationService {
         -OpenAI client
         -input_enabled: bool
@@ -43,7 +43,7 @@ classDiagram
         -_process_moderation_result(response)
         -_log_moderation(result, check_type, user_id)
     }
-    
+
     class CaptchaVerificationResult {
         +success: bool
         +score: float
@@ -53,7 +53,7 @@ classDiagram
         +score_reason: list
         +is_bot_likely() bool
     }
-    
+
     class EmailValidationResult {
         +email: str
         +is_valid: bool
@@ -62,7 +62,7 @@ classDiagram
         +reason: str
         +should_block: bool
     }
-    
+
     class ModerationResult {
         +flagged: bool
         +categories: dict
@@ -70,7 +70,7 @@ classDiagram
         +decision: str
         +get_flagged_categories() list
     }
-    
+
     class AuditLogEntry {
         +event_type: str
         +user_id: str
@@ -79,23 +79,23 @@ classDiagram
         +metadata: dict
         +expires_at: datetime
     }
-    
+
     %% Relationships
     CaptchaService --> CaptchaVerificationResult : returns
     EmailValidationService --> EmailValidationResult : returns
     ModerationService --> ModerationResult : returns
-    
+
     CaptchaService --> AuditLogService : logs to
     EmailValidationService --> AuditLogService : logs to
     ModerationService --> AuditLogService : logs to
-    
+
     AuditLogService --> AuditLogEntry : creates
-    
+
     %% External dependencies
     CaptchaService ..> "hCaptcha API" : calls
     ModerationService ..> "OpenAI API" : calls
     AuditLogService ..> "MongoDB" : stores in
-    
+
     note for AuditLogService "100% Test Coverage\n26/26 tests passing"
     note for CaptchaService "100% Test Coverage\n24/24 tests passing"
     note for EmailValidationService "100% Test Coverage\n24/24 tests passing"
