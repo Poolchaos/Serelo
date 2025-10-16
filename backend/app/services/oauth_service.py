@@ -12,10 +12,10 @@ Security Features:
 
 Usage:
     oauth_service = OAuthService(db, encryption_key)
-    
+
     # Generate authorization URL
     auth_url, state = await oauth_service.get_authorization_url("facebook", redirect_uri)
-    
+
     # Handle OAuth callback
     account = await oauth_service.handle_callback("facebook", code, state, user_id)
 """
@@ -42,22 +42,22 @@ class TokenEncryptionService:
     Handles encryption and decryption of OAuth tokens.
     Uses Fernet (symmetric encryption) for secure token storage.
     """
-    
+
     def __init__(self, encryption_key: str):
         """
         Initialize encryption service.
-        
+
         Args:
             encryption_key: Base64-encoded Fernet key from environment
         """
         if not encryption_key:
             raise ValueError("SOCIAL_TOKEN_ENCRYPTION_KEY environment variable is required")
-        
+
         try:
             self.cipher = Fernet(encryption_key.encode())
         except Exception as e:
             raise ValueError(f"Invalid encryption key format: {e}")
-    
+
     def encrypt_token(self, token: str) -> str:
         """Encrypt an access token."""
         try:
@@ -66,7 +66,7 @@ class TokenEncryptionService:
         except Exception as e:
             logger.error(f"Token encryption failed: {e}")
             raise
-    
+
     def decrypt_token(self, encrypted_token: str) -> str:
         """Decrypt an access token."""
         try:
@@ -82,18 +82,18 @@ class OAuthStateManager:
     Manages OAuth state parameters for CSRF protection.
     States are stored in memory with short TTL (10 minutes).
     """
-    
+
     def __init__(self):
         self._states: Dict[str, Dict[str, Any]] = {}
-    
+
     def generate_state(self, user_id: str, platform: str) -> str:
         """
         Generate a secure random state parameter.
-        
+
         Args:
             user_id: User initiating OAuth flow
             platform: Social platform being connected
-        
+
         Returns:
             Secure random state string
         """
@@ -104,39 +104,39 @@ class OAuthStateManager:
             "created_at": datetime.utcnow(),
         }
         return state
-    
+
     def validate_state(self, state: str, expected_user_id: str) -> bool:
         """
         Validate OAuth state parameter.
-        
+
         Args:
             state: State parameter from OAuth callback
             expected_user_id: User ID that initiated the flow
-        
+
         Returns:
             True if state is valid and matches user
         """
         if state not in self._states:
             logger.warning(f"Invalid OAuth state: {state}")
             return False
-        
+
         state_data = self._states[state]
-        
+
         # Check expiry (10 minutes)
         if datetime.utcnow() - state_data["created_at"] > timedelta(minutes=10):
             logger.warning(f"Expired OAuth state: {state}")
             del self._states[state]
             return False
-        
+
         # Check user ID
         if state_data["user_id"] != expected_user_id:
             logger.warning(f"OAuth state user mismatch: {state}")
             return False
-        
+
         # Valid - remove state (one-time use)
         del self._states[state]
         return True
-    
+
     def cleanup_expired_states(self):
         """Remove expired states from memory."""
         now = datetime.utcnow()
@@ -150,21 +150,21 @@ class OAuthStateManager:
 
 class PlatformOAuthConfig:
     """Configuration for platform-specific OAuth flows."""
-    
+
     FACEBOOK = {
         "auth_url": "https://www.facebook.com/v18.0/dialog/oauth",
         "token_url": "https://graph.facebook.com/v18.0/oauth/access_token",
         "scopes": ["pages_manage_posts", "pages_read_engagement", "public_profile"],
         "token_expiry_days": 60,  # Facebook tokens expire in 60 days
     }
-    
+
     LINKEDIN = {
         "auth_url": "https://www.linkedin.com/oauth/v2/authorization",
         "token_url": "https://www.linkedin.com/oauth/v2/accessToken",
         "scopes": ["w_member_social", "r_basicprofile"],
         "token_expiry_days": 60,  # LinkedIn tokens expire in 60 days
     }
-    
+
     @classmethod
     def get_config(cls, platform: str) -> Dict[str, Any]:
         """Get OAuth configuration for a platform."""
@@ -180,11 +180,11 @@ class OAuthService:
     Core OAuth service for social media platform authentication.
     Handles authorization flows, token management, and account connections.
     """
-    
+
     def __init__(self, db: AsyncIOMotorDatabase, encryption_key: str):
         """
         Initialize OAuth service.
-        
+
         Args:
             db: MongoDB database instance
             encryption_key: Fernet encryption key for token storage
@@ -193,7 +193,7 @@ class OAuthService:
         self.encryption = TokenEncryptionService(encryption_key)
         self.state_manager = OAuthStateManager()
         self.http_client = httpx.AsyncClient(timeout=30.0)
-    
+
     async def get_authorization_url(
         self,
         platform: str,
@@ -202,28 +202,28 @@ class OAuthService:
     ) -> Tuple[str, str]:
         """
         Generate OAuth authorization URL for a platform.
-        
+
         Args:
             platform: Social platform (facebook, linkedin)
             redirect_uri: OAuth callback URL
             user_id: User initiating connection
-        
+
         Returns:
             Tuple of (authorization_url, state_parameter)
         """
         config = PlatformOAuthConfig.get_config(platform)
         if not config:
             raise ValueError(f"Unsupported platform: {platform}")
-        
+
         # Generate secure state parameter
         state = self.state_manager.generate_state(user_id, platform)
-        
+
         # Get client ID from environment
         client_id_key = f"{platform.upper()}_CLIENT_ID"
         client_id = os.getenv(client_id_key)
         if not client_id:
             raise ValueError(f"Missing {client_id_key} environment variable")
-        
+
         # Build authorization URL
         params = {
             "client_id": client_id,
@@ -232,12 +232,12 @@ class OAuthService:
             "scope": " ".join(config["scopes"]),
             "response_type": "code",
         }
-        
+
         auth_url = f"{config['auth_url']}?{urlencode(params)}"
-        
+
         logger.info(f"Generated OAuth URL for {platform} (user: {user_id})")
         return auth_url, state
-    
+
     async def exchange_code_for_token(
         self,
         platform: str,
@@ -246,24 +246,24 @@ class OAuthService:
     ) -> Dict[str, Any]:
         """
         Exchange authorization code for access token.
-        
+
         Args:
             platform: Social platform
             code: Authorization code from OAuth callback
             redirect_uri: OAuth callback URL (must match)
-        
+
         Returns:
             Token response with access_token, expires_in, etc.
         """
         config = PlatformOAuthConfig.get_config(platform)
-        
+
         # Get client credentials from environment
         client_id = os.getenv(f"{platform.upper()}_CLIENT_ID")
         client_secret = os.getenv(f"{platform.upper()}_CLIENT_SECRET")
-        
+
         if not client_id or not client_secret:
             raise ValueError(f"Missing {platform.upper()} OAuth credentials")
-        
+
         # Exchange code for token
         data = {
             "client_id": client_id,
@@ -272,22 +272,22 @@ class OAuthService:
             "redirect_uri": redirect_uri,
             "grant_type": "authorization_code",
         }
-        
+
         try:
             response = await self.http_client.post(config["token_url"], data=data)
             response.raise_for_status()
             token_data = response.json()
-            
+
             logger.info(f"Successfully exchanged code for {platform} token")
             return token_data
-        
+
         except httpx.HTTPStatusError as e:
             logger.error(f"Token exchange failed for {platform}: {e.response.text}")
             raise ValueError(f"Failed to exchange authorization code: {e.response.text}")
         except Exception as e:
             logger.error(f"Token exchange error for {platform}: {e}")
             raise
-    
+
     async def save_connected_account(
         self,
         user_id: str,
@@ -299,7 +299,7 @@ class OAuthService:
     ) -> ConnectedAccount:
         """
         Save a connected social media account to the database.
-        
+
         Args:
             user_id: User connecting the account
             platform: Social platform
@@ -307,16 +307,16 @@ class OAuthService:
             token_expires_in: Token expiry time in seconds
             account_data: Platform-specific account information
             refresh_token: Optional refresh token
-        
+
         Returns:
             Created ConnectedAccount instance
         """
         # Encrypt access token
         encrypted_token = self.encryption.encrypt_token(access_token)
-        
+
         # Calculate token expiry
         token_expires_at = datetime.utcnow() + timedelta(seconds=token_expires_in)
-        
+
         # Create account record
         account = ConnectedAccount(
             user_id=user_id,
@@ -331,35 +331,35 @@ class OAuthService:
             scopes=account_data.get("scopes", []),
             status=AccountStatus.ACTIVE,
         )
-        
+
         # Save to database
         result = await self.db.connected_accounts.insert_one(account.dict(by_alias=True, exclude={"id"}))
         account.id = result.inserted_id
-        
+
         logger.info(f"Saved connected account: {platform} - {account.account_name} (user: {user_id})")
         return account
-    
+
     async def get_decrypted_token(self, account_id: str) -> Optional[str]:
         """
         Get decrypted access token for a connected account.
-        
+
         Args:
             account_id: Connected account ID
-        
+
         Returns:
             Decrypted access token or None if not found/expired
         """
         account_doc = await self.db.connected_accounts.find_one({"_id": account_id})
         if not account_doc:
             return None
-        
+
         account = ConnectedAccount(**account_doc)
-        
+
         # Check if token is expired
         if account.status != AccountStatus.ACTIVE:
             logger.warning(f"Account {account_id} is not active: {account.status}")
             return None
-        
+
         if account.token_expires_at < datetime.utcnow():
             logger.warning(f"Token expired for account {account_id}")
             # Update status
@@ -368,49 +368,49 @@ class OAuthService:
                 {"$set": {"status": AccountStatus.EXPIRED}}
             )
             return None
-        
+
         # Decrypt and return token
         try:
             return self.encryption.decrypt_token(account.encrypted_access_token)
         except Exception as e:
             logger.error(f"Failed to decrypt token for account {account_id}: {e}")
             return None
-    
+
     async def refresh_token_if_needed(self, account_id: str) -> bool:
         """
         Refresh access token if it's close to expiry.
-        
+
         Args:
             account_id: Connected account ID
-        
+
         Returns:
             True if token was refreshed or is still valid
         """
         account_doc = await self.db.connected_accounts.find_one({"_id": account_id})
         if not account_doc:
             return False
-        
+
         account = ConnectedAccount(**account_doc)
-        
+
         # Check if refresh is needed (within 24 hours of expiry)
         time_until_expiry = account.token_expires_at - datetime.utcnow()
         if time_until_expiry > timedelta(hours=24):
             return True  # Still valid
-        
+
         # TODO: Implement platform-specific token refresh
         # This will vary by platform - some support refresh tokens, others don't
         logger.info(f"Token refresh needed for account {account_id} (expires in {time_until_expiry})")
-        
+
         return False
-    
+
     async def disconnect_account(self, account_id: str, user_id: str) -> bool:
         """
         Disconnect a social media account.
-        
+
         Args:
             account_id: Connected account ID
             user_id: User requesting disconnection
-        
+
         Returns:
             True if successfully disconnected
         """
@@ -418,11 +418,11 @@ class OAuthService:
             {"_id": account_id, "user_id": user_id},
             {"$set": {"status": AccountStatus.REVOKED, "updated_at": datetime.utcnow()}}
         )
-        
+
         if result.modified_count > 0:
             logger.info(f"Disconnected account {account_id} (user: {user_id})")
             return True
-        
+
         return False
 
 
@@ -433,12 +433,12 @@ _oauth_service: Optional[OAuthService] = None
 def get_oauth_service(db: AsyncIOMotorDatabase) -> OAuthService:
     """Get or create OAuth service singleton."""
     global _oauth_service
-    
+
     if _oauth_service is None:
         encryption_key = os.getenv("SOCIAL_TOKEN_ENCRYPTION_KEY")
         if not encryption_key:
             raise ValueError("SOCIAL_TOKEN_ENCRYPTION_KEY environment variable is required")
-        
+
         _oauth_service = OAuthService(db, encryption_key)
-    
+
     return _oauth_service

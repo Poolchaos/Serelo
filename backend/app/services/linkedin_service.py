@@ -39,26 +39,26 @@ class LinkedInService:
     """
     LinkedIn API service for profile/page management and publishing.
     """
-    
+
     BASE_URL = "https://api.linkedin.com/v2"
-    
+
     def __init__(self, oauth_service: OAuthService):
         """
         Initialize LinkedIn service.
-        
+
         Args:
             oauth_service: OAuth service for token management
         """
         self.oauth_service = oauth_service
         self.http_client = httpx.AsyncClient(timeout=30.0)
-    
+
     async def get_user_profile(self, access_token: str) -> Dict[str, Any]:
         """
         Get user's LinkedIn profile information.
-        
+
         Args:
             access_token: LinkedIn access token
-        
+
         Returns:
             Profile data dictionary
         """
@@ -69,17 +69,17 @@ class LinkedInService:
             )
             response.raise_for_status()
             profile = response.json()
-            
+
             logger.info(f"Retrieved LinkedIn profile: {profile.get('localizedFirstName')}")
             return profile
-        
+
         except httpx.HTTPStatusError as e:
             logger.error(f"Failed to get LinkedIn profile: {e.response.text}")
             raise LinkedInAPIError(f"Failed to retrieve profile: {e.response.text}")
         except Exception as e:
             logger.error(f"Error getting LinkedIn profile: {e}")
             raise LinkedInAPIError(f"Error retrieving profile: {str(e)}")
-    
+
     async def get_organization_access_control(
         self,
         access_token: str,
@@ -87,11 +87,11 @@ class LinkedInService:
     ) -> List[Dict[str, Any]]:
         """
         Get organizations the user can post on behalf of.
-        
+
         Args:
             access_token: LinkedIn access token
             person_urn: Person URN (urn:li:person:{id})
-        
+
         Returns:
             List of organization access data
         """
@@ -107,18 +107,18 @@ class LinkedInService:
             )
             response.raise_for_status()
             data = response.json()
-            
+
             orgs = data.get("elements", [])
             logger.info(f"Retrieved {len(orgs)} LinkedIn organizations")
             return orgs
-        
+
         except httpx.HTTPStatusError as e:
             logger.error(f"Failed to get organization access: {e.response.text}")
             raise LinkedInAPIError(f"Failed to get organizations: {e.response.text}")
         except Exception as e:
             logger.error(f"Error getting organizations: {e}")
             raise LinkedInAPIError(f"Error getting organizations: {str(e)}")
-    
+
     async def publish_ugc_post(
         self,
         access_token: str,
@@ -131,7 +131,7 @@ class LinkedInService:
     ) -> Dict[str, Any]:
         """
         Publish a UGC (User Generated Content) post to LinkedIn.
-        
+
         Args:
             access_token: LinkedIn access token
             author_urn: Author URN (person or organization)
@@ -140,7 +140,7 @@ class LinkedInService:
             link_title: Optional link title
             link_description: Optional link description
             image_url: Optional image URL
-        
+
         Returns:
             Post data with id and post_url
         """
@@ -160,7 +160,7 @@ class LinkedInService:
                 "com.linkedin.ugc.MemberNetworkVisibility": "PUBLIC"
             }
         }
-        
+
         # Add article/link if provided
         if link_url:
             post_data["specificContent"]["com.linkedin.ugc.ShareContent"]["shareMediaCategory"] = "ARTICLE"
@@ -174,7 +174,7 @@ class LinkedInService:
                     "text": link_description or ""
                 }
             }]
-        
+
         # Add image if provided
         elif image_url:
             post_data["specificContent"]["com.linkedin.ugc.ShareContent"]["shareMediaCategory"] = "IMAGE"
@@ -182,7 +182,7 @@ class LinkedInService:
                 "status": "READY",
                 "originalUrl": image_url,
             }]
-        
+
         try:
             response = await self.http_client.post(
                 f"{self.BASE_URL}/ugcPosts",
@@ -195,27 +195,27 @@ class LinkedInService:
             )
             response.raise_for_status()
             result = response.json()
-            
+
             post_id = result.get("id")
             # LinkedIn URN format: urn:li:share:{id}
             # Convert to public URL
             share_id = post_id.split(":")[-1] if post_id else None
             post_url = f"https://www.linkedin.com/feed/update/{post_id}" if post_id else None
-            
+
             logger.info(f"Published LinkedIn post: {post_id}")
-            
+
             return {
                 "id": post_id,
                 "post_url": post_url,
             }
-        
+
         except httpx.HTTPStatusError as e:
             logger.error(f"Failed to publish LinkedIn post: {e.response.text}")
             raise LinkedInAPIError(f"Failed to publish post: {e.response.text}")
         except Exception as e:
             logger.error(f"Error publishing LinkedIn post: {e}")
             raise LinkedInAPIError(f"Error publishing post: {str(e)}")
-    
+
     async def delete_ugc_post(
         self,
         access_token: str,
@@ -223,11 +223,11 @@ class LinkedInService:
     ) -> bool:
         """
         Delete a UGC post from LinkedIn.
-        
+
         Args:
             access_token: LinkedIn access token
             post_urn: Post URN (urn:li:share:{id})
-        
+
         Returns:
             True if successfully deleted
         """
@@ -237,17 +237,17 @@ class LinkedInService:
                 headers={"Authorization": f"Bearer {access_token}"}
             )
             response.raise_for_status()
-            
+
             logger.info(f"Deleted LinkedIn post: {post_urn}")
             return True
-        
+
         except httpx.HTTPStatusError as e:
             logger.error(f"Failed to delete post {post_urn}: {e.response.text}")
             raise LinkedInAPIError(f"Failed to delete post: {e.response.text}")
         except Exception as e:
             logger.error(f"Error deleting post: {e}")
             raise LinkedInAPIError(f"Error deleting post: {str(e)}")
-    
+
     async def get_post_statistics(
         self,
         access_token: str,
@@ -255,11 +255,11 @@ class LinkedInService:
     ) -> Dict[str, int]:
         """
         Get engagement statistics for a post.
-        
+
         Args:
             access_token: LinkedIn access token
             post_urn: Post URN (urn:li:share:{id})
-        
+
         Returns:
             Statistics with likes, comments, shares, impressions
         """
@@ -270,24 +270,24 @@ class LinkedInService:
             )
             response.raise_for_status()
             stats = response.json()
-            
+
             engagement = {
                 "likes": stats.get("likesSummary", {}).get("totalLikes", 0),
                 "comments": stats.get("commentsSummary", {}).get("totalComments", 0),
                 "shares": stats.get("sharesSummary", {}).get("totalShares", 0),
                 "impressions": stats.get("impressionCount", 0),
             }
-            
+
             logger.info(f"Retrieved statistics for post {post_urn}")
             return engagement
-        
+
         except httpx.HTTPStatusError as e:
             logger.error(f"Failed to get statistics for {post_urn}: {e.response.text}")
             raise LinkedInAPIError(f"Failed to get statistics: {e.response.text}")
         except Exception as e:
             logger.error(f"Error getting statistics: {e}")
             raise LinkedInAPIError(f"Error getting statistics: {str(e)}")
-    
+
     async def handle_oauth_callback(
         self,
         code: str,
@@ -298,42 +298,42 @@ class LinkedInService:
     ) -> List[Dict[str, Any]]:
         """
         Complete OAuth flow and save connected LinkedIn account.
-        
+
         Args:
             code: Authorization code from LinkedIn
             redirect_uri: OAuth redirect URI
             state: OAuth state parameter for validation
             user_id: User connecting the account
             db: Database instance
-        
+
         Returns:
             List of connected LinkedIn accounts (profile + organizations)
         """
         # Validate state
         if not self.oauth_service.state_manager.validate_state(state, user_id):
             raise LinkedInAPIError("Invalid OAuth state parameter")
-        
+
         # Exchange code for access token
         token_data = await self.oauth_service.exchange_code_for_token(
             "linkedin",
             code,
             redirect_uri
         )
-        
+
         access_token = token_data["access_token"]
         expires_in = token_data.get("expires_in", 5184000)  # Default 60 days
-        
+
         # Get user profile
         profile = await self.get_user_profile(access_token)
-        
+
         person_id = profile["id"]
         person_urn = f"urn:li:person:{person_id}"
         first_name = profile.get("localizedFirstName", "")
         last_name = profile.get("localizedLastName", "")
         profile_name = f"{first_name} {last_name}".strip() or "LinkedIn Profile"
-        
+
         connected_accounts = []
-        
+
         # Save personal profile account
         personal_account = await self.oauth_service.save_connected_account(
             user_id=user_id,
@@ -348,7 +348,7 @@ class LinkedInService:
                 "author_urn": person_urn,
             },
         )
-        
+
         connected_accounts.append({
             "id": str(personal_account.id),
             "platform": "linkedin",
@@ -356,20 +356,20 @@ class LinkedInService:
             "account_id": person_id,
             "account_type": "profile",
         })
-        
+
         # Get organization pages (if any)
         try:
             orgs = await self.get_organization_access_control(access_token, person_urn)
-            
+
             for org in orgs:
                 org_urn = org.get("organization")
                 if not org_urn:
                     continue
-                
+
                 # Extract org ID from URN
                 org_id = org_urn.split(":")[-1]
                 org_name = f"Organization {org_id}"  # TODO: Get org name from API
-                
+
                 # Save organization account
                 org_account = await self.oauth_service.save_connected_account(
                     user_id=user_id,
@@ -384,7 +384,7 @@ class LinkedInService:
                         "author_urn": org_urn,
                     },
                 )
-                
+
                 connected_accounts.append({
                     "id": str(org_account.id),
                     "platform": "linkedin",
@@ -392,11 +392,11 @@ class LinkedInService:
                     "account_id": org_id,
                     "account_type": "page",
                 })
-        
+
         except LinkedInAPIError as e:
             logger.warning(f"Could not retrieve organizations: {e}")
             # Continue anyway with just personal profile
-        
+
         logger.info(f"Connected {len(connected_accounts)} LinkedIn accounts for user {user_id}")
         return connected_accounts
 
@@ -408,8 +408,8 @@ _linkedin_service: Optional[LinkedInService] = None
 def get_linkedin_service(oauth_service: OAuthService) -> LinkedInService:
     """Get or create LinkedIn service singleton."""
     global _linkedin_service
-    
+
     if _linkedin_service is None:
         _linkedin_service = LinkedInService(oauth_service)
-    
+
     return _linkedin_service

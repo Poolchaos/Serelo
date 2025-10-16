@@ -1,7 +1,7 @@
 # Social Accounts Setup Guide
 
-**Version:** 1.0  
-**Date:** October 16, 2025  
+**Version:** 1.0
+**Date:** October 16, 2025
 **Status:** ✅ Ready for Testing
 
 ---
@@ -532,6 +532,6 @@ Before deploying to production:
 
 ---
 
-**Document Owner:** Engineering Team  
-**Last Updated:** October 16, 2025  
+**Document Owner:** Engineering Team
+**Last Updated:** October 16, 2025
 **Status:** ✅ Ready for Testing
