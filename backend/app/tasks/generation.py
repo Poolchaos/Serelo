@@ -116,6 +116,87 @@ def _add_job_log(job_id: str, message: str):
     logger.info(f"Job {job_id}: {message}")
 
 
+def _format_for_social_media(
+    content: str,
+    channel: str,
+    include_image_placeholder: bool = False,
+    link_attachment: Optional[str] = None,
+) -> str:
+    """
+    Format blog content for social media platforms.
+
+    Args:
+        content: The full markdown content to format
+        channel: Target platform ('linkedin' or 'facebook')
+        include_image_placeholder: Add [IMAGE: description] tag
+        link_attachment: Optional URL to append as link preview
+
+    Returns:
+        Formatted content suitable for the target platform
+
+    Character limits:
+        - LinkedIn: 3000 characters max
+        - Facebook: 63,206 characters max (practically unlimited)
+    """
+    # Define character limits per platform
+    LIMITS = {
+        "linkedin": 3000,
+        "facebook": 63206,
+    }
+
+    # Get the limit for this channel
+    char_limit = LIMITS.get(channel, 3000)
+
+    # Remove markdown formatting that doesn't work well on social
+    # Convert headings to plain text with line breaks
+    formatted = re.sub(r'^#{1,6}\s+(.+)$', r'\1\n', content, flags=re.MULTILINE)
+
+    # Convert bold/italic to simple emphasis (keep asterisks for LinkedIn/Facebook)
+    # LinkedIn and Facebook support *bold* and _italic_
+
+    # Remove code blocks (not well supported)
+    formatted = re.sub(r'```[\s\S]*?```', '', formatted)
+    formatted = re.sub(r'`([^`]+)`', r'\1', formatted)
+
+    # Convert bullet lists to simple format
+    formatted = re.sub(r'^\s*[-*]\s+', '• ', formatted, flags=re.MULTILINE)
+
+    # Remove extra blank lines (more than 2 consecutive)
+    formatted = re.sub(r'\n{3,}', '\n\n', formatted)
+
+    # Trim to character limit if needed
+    if len(formatted) > char_limit:
+        # Try to cut at a sentence boundary
+        truncated = formatted[:char_limit-3]
+        last_period = truncated.rfind('.')
+        last_newline = truncated.rfind('\n')
+        cut_point = max(last_period, last_newline)
+
+        if cut_point > char_limit * 0.8:  # If we found a good break point
+            formatted = truncated[:cut_point+1]
+        else:
+            formatted = truncated + '...'
+
+    # Add image placeholder if requested
+    if include_image_placeholder:
+        # Insert near the top (after first paragraph)
+        paragraphs = formatted.split('\n\n')
+        if len(paragraphs) > 1:
+            # Add after first paragraph
+            image_tag = "\n\n[IMAGE: Relevant visual representation of the content]\n\n"
+            formatted = paragraphs[0] + image_tag + '\n\n'.join(paragraphs[1:])
+        else:
+            # Add at the end if only one paragraph
+            formatted += "\n\n[IMAGE: Relevant visual representation of the content]"
+
+    # Add link attachment if provided
+    if link_attachment:
+        # Add link at the bottom with spacing
+        formatted = formatted.rstrip() + f"\n\n🔗 {link_attachment}"
+
+    return formatted.strip()
+
+
 def _get_source_content(source_ids: List[str]) -> List[Dict[str, str]]:
     """
     Fetch source documents and prepare content for LLM.
@@ -1292,6 +1373,33 @@ def generate_post(
                 _add_job_log(job_id, f"⚠ Link processing failed: {str(e)}")
                 final_body_md = full_draft  # Use original content
                 link_metadata = None
+
+        # Apply social media formatting if channel is not blog
+        if channel != "blog":
+            _publish_event_sync(
+                user_id=user_id,
+                job_id=job_id,
+                event_type="job_update",
+                status="processing",
+                progress=0.92,
+                message=f"Formatting content for {channel}..."
+            )
+            _update_job(job_id, {
+                "progress": 92,
+                "logs": [f"Formatting content for {channel}..."]
+            })
+
+            try:
+                final_body_md = _format_for_social_media(
+                    content=final_body_md,
+                    channel=channel,
+                    include_image_placeholder=include_image_placeholder,
+                    link_attachment=link_attachment
+                )
+                _add_job_log(job_id, f"✓ Content formatted for {channel}")
+            except Exception as e:
+                logger.error(f"Social media formatting failed: {e}", exc_info=True)
+                _add_job_log(job_id, f"⚠ Social formatting failed: {str(e)}")
 
         # Calculate total statistics
         end_time = datetime.utcnow()
