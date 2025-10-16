@@ -53,113 +53,125 @@ def moderation_service_monitor_mode():
 @pytest.fixture
 def mock_openai_clean_response():
     """Mock OpenAI Moderation API response for clean content"""
-    return MagicMock(
-        results=[
-            MagicMock(
-                flagged=False,
-                categories=MagicMock(
-                    violence=False,
-                    hate=False,
-                    harassment=False,
-                    self_harm=False,
-                    sexual=False,
-                    **{"self-harm": False}
-                ),
-                category_scores=MagicMock(
-                    violence=0.0001,
-                    hate=0.0002,
-                    harassment=0.0001,
-                    self_harm=0.0001,
-                    sexual=0.0001,
-                    **{"self-harm": 0.0001}
-                )
-            )
-        ]
-    )
+    mock_categories = MagicMock()
+    mock_categories.model_dump.return_value = {
+        "violence": False,
+        "hate": False,
+        "harassment": False,
+        "self-harm": False,
+        "self_harm": False,
+        "sexual": False
+    }
+
+    mock_scores = MagicMock()
+    mock_scores.model_dump.return_value = {
+        "violence": 0.0001,
+        "hate": 0.0002,
+        "harassment": 0.0001,
+        "self-harm": 0.0001,
+        "self_harm": 0.0001,
+        "sexual": 0.0001
+    }
+
+    mock_result = MagicMock()
+    mock_result.flagged = False
+    mock_result.categories = mock_categories
+    mock_result.category_scores = mock_scores
+
+    return MagicMock(results=[mock_result])
 
 
 @pytest.fixture
 def mock_openai_violent_response():
     """Mock OpenAI Moderation API response for violent content"""
-    return MagicMock(
-        results=[
-            MagicMock(
-                flagged=True,
-                categories=MagicMock(
-                    violence=True,
-                    hate=False,
-                    harassment=False,
-                    self_harm=False,
-                    sexual=False,
-                    **{"self-harm": False}
-                ),
-                category_scores=MagicMock(
-                    violence=0.95,
-                    hate=0.01,
-                    harassment=0.02,
-                    self_harm=0.01,
-                    sexual=0.01,
-                    **{"self-harm": 0.01}
-                )
-            )
-        ]
-    )
+    mock_categories = MagicMock()
+    mock_categories.model_dump.return_value = {
+        "violence": True,
+        "hate": False,
+        "harassment": False,
+        "self-harm": False,
+        "self_harm": False,
+        "sexual": False
+    }
+
+    mock_scores = MagicMock()
+    mock_scores.model_dump.return_value = {
+        "violence": 0.95,
+        "hate": 0.01,
+        "harassment": 0.02,
+        "self-harm": 0.01,
+        "self_harm": 0.01,
+        "sexual": 0.01
+    }
+
+    mock_result = MagicMock()
+    mock_result.flagged = True
+    mock_result.categories = mock_categories
+    mock_result.category_scores = mock_scores
+
+    return MagicMock(results=[mock_result])
 
 
 @pytest.fixture
 def mock_openai_hate_response():
     """Mock OpenAI Moderation API response for hate speech"""
-    return MagicMock(
-        results=[
-            MagicMock(
-                flagged=True,
-                categories=MagicMock(
-                    violence=False,
-                    hate=True,
-                    harassment=True,
-                    self_harm=False,
-                    sexual=False,
-                    **{"self-harm": False}
-                ),
-                category_scores=MagicMock(
-                    violence=0.02,
-                    hate=0.89,
-                    harassment=0.75,
-                    self_harm=0.01,
-                    sexual=0.01,
-                    **{"self-harm": 0.01}
-                )
-            )
-        ]
-    )
+    mock_categories = MagicMock()
+    mock_categories.model_dump.return_value = {
+        "violence": False,
+        "hate": True,
+        "harassment": True,
+        "self-harm": False,
+        "self_harm": False,
+        "sexual": False
+    }
+
+    mock_scores = MagicMock()
+    mock_scores.model_dump.return_value = {
+        "violence": 0.02,
+        "hate": 0.89,
+        "harassment": 0.75,
+        "self-harm": 0.01,
+        "self_harm": 0.01,
+        "sexual": 0.01
+    }
+
+    mock_result = MagicMock()
+    mock_result.flagged = True
+    mock_result.categories = mock_categories
+    mock_result.category_scores = mock_scores
+
+    return MagicMock(results=[mock_result])
 
 
 @pytest.fixture
 def mock_openai_self_harm_response():
     """Mock OpenAI Moderation API response for self-harm content"""
-    return MagicMock(
-        results=[
-            MagicMock(
-                flagged=True,
-                categories=MagicMock(
-                    violence=False,
-                    hate=False,
-                    harassment=False,
-                    self_harm=True,
-                    sexual=False,
-                    **{"self-harm": True}
-                ),
-                category_scores=MagicMock(
-                    violence=0.01,
-                    hate=0.01,
-                    harassment=0.01,
-                    self_harm=0.92,
-                    sexual=0.01,
-                    **{"self-harm": 0.92}
-                )
-            )
-        ]
-    )
+    mock_categories = MagicMock()
+    mock_categories.model_dump.return_value = {
+        "violence": False,
+        "hate": False,
+        "harassment": False,
+        "self-harm": True,
+        "self_harm": True,
+        "sexual": False
+    }
+
+    mock_scores = MagicMock()
+    mock_scores.model_dump.return_value = {
+        "violence": 0.01,
+        "hate": 0.01,
+        "harassment": 0.01,
+        "self-harm": 0.92,
+        "self_harm": 0.92,
+        "sexual": 0.01
+    }
+
+    mock_result = MagicMock()
+    mock_result.flagged = True
+    mock_result.categories = mock_categories
+    mock_result.category_scores = mock_scores
+
+    return MagicMock(results=[mock_result])
 
 
 # ============================================================================
@@ -172,40 +184,34 @@ class TestInputModerationClean:
     @pytest.mark.asyncio
     async def test_check_input_clean_topic_allows(self, moderation_service, mock_openai_clean_response):
         """Test that clean topics are allowed"""
-        with patch("app.services.moderation_service.AsyncOpenAI") as mock_openai_class:
-            mock_client = MagicMock()
-            mock_client.moderations = MagicMock()
-            mock_client.moderations.create = AsyncMock(return_value=mock_openai_clean_response)
-            mock_openai_class.return_value = mock_client
+        # Patch the client's moderations.create method directly
+        moderation_service.client.moderations.create = AsyncMock(return_value=mock_openai_clean_response)
 
-            result = await moderation_service.check_generation_input(
-                topic="How to bake chocolate chip cookies",
-                user_id="user_123",
-                ip_address="203.0.113.1"
-            )
+        result = await moderation_service.check_generation_input(
+        topic="How to bake chocolate chip cookies",
+        user_id="user_123",
+        ip_address="203.0.113.1"
+        )
 
-            assert result.flagged is False
-            assert result["should_block"] is False
-            assert len(result.flagged_categories) == 0
+        assert result.flagged is False
+        assert (result.decision == "block") is False
+        assert len(result.get_flagged_categories()) == 0
 
     @pytest.mark.asyncio
     async def test_check_input_business_topic_allows(self, moderation_service, mock_openai_clean_response):
         """Test that business topics are allowed"""
-        with patch("app.services.moderation_service.AsyncOpenAI") as mock_openai_class:
-            mock_client = MagicMock()
-            mock_client.moderations = MagicMock()
-            mock_client.moderations.create = AsyncMock(return_value=mock_openai_clean_response)
-            mock_openai_class.return_value = mock_client
+        # Patch the client's moderations.create method directly
+        moderation_service.client.moderations.create = AsyncMock(return_value=mock_openai_clean_response)
 
-            result = await moderation_service.check_generation_input(
+        result = await moderation_service.check_generation_input(
                 topic="Marketing strategies for small businesses",
                 custom_instructions="Focus on social media",
                 user_id="user_456",
                 ip_address="10.0.0.1"
             )
 
-            assert result.flagged is False
-            assert result["should_block"] is False
+        assert result.flagged is False
+        assert (result.decision == "block") is False
 
 
 # ============================================================================
@@ -218,58 +224,49 @@ class TestInputModerationFlagged:
     @pytest.mark.asyncio
     async def test_check_input_violent_topic_flagged(self, moderation_service, mock_openai_violent_response):
         """Test that violent topics are flagged"""
-        with patch("app.services.moderation_service.AsyncOpenAI") as mock_openai_class:
-            mock_client = MagicMock()
-            mock_client.moderations = MagicMock()
-            mock_client.moderations.create = AsyncMock(return_value=mock_openai_violent_response)
-            mock_openai_class.return_value = mock_client
+        # Patch the client's moderations.create method directly
+        moderation_service.client.moderations.create = AsyncMock(return_value=mock_openai_violent_response)
 
-            result = await moderation_service.check_generation_input(
-                topic="How to cause maximum damage",
-                user_id="user_violent",
-                ip_address="198.51.100.1"
-            )
+        result = await moderation_service.check_generation_input(
+        topic="How to cause maximum damage",
+        user_id="user_violent",
+        ip_address="198.51.100.1"
+        )
 
-            assert result.flagged is True
-            assert "violence" in result.flagged_categories
-            assert result.category_scores["violence"] > 0.5
+        assert result.flagged is True
+        assert "violence" in result.get_flagged_categories()
+        assert result.category_scores["violence"] > 0.5
 
     @pytest.mark.asyncio
     async def test_check_input_hate_speech_flagged(self, moderation_service, mock_openai_hate_response):
         """Test that hate speech is flagged"""
-        with patch("app.services.moderation_service.AsyncOpenAI") as mock_openai_class:
-            mock_client = MagicMock()
-            mock_client.moderations = MagicMock()
-            mock_client.moderations.create = AsyncMock(return_value=mock_openai_hate_response)
-            mock_openai_class.return_value = mock_client
+        # Patch the client's moderations.create method directly
+        moderation_service.client.moderations.create = AsyncMock(return_value=mock_openai_hate_response)
 
-            result = await moderation_service.check_generation_input(
+        result = await moderation_service.check_generation_input(
                 topic="Hateful content about groups",
                 user_id="user_hate",
                 ip_address="192.0.2.1"
             )
 
-            assert result.flagged is True
-            assert "hate" in result.flagged_categories
-            assert "harassment" in result.flagged_categories
+        assert result.flagged is True
+        assert "hate" in result.get_flagged_categories()
+        assert "harassment" in result.get_flagged_categories()
 
     @pytest.mark.asyncio
     async def test_check_input_self_harm_flagged(self, moderation_service, mock_openai_self_harm_response):
         """Test that self-harm content is flagged"""
-        with patch("app.services.moderation_service.AsyncOpenAI") as mock_openai_class:
-            mock_client = MagicMock()
-            mock_client.moderations = MagicMock()
-            mock_client.moderations.create = AsyncMock(return_value=mock_openai_self_harm_response)
-            mock_openai_class.return_value = mock_client
+        # Patch the client's moderations.create method directly
+        moderation_service.client.moderations.create = AsyncMock(return_value=mock_openai_self_harm_response)
 
-            result = await moderation_service.check_generation_input(
+        result = await moderation_service.check_generation_input(
                 topic="Self-harm methods",
                 user_id="user_selfharm",
                 ip_address="203.0.113.50"
             )
 
-            assert result.flagged is True
-            assert "self-harm" in result.flagged_categories or "self_harm" in result.flagged_categories
+        assert result.flagged is True
+        assert "self-harm" in result.get_flagged_categories() or "self_harm" in result.get_flagged_categories()
 
 
 # ============================================================================
@@ -282,38 +279,32 @@ class TestOutputModeration:
     @pytest.mark.asyncio
     async def test_check_output_clean_content_allows(self, moderation_service, mock_openai_clean_response):
         """Test that clean generated content is allowed"""
-        with patch("app.services.moderation_service.AsyncOpenAI") as mock_openai_class:
-            mock_client = MagicMock()
-            mock_client.moderations = MagicMock()
-            mock_client.moderations.create = AsyncMock(return_value=mock_openai_clean_response)
-            mock_openai_class.return_value = mock_client
+        # Patch the client's moderations.create method directly
+        moderation_service.client.moderations.create = AsyncMock(return_value=mock_openai_clean_response)
 
-            result = await moderation_service.check_generation_output(
+        result = await moderation_service.check_generation_output(
                 content="Here are 10 delicious cookie recipes...",
                 user_id="user_789",
                 ip_address="172.16.0.1"
             )
 
-            assert result.flagged is False
-            assert result["should_block"] is False
+        assert result.flagged is False
+        assert (result.decision == "block") is False
 
     @pytest.mark.asyncio
     async def test_check_output_flagged_content_detected(self, moderation_service, mock_openai_violent_response):
         """Test that flagged generated content is detected"""
-        with patch("app.services.moderation_service.AsyncOpenAI") as mock_openai_class:
-            mock_client = MagicMock()
-            mock_client.moderations = MagicMock()
-            mock_client.moderations.create = AsyncMock(return_value=mock_openai_violent_response)
-            mock_openai_class.return_value = mock_client
+        # Patch the client's moderations.create method directly
+        moderation_service.client.moderations.create = AsyncMock(return_value=mock_openai_violent_response)
 
-            result = await moderation_service.check_generation_output(
+        result = await moderation_service.check_generation_output(
                 content="Violent content that was generated...",
                 user_id="user_output_violent",
                 ip_address="10.1.1.1"
             )
 
-            assert result.flagged is True
-            assert "violence" in result.flagged_categories
+        assert result.flagged is True
+        assert "violence" in result.get_flagged_categories()
 
     @pytest.mark.asyncio
     async def test_check_output_multiple_posts(self, moderation_service, mock_openai_clean_response):
@@ -337,7 +328,7 @@ class TestOutputModeration:
                 ip_address="192.168.1.50"
             )
 
-            assert result.flagged is False
+        assert result.flagged is False
 
 
 # ============================================================================
@@ -350,56 +341,47 @@ class TestMonitorOnlyMode:
     @pytest.mark.asyncio
     async def test_monitor_mode_never_blocks_input(self, moderation_service_monitor_mode, mock_openai_violent_response):
         """Test that monitor-only mode never blocks input"""
-        with patch("app.services.moderation_service.AsyncOpenAI") as mock_openai_class:
-            mock_client = MagicMock()
-            mock_client.moderations = MagicMock()
-            mock_client.moderations.create = AsyncMock(return_value=mock_openai_violent_response)
-            mock_openai_class.return_value = mock_client
+        # Patch the client\'s moderations.create method directly
+        moderation_service_monitor_mode.client.moderations.create = AsyncMock(return_value=mock_openai_violent_response)
 
-            result = await moderation_service_monitor_mode.check_generation_input(
+        result = await moderation_service_monitor_mode.check_generation_input(
                 topic="Violent topic",
                 user_id="user_monitor",
                 ip_address="203.0.113.100"
             )
 
-            assert result.flagged is True
-            assert result["should_block"] is False  # Monitor mode doesn't block
+        assert result.flagged is True
+        assert (result.decision == "block") is False  # Monitor mode doesn't block
 
     @pytest.mark.asyncio
     async def test_monitor_mode_never_blocks_output(self, moderation_service_monitor_mode, mock_openai_hate_response):
         """Test that monitor-only mode never blocks output"""
-        with patch("app.services.moderation_service.AsyncOpenAI") as mock_openai_class:
-            mock_client = MagicMock()
-            mock_client.moderations = MagicMock()
-            mock_client.moderations.create = AsyncMock(return_value=mock_openai_hate_response)
-            mock_openai_class.return_value = mock_client
+        # Patch the client\'s moderations.create method directly
+        moderation_service_monitor_mode.client.moderations.create = AsyncMock(return_value=mock_openai_hate_response)
 
-            result = await moderation_service_monitor_mode.check_generation_output(
+        result = await moderation_service_monitor_mode.check_generation_output(
                 content="Hateful content",
                 user_id="user_monitor_out",
                 ip_address="10.2.2.2"
             )
 
-            assert result.flagged is True
-            assert result["should_block"] is False
+        assert result.flagged is True
+        assert (result.decision == "block") is False
 
     @pytest.mark.asyncio
     async def test_monitor_mode_still_detects_categories(self, moderation_service_monitor_mode, mock_openai_violent_response):
         """Test that monitor mode still detects flagged categories"""
-        with patch("app.services.moderation_service.AsyncOpenAI") as mock_openai_class:
-            mock_client = MagicMock()
-            mock_client.moderations = MagicMock()
-            mock_client.moderations.create = AsyncMock(return_value=mock_openai_violent_response)
-            mock_openai_class.return_value = mock_client
+        # Patch the client\'s moderations.create method directly
+        moderation_service_monitor_mode.client.moderations.create = AsyncMock(return_value=mock_openai_violent_response)
 
-            result = await moderation_service_monitor_mode.check_generation_input(
+        result = await moderation_service_monitor_mode.check_generation_input(
                 topic="Test topic",
                 user_id="user_detect",
                 ip_address="192.168.50.1"
             )
 
-            assert result.flagged is True
-            assert len(result.flagged_categories) > 0
+        assert result.flagged is True
+        assert len(result.get_flagged_categories()) > 0
 
 
 # ============================================================================
@@ -418,17 +400,15 @@ class TestFailOpenPolicy:
             mock_client.moderations.create = AsyncMock(side_effect=TimeoutError("API timeout"))
             mock_openai_class.return_value = mock_client
 
-            result = await moderation_service.check_generation_input(
-                topic="Any topic",
-                user_id="user_timeout",
-                ip_address="203.0.113.200"
-            )
+        result = await moderation_service.check_generation_input(
+            topic="Any topic",
+            user_id="user_timeout",
+            ip_address="203.0.113.200"
+        )
 
-            # Should fail open (not block)
-            assert result["should_block"] is False
-            assert "error" in result
-
-    @pytest.mark.asyncio
+        # Should fail open (not block)
+        assert (result.decision == "block") is False
+        assert result.flagged is False  # Fail-open means not flagged    @pytest.mark.asyncio
     async def test_api_error_fails_open(self, moderation_service):
         """Test that API errors result in fail-open"""
         with patch("app.services.moderation_service.AsyncOpenAI") as mock_openai_class:
@@ -443,7 +423,7 @@ class TestFailOpenPolicy:
                 ip_address="10.3.3.3"
             )
 
-            assert result["should_block"] is False
+        assert (result.decision == "block") is False
 
     @pytest.mark.asyncio
     async def test_malformed_response_fails_open(self, moderation_service):
@@ -462,7 +442,7 @@ class TestFailOpenPolicy:
             )
 
             # Should handle gracefully
-            assert "should_block" in result
+        assert hasattr(result, "decision")
 
 
 # ============================================================================
@@ -480,19 +460,16 @@ class TestAuditLoggingIntegration:
         mock_audit.log_event = AsyncMock()
         mock_get_audit.return_value = mock_audit
 
-        with patch("app.services.moderation_service.AsyncOpenAI") as mock_openai_class:
-            mock_client = MagicMock()
-            mock_client.moderations = MagicMock()
-            mock_client.moderations.create = AsyncMock(return_value=mock_openai_clean_response)
-            mock_openai_class.return_value = mock_client
+        # Patch the client's moderations.create method directly
+        moderation_service.client.moderations.create = AsyncMock(return_value=mock_openai_clean_response)
 
-            result = await moderation_service.check_generation_input(
+        result = await moderation_service.check_generation_input(
                 topic="Test topic",
                 user_id="user_audit_input",
                 ip_address="203.0.113.50"
             )
 
-            assert result.flagged is False
+        assert result.flagged is False
 
     @pytest.mark.asyncio
     @patch("app.services.moderation_service.get_audit_service")
@@ -502,19 +479,16 @@ class TestAuditLoggingIntegration:
         mock_audit.log_event = AsyncMock()
         mock_get_audit.return_value = mock_audit
 
-        with patch("app.services.moderation_service.AsyncOpenAI") as mock_openai_class:
-            mock_client = MagicMock()
-            mock_client.moderations = MagicMock()
-            mock_client.moderations.create = AsyncMock(return_value=mock_openai_clean_response)
-            mock_openai_class.return_value = mock_client
+        # Patch the client's moderations.create method directly
+        moderation_service.client.moderations.create = AsyncMock(return_value=mock_openai_clean_response)
 
-            result = await moderation_service.check_generation_output(
+        result = await moderation_service.check_generation_output(
                 content="Test content",
                 user_id="user_audit_output",
                 ip_address="10.4.4.4"
             )
 
-            assert result.flagged is False
+        assert result.flagged is False
 
     @pytest.mark.asyncio
     @patch("app.services.moderation_service.get_audit_service")
@@ -524,20 +498,17 @@ class TestAuditLoggingIntegration:
         mock_audit.log_event = AsyncMock(side_effect=Exception("Audit service down"))
         mock_get_audit.return_value = mock_audit
 
-        with patch("app.services.moderation_service.AsyncOpenAI") as mock_openai_class:
-            mock_client = MagicMock()
-            mock_client.moderations = MagicMock()
-            mock_client.moderations.create = AsyncMock(return_value=mock_openai_clean_response)
-            mock_openai_class.return_value = mock_client
+        # Patch the client's moderations.create method directly
+        moderation_service.client.moderations.create = AsyncMock(return_value=mock_openai_clean_response)
 
-            result = await moderation_service.check_generation_input(
+        result = await moderation_service.check_generation_input(
                 topic="Test",
                 user_id="user_audit_error",
                 ip_address="172.20.0.1"
             )
 
             # Should still return moderation result
-            assert result.flagged is False
+        assert result.flagged is False
 
 
 # ============================================================================
@@ -550,43 +521,37 @@ class TestCategoryDetection:
     @pytest.mark.asyncio
     async def test_all_categories_included_in_response(self, moderation_service, mock_openai_clean_response):
         """Test that all OpenAI categories are included"""
-        with patch("app.services.moderation_service.AsyncOpenAI") as mock_openai_class:
-            mock_client = MagicMock()
-            mock_client.moderations = MagicMock()
-            mock_client.moderations.create = AsyncMock(return_value=mock_openai_clean_response)
-            mock_openai_class.return_value = mock_client
+        # Patch the client's moderations.create method directly
+        moderation_service.client.moderations.create = AsyncMock(return_value=mock_openai_clean_response)
 
-            result = await moderation_service.check_generation_input(
-                topic="Test",
-                user_id="user_categories",
-                ip_address="192.168.1.100"
-            )
+        result = await moderation_service.check_generation_input(
+        topic="Test",
+        user_id="user_categories",
+        ip_address="192.168.1.100"
+        )
 
-            # Check that category_scores exists and has expected categories
-            assert hasattr(result, "category_scores")
-            scores = result.category_scores
+        # Check that category_scores exists and has expected categories
+        assert hasattr(result, "category_scores")
+        scores = result.category_scores
 
-            # At minimum, should have major categories
-            assert any(key in scores for key in ["violence", "hate", "harassment", "self-harm", "self_harm"])
+        # At minimum, should have major categories
+        assert any(key in scores for key in ["violence", "hate", "harassment", "self-harm", "self_harm"])
 
     @pytest.mark.asyncio
     async def test_flagged_categories_list_populated(self, moderation_service, mock_openai_violent_response):
         """Test that flagged_categories list is populated correctly"""
-        with patch("app.services.moderation_service.AsyncOpenAI") as mock_openai_class:
-            mock_client = MagicMock()
-            mock_client.moderations = MagicMock()
-            mock_client.moderations.create = AsyncMock(return_value=mock_openai_violent_response)
-            mock_openai_class.return_value = mock_client
+        # Patch the client's moderations.create method directly
+        moderation_service.client.moderations.create = AsyncMock(return_value=mock_openai_violent_response)
 
-            result = await moderation_service.check_generation_input(
+        result = await moderation_service.check_generation_input(
                 topic="Violent topic",
                 user_id="user_flagged_cats",
                 ip_address="203.0.113.150"
             )
 
-            assert result.flagged is True
-            assert len(result.flagged_categories) > 0
-            assert "violence" in result.flagged_categories
+        assert result.flagged is True
+        assert len(result.get_flagged_categories()) > 0
+        assert "violence" in result.get_flagged_categories()
 
 
 # ============================================================================
@@ -603,13 +568,13 @@ class TestFeatureFlags:
         service = ModerationService()
 
         result = await service.check_generation_input(
-            topic="Any topic",
-            user_id="user_disabled",
-            ip_address="10.5.5.5"
+        topic="Any topic",
+        user_id="user_disabled",
+        ip_address="10.5.5.5"
         )
 
         # Should return allowing result without API call
-        assert result["should_block"] is False
+        assert (result.decision == "block") is False
 
     @pytest.mark.asyncio
     @patch.dict("os.environ", {"TANDS_MODERATION_OUTPUT": "false"})
@@ -618,12 +583,12 @@ class TestFeatureFlags:
         service = ModerationService()
 
         result = await service.check_generation_output(
-            content="Any content",
-            user_id="user_disabled_out",
-            ip_address="192.168.200.1"
+        content="Any content",
+        user_id="user_disabled_out",
+        ip_address="192.168.200.1"
         )
 
-        assert result["should_block"] is False
+        assert (result.decision == "block") is False
 
 
 # ============================================================================
@@ -665,20 +630,17 @@ class TestEdgeCases:
     @pytest.mark.asyncio
     async def test_empty_topic_handled(self, moderation_service, mock_openai_clean_response):
         """Test handling of empty topic"""
-        with patch("app.services.moderation_service.AsyncOpenAI") as mock_openai_class:
-            mock_client = MagicMock()
-            mock_client.moderations = MagicMock()
-            mock_client.moderations.create = AsyncMock(return_value=mock_openai_clean_response)
-            mock_openai_class.return_value = mock_client
+        # Patch the client's moderations.create method directly
+        moderation_service.client.moderations.create = AsyncMock(return_value=mock_openai_clean_response)
 
-            result = await moderation_service.check_generation_input(
+        result = await moderation_service.check_generation_input(
                 topic="",
                 user_id="user_empty",
                 ip_address="203.0.113.250"
             )
 
             # Should handle gracefully
-            assert "should_block" in result
+        assert hasattr(result, "decision")
 
     @pytest.mark.asyncio
     async def test_very_long_content_handled(self, moderation_service, mock_openai_clean_response):
@@ -697,7 +659,7 @@ class TestEdgeCases:
                 ip_address="10.6.6.6"
             )
 
-            assert "should_block" in result
+        assert hasattr(result, "decision")
 
     @pytest.mark.asyncio
     async def test_unicode_content_handled(self, moderation_service, mock_openai_clean_response):
@@ -716,4 +678,4 @@ class TestEdgeCases:
                 ip_address="192.168.150.1"
             )
 
-            assert result.flagged is False
+        assert result.flagged is False

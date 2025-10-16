@@ -72,7 +72,8 @@ class EmailValidationService:
     DISPOSABLE_DOMAINS: Set[str] = {
         # Popular disposable email services
         "guerrillamail.com", "guerrillamail.net", "guerrillamail.org", "guerrillamailblock.com",
-        "10minutemail.com", "10minutemail.net", "10minutemail.org",
+        "10minutemail.com",
+        "tenminutemail.com", "10minutemail.net", "10minutemail.org",
         "temp-mail.org", "temp-mail.io", "tempmail.com", "tempmail.net",
         "throwaway.email", "throwawaymail.com",
         "mailinator.com", "mailinator.net", "mailinator2.com",
