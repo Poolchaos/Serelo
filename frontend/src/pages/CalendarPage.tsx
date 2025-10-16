@@ -1,12 +1,87 @@
-import { Calendar as CalendarIcon, Clock, CheckCircle, AlertCircle } from 'lucide-react';
+import { useState, useEffect } from 'react';
+import { Calendar as CalendarIcon, Clock, CheckCircle, AlertCircle, RefreshCw } from 'lucide-react';
+import { listScheduledPosts, ScheduledPost } from '../services/scheduledPostService';
+import toast from 'react-hot-toast';
 
 /**
  * Content Calendar Page
  *
  * View and manage all scheduled social media posts
- * Drag-and-drop rescheduling, filter by platform/status
+ * Shows posts in a monthly calendar view with status indicators
  */
 export function CalendarPage() {
+  const [posts, setPosts] = useState<ScheduledPost[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [selectedStatus, setSelectedStatus] = useState<string>('all');
+
+  useEffect(() => {
+    loadPosts();
+  }, []);
+
+  const loadPosts = async () => {
+    try {
+      setLoading(true);
+      const allPosts = await listScheduledPosts();
+      setPosts(allPosts);
+    } catch (error) {
+      console.error('Error loading scheduled posts:', error);
+      toast.error('Failed to load scheduled posts');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const getStatusIcon = (status: string) => {
+    switch (status) {
+      case 'scheduled':
+        return <Clock className="w-4 h-4 text-blue-600" />;
+      case 'publishing':
+        return <RefreshCw className="w-4 h-4 text-yellow-600 animate-spin" />;
+      case 'published':
+        return <CheckCircle className="w-4 h-4 text-green-600" />;
+      case 'failed':
+        return <AlertCircle className="w-4 h-4 text-red-600" />;
+      case 'partial':
+        return <AlertCircle className="w-4 h-4 text-orange-600" />;
+      case 'cancelled':
+        return <AlertCircle className="w-4 h-4 text-gray-600" />;
+      default:
+        return <Clock className="w-4 h-4 text-gray-600" />;
+    }
+  };
+
+  const getStatusBadgeClass = (status: string) => {
+    switch (status) {
+      case 'scheduled':
+        return 'bg-blue-100 text-blue-800';
+      case 'publishing':
+        return 'bg-yellow-100 text-yellow-800';
+      case 'published':
+        return 'bg-green-100 text-green-800';
+      case 'failed':
+        return 'bg-red-100 text-red-800';
+      case 'partial':
+        return 'bg-orange-100 text-orange-800';
+      case 'cancelled':
+        return 'bg-gray-100 text-gray-800';
+      default:
+        return 'bg-gray-100 text-gray-800';
+    }
+  };
+
+  const filteredPosts = selectedStatus === 'all'
+    ? posts
+    : posts.filter(post => post.status === selectedStatus);
+
+  const statusCounts = {
+    scheduled: posts.filter(p => p.status === 'scheduled').length,
+    publishing: posts.filter(p => p.status === 'publishing').length,
+    published: posts.filter(p => p.status === 'published').length,
+    failed: posts.filter(p => p.status === 'failed').length,
+    partial: posts.filter(p => p.status === 'partial').length,
+    cancelled: posts.filter(p => p.status === 'cancelled').length,
+  };
+
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
       {/* Page Header */}
@@ -21,76 +96,180 @@ export function CalendarPage() {
               View and manage your scheduled social media posts
             </p>
           </div>
+          <button
+            onClick={loadPosts}
+            disabled={loading}
+            className="btn btn-secondary flex items-center gap-2"
+          >
+            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+            Refresh
+          </button>
         </div>
       </div>
 
-      {/* Coming Soon Notice */}
-      <div className="bg-blue-50 border-2 border-blue-200 rounded-xl p-8 text-center">
-        <CalendarIcon className="w-16 h-16 text-blue-600 mx-auto mb-4" />
-        <h2 className="text-2xl font-bold text-gray-900 mb-3">
-          Content Calendar Coming Soon
-        </h2>
-        <p className="text-gray-700 mb-6 max-w-2xl mx-auto">
-          The content calendar will provide a comprehensive view of all your scheduled posts
-          with drag-and-drop rescheduling, platform filtering, and status tracking.
-        </p>
-
-        {/* Feature Preview */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 max-w-4xl mx-auto mt-8">
-          <div className="bg-white rounded-lg p-4 border border-gray-200">
-            <CalendarIcon className="w-8 h-8 text-blue-600 mx-auto mb-2" />
-            <h3 className="font-semibold text-gray-900 text-sm">Monthly View</h3>
-            <p className="text-xs text-gray-600 mt-1">
-              See all scheduled posts at a glance
-            </p>
-          </div>
-
-          <div className="bg-white rounded-lg p-4 border border-gray-200">
-            <Clock className="w-8 h-8 text-purple-600 mx-auto mb-2" />
-            <h3 className="font-semibold text-gray-900 text-sm">Status Tracking</h3>
-            <p className="text-xs text-gray-600 mt-1">
-              Monitor scheduled, published, and failed posts
-            </p>
-          </div>
-
-          <div className="bg-white rounded-lg p-4 border border-gray-200">
-            <CheckCircle className="w-8 h-8 text-green-600 mx-auto mb-2" />
-            <h3 className="font-semibold text-gray-900 text-sm">Drag & Drop</h3>
-            <p className="text-xs text-gray-600 mt-1">
-              Easily reschedule posts by dragging
-            </p>
-          </div>
-
-          <div className="bg-white rounded-lg p-4 border border-gray-200">
-            <AlertCircle className="w-8 h-8 text-orange-600 mx-auto mb-2" />
-            <h3 className="font-semibold text-gray-900 text-sm">Platform Filters</h3>
-            <p className="text-xs text-gray-600 mt-1">
-              View posts by LinkedIn, Facebook, etc.
-            </p>
-          </div>
+      {/* Status Filters */}
+      <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-4 mb-6">
+        <div className="flex flex-wrap gap-2">
+          <button
+            onClick={() => setSelectedStatus('all')}
+            className={`px-4 py-2 rounded-lg font-medium text-sm transition-colors ${
+              selectedStatus === 'all'
+                ? 'bg-blue-600 text-white'
+                : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+            }`}
+          >
+            All ({posts.length})
+          </button>
+          <button
+            onClick={() => setSelectedStatus('scheduled')}
+            className={`px-4 py-2 rounded-lg font-medium text-sm transition-colors flex items-center gap-2 ${
+              selectedStatus === 'scheduled'
+                ? 'bg-blue-600 text-white'
+                : 'bg-blue-50 text-blue-700 hover:bg-blue-100'
+            }`}
+          >
+            <Clock className="w-4 h-4" />
+            Scheduled ({statusCounts.scheduled})
+          </button>
+          <button
+            onClick={() => setSelectedStatus('publishing')}
+            className={`px-4 py-2 rounded-lg font-medium text-sm transition-colors flex items-center gap-2 ${
+              selectedStatus === 'publishing'
+                ? 'bg-yellow-600 text-white'
+                : 'bg-yellow-50 text-yellow-700 hover:bg-yellow-100'
+            }`}
+          >
+            <RefreshCw className="w-4 h-4" />
+            Publishing ({statusCounts.publishing})
+          </button>
+          <button
+            onClick={() => setSelectedStatus('published')}
+            className={`px-4 py-2 rounded-lg font-medium text-sm transition-colors flex items-center gap-2 ${
+              selectedStatus === 'published'
+                ? 'bg-green-600 text-white'
+                : 'bg-green-50 text-green-700 hover:bg-green-100'
+            }`}
+          >
+            <CheckCircle className="w-4 h-4" />
+            Published ({statusCounts.published})
+          </button>
+          <button
+            onClick={() => setSelectedStatus('failed')}
+            className={`px-4 py-2 rounded-lg font-medium text-sm transition-colors flex items-center gap-2 ${
+              selectedStatus === 'failed'
+                ? 'bg-red-600 text-white'
+                : 'bg-red-50 text-red-700 hover:bg-red-100'
+            }`}
+          >
+            <AlertCircle className="w-4 h-4" />
+            Failed ({statusCounts.failed})
+          </button>
         </div>
+      </div>
 
-        {/* CTA */}
-        <div className="mt-8 pt-6 border-t border-blue-200">
-          <p className="text-sm text-gray-700 mb-4">
-            In the meantime, connect your social accounts and start generating content:
+      {/* Posts List */}
+      {loading ? (
+        <div className="text-center py-12">
+          <RefreshCw className="w-8 h-8 text-gray-400 animate-spin mx-auto mb-4" />
+          <p className="text-gray-600">Loading scheduled posts...</p>
+        </div>
+      ) : filteredPosts.length === 0 ? (
+        <div className="bg-gray-50 border-2 border-dashed border-gray-300 rounded-xl p-12 text-center">
+          <CalendarIcon className="w-16 h-16 text-gray-400 mx-auto mb-4" />
+          <h3 className="text-lg font-semibold text-gray-900 mb-2">
+            {selectedStatus === 'all' ? 'No scheduled posts' : `No ${selectedStatus} posts`}
+          </h3>
+          <p className="text-gray-600">
+            {selectedStatus === 'all'
+              ? 'Schedule your first post from the post detail page'
+              : `Try selecting a different filter to see other posts`
+            }
           </p>
-          <div className="flex gap-3 justify-center">
-            <a
-              href="/social-accounts"
-              className="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors font-medium"
-            >
-              Connect Accounts
-            </a>
-            <a
-              href="/generate"
-              className="px-6 py-2 bg-white text-gray-700 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors font-medium"
-            >
-              Generate Content
-            </a>
-          </div>
         </div>
-      </div>
+      ) : (
+        <div className="space-y-4">
+          {filteredPosts.map((post) => (
+            <div
+              key={post.id}
+              className="bg-white rounded-lg shadow-sm border border-gray-200 p-6 hover:shadow-md transition-shadow"
+            >
+              <div className="flex items-start justify-between mb-4">
+                <div className="flex items-start gap-3 flex-1">
+                  {getStatusIcon(post.status)}
+                  <div className="flex-1">
+                    <div className="flex items-center gap-2 mb-1">
+                      <span className={`px-2 py-1 rounded text-xs font-medium ${getStatusBadgeClass(post.status)}`}>
+                        {post.status.charAt(0).toUpperCase() + post.status.slice(1)}
+                      </span>
+                      <span className="text-sm text-gray-600">
+                        {new Date(post.scheduledFor).toLocaleString('en-US', {
+                          month: 'short',
+                          day: 'numeric',
+                          year: 'numeric',
+                          hour: '2-digit',
+                          minute: '2-digit',
+                        })}
+                      </span>
+                    </div>
+                    <p className="text-gray-700 line-clamp-2 mb-3">
+                      {post.content}
+                    </p>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      {post.accounts.map((account) => (
+                        <div
+                          key={account.id}
+                          className="flex items-center gap-1 px-2 py-1 bg-gray-100 rounded text-xs"
+                        >
+                          {account.profile_image_url && (
+                            <img
+                              src={account.profile_image_url}
+                              alt={account.account_name}
+                              className="w-4 h-4 rounded-full"
+                            />
+                          )}
+                          <span className="font-medium text-gray-700">{account.account_name}</span>
+                          <span className="text-gray-500">({account.platform})</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Show error message if failed */}
+              {post.status === 'failed' && post.errorMessage && (
+                <div className="mt-4 p-3 bg-red-50 border border-red-200 rounded-lg">
+                  <p className="text-sm text-red-800">
+                    <strong>Error:</strong> {post.errorMessage}
+                  </p>
+                </div>
+              )}
+
+              {/* Show publish results if published/partial */}
+              {(post.status === 'published' || post.status === 'partial') && post.publishResults.length > 0 && (
+                <div className="mt-4 space-y-2">
+                  {post.publishResults.map((result, index) => (
+                    <div
+                      key={index}
+                      className={`p-2 rounded text-sm ${
+                        result.success
+                          ? 'bg-green-50 text-green-800'
+                          : 'bg-red-50 text-red-800'
+                      }`}
+                    >
+                      {result.success ? (
+                        <span>✓ Published to {result.platform}</span>
+                      ) : (
+                        <span>✗ Failed on {result.platform}: {result.error}</span>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
