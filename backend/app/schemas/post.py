@@ -22,6 +22,9 @@ class PostGenerateRequest(BaseModel):
         alias="linkingConfig",
         description="Configuration for automatic link insertion"
     )
+    channel: Optional[str] = Field(default="blog")  # blog, linkedin, facebook
+    include_image_placeholder: Optional[bool] = Field(default=False, alias="includeImagePlaceholder")
+    link_attachment: Optional[str] = Field(default=None, alias="linkAttachment")
 
     class Config:
         populate_by_name = True

@@ -240,6 +240,11 @@ async def create_post_generation(
     else:
         task_args.append(None)
 
+    # Add social media specific parameters
+    task_args.append(gen_request.channel or "blog")  # String: blog, linkedin, facebook
+    task_args.append(gen_request.include_image_placeholder or False)  # Boolean
+    task_args.append(gen_request.link_attachment)  # Optional string: URL
+
     task = generate_post.apply_async(
         args=task_args,
         queue="generation",  # Dedicated queue for generation tasks

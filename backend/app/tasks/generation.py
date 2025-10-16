@@ -997,6 +997,9 @@ def generate_post(
     target_length: str = "feature",
     custom_instructions: Optional[str] = None,
     linking_config: Optional[Dict[str, Any]] = None,
+    channel: str = "blog",
+    include_image_placeholder: bool = False,
+    link_attachment: Optional[str] = None,
 ):
     """
     Main Celery task for 3-stage post generation pipeline.
@@ -1011,6 +1014,9 @@ def generate_post(
         target_length: Target word count (snippet: 300-500, feature: 800-1200, deep-dive: 1500-2000, pillar: 2500+)
         custom_instructions: Optional user-provided specific guidance for content structure, style, or requirements
         linking_config: Optional dict with linking configuration (enableInternalLinking, densities, etc.)
+        channel: Content channel (blog, linkedin, facebook) - default: blog
+        include_image_placeholder: Add [IMAGE: description] tags for social posts - default: False
+        link_attachment: Optional URL to attach as link preview (social only) - default: None
 
     Pipeline:
         1. Load and validate source content
@@ -1018,6 +1024,7 @@ def generate_post(
         3. Stage 2: Draft sections sequentially with context continuity
         4. Stage 3: Generate SEO metadata
         5. Stage 4: Process link opportunities (if enabled)
+
         6. Update post and job with results
 
     Error Handling:
