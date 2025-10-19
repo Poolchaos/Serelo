@@ -759,6 +759,7 @@ async def oauth_initiate(
     provider: OAuthProvider,
     linking: bool = False,
     redirect_after: Optional[str] = None,
+    response_type: str = "redirect",
     db=Depends(get_database),
     redis=Depends(get_redis),
     current_user: Optional[User] = Depends(get_optional_current_user)
@@ -770,10 +771,11 @@ async def oauth_initiate(
         provider: OAuth provider (google, github, microsoft)
         linking: True if linking account to existing user
         redirect_after: URL to redirect to after authentication
+        response_type: "redirect" for HTTP 302, "json" for JSON response (default: redirect)
         current_user: Current authenticated user (if linking)
 
     Returns:
-        RedirectResponse: Redirect to OAuth provider's authorization page
+        RedirectResponse or JSON with authorization_url
     """
     try:
         # If linking mode, user must be authenticated
@@ -809,8 +811,17 @@ async def oauth_initiate(
             code_challenge=code_challenge
         )
 
-        logger.info(f"OAuth initiated for {provider.value} (linking: {linking})")
+        logger.info(f"OAuth initiated for {provider.value} (linking: {linking}, response_type: {response_type})")
 
+        # Return JSON response if requested (for popup-based flows)
+        if response_type == "json":
+            return {
+                "authorization_url": auth_url,
+                "state": state_token,
+                "provider": provider.value
+            }
+
+        # Default: Return HTTP redirect (for full-page flows)
         return RedirectResponse(url=auth_url, status_code=status.HTTP_302_FOUND)
 
     except HTTPException:

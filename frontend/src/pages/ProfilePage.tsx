@@ -8,6 +8,7 @@ import { userService, UserProfile } from '../services/userService';
 import toast from 'react-hot-toast';
 import { User, Lock, Bell } from 'lucide-react';
 import { SkeletonStatCard, SkeletonInput, SkeletonButton } from '../components/common/Skeleton';
+import { ConnectedAccounts } from '../components/ConnectedAccounts';
 
 export function ProfilePage() {
   const [activeTab, setActiveTab] = useState('profile');
@@ -354,6 +355,11 @@ export function ProfilePage() {
                 </button>
               </div>
             </form>
+
+            {/* Connected Accounts Section */}
+            <div className="mt-8 pt-8 border-t border-gray-200">
+              <ConnectedAccounts />
+            </div>
           </div>
         )}
 

@@ -1,7 +1,8 @@
 /**
  * OAuth Callback Page
- * Handles OAuth redirects from social media platforms
- * Posts message to parent window and closes itself
+ * Handles OAuth redirects from authentication providers (Google, GitHub)
+ * This page receives the authorization code and posts it back to the parent window
+ * Used for both social media integration AND user authentication OAuth flows
  */
 
 import { useEffect } from 'react';
@@ -24,7 +25,10 @@ export function OAuthCallbackPage() {
 
     console.log('[OAuth Callback] Parameters:', { code, state, error, errorDescription });
 
-    // Get platform from path (e.g., /auth/facebook/callback)
+    // Get platform from path
+    // Supports both:
+    // - /auth/google/callback (user authentication)
+    // - /auth/facebook/callback (social media linking)
     const pathParts = window.location.pathname.split('/');
     const platform = pathParts[pathParts.length - 2]; // Second to last segment
 
@@ -33,6 +37,8 @@ export function OAuthCallbackPage() {
 
     if (error) {
       // OAuth error occurred
+      console.error('[OAuth Callback] OAuth error:', error, errorDescription);
+
       if (window.opener) {
         window.opener.postMessage(
           {
@@ -44,12 +50,18 @@ export function OAuthCallbackPage() {
           window.location.origin
         );
       }
-      window.close();
+
+      // Close popup after short delay
+      setTimeout(() => {
+        window.close();
+      }, 1000);
       return;
     }
 
     if (code && state) {
       // OAuth success - send data to parent window
+      console.log('[OAuth Callback] Success! Posting message to parent...');
+
       if (window.opener) {
         window.opener.postMessage(
           {
@@ -64,11 +76,12 @@ export function OAuthCallbackPage() {
 
       // Close popup after sending message
       setTimeout(() => {
+        console.log('[OAuth Callback] Closing window...');
         window.close();
       }, 500);
     } else {
       // Missing required parameters
-      console.error('Missing OAuth parameters:', { code, state });
+      console.error('[OAuth Callback] Missing OAuth parameters:', { code, state });
 
       if (window.opener) {
         window.opener.postMessage(
@@ -82,16 +95,18 @@ export function OAuthCallbackPage() {
         );
       }
 
-      window.close();
+      setTimeout(() => {
+        window.close();
+      }, 1000);
     }
   }, [searchParams]);
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-50">
+    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-50 to-indigo-100">
       <div className="text-center">
-        <Loader2 className="w-12 h-12 animate-spin text-blue-600 mx-auto mb-4" />
+        <Loader2 className="w-16 h-16 animate-spin text-blue-600 mx-auto mb-4" aria-hidden="true" />
         <h2 className="text-xl font-semibold text-gray-900 mb-2">
-          Completing connection...
+          Completing authentication...
         </h2>
         <p className="text-gray-600">
           This window will close automatically.
