@@ -1,0 +1,48 @@
+# Dependencies
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Testing
+coverage/
+test-results/
+playwright-report/
+test-output.txt
+e2e/
+
+# Build output (we build inside Docker)
+dist/
+.vite/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Environment files
+.env.local
+.env.development
+.env.test
+
+# Git
+.git/
+.gitignore
+
+# CI/CD
+.github/
+Jenkinsfile*
+
+# Backend
+../backend/
+
+# Documentation
+README.md
+*.md
+
+# Misc
+.DS_Store
+*.log

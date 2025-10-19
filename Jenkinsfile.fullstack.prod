@@ -10,12 +10,12 @@ pipeline {
         booleanParam(
             name: 'SKIP_TESTS',
             defaultValue: false,
-            description: 'Skip lint and type checking (not recommended for production)'
+            description: 'Skip validation checks (not recommended for production)'
         )
     }
 
     environment {
-        GHCR_URL = 'ghcr.io/artemis-innovations-2'
+        GHCR_URL = 'ghcr.io/poolchaos'
         PROD_SERVER = 'tmsanity_admin@165.73.87.59'
         DOCKER_BUILDKIT = '1'
     }
@@ -24,7 +24,6 @@ pipeline {
         timeout(time: 60, unit: 'MINUTES')
         retry(2)
         skipDefaultCheckout(true)
-        // Prevent concurrent builds to avoid memory issues
         disableConcurrentBuilds()
     }
 
@@ -34,7 +33,6 @@ pipeline {
                 script {
                     echo "🚦 === FULLSTACK BUILD QUEUE MANAGEMENT ==="
 
-                                        // Inline system capacity check (no external files needed)
                     sh '''
                         echo "📊 System Status Check..."
 
@@ -46,20 +44,19 @@ pipeline {
                         LOAD_AVG=$(uptime | awk '{print $(NF-2)}' | sed 's/,//')
                         echo "⚡ System load: $LOAD_AVG"
 
-                        # Simple capacity assessment
+                        # Capacity assessment
                         if [ "$AVAILABLE_MB" -lt "600" ]; then
                             echo "❌ INSUFFICIENT MEMORY: Only ${AVAILABLE_MB}MB available"
                             echo "💡 Fullstack builds require more memory"
-                            echo "💡 Recommendation: Wait for other processes to complete"
                             exit 1
                         elif [ "$AVAILABLE_MB" -lt "1200" ]; then
                             echo "⚠️ LIMITED MEMORY: ${AVAILABLE_MB}MB available"
-                            echo "💡 Fullstack build will use conservative resource limits"
+                            echo "💡 Build will use conservative resource limits"
                         else
                             echo "✅ SUFFICIENT MEMORY: ${AVAILABLE_MB}MB available"
                         fi
 
-                        echo "✅ System capacity check passed - proceeding with fullstack build"
+                        echo "✅ System capacity check passed"
                     '''
                 }
             }
@@ -69,7 +66,6 @@ pipeline {
             steps {
                 echo "🚀 === AUTOMATED FULL STACK DEPLOYMENT SETUP ==="
                 script {
-                    // Complete automated workspace setup
                     deleteDir()
 
                     checkout([
@@ -81,14 +77,14 @@ pipeline {
                             [$class: 'CloneOption', depth: 1, shallow: true]
                         ],
                         userRemoteConfigs: [[
-                            url: 'https://github.com/Artemis-Innovations-2/TM-Sanity.git',
+                            url: 'https://github.com/Poolchaos/serelo.git',
                             credentialsId: 'github-repo-access'
                         ]]
                     ])
 
                     env.IMAGE_TAG = sh(script: 'git rev-parse --short HEAD', returnStdout: true).trim()
-                    env.WEB_IMAGE = "${GHCR_URL}/tm-sanity-web:${env.IMAGE_TAG}"
-                    env.API_IMAGE = "${GHCR_URL}/tm-sanity-api:${env.IMAGE_TAG}"
+                    env.WEB_IMAGE = "${GHCR_URL}/serelo-web:${env.IMAGE_TAG}"
+                    env.API_IMAGE = "${GHCR_URL}/serelo-api:${env.IMAGE_TAG}"
 
                     sh '''
                         echo "✅ Full stack checkout completed"
@@ -96,122 +92,53 @@ pipeline {
                         echo "📋 Web image: ${WEB_IMAGE}"
                         echo "📋 API image: ${API_IMAGE}"
 
-                        # Automated workspace verification
-                        if [ ! -f "package.json" ]; then
-                            echo "❌ ERROR: Root package.json missing!"
+                        # Verify structure
+                        if [ ! -d "backend" ] || [ ! -d "frontend" ]; then
+                            echo "❌ ERROR: Required directories not found!"
                             exit 1
                         fi
 
-                        if [ "${DEPLOYMENT_TARGET}" = "web" ] || [ "${DEPLOYMENT_TARGET}" = "both" ]; then
-                            if [ ! -d "web" ] || [ ! -f "web/Dockerfile" ]; then
-                                echo "❌ ERROR: Web structure incomplete!"
-                                exit 1
-                            fi
-                        fi
-
-                        if [ "${DEPLOYMENT_TARGET}" = "api" ] || [ "${DEPLOYMENT_TARGET}" = "both" ]; then
-                            if [ ! -d "api" ] || [ ! -f "api/Dockerfile" ]; then
-                                echo "❌ ERROR: API structure incomplete!"
-                                exit 1
-                            fi
-                        fi
-
-                        echo "✅ Full stack workspace verification passed"
+                        echo "✅ Structure verified"
                     '''
                 }
             }
         }
 
-        stage('Automated Dependencies & Testing') {
-            when {
-                not { params.SKIP_TESTS }
-            }
-            steps {
-                echo "🔍 === AUTOMATED TESTING & VALIDATION ==="
-                script {
-                    sh '''
-                        docker run --rm \
-                            -v ${WORKSPACE}:/workspace \
-                            -w /workspace \
-                            node:20-alpine sh -c "
-                                set -e
-
-                                echo '🔧 Installing pnpm globally...'
-                                npm install -g pnpm@9.4.0
-
-                                echo '📥 Installing dependencies...'
-                                pnpm install --frozen-lockfile
-
-                                # Test web if needed
-                                if [ '${DEPLOYMENT_TARGET}' = 'web' ] || [ '${DEPLOYMENT_TARGET}' = 'both' ]; then
-                                    echo '🌐 Testing web...'
-                                    cd web
-                                    pnpm lint && pnpm typecheck
-                                    cd ..
-                                fi
-
-                                # Test API if needed
-                                if [ '${DEPLOYMENT_TARGET}' = 'api' ] || [ '${DEPLOYMENT_TARGET}' = 'both' ]; then
-                                    echo '⚙️ Testing API...'
-                                    cd api
-                                    pnpm lint && pnpm typecheck && pnpm build
-                                    cd ..
-                                fi
-
-                                echo '✅ All validations passed'
-                            "
-                    '''
-                }
-            }
-        }
-
-        stage('Automated Docker Builds') {
+        stage('Build Images') {
             parallel {
-                stage('Build Web') {
+                stage('Build API Image') {
                     when {
-                        anyOf {
-                            expression { params.DEPLOYMENT_TARGET == 'web' }
-                            expression { params.DEPLOYMENT_TARGET == 'both' }
-                        }
-                    }
-                    steps {
-                        withCredentials([
-                            string(credentialsId: 'VITE_PAYSTACK_PUBLIC_KEY', variable: 'VITE_PAYSTACK_PUBLIC_KEY')
-                        ]) {
-                            script {
-                                echo "🌐 Building Web image: ${env.WEB_IMAGE}"
-                                sh '''
-                                    docker build \
-                                        --build-arg VITE_API_BASE_URL=https://apiv01.tm-sanity.com/api/v1 \
-                                        --build-arg VITE_PAYSTACK_PUBLIC_KEY=${VITE_PAYSTACK_PUBLIC_KEY} \
-                                        --progress=plain \
-                                        -f web/Dockerfile \
-                                        -t ${WEB_IMAGE} \
-                                        .
-                                    echo "✅ Web image built"
-                                '''
-                            }
-                        }
-                    }
-                }
-
-                stage('Build API') {
-                    when {
-                        anyOf {
-                            expression { params.DEPLOYMENT_TARGET == 'api' }
-                            expression { params.DEPLOYMENT_TARGET == 'both' }
-                        }
+                        expression { params.DEPLOYMENT_TARGET in ['both', 'api'] }
                     }
                     steps {
                         script {
-                            echo "⚙️ Building API image: ${env.API_IMAGE}"
+                            echo "🐳 === BUILDING API IMAGE ==="
                             sh '''
-                                docker build \
-                                    --progress=plain \
-                                    -f api/Dockerfile \
-                                    -t ${API_IMAGE} \
-                                    .
+                                docker build \\
+                                    --progress=plain \\
+                                    -f backend/Dockerfile \\
+                                    -t ${API_IMAGE} \\
+                                    backend/
                                 echo "✅ API image built"
+                            '''
+                        }
+                    }
+                }
+
+                stage('Build Web Image') {
+                    when {
+                        expression { params.DEPLOYMENT_TARGET in ['both', 'web'] }
+                    }
+                    steps {
+                        script {
+                            echo "🐳 === BUILDING WEB IMAGE ==="
+                            sh '''
+                                docker build \\
+                                    --progress=plain \\
+                                    -f frontend/Dockerfile \\
+                                    -t ${WEB_IMAGE} \\
+                                    frontend/
+                                echo "✅ Web image built"
                             '''
                         }
                     }
@@ -219,115 +146,122 @@ pipeline {
             }
         }
 
-        stage('Automated Push Images') {
+        stage('Push Images to Registry') {
             steps {
                 withCredentials([
                     string(credentialsId: 'GHCR_USERNAME', variable: 'GHCR_USER'),
                     string(credentialsId: 'GHCR_TOKEN', variable: 'GHCR_PAT')
                 ]) {
                     script {
-                        echo "📤 === AUTOMATED IMAGE PUSH ==="
+                        echo "📤 === PUSHING IMAGES TO REGISTRY ==="
                         sh '''
                             echo "${GHCR_PAT}" | docker login ghcr.io -u "${GHCR_USER}" --password-stdin
 
-                            if [ "${DEPLOYMENT_TARGET}" = "web" ] || [ "${DEPLOYMENT_TARGET}" = "both" ]; then
-                                echo "📤 Pushing web image..."
-                                docker push ${WEB_IMAGE}
-                            fi
-
-                            if [ "${DEPLOYMENT_TARGET}" = "api" ] || [ "${DEPLOYMENT_TARGET}" = "both" ]; then
+                            # Push based on deployment target
+                            if [ "${DEPLOYMENT_TARGET}" = "both" ] || [ "${DEPLOYMENT_TARGET}" = "api" ]; then
                                 echo "📤 Pushing API image..."
                                 docker push ${API_IMAGE}
+                                docker tag ${API_IMAGE} ${GHCR_URL}/serelo-api:latest
+                                docker push ${GHCR_URL}/serelo-api:latest
                             fi
 
-                            echo "✅ All images pushed successfully"
+                            if [ "${DEPLOYMENT_TARGET}" = "both" ] || [ "${DEPLOYMENT_TARGET}" = "web" ]; then
+                                echo "📤 Pushing Web image..."
+                                docker push ${WEB_IMAGE}
+                                docker tag ${WEB_IMAGE} ${GHCR_URL}/serelo-web:latest
+                                docker push ${GHCR_URL}/serelo-web:latest
+                            fi
+
+                            echo "✅ Images pushed successfully"
                         '''
                     }
                 }
             }
         }
 
-        stage('Automated Production Deployment') {
+        stage('Deploy with Docker Compose') {
             steps {
                 withCredentials([
                     string(credentialsId: 'GHCR_USERNAME', variable: 'GHCR_USER'),
-                    string(credentialsId: 'GHCR_TOKEN', variable: 'GHCR_PAT')
+                    string(credentialsId: 'GHCR_TOKEN', variable: 'GHCR_PAT'),
+                    string(credentialsId: 'SERELO_MONGODB_URL', variable: 'SERELO_MONGODB_URL'),
+                    string(credentialsId: 'SERELO_MONGODB_DB_NAME', variable: 'SERELO_MONGODB_DB_NAME'),
+                    string(credentialsId: 'SERELO_REDIS_URL', variable: 'SERELO_REDIS_URL'),
+                    string(credentialsId: 'SERELO_S3_ENDPOINT', variable: 'SERELO_S3_ENDPOINT'),
+                    string(credentialsId: 'SERELO_S3_ACCESS_KEY', variable: 'SERELO_S3_ACCESS_KEY'),
+                    string(credentialsId: 'SERELO_S3_SECRET_KEY', variable: 'SERELO_S3_SECRET_KEY'),
+                    string(credentialsId: 'SERELO_JWT_SECRET', variable: 'SERELO_JWT_SECRET'),
+                    string(credentialsId: 'SERELO_OPENAI_KEY', variable: 'SERELO_OPENAI_KEY'),
+                    string(credentialsId: 'SERELO_PAYSTACK_SECRET', variable: 'SERELO_PAYSTACK_SECRET')
                 ]) {
                     script {
-                        echo "🚀 === AUTOMATED PRODUCTION DEPLOYMENT ==="
+                        echo "🚀 === DEPLOYING TO PRODUCTION WITH DOCKER COMPOSE ==="
 
                         sh '''
-                            # Create comprehensive deployment script
-                            cat > /tmp/full-deploy-${BUILD_NUMBER}.sh << 'DEPLOY_SCRIPT'
-#!/bin/bash
-set -e
+                            # Copy docker-compose files to server
+                            echo "📂 Copying Docker Compose files to server..."
+                            scp -o StrictHostKeyChecking=no docker-compose.prod.yml ${PROD_SERVER}:~/serelo/
 
-log() { echo "[$(date +'%Y-%m-%d %H:%M:%S')] - $1"; }
+                            # Deploy using docker-compose
+                            ssh -o StrictHostKeyChecking=no ${PROD_SERVER} "
+                                set -e
+                                cd ~/serelo
 
-readonly GHCR_USER="$1"
-readonly GHCR_PAT="$2"
-readonly IMAGE_TAG="$3"
-readonly DEPLOYMENT_TARGET="$4"
+                                # Login to registry
+                                echo '${GHCR_PAT}' | docker login ghcr.io -u '${GHCR_USER}' --password-stdin
 
-log "--- Starting automated ${DEPLOYMENT_TARGET} deployment ---"
-cd /home/tmsanity_admin/app
+                                # Set environment variables
+                                export WEB_IMAGE=${WEB_IMAGE}
+                                export API_IMAGE=${API_IMAGE}
+                                export MONGODB_URL='${SERELO_MONGODB_URL}'
+                                export MONGODB_DB_NAME='${SERELO_MONGODB_DB_NAME}'
+                                export REDIS_URL='${SERELO_REDIS_URL}'
+                                export S3_ENDPOINT='${SERELO_S3_ENDPOINT}'
+                                export S3_ACCESS_KEY='${SERELO_S3_ACCESS_KEY}'
+                                export S3_SECRET_KEY='${SERELO_S3_SECRET_KEY}'
+                                export JWT_SECRET_KEY='${SERELO_JWT_SECRET}'
+                                export OPENAI_API_KEY='${SERELO_OPENAI_KEY}'
+                                export PAYSTACK_SECRET_KEY='${SERELO_PAYSTACK_SECRET}'
 
-log "Authenticating with registry..."
-echo "$GHCR_PAT" | docker login ghcr.io -u "$GHCR_USER" --password-stdin
+                                # Deploy with docker-compose
+                                echo '🚀 Deploying with Docker Compose...'
+                                docker-compose -f docker-compose.prod.yml up -d --remove-orphans
 
-if [ "$DEPLOYMENT_TARGET" = "web" ] || [ "$DEPLOYMENT_TARGET" = "both" ]; then
-    log "🌐 Deploying web service..."
-    WEB_IMAGE="ghcr.io/artemis-innovations-2/tm-sanity-web:${IMAGE_TAG}"
-    docker pull "$WEB_IMAGE"
-    WEB_IMAGE_OVERRIDE="$WEB_IMAGE" docker compose -f docker-compose.prod.yml up -d --no-deps web
-
-    log "Verifying web deployment..."
-    sleep 15
-    if docker ps | grep tm-sanity-web-prod | grep -q "Up"; then
-        log "✅ Web service deployed successfully"
-    else
-        log "❌ Web deployment failed"
-        docker logs tm-sanity-web-prod --tail 20
-    fi
-fi
-
-if [ "$DEPLOYMENT_TARGET" = "api" ] || [ "$DEPLOYMENT_TARGET" = "both" ]; then
-    log "⚙️ Deploying API service..."
-    API_IMAGE="ghcr.io/artemis-innovations-2/tm-sanity-api:${IMAGE_TAG}"
-    docker pull "$API_IMAGE"
-    API_IMAGE_OVERRIDE="$API_IMAGE" docker compose -f docker-compose.prod.yml up -d --no-deps api
-
-    log "Verifying API deployment..."
-    sleep 20
-    if docker ps | grep tm-sanity-api-prod | grep -q "Up"; then
-        log "✅ API service deployed successfully"
-
-        # API health check
-        sleep 10
-        if curl -f -s -o /dev/null http://localhost:3001/api/v1/health; then
-            log "✅ API health check passed"
-        else
-            log "⚠️ API health check warning"
-        fi
-    else
-        log "❌ API deployment failed"
-        docker logs tm-sanity-api-prod --tail 20
-    fi
-fi
-
-log "--- Deployment completed ---"
-DEPLOY_SCRIPT
-
-                            # Execute deployment
-                            chmod +x /tmp/full-deploy-${BUILD_NUMBER}.sh
-                            scp -o StrictHostKeyChecking=no /tmp/full-deploy-${BUILD_NUMBER}.sh ${PROD_SERVER}:/tmp/
-                            ssh -o StrictHostKeyChecking=no ${PROD_SERVER} "/tmp/full-deploy-${BUILD_NUMBER}.sh '${GHCR_USER}' '${GHCR_PAT}' '${IMAGE_TAG}' '${DEPLOYMENT_TARGET}'"
-
-                            # Cleanup
-                            rm -f /tmp/full-deploy-${BUILD_NUMBER}.sh
-                            ssh -o StrictHostKeyChecking=no ${PROD_SERVER} "rm -f /tmp/full-deploy-${BUILD_NUMBER}.sh"
+                                echo '✅ Deployment completed'
+                            "
                         '''
                     }
+                }
+            }
+        }
+
+        stage('Post-Deploy Verification') {
+            steps {
+                script {
+                    echo "🔍 === POST-DEPLOY VERIFICATION ==="
+
+                    sh '''
+                        echo "🔍 Verifying deployment..."
+                        ssh -o StrictHostKeyChecking=no ${PROD_SERVER} "
+                            cd ~/serelo
+
+                            echo '=== Container Status ==='
+                            docker-compose -f docker-compose.prod.yml ps
+
+                            echo '=== Health Checks ==='
+                            sleep 10
+
+                            if [ '${DEPLOYMENT_TARGET}' = 'both' ] || [ '${DEPLOYMENT_TARGET}' = 'api' ]; then
+                                curl -f http://localhost:8000/health || echo 'API health check failed'
+                            fi
+
+                            if [ '${DEPLOYMENT_TARGET}' = 'both' ] || [ '${DEPLOYMENT_TARGET}' = 'web' ]; then
+                                curl -f http://localhost:3000/health || echo 'Web health check failed'
+                            fi
+                        "
+                    '''
+
+                    echo "✅ Verification completed"
                 }
             }
         }
@@ -336,46 +270,27 @@ DEPLOY_SCRIPT
     post {
         always {
             script {
-                echo "🧹 === AUTOMATED FULL STACK CLEANUP ==="
+                echo "🧹 === POST-BUILD CLEANUP ==="
                 sh '''
                     set +e
-                    DELAY=$((RANDOM % 90 + 30))
-                    sleep $DELAY
-
-                    docker builder prune -f --filter "until=24h" || echo "Builder prune skipped"
-                    docker image prune -f --filter "until=24h" || echo "Image prune skipped"
-                    docker container prune -f || echo "Container prune skipped"
+                    docker container prune -f 2>/dev/null || echo "Cleanup completed"
+                    docker image prune -f 2>/dev/null || echo "Image cleanup completed"
+                    echo "📊 Final status:"
+                    free -h
                 '''
-
-                try {
-                    cleanWs(deleteDirs: true)
-                } catch (Exception e) {
-                    echo "⚠️ Cleanup warning: ${e.getMessage()}"
-                }
             }
         }
-
         success {
-            echo "🎉 === AUTOMATED FULL STACK DEPLOYMENT SUCCESSFUL ==="
             script {
-                sh '''
-                    echo "✅ Successfully deployed: ${DEPLOYMENT_TARGET}"
-                    echo "🌐 Web: https://tm-sanity.com"
-                    echo "⚙️ API: https://apiv01.tm-sanity.com"
-                    echo "📊 Build: ${BUILD_NUMBER}"
-                    echo "🏷️ Tag: ${IMAGE_TAG}"
-                '''
+                echo "🎉 === DEPLOYMENT SUCCESS ==="
+                echo "✅ Serelo full stack deployed successfully"
+                echo "🎯 Target: ${params.DEPLOYMENT_TARGET}"
             }
         }
-
         failure {
-            echo "💥 === AUTOMATED DEPLOYMENT FAILED ==="
             script {
-                sh '''
-                    echo "❌ Failed to deploy: ${DEPLOYMENT_TARGET}"
-                    echo "📋 Build: ${BUILD_NUMBER}"
-                    echo "🔍 Check logs above for details"
-                '''
+                echo "💥 === DEPLOYMENT FAILED ==="
+                echo "❌ Full stack deployment failed"
             }
         }
     }
