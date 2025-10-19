@@ -135,13 +135,13 @@ You'll need to create/update these Jenkins credentials for production:
 2. **GOOGLE_AUTH_CLIENT_ID**
    - Type: Secret text
    - ID: `google-auth-client-id`
-   - Value: `956627067620-lkuphhbufsmvfk016tet4shu12cjso09.apps.googleusercontent.com`
+   - Value: `<COPY_FROM_YOUR_.ENV_FILE>`
    - Description: Google OAuth Client ID for user login
 
 3. **GOOGLE_AUTH_CLIENT_SECRET**
    - Type: Secret text
    - ID: `google-auth-client-secret`
-   - Value: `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`
+   - Value: `<COPY_FROM_YOUR_.ENV_FILE>`
    - Description: Google OAuth Client Secret for user login
 
 4. **FRONTEND_URL** (Update existing or create new)
