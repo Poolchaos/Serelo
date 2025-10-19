@@ -178,14 +178,8 @@ pipeline {
                     echo "📋 Ready to deploy: ${env.FULL_IMAGE_NAME}"
                     echo "🎯 Target: Serelo Web Production"
 
-                    def deploymentParams = input message: '🚀 Deploy Serelo Web to Production?', ok: 'Deploy Now',
-                          parameters: [
-                              booleanParam(name: 'BACKUP_BEFORE_DEPLOY',
-                                           defaultValue: true,
-                                           description: 'Create backup before deployment?')
-                          ]
+                    input message: '🚀 Deploy Serelo Web to Production?', ok: 'Deploy Now'
 
-                    env.BACKUP_BEFORE_DEPLOY = deploymentParams.BACKUP_BEFORE_DEPLOY.toString()
                     echo "✅ Deployment approved"
                 }
             }
