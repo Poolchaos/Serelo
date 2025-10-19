@@ -4,6 +4,7 @@ import { authService } from '../services/authService';
 import { useAuth } from '../hooks/useAuth';
 import { OAuthButtonGroup, OAuthDivider } from '../components/OAuthButton';
 import { OAuthProvider } from '../services/oauthService';
+import { recaptchaService } from '../services/recaptchaService';
 import toast from 'react-hot-toast';
 
 export function RegisterPage() {
@@ -22,6 +23,13 @@ export function RegisterPage() {
   useEffect(() => {
     // Set page title
     document.title = 'Register - Serelo';
+
+    // Preload reCAPTCHA v3
+    if (recaptchaService.isConfigured()) {
+      recaptchaService.loadRecaptcha().catch(err => {
+        console.error('[Register] Failed to load reCAPTCHA:', err);
+      });
+    }
   }, []);
 
   useEffect(() => {
@@ -32,37 +40,55 @@ export function RegisterPage() {
   }, [password, confirmPassword]);
 
   const handleSubmit = async (e: FormEvent) => {
+    console.log('[RegisterPage] handleSubmit called');
     e.preventDefault();
     setError('');
 
+    console.log('[RegisterPage] Form data:', { email, firstName, lastName, passwordLength: password.length });
+
     // Validate passwords match
     if (password !== confirmPassword) {
+      console.log('[RegisterPage] Validation failed: passwords do not match');
       setError('Passwords do not match');
       return;
     }
 
     // Validate password strength
     if (password.length < 8) {
+      console.log('[RegisterPage] Validation failed: password too short');
       setError('Password must be at least 8 characters long');
       return;
     }
 
+    console.log('[RegisterPage] Validation passed, setting loading=true');
     setLoading(true);
 
     try {
+      // Get reCAPTCHA token (invisible, no user interaction)
+      console.log('[RegisterPage] Getting reCAPTCHA token...');
+      const captchaToken = await recaptchaService.getRegisterToken();
+      console.log('[RegisterPage] reCAPTCHA token received:', captchaToken ? 'token present' : 'empty token');
+
+      console.log('[RegisterPage] Calling authService.register...');
       await authService.register({
         email,
         password,
         first_name: firstName,
-        last_name: lastName
+        last_name: lastName,
+        captcha_token: captchaToken
       });
+      console.log('[RegisterPage] Registration successful');
 
       // After successful registration, login with email and password using AuthContext
+      console.log('[RegisterPage] Logging in user...');
       await login(email, password);
+      console.log('[RegisterPage] Login successful');
+
       toast.success('Welcome to Serelo! Your account has been created.');
       navigate('/dashboard');
     } catch (err) {
       // Properly extract error message
+      console.error('[RegisterPage] Error caught:', err);
       if (err instanceof Error) {
         setError(err.message);
       } else if (typeof err === 'object' && err !== null && 'message' in err) {
@@ -74,6 +100,7 @@ export function RegisterPage() {
       }
       console.error('[Register] Error:', err);
     } finally {
+      console.log('[RegisterPage] Setting loading=false');
       setLoading(false);
     }
   };
