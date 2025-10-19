@@ -11,6 +11,7 @@ import { auditLogger } from './auditLogger';
 export interface LoginCredentials {
   email: string;
   password: string;
+  captcha_token?: string;
 }
 
 export interface RegisterData {
@@ -18,6 +19,7 @@ export interface RegisterData {
   password: string;
   first_name: string;
   last_name: string;
+  captcha_token?: string;
 }
 
 export interface User {
@@ -134,6 +136,7 @@ class AuthService {
    * Register new user
    */
   async register(data: RegisterData): Promise<void> {
+    console.log('[AuthService] register called with:', { email: data.email, has_captcha: !!data.captcha_token });
     try {
       auditLogger.logAuthEvent(
         'register',
@@ -143,6 +146,7 @@ class AuthService {
         }
       );
 
+      console.log('[AuthService] Making fetch request to /api/v1/auth/register');
       const response = await fetch(`${this.apiBaseUrl}/api/v1/auth/register`, {
         method: 'POST',
         credentials: 'include',
@@ -151,9 +155,11 @@ class AuthService {
         },
         body: JSON.stringify(data),
       });
+      console.log('[AuthService] Response received:', { status: response.status, ok: response.ok });
 
       if (!response.ok) {
         const error = await response.json();
+        console.log('[AuthService] Registration failed with error:', error);
 
         auditLogger.logAuthEvent(
           'register',
@@ -178,6 +184,7 @@ class AuthService {
 
       console.log('[Auth] Registration successful');
     } catch (error) {
+      console.error('[AuthService] Registration error:', error);
       if (error instanceof Error && !error.message.includes('Registration failed')) {
         auditLogger.logAuthEvent(
           'register',

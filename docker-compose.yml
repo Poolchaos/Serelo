@@ -44,7 +44,8 @@ services:
       # Trust & Safety: CAPTCHA
       - TANDS_CAPTCHA_ENABLED=true
       - TANDS_CAPTCHA_MONITOR_ONLY=true
-      - HCAPTCHA_SECRET_KEY=${HCAPTCHA_SECRET_KEY:-}
+      - RECAPTCHA_SECRET_KEY=${RECAPTCHA_SECRET_KEY:-}
+      - RECAPTCHA_SCORE_THRESHOLD=0.5
     volumes:
       - ./backend/app:/app/app
       - ./tests:/app/tests

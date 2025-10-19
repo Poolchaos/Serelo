@@ -961,6 +961,14 @@ async def oauth_callback(
             user = User(**existing_oauth)
             user.id = existing_oauth["_id"]  # Ensure ID is set from MongoDB
 
+            # Verify user.id is set
+            if not user.id:
+                logger.error(f"User ID is None after OAuth login for {email}")
+                raise HTTPException(
+                    status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                    detail="Failed to retrieve user information"
+                )
+
             # Generate tokens
             access_token = create_access_token({"sub": str(user.id)})
             refresh_token = create_refresh_token({"sub": str(user.id)})
@@ -995,6 +1003,14 @@ async def oauth_callback(
             user = User(**existing_email)
             user.id = existing_email["_id"]  # Ensure ID is set from MongoDB
 
+            # Verify user.id is set
+            if not user.id:
+                logger.error(f"User ID is None for existing email user {email}")
+                raise HTTPException(
+                    status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                    detail="Failed to retrieve user information"
+                )
+
             # If user has password, require explicit linking
             if user.hashed_password:
                 return OAuthCallbackResponse(
@@ -1020,6 +1036,14 @@ async def oauth_callback(
                     "$set": {"updated_at": datetime.utcnow()}
                 }
             )
+
+            # Verify user.id is set before creating tokens
+            if not user.id:
+                logger.error(f"User ID is None for OAuth-only user {email}")
+                raise HTTPException(
+                    status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                    detail="Failed to retrieve user information"
+                )
 
             # Generate tokens
             access_token = create_access_token({"sub": str(user.id)})
@@ -1067,15 +1091,23 @@ async def oauth_callback(
         result = await users_collection.insert_one(new_user.model_dump(by_alias=True, exclude={"id"}))
         new_user.id = result.inserted_id
 
+        # Verify user.id is set after insertion
+        if not new_user.id:
+            logger.error(f"Failed to set user ID after registration for {email}")
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail="Failed to create user account"
+            )
+
         # Initialize subscription for new user (quota created on first use)
-        from app.models.billing import Subscription, SubscriptionStatus
+        from app.models.billing import Subscription, SubscriptionStatus, PLAN_DEFINITIONS
         from app.schemas.billing import PlanType
 
         subscription = Subscription(
             user_id=new_user.id,
             plan_type=PlanType.FREE,
             status=SubscriptionStatus.ACTIVE,
-            posts_limit=10  # Free plan limit
+            posts_limit=PLAN_DEFINITIONS[PlanType.FREE]["post_limit"]
         )
         await db.subscriptions.insert_one(subscription.model_dump(by_alias=True, exclude={"id"}))
 
