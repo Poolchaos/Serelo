@@ -264,9 +264,36 @@ class HttpClient {
 
     // Handle different content types
     const contentType = response.headers.get('content-type');
+    
+    console.log('[HttpClient] Response content-type:', contentType, 'for URL:', response.url);
 
     if (contentType?.includes('application/json')) {
-      httpResponse.data = await response.json();
+      try {
+        httpResponse.data = await response.json();
+      } catch (error) {
+        console.error('[HttpClient] Failed to parse JSON response:', error);
+        const text = await response.text();
+        console.error('[HttpClient] Response text:', text.substring(0, 200));
+        throw new HttpError(
+          `Invalid JSON response: ${error instanceof Error ? error.message : 'Unknown error'}`,
+          response.status,
+          { responseText: text.substring(0, 500) }
+        );
+      }
+    } else if (contentType?.includes('text/html')) {
+      // HTML response when expecting JSON - likely nginx serving index.html
+      const htmlText = await response.text();
+      console.error('[HttpClient] Received HTML instead of JSON:', {
+        url: response.url,
+        status: response.status,
+        contentType,
+        htmlPreview: htmlText.substring(0, 200)
+      });
+      throw new HttpError(
+        'Received HTML response instead of JSON. This may be a routing or proxy configuration issue.',
+        response.status,
+        { responseText: htmlText.substring(0, 500) }
+      );
     } else if (contentType?.includes('text/')) {
       httpResponse.data = await response.text() as T;
     } else {
