@@ -44,7 +44,9 @@ export function BillingPage() {
 
   const loadPlans = async () => {
     try {
+      console.log('[BillingPage] Loading plans from /api/v1/billing/plans');
       const response = await httpClient.get<ApiPlan[]>('/api/v1/billing/plans');
+      console.log('[BillingPage] Plans response:', response);
 
       // Map plan_type to id for frontend consistency
       const mappedPlans = response.data.map((plan: ApiPlan) => ({
@@ -58,9 +60,15 @@ export function BillingPage() {
         features: plan.features,
         popular: plan.is_popular || false
       }));
+      console.log('[BillingPage] Mapped plans:', mappedPlans);
       setPlans(mappedPlans);
     } catch (error) {
-      console.error('Error loading plans:', error);
+      console.error('[BillingPage] Error loading plans:', error);
+      console.error('[BillingPage] Error details:', {
+        message: error instanceof Error ? error.message : 'Unknown error',
+        stack: error instanceof Error ? error.stack : undefined,
+        raw: error
+      });
       toast.error('Failed to load pricing plans. Please refresh the page.');
     }
   };  const handleUpgrade = async (planId: string) => {
