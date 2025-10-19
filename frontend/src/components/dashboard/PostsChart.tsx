@@ -13,6 +13,13 @@ export function PostsChart({ data, days }: PostsChartProps) {
   // Format date for display
   const formatDate = (dateStr: string) => {
     const date = new Date(dateStr);
+
+    // For single day, show time
+    if (days === 1) {
+      return date.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+    }
+
+    // For week/month, show date
     return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
   };
 
@@ -21,16 +28,9 @@ export function PostsChart({ data, days }: PostsChartProps) {
   const yAxisMax = Math.ceil(maxValue * 1.2);
 
   return (
-    <div className="card">
-      <div className="mb-4">
-        <h3 className="text-lg font-semibold text-gray-900">Posts Generated</h3>
-        <p className="text-sm text-gray-600">Last {days} days</p>
-      </div>
-
-      <div className="h-64">
-        <ResponsiveContainer width="100%" height="100%">
-          <LineChart data={data} margin={{ top: 5, right: 20, left: 0, bottom: 5 }}>
-            <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
+    <ResponsiveContainer width="100%" height="100%">
+      <LineChart data={data} margin={{ top: 5, right: 20, left: 0, bottom: 5 }}>
+        <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
             <XAxis
               dataKey="date"
               tickFormatter={formatDate}
@@ -65,7 +65,5 @@ export function PostsChart({ data, days }: PostsChartProps) {
             />
           </LineChart>
         </ResponsiveContainer>
-      </div>
-    </div>
   );
 }

@@ -2,7 +2,7 @@
  * Central Dashboard Page
  * Main landing page showing recent projects, quick actions, and user guidance
  */
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import { useUserPlan } from '../hooks/useUserPlan';
@@ -27,21 +27,32 @@ export function DashboardPage() {
   const [stats, setStats] = useState<UserStats | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [timeRange, setTimeRange] = useState<'today' | 'week' | 'month'>('today'); // Default to today
 
-  useEffect(() => {
-    document.title = 'Dashboard - Serelo';
-    loadDashboardData();
-  }, []);
+  const getDaysFromTimeRange = () => {
+    switch (timeRange) {
+      case 'today':
+        return 1;
+      case 'week':
+        return 7;
+      case 'month':
+        return 30;
+      default:
+        return 1;
+    }
+  };
 
-  const loadDashboardData = async () => {
+  const loadDashboardData = useCallback(async () => {
     try {
       setIsLoading(true);
+
+      const days = getDaysFromTimeRange();
 
       // Load recent projects, activities, and stats in parallel
       const [projectsData, activitiesData, statsData] = await Promise.all([
         projectService.getProjects(),
         userService.getActivity(8), // Get 8 most recent activities
-        userService.getStats(30) // Get stats for last 30 days
+        userService.getStats(days) // Get stats for selected time range
       ]);
 
       setProjects(projectsData.slice(0, 6)); // Show only 6 most recent
@@ -52,7 +63,12 @@ export function DashboardPage() {
     } finally {
       setIsLoading(false);
     }
-  };  const handleCreateProject = async (data: { name: string; description: string }) => {
+  }, [timeRange]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    document.title = 'Dashboard - Serelo';
+    loadDashboardData();
+  }, [loadDashboardData]);  const handleCreateProject = async (data: { name: string; description: string }) => {
     const newProject = await projectService.createProject(data);
     setProjects([newProject, ...projects.slice(0, 5)]); // Keep only 6 projects in view
     setIsModalOpen(false);
@@ -273,7 +289,56 @@ export function DashboardPage() {
 
         {/* Posts Chart */}
         {stats && stats.posts_timeline.length > 0 && (
-          <PostsChart data={stats.posts_timeline} days={30} />
+          <div className="card">
+            <div className="flex items-center justify-between mb-4">
+              <div>
+                <h3 className="text-lg font-semibold text-gray-900">Posts Generated</h3>
+                <p className="text-sm text-gray-600">
+                  {timeRange === 'today' && 'Today'}
+                  {timeRange === 'week' && 'Last 7 days'}
+                  {timeRange === 'month' && 'Last 30 days'}
+                </p>
+              </div>
+
+              {/* Time Range Toggle */}
+              <div className="inline-flex rounded-lg border border-gray-200 bg-white p-1">
+                <button
+                  onClick={() => setTimeRange('today')}
+                  className={`px-3 py-1.5 text-sm font-medium rounded-md transition-colors ${
+                    timeRange === 'today'
+                      ? 'bg-blue-600 text-white'
+                      : 'text-gray-700 hover:bg-gray-100'
+                  }`}
+                >
+                  Today
+                </button>
+                <button
+                  onClick={() => setTimeRange('week')}
+                  className={`px-3 py-1.5 text-sm font-medium rounded-md transition-colors ${
+                    timeRange === 'week'
+                      ? 'bg-blue-600 text-white'
+                      : 'text-gray-700 hover:bg-gray-100'
+                  }`}
+                >
+                  Week
+                </button>
+                <button
+                  onClick={() => setTimeRange('month')}
+                  className={`px-3 py-1.5 text-sm font-medium rounded-md transition-colors ${
+                    timeRange === 'month'
+                      ? 'bg-blue-600 text-white'
+                      : 'text-gray-700 hover:bg-gray-100'
+                  }`}
+                >
+                  Month
+                </button>
+              </div>
+            </div>
+
+            <div className="h-64">
+              <PostsChart data={stats.posts_timeline} days={getDaysFromTimeRange()} />
+            </div>
+          </div>
         )}
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">{/* Quick Actions */}
