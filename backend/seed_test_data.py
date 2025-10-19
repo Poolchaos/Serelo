@@ -33,29 +33,48 @@ async def seed_test_users():
 
     print("🌱 Starting database seeding...")
 
-    # Test users to create
+    # Test users to create - one for each plan tier
     test_users = [
         {
-            "email": "test@example.com",
+            "email": "free@example.com",
             "password": "password123",
-            "first_name": "Test",
+            "first_name": "Free",
             "last_name": "User",
             "is_verified": True,
+            "plan_type": "free",
         },
         {
-            "email": "admin@example.com",
-            "password": "admin123",
-            "first_name": "Admin",
+            "email": "starter@example.com",
+            "password": "password123",
+            "first_name": "Starter",
             "last_name": "User",
             "is_verified": True,
+            "plan_type": "starter",
         },
         {
-            "email": "inactive@example.com",
+            "email": "pro@example.com",
             "password": "password123",
-            "first_name": "Inactive",
+            "first_name": "Pro",
             "last_name": "User",
-            "is_verified": False,
-        }
+            "is_verified": True,
+            "plan_type": "pro",
+        },
+        {
+            "email": "business@example.com",
+            "password": "password123",
+            "first_name": "Business",
+            "last_name": "User",
+            "is_verified": True,
+            "plan_type": "business",
+        },
+        {
+            "email": "enterprise@example.com",
+            "password": "password123",
+            "first_name": "Enterprise",
+            "last_name": "User",
+            "is_verified": True,
+            "plan_type": "enterprise",
+        },
     ]
 
     users_created = 0
@@ -98,85 +117,85 @@ async def seed_test_users():
     print(f"   Skipped: {users_skipped} users (already existed)")
     print(f"   Total: {len(test_users)} users")
 
-    # Create a default project for the test user
-    test_user = await db.users.find_one({"email": "test@example.com"})
-    if test_user:
-        existing_project = await db.projects.find_one({
-            "userId": test_user["_id"],
-            "name": "Test Project"
-        })
+    # Plan configurations matching PLAN_DEFINITIONS
+    plan_configs = {
+        "free": {
+            "posts_limit": 10,
+            "posts_used": 0,
+            "amount": None,
+            "paystack_plan_code": None,
+        },
+        "starter": {
+            "posts_limit": 50,
+            "posts_used": 5,
+            "amount": "399.00",
+            "paystack_plan_code": "PLN_wji3yk722495nu4",
+        },
+        "pro": {
+            "posts_limit": 150,
+            "posts_used": 15,
+            "amount": "999.00",
+            "paystack_plan_code": "PLN_0204dphkwgu6umd",
+        },
+        "business": {
+            "posts_limit": 500,
+            "posts_used": 50,
+            "amount": "1999.00",
+            "paystack_plan_code": "PLN_a5tis9hr0bio7ck",
+        },
+        "enterprise": {
+            "posts_limit": -1,  # Unlimited
+            "posts_used": 100,
+            "amount": "3999.00",
+            "paystack_plan_code": "PLN_u2ybd8cj1itdwq5",
+        },
+    }
 
-        if not existing_project:
-            project_doc = {
-                "_id": ObjectId(),
-                "userId": test_user["_id"],
-                "name": "Test Project",
-                "description": "Project for E2E testing",
-                "createdAt": datetime.utcnow(),
-                "updatedAt": datetime.utcnow(),
-            }
-            await db.projects.insert_one(project_doc)
-            print(f"\n✅ Created default project for test user")
+    # Create subscriptions for all test users
+    print("\n📋 Creating subscriptions for test users...")
+    for user_data in test_users:
+        user = await db.users.find_one({"email": user_data["email"]})
+        if not user:
+            continue
 
-        # Create default subscription for test user (FREE plan)
+        plan_type = user_data["plan_type"]
+        plan_config = plan_configs[plan_type]
+
+        # Check if subscription already exists
         existing_subscription = await db.subscriptions.find_one({
-            "user_id": test_user["_id"]
+            "user_id": user["_id"]
         })
 
-        if not existing_subscription:
-            subscription_doc = {
-                "_id": ObjectId(),
-                "user_id": test_user["_id"],
-                "plan_type": "free",
-                "status": "active",
-                "posts_used": 0,
-                "posts_limit": 10,
-                "billing_cycle_start": datetime.utcnow(),
-                "billing_cycle_end": datetime.utcnow() + timedelta(days=30),
-                "paystack_customer_code": None,
-                "paystack_subscription_code": None,
-                "paystack_plan_code": None,
-                "amount": None,
-                "currency": "ZAR",
-                "next_billing_date": None,
-                "created_at": datetime.utcnow(),
-                "updated_at": datetime.utcnow(),
-                "cancelled_at": None,
-                "cancellation_reason": None,
-            }
-            await db.subscriptions.insert_one(subscription_doc)
-            print(f"✅ Created FREE subscription for test user")
+        if existing_subscription:
+            print(f"⏭️  Subscription exists for {user_data['email']} ({plan_type})")
+            continue
 
-    # Create subscription for admin user (PRO plan for testing)
-    admin_user = await db.users.find_one({"email": "admin@example.com"})
-    if admin_user:
-        existing_subscription = await db.subscriptions.find_one({
-            "user_id": admin_user["_id"]
-        })
+        # Create subscription
+        subscription_doc = {
+            "_id": ObjectId(),
+            "user_id": user["_id"],
+            "plan_type": plan_type,
+            "status": "active",
+            "posts_used": plan_config["posts_used"],
+            "posts_limit": plan_config["posts_limit"],
+            "billing_cycle_start": datetime.utcnow(),
+            "billing_cycle_end": datetime.utcnow() + timedelta(days=30),
+            "paystack_customer_code": None,
+            "paystack_subscription_code": None,
+            "paystack_plan_code": plan_config["paystack_plan_code"],
+            "amount": plan_config["amount"],
+            "currency": "ZAR",
+            "next_billing_date": datetime.utcnow() + timedelta(days=30) if plan_config["amount"] else None,
+            "created_at": datetime.utcnow(),
+            "updated_at": datetime.utcnow(),
+            "cancelled_at": None,
+            "cancellation_reason": None,
+        }
+        await db.subscriptions.insert_one(subscription_doc)
 
-        if not existing_subscription:
-            subscription_doc = {
-                "_id": ObjectId(),
-                "user_id": admin_user["_id"],
-                "plan_type": "pro",
-                "status": "active",
-                "posts_used": 5,
-                "posts_limit": 150,
-                "billing_cycle_start": datetime.utcnow(),
-                "billing_cycle_end": datetime.utcnow() + timedelta(days=30),
-                "paystack_customer_code": None,
-                "paystack_subscription_code": None,
-                "paystack_plan_code": "PLN_0204dphkwgu6umd",
-                "amount": "999.00",
-                "currency": "ZAR",
-                "next_billing_date": datetime.utcnow() + timedelta(days=30),
-                "created_at": datetime.utcnow(),
-                "updated_at": datetime.utcnow(),
-                "cancelled_at": None,
-                "cancellation_reason": None,
-            }
-            await db.subscriptions.insert_one(subscription_doc)
-            print(f"✅ Created PRO subscription for admin user")
+        price_display = f"R{plan_config['amount']}/mo" if plan_config["amount"] else "Free"
+        posts_display = "Unlimited" if plan_config["posts_limit"] == -1 else f"{plan_config['posts_limit']} posts"
+        print(f"✅ Created {plan_type.upper()} subscription for {user_data['email']} ({price_display}, {posts_display})")
 
 
     client.close()
@@ -191,14 +210,14 @@ async def clear_test_data():
     print("🗑️  Clearing test data...")
 
     # Delete test users
+    test_emails = ["free@example.com", "starter@example.com", "pro@example.com", "business@example.com", "enterprise@example.com"]
     result = await db.users.delete_many({
-        "email": {"$in": ["test@example.com", "admin@example.com", "inactive@example.com"]}
+        "email": {"$in": test_emails}
     })
     print(f"   Deleted {result.deleted_count} test users")
 
     # Delete their projects
-    test_user_emails = ["test@example.com", "admin@example.com", "inactive@example.com"]
-    test_users = await db.users.find({"email": {"$in": test_user_emails}}).to_list(length=None)
+    test_users = await db.users.find({"email": {"$in": test_emails}}).to_list(length=None)
     test_user_ids = [user["_id"] for user in test_users]
 
     result = await db.projects.delete_many({"userId": {"$in": test_user_ids}})

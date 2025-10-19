@@ -39,7 +39,9 @@ class PlanDetails(BaseModel):
     price: Decimal = Field(..., description="Price in ZAR")
     currency: str = Field(default="ZAR", description="Currency code")
     post_limit: int = Field(..., description="Maximum posts per month (-1 for unlimited)")
+    post_limit_display: str = Field(default="", description="Human-readable post limit")
     max_users: int = Field(default=1, description="Maximum team members (-1 for unlimited)")
+    max_users_display: str = Field(default="", description="Human-readable user limit")
     features: list[str] = Field(default_factory=list)
     is_popular: bool = False
 

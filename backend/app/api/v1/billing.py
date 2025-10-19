@@ -30,13 +30,22 @@ async def get_plans():
     """Get all available subscription plans with ZAR pricing."""
     plans = []
     for plan_type, plan_info in PLAN_DEFINITIONS.items():
+        post_limit = plan_info["post_limit"]
+        max_users = plan_info.get("max_users", 1)
+
+        # Human-readable displays
+        post_limit_display = "Unlimited posts" if post_limit == -1 else f"{post_limit} posts per month"
+        max_users_display = "Unlimited users" if max_users == -1 else f"Up to {max_users} {'user' if max_users == 1 else 'users'}"
+
         plans.append(PlanDetails(
             plan_type=plan_type,
             name=plan_info["name"],
             price=plan_info["price"],
             currency=plan_info.get("currency", "ZAR"),
-            post_limit=plan_info["post_limit"],
-            max_users=plan_info.get("max_users", 1),
+            post_limit=post_limit,
+            post_limit_display=post_limit_display,
+            max_users=max_users,
+            max_users_display=max_users_display,
             features=plan_info["features"],
             is_popular=plan_info.get("is_popular", False)
         ))
