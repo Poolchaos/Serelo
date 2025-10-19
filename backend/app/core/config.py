@@ -54,6 +54,15 @@ class Settings(BaseSettings):
     # Frontend Configuration
     FRONTEND_URL: str = "http://localhost:3000"
 
+    # OAuth User Authentication (Google/GitHub/Microsoft login)
+    GOOGLE_AUTH_CLIENT_ID: str = ""
+    GOOGLE_AUTH_CLIENT_SECRET: str = ""
+    GITHUB_AUTH_CLIENT_ID: str = ""
+    GITHUB_AUTH_CLIENT_SECRET: str = ""
+    MICROSOFT_AUTH_CLIENT_ID: str = ""
+    MICROSOFT_AUTH_CLIENT_SECRET: str = ""
+    OAUTH_STATE_SECRET: str = ""  # Secret for signing state tokens (HMAC)
+
     model_config = SettingsConfigDict(
         env_file="../.env",  # Look in project root
         env_file_encoding="utf-8",
