@@ -4,7 +4,15 @@
  */
 import React, { createContext, useState, useEffect, useCallback } from 'react';
 import { authService } from '../services/authService';
+import { oauthService, OAuthCallbackResponse, OAuthProvider } from '../services/oauthService';
 import { httpClient, HttpError } from '../services/httpClient';
+
+export interface SocialConnection {
+  provider: OAuthProvider;
+  provider_user_id: string;
+  email: string;
+  connected_at: string;
+}
 
 export interface User {
   id: string;
@@ -14,6 +22,7 @@ export interface User {
   is_verified: boolean;
   plan: string;
   created_at: string;
+  social_connections?: SocialConnection[];
 }
 
 export interface AuthContextType {
@@ -22,6 +31,7 @@ export interface AuthContextType {
   isLoading: boolean;
   isAuthenticated: boolean;
   login: (email: string, password: string) => Promise<void>;
+  loginWithOAuth: (provider: OAuthProvider) => Promise<OAuthCallbackResponse>;
   logout: () => Promise<void>;
   refetchUser: () => Promise<void>;
 }
@@ -108,6 +118,37 @@ export function AuthProvider({ children }: AuthProviderProps) {
     }
   }, []);
 
+  const loginWithOAuth = useCallback(async (provider: OAuthProvider): Promise<OAuthCallbackResponse> => {
+    setIsLoading(true);
+    try {
+      const response = await oauthService.initiateLogin(provider);
+
+      // Set token first
+      const newToken = response.access_token;
+      setToken(newToken);
+
+      // Set user data from OAuth response
+      setUser({
+        id: response.user.id,
+        email: response.user.email,
+        first_name: response.user.first_name || '',
+        last_name: response.user.last_name || '',
+        is_verified: response.user.is_verified,
+        plan: 'free', // Default plan
+        created_at: response.user.created_at,
+        social_connections: response.user.social_connections,
+      });
+
+      return response;
+    } catch (error) {
+      setToken(null);
+      setUser(null);
+      throw error;
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
+
   // Initialize auth state on mount
   useEffect(() => {
     const initializeAuth = async () => {
@@ -183,6 +224,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
     isLoading,
     isAuthenticated,
     login,
+    loginWithOAuth,
     logout,
     refetchUser,
   };

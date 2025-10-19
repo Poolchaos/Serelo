@@ -33,12 +33,30 @@ export interface BaseLogEvent {
 
 export interface AuthEvent extends BaseLogEvent {
   category: 'auth';
-  action: 'login' | 'logout' | 'register' | 'password_reset' | 'token_refresh' | 'failed_login';
+  action:
+    | 'login'
+    | 'logout'
+    | 'register'
+    | 'password_reset'
+    | 'token_refresh'
+    | 'failed_login'
+    | 'oauth_login_initiated'
+    | 'oauth_login_success'
+    | 'oauth_login_failed'
+    | 'oauth_link_initiated'
+    | 'oauth_link_success'
+    | 'oauth_link_failed'
+    | 'oauth_unlink_initiated'
+    | 'oauth_unlink_success'
+    | 'oauth_unlink_failed';
   metadata?: {
     email?: string;
     loginMethod?: string;
     failureReason?: string;
     tokenType?: string;
+    provider?: string;
+    accountLinked?: boolean;
+    scenario?: string;
   };
 }
 

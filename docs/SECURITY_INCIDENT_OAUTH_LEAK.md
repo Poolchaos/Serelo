@@ -1,7 +1,7 @@
 # 🚨 URGENT: OAuth Credentials Leaked - Action Required
 
-**Date:** October 19, 2025  
-**Severity:** CRITICAL  
+**Date:** October 19, 2025
+**Severity:** CRITICAL
 **Status:** DOCUMENTATION FIXED - CREDENTIALS MUST BE ROTATED
 
 ---
