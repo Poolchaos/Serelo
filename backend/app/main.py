@@ -15,6 +15,7 @@ from app.core.csrf import csrf_settings
 from app.core.rate_limit import limiter
 from app.core.s3 import s3_client
 from app.db.mongodb import connect_to_mongo, close_mongo_connection, check_database_health
+from app.db.redis import connect_to_redis, close_redis_connection
 from app.middleware.security import SecurityHeadersMiddleware
 from app.tasks.background import start_background_tasks, stop_background_tasks
 from app.monitoring.bulk_monitoring import setup_monitoring
@@ -29,6 +30,7 @@ async def lifespan(app: FastAPI):
     # Startup
     print("🚀 Starting Serelo API...")
     await connect_to_mongo()
+    await connect_to_redis()
 
     # Initialize S3/MinIO bucket
     print("📦 Initializing S3/MinIO storage...")
@@ -58,6 +60,7 @@ async def lifespan(app: FastAPI):
     # Shutdown
     print("🛑 Shutting down Serelo API...")
     await stop_background_tasks()
+    await close_redis_connection()
     await close_mongo_connection()
 
 
