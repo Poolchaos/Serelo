@@ -2,6 +2,10 @@
 # Stage 1: Build the React application
 FROM node:20-alpine AS builder
 
+# Build arguments
+ARG VITE_API_URL
+ARG VITE_PAYSTACK_PUBLIC_KEY
+
 WORKDIR /app
 
 # Copy package files
@@ -12,6 +16,10 @@ RUN npm ci && npm cache clean --force
 
 # Copy source code
 COPY . .
+
+# Set environment variables for build
+ENV VITE_API_URL=${VITE_API_URL}
+ENV VITE_PAYSTACK_PUBLIC_KEY=${VITE_PAYSTACK_PUBLIC_KEY}
 
 # Build the application
 RUN npm run build

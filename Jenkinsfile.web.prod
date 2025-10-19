@@ -94,19 +94,23 @@ pipeline {
 
         stage('Docker Build') {
             steps {
-                script {
-                    echo "🐳 === WEB DOCKER BUILD ==="
-                    echo "Building: ${env.FULL_IMAGE_NAME}"
+                withCredentials([
+                    string(credentialsId: 'SERELO_VITE_API_URL', variable: 'VITE_API_URL'),
+                    string(credentialsId: 'SERELO_PAYSTACK_PUBLIC', variable: 'VITE_PAYSTACK_PUBLIC_KEY')
+                ]) {
+                    script {
+                        echo "🐳 === WEB DOCKER BUILD ==="
+                        echo "Building: ${env.FULL_IMAGE_NAME}"
 
-                    sh '''
-                        set -e
+                        sh '''
+                            set -e
 
-                        echo "🔍 Pre-build verification..."
-                        echo "Build context: $(pwd)/frontend"
+                            echo "🔍 Pre-build verification..."
+                            echo "Build context: $(pwd)/frontend"
 
-                        # Pull latest image for cache
-                        echo "📥 Pulling latest image for build cache..."
-                        docker pull ${GHCR_URL}/${IMAGE_NAME}:latest || echo "No cache image available, will build from scratch"
+                            # Pull latest image for cache
+                            echo "📥 Pulling latest image for build cache..."
+                            docker pull ${GHCR_URL}/${IMAGE_NAME}:latest || echo "No cache image available, will build from scratch"
 
                         # Memory-adaptive build strategy
                         AVAILABLE_MB=$(free -m | awk 'NR==2{printf "%d", $7}')
@@ -132,6 +136,8 @@ pipeline {
                             --progress=plain \\
                             --cache-from ${GHCR_URL}/${IMAGE_NAME}:latest \\
                             --build-arg BUILDKIT_INLINE_CACHE=1 \\
+                            --build-arg VITE_API_URL="${VITE_API_URL}" \\
+                            --build-arg VITE_PAYSTACK_PUBLIC_KEY="${VITE_PAYSTACK_PUBLIC_KEY}" \\
                             --memory=$MEMORY_LIMIT \\
                             --memory-swap=$SWAP_LIMIT \\
                             -f frontend/Dockerfile \\
@@ -140,6 +146,7 @@ pipeline {
 
                         echo "✅ Serelo Web Docker image built successfully"
                     '''
+                    }
                 }
             }
         }

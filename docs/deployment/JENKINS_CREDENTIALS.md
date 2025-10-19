@@ -91,6 +91,16 @@ Get from: https://dashboard.paystack.com/#/settings/developer
 
 ---
 
+### 🌐 Frontend Configuration (1 credential)
+
+| Credential ID | Type | Example Value | Description |
+|--------------|------|---------------|-------------|
+| `SERELO_VITE_API_URL` | Secret text | `https://api.serelo.artemisinnovations.co.za` | Production API URL for frontend |
+
+**Important:** Use the full public URL (https), not internal Docker URL
+
+---
+
 ### 📱 Social Media OAuth - OPTIONAL (4 credentials)
 
 Only add these if you're enabling social media publishing:
@@ -106,15 +116,16 @@ Only add these if you're enabling social media publishing:
 
 ## 📊 Credentials Summary
 
-### Total Credentials Needed: **17**
+### Total Credentials Needed: **18**
 
 - ✅ **Already have**: 3 (GHCR_USERNAME, GHCR_TOKEN, github-repo-access)
-- 🆕 **Must add**: 14 Serelo-specific credentials
+- 🆕 **Must add**: 15 Serelo-specific credentials
   - MongoDB: 5
   - S3/MinIO: 3
   - Security: 2
   - AI: 1
   - Payments: 2
+  - Frontend: 1
   - Social (optional): 4
 
 ---
