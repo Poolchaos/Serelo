@@ -50,7 +50,7 @@ class AuthOAuthService:
     def _get_redirect_uri(self) -> str:
         """Get OAuth redirect URI from settings."""
         base_url = settings.FRONTEND_URL or "http://localhost:3001"
-        return f"{base_url}/auth/callback/{self.provider.value}"
+        return f"{base_url}/auth/{self.provider.value}/callback"
 
     def _get_authorization_url(self) -> str:
         """Get provider's authorization endpoint."""
