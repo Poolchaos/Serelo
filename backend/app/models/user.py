@@ -29,16 +29,36 @@ class PyObjectId(ObjectId):
         return {"type": "string"}
 
 
+class SocialConnection(BaseModel):
+    """Social authentication provider connection."""
+    provider: str  # "google", "github", "microsoft"
+    provider_id: str  # Unique ID from the provider
+    email: Optional[str] = None  # Email from provider (may differ from user email)
+    username: Optional[str] = None  # Username from provider (GitHub, etc.)
+    connected_at: datetime = Field(default_factory=datetime.utcnow)
+
+    class Config:
+        json_schema_extra = {
+            "example": {
+                "provider": "google",
+                "provider_id": "10987654321",
+                "email": "user@gmail.com",
+                "connected_at": "2025-10-19T12:00:00"
+            }
+        }
+
+
 class User(BaseModel):
     """User model representing a user account in the system."""
 
     id: Optional[PyObjectId] = Field(default=None, alias="_id")
     email: EmailStr
-    hashed_password: str
+    hashed_password: Optional[str] = None  # Nullable for OAuth-only users
     first_name: str = ""
     last_name: str = ""
     plan: str = "free"  # "free" | "starter" | "pro"
-    is_verified: bool = False  # Email verification status
+    is_verified: bool = False  # Email verification status (always True for OAuth users)
+    social_connections: list[SocialConnection] = Field(default_factory=list)  # Linked OAuth accounts
     verification_token: Optional[str] = None  # Single-use verification token
     verification_token_expires: Optional[datetime] = None  # Token expiry
     password_reset_token: Optional[str] = None  # Single-use password reset token

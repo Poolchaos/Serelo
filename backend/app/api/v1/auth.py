@@ -5,7 +5,9 @@ import secrets
 from datetime import datetime, timedelta
 from typing import Annotated, Optional
 
+from bson import ObjectId
 from fastapi import APIRouter, HTTPException, status, Depends, Request, Response, Cookie
+from fastapi.responses import RedirectResponse
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from fastapi_csrf_protect import CsrfProtect
 
@@ -708,4 +710,365 @@ async def confirm_password_reset(
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Failed to reset password. Please try again."
+        )
+
+
+# ============================================================================
+# OAuth 2.0 Authentication Endpoints (Google/GitHub/Microsoft)
+# ============================================================================
+
+from fastapi.responses import RedirectResponse
+from app.schemas.oauth import OAuthProvider, OAuthCallbackResponse
+from app.services.auth_oauth_service import get_auth_oauth_service
+from app.services.oauth_state_manager import get_oauth_state_manager
+from app.db.redis import get_redis
+
+
+async def get_optional_current_user(
+    credentials: Optional[HTTPAuthorizationCredentials] = Depends(HTTPBearer(auto_error=False)),
+    db=Depends(get_database)
+) -> Optional[User]:
+    """Get current user if authenticated, otherwise return None."""
+    if not credentials:
+        return None
+
+    try:
+        token = credentials.credentials
+        payload = decode_token(token)
+
+        if not payload or payload.get("type") != "access":
+            return None
+
+        user_id = payload.get("sub")
+        if not user_id:
+            return None
+
+        users_collection = db.users
+        user_doc = await users_collection.find_one({"_id": ObjectId(user_id)})
+
+        if not user_doc:
+            return None
+
+        return User(**user_doc)
+    except Exception:
+        return None
+
+
+@router.get("/oauth/{provider}")
+async def oauth_initiate(
+    provider: OAuthProvider,
+    linking: bool = False,
+    redirect_after: Optional[str] = None,
+    db=Depends(get_database),
+    redis=Depends(get_redis),
+    current_user: Optional[User] = Depends(get_optional_current_user)
+):
+    """
+    Initiate OAuth 2.0 authentication flow with PKCE.
+
+    Args:
+        provider: OAuth provider (google, github, microsoft)
+        linking: True if linking account to existing user
+        redirect_after: URL to redirect to after authentication
+        current_user: Current authenticated user (if linking)
+
+    Returns:
+        RedirectResponse: Redirect to OAuth provider's authorization page
+    """
+    try:
+        # If linking mode, user must be authenticated
+        if linking and not current_user:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Must be logged in to link social account"
+            )
+
+        # Get OAuth service for provider
+        oauth_service = get_auth_oauth_service(provider)
+        state_manager = await get_oauth_state_manager(redis)
+
+        # Generate PKCE pair
+        code_verifier, code_challenge = oauth_service.generate_pkce_pair()
+
+        # Generate state token
+        state_token = oauth_service.generate_state_token()
+
+        # Store state in Redis
+        await state_manager.create_state(
+            state_token=state_token,
+            code_verifier=code_verifier,
+            provider=provider,
+            redirect_after=redirect_after,
+            linking_mode=linking,
+            user_id=str(current_user.id) if current_user else None
+        )
+
+        # Get authorization URL
+        auth_url = oauth_service.get_authorization_url(
+            state=state_token,
+            code_challenge=code_challenge
+        )
+
+        logger.info(f"OAuth initiated for {provider.value} (linking: {linking})")
+
+        return RedirectResponse(url=auth_url, status_code=status.HTTP_302_FOUND)
+
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"OAuth initiation error: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to initiate OAuth flow"
+        )
+
+
+@router.get("/oauth/{provider}/callback", response_model=OAuthCallbackResponse)
+async def oauth_callback(
+    provider: OAuthProvider,
+    code: str,
+    state: str,
+    error: Optional[str] = None,
+    error_description: Optional[str] = None,
+    db=Depends(get_database),
+    redis=Depends(get_redis)
+):
+    """
+    Handle OAuth callback from provider.
+
+    Scenarios handled:
+    1. New user registration via OAuth
+    2. Existing user login via OAuth
+    3. Linking OAuth account to existing user
+    4. OAuth user trying to link duplicate account
+
+    Args:
+        provider: OAuth provider
+        code: Authorization code from provider
+        state: State token for CSRF protection
+        error: Error code if OAuth failed
+        error_description: Error description
+
+    Returns:
+        OAuthCallbackResponse: Success status, tokens, user info
+    """
+    try:
+        # Handle OAuth provider errors
+        if error:
+            logger.error(f"OAuth provider error: {error} - {error_description}")
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"OAuth authentication failed: {error_description or error}"
+            )
+
+        # Get state manager and validate state
+        state_manager = await get_oauth_state_manager(redis)
+        oauth_state = await state_manager.consume_state(state)
+
+        if not oauth_state:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Invalid or expired OAuth state. Please try again."
+            )
+
+        # Verify provider matches
+        if oauth_state.provider != provider:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="OAuth provider mismatch"
+            )
+
+        # Get OAuth service
+        oauth_service = get_auth_oauth_service(provider)
+
+        # Exchange code for token
+        token_response = await oauth_service.exchange_code_for_token(
+            code=code,
+            code_verifier=oauth_state.code_verifier
+        )
+
+        # Get user info from provider
+        user_info = await oauth_service.get_user_info(token_response["access_token"])
+
+        if not user_info.get("email"):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Email not provided by OAuth provider. Please allow email access."
+            )
+
+        users_collection = db.users
+        provider_id = user_info["provider_id"]
+        email = user_info["email"]
+
+        # Check if account with this OAuth connection already exists
+        existing_oauth = await users_collection.find_one({
+            "social_connections": {
+                "$elemMatch": {
+                    "provider": provider.value,
+                    "provider_id": provider_id
+                }
+            }
+        })
+
+        # Scenario: Linking mode
+        if oauth_state.linking_mode and oauth_state.user_id:
+            if existing_oauth and str(existing_oauth["_id"]) != oauth_state.user_id:
+                # OAuth account already linked to different user
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail=f"This {provider.value} account is already linked to another user"
+                )
+
+            # Link OAuth account to current user
+            from app.models.user import SocialConnection
+            social_connection = SocialConnection(
+                provider=provider.value,
+                provider_id=provider_id,
+                email=email,
+                username=user_info.get("username"),
+                connected_at=datetime.utcnow()
+            )
+
+            await users_collection.update_one(
+                {"_id": ObjectId(oauth_state.user_id)},
+                {
+                    "$push": {"social_connections": social_connection.model_dump()},
+                    "$set": {"updated_at": datetime.utcnow()}
+                }
+            )
+
+            logger.info(f"Linked {provider.value} account to user {oauth_state.user_id}")
+
+            return OAuthCallbackResponse(
+                success=True,
+                message=f"{provider.value.capitalize()} account linked successfully",
+                action_required=None
+            )
+
+        # Scenario: OAuth account already exists (login)
+        if existing_oauth:
+            user = User(**existing_oauth)
+
+            # Generate tokens
+            access_token = create_access_token({"sub": str(user.id)})
+            refresh_token = create_refresh_token({"sub": str(user.id)})
+
+            # Update last login
+            await users_collection.update_one(
+                {"_id": user.id},
+                {"$set": {"last_login_at": datetime.utcnow()}}
+            )
+
+            logger.info(f"OAuth login successful for {email}")
+
+            return OAuthCallbackResponse(
+                success=True,
+                message="Login successful",
+                access_token=access_token,
+                refresh_token=refresh_token,
+                user=UserResponse.from_user(user)
+            )
+
+        # Scenario: Email exists with password (link or error)
+        existing_email = await users_collection.find_one({"email": email})
+        if existing_email:
+            user = User(**existing_email)
+
+            # If user has password, require explicit linking
+            if user.hashed_password:
+                return OAuthCallbackResponse(
+                    success=False,
+                    message="Account with this email already exists. Please log in and link your account.",
+                    action_required="login_and_link"
+                )
+
+            # OAuth-only user, link this provider
+            from app.models.user import SocialConnection
+            social_connection = SocialConnection(
+                provider=provider.value,
+                provider_id=provider_id,
+                email=email,
+                username=user_info.get("username"),
+                connected_at=datetime.utcnow()
+            )
+
+            await users_collection.update_one(
+                {"_id": user.id},
+                {
+                    "$push": {"social_connections": social_connection.model_dump()},
+                    "$set": {"updated_at": datetime.utcnow()}
+                }
+            )
+
+            # Generate tokens
+            access_token = create_access_token({"sub": str(user.id)})
+            refresh_token = create_refresh_token({"sub": str(user.id)})
+
+            logger.info(f"Linked {provider.value} to existing OAuth user {email}")
+
+            return OAuthCallbackResponse(
+                success=True,
+                message="Login successful",
+                access_token=access_token,
+                refresh_token=refresh_token,
+                user=UserResponse.from_user(user)
+            )
+
+        # Scenario: New user registration via OAuth
+        from app.models.user import SocialConnection
+        social_connection = SocialConnection(
+            provider=provider.value,
+            provider_id=provider_id,
+            email=email,
+            username=user_info.get("username"),
+            connected_at=datetime.utcnow()
+        )
+
+        new_user = User(
+            email=email,
+            first_name=user_info.get("first_name", ""),
+            last_name=user_info.get("last_name", ""),
+            hashed_password=None,  # OAuth-only user
+            social_connections=[social_connection],
+            email_verified=True,  # Trust OAuth provider
+            created_at=datetime.utcnow(),
+            updated_at=datetime.utcnow()
+        )
+
+        result = await users_collection.insert_one(new_user.model_dump(by_alias=True))
+        new_user.id = result.inserted_id
+
+        # Initialize subscription for new user (quota created on first use)
+        from app.models.billing import UserSubscription, Subscription, SubscriptionStatus
+
+        subscription = UserSubscription(
+            user_id=str(new_user.id),
+            subscription=Subscription(
+                plan_id="free",
+                status=SubscriptionStatus.ACTIVE
+            )
+        )
+        await db.subscriptions.insert_one(subscription.model_dump(by_alias=True))
+
+        # Generate tokens
+        access_token = create_access_token({"sub": str(new_user.id)})
+        refresh_token = create_refresh_token({"sub": str(new_user.id)})
+
+        logger.info(f"New user registered via {provider.value}: {email}")
+
+        return OAuthCallbackResponse(
+            success=True,
+            message="Account created successfully",
+            access_token=access_token,
+            refresh_token=refresh_token,
+            user=UserResponse.from_user(new_user)
+        )
+
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"OAuth callback error: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="OAuth authentication failed. Please try again."
         )
