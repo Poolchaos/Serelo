@@ -977,7 +977,15 @@ async def oauth_callback(
                 message="Login successful",
                 access_token=access_token,
                 refresh_token=refresh_token,
-                user=UserResponse.from_user(user)
+                user=UserResponse(
+                    id=str(user.id),
+                    email=user.email,
+                    first_name=user.first_name,
+                    last_name=user.last_name,
+                    plan=user.plan,
+                    is_verified=user.is_verified,
+                    created_at=user.created_at
+                )
             )
 
         # Scenario: Email exists with password (link or error)
@@ -1022,7 +1030,15 @@ async def oauth_callback(
                 message="Login successful",
                 access_token=access_token,
                 refresh_token=refresh_token,
-                user=UserResponse.from_user(user)
+                user=UserResponse(
+                    id=str(user.id),
+                    email=user.email,
+                    first_name=user.first_name,
+                    last_name=user.last_name,
+                    plan=user.plan,
+                    is_verified=user.is_verified,
+                    created_at=user.created_at
+                )
             )
 
         # Scenario: New user registration via OAuth
@@ -1041,25 +1057,25 @@ async def oauth_callback(
             last_name=user_info.get("last_name", ""),
             hashed_password=None,  # OAuth-only user
             social_connections=[social_connection],
-            email_verified=True,  # Trust OAuth provider
+            is_verified=True,  # Trust OAuth provider
             created_at=datetime.utcnow(),
             updated_at=datetime.utcnow()
         )
 
-        result = await users_collection.insert_one(new_user.model_dump(by_alias=True))
+        result = await users_collection.insert_one(new_user.model_dump(by_alias=True, exclude={"id"}))
         new_user.id = result.inserted_id
 
         # Initialize subscription for new user (quota created on first use)
-        from app.models.billing import UserSubscription, Subscription, SubscriptionStatus
+        from app.models.billing import Subscription, SubscriptionStatus
+        from app.schemas.billing import PlanType
 
-        subscription = UserSubscription(
-            user_id=str(new_user.id),
-            subscription=Subscription(
-                plan_id="free",
-                status=SubscriptionStatus.ACTIVE
-            )
+        subscription = Subscription(
+            user_id=new_user.id,
+            plan_type=PlanType.FREE,
+            status=SubscriptionStatus.ACTIVE,
+            posts_limit=5  # Free plan limit
         )
-        await db.subscriptions.insert_one(subscription.model_dump(by_alias=True))
+        await db.subscriptions.insert_one(subscription.model_dump(by_alias=True, exclude={"id"}))
 
         # Generate tokens
         access_token = create_access_token({"sub": str(new_user.id)})
@@ -1072,7 +1088,15 @@ async def oauth_callback(
             message="Account created successfully",
             access_token=access_token,
             refresh_token=refresh_token,
-            user=UserResponse.from_user(new_user)
+            user=UserResponse(
+                id=str(new_user.id),
+                email=new_user.email,
+                first_name=new_user.first_name,
+                last_name=new_user.last_name,
+                plan=new_user.plan,
+                is_verified=new_user.is_verified,
+                created_at=new_user.created_at
+            )
         )
 
     except HTTPException:
