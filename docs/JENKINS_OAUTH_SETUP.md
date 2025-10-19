@@ -10,13 +10,15 @@ You need to create **6 new credentials** in Jenkins with the following **exact I
 ### Credential Format
 All credentials should be created as **Secret text** type with these specifications:
 
+⚠️ **IMPORTANT**: Use the values from your **local `.env` file**. The values below are placeholders.
+
 | Credential ID | Value from Your .env | Description |
 |--------------|---------------------|-------------|
-| `SERELO_GOOGLE_AUTH_CLIENT_ID` | `956627067620-lkuphhbufsmvfk016tet4shu12cjso09.apps.googleusercontent.com` | Google OAuth Client ID |
-| `SERELO_GOOGLE_AUTH_CLIENT_SECRET` | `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` | Google OAuth Client Secret |
-| `SERELO_GITHUB_AUTH_CLIENT_ID` | `Ov23li7O0rKBMnrSs4he` | GitHub OAuth App Client ID |
-| `SERELO_GITHUB_AUTH_CLIENT_SECRET` | `f787d1a2452efd554204ef73656cb589a9d82903` | GitHub OAuth App Client Secret |
-| `SERELO_OAUTH_STATE_SECRET` | `Sk2nh8Z33yOcpEqql2Y9aZhNYhi9UEn6l0vMnmdD-5s` | HMAC signing key for OAuth state |
+| `SERELO_GOOGLE_AUTH_CLIENT_ID` | `<YOUR_GOOGLE_CLIENT_ID>` | Google OAuth Client ID |
+| `SERELO_GOOGLE_AUTH_CLIENT_SECRET` | `<YOUR_GOOGLE_CLIENT_SECRET>` | Google OAuth Client Secret |
+| `SERELO_GITHUB_AUTH_CLIENT_ID` | `<YOUR_GITHUB_CLIENT_ID>` | GitHub OAuth App Client ID |
+| `SERELO_GITHUB_AUTH_CLIENT_SECRET` | `<YOUR_GITHUB_CLIENT_SECRET>` | GitHub OAuth App Client Secret |
+| `SERELO_OAUTH_STATE_SECRET` | `<YOUR_OAUTH_STATE_SECRET>` | HMAC signing key for OAuth state |
 | `SERELO_FRONTEND_URL` | `https://app.serelo.artemisinnovations.co.za` | Production frontend URL |
 
 ## Step-by-Step Instructions
@@ -42,7 +44,7 @@ For **each** of the 6 credentials above:
 ```
 Kind: Secret text
 Scope: Global
-Secret: 956627067620-lkuphhbufsmvfk016tet4shu12cjso09.apps.googleusercontent.com
+Secret: <COPY_FROM_YOUR_.ENV_FILE>
 ID: SERELO_GOOGLE_AUTH_CLIENT_ID
 Description: Google OAuth Client ID
 ```

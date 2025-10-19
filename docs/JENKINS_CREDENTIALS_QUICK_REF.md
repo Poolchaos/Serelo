@@ -2,7 +2,7 @@
 
 ## 🚀 Quick Setup (5 Minutes)
 
-Copy-paste these **exact values** into Jenkins credentials:
+⚠️ **SECURITY NOTE**: Use the values from your local `.env` file. Never commit credentials to git.
 
 ---
 
@@ -10,7 +10,7 @@ Copy-paste these **exact values** into Jenkins credentials:
 ```
 Kind: Secret text
 ID: SERELO_GOOGLE_AUTH_CLIENT_ID
-Secret: 956627067620-lkuphhbufsmvfk016tet4shu12cjso09.apps.googleusercontent.com
+Secret: <YOUR_GOOGLE_CLIENT_ID_FROM_.ENV>
 Description: Google OAuth Client ID
 ```
 
@@ -20,7 +20,7 @@ Description: Google OAuth Client ID
 ```
 Kind: Secret text
 ID: SERELO_GOOGLE_AUTH_CLIENT_SECRET
-Secret: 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
+Secret: <YOUR_GOOGLE_CLIENT_SECRET_FROM_.ENV>
 Description: Google OAuth Client Secret
 ```
 
@@ -30,7 +30,7 @@ Description: Google OAuth Client Secret
 ```
 Kind: Secret text
 ID: SERELO_GITHUB_AUTH_CLIENT_ID
-Secret: Ov23li7O0rKBMnrSs4he
+Secret: <YOUR_GITHUB_CLIENT_ID_FROM_.ENV>
 Description: GitHub OAuth App Client ID
 ```
 
@@ -40,7 +40,7 @@ Description: GitHub OAuth App Client ID
 ```
 Kind: Secret text
 ID: SERELO_GITHUB_AUTH_CLIENT_SECRET
-Secret: f787d1a2452efd554204ef73656cb589a9d82903
+Secret: <YOUR_GITHUB_CLIENT_SECRET_FROM_.ENV>
 Description: GitHub OAuth App Client Secret
 ```
 
@@ -50,8 +50,13 @@ Description: GitHub OAuth App Client Secret
 ```
 Kind: Secret text
 ID: SERELO_OAUTH_STATE_SECRET
-Secret: Sk2nh8Z33yOcpEqql2Y9aZhNYhi9UEn6l0vMnmdD-5s
+Secret: <YOUR_OAUTH_STATE_SECRET_FROM_.ENV>
 Description: HMAC signing key for OAuth state tokens
+```
+
+**Generate a new secret if needed:**
+```bash
+python -c "import secrets; print(secrets.token_urlsafe(32))"
 ```
 
 ---
