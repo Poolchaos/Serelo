@@ -985,7 +985,7 @@ async def oauth_callback(
                     plan=user.plan,
                     is_verified=user.is_verified,
                     created_at=user.created_at
-                )
+                ).model_dump()
             )
 
         # Scenario: Email exists with password (link or error)
@@ -1038,7 +1038,7 @@ async def oauth_callback(
                     plan=user.plan,
                     is_verified=user.is_verified,
                     created_at=user.created_at
-                )
+                ).model_dump()
             )
 
         # Scenario: New user registration via OAuth
@@ -1096,7 +1096,7 @@ async def oauth_callback(
                 plan=new_user.plan,
                 is_verified=new_user.is_verified,
                 created_at=new_user.created_at
-            )
+            ).model_dump()
         )
 
     except HTTPException:
