@@ -261,7 +261,7 @@ export function DashboardPage() {
                 </svg>
               </div>
               <div className="ml-4">
-                <p className="text-sm font-medium text-gray-500">Posts Remaining</p>
+                <p className="text-sm font-medium text-gray-500">Content Posts Remaining</p>
                 <p className="text-2xl font-bold text-gray-900">{usage?.posts_remaining ?? 10}</p>
                 <p className="text-xs text-gray-500 mt-1 capitalize">
                   {subscription?.plan_type ?? 'Free'} plan

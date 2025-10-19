@@ -304,7 +304,7 @@ export function ProjectGenerate() {
   };
 
   return (
-    <div className="max-w-4xl mx-auto space-y-6">
+    <div className="max-w-4xl mx-auto">
       {/* Main Generation Form */}
       <div className="card border-2 border-blue-200 bg-blue-50">
         <h2 className="text-xl font-bold text-gray-900 mb-4">Generate Post</h2>

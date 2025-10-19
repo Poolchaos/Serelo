@@ -28,7 +28,7 @@ class SourceService {
     formData.append('file', file);
 
     const response = await apiClient.post<Source>(
-      `/api/v1/sources/projects/${projectId}/sources`,
+      `/sources/projects/${projectId}/sources`,
       formData,
       {
         headers: {
@@ -44,7 +44,7 @@ class SourceService {
    */
   async getSources(projectId: string): Promise<Source[]> {
     const response = await apiClient.get<{ sources: Source[] }>(
-      `/api/v1/sources/projects/${projectId}/sources`
+      `/sources/projects/${projectId}/sources`
     );
     return response.data.sources;
   }
@@ -53,7 +53,7 @@ class SourceService {
    * Get a single source by ID
    */
   async getSource(sourceId: string): Promise<Source> {
-    const response = await apiClient.get<Source>(`/api/v1/sources/${sourceId}`);
+    const response = await apiClient.get<Source>(`/sources/${sourceId}`);
     return response.data;
   }
 
@@ -61,7 +61,7 @@ class SourceService {
    * Update source metadata
    */
   async updateSource(sourceId: string, data: { filename?: string }): Promise<Source> {
-    const response = await apiClient.put<Source>(`/api/v1/sources/${sourceId}`, data);
+    const response = await apiClient.put<Source>(`/sources/${sourceId}`, data);
     return response.data;
   }
 
@@ -69,7 +69,7 @@ class SourceService {
    * Download a source file
    */
   async downloadSource(sourceId: string): Promise<Blob> {
-    const response = await apiClient.get(`/api/v1/sources/${sourceId}/download`, {
+    const response = await apiClient.get(`/sources/${sourceId}/download`, {
       responseType: 'blob',
     });
     return response.data;
@@ -79,7 +79,7 @@ class SourceService {
    * Delete a source file
    */
   async deleteSource(sourceId: string): Promise<void> {
-    await apiClient.delete(`/api/v1/sources/${sourceId}`);
+    await apiClient.delete(`/sources/${sourceId}`);
   }
 }
 

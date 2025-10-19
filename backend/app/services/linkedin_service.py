@@ -54,7 +54,7 @@ class LinkedInService:
 
     async def get_user_profile(self, access_token: str) -> Dict[str, Any]:
         """
-        Get user's LinkedIn profile information.
+        Get user's LinkedIn profile information using OpenID Connect.
 
         Args:
             access_token: LinkedIn access token
@@ -63,14 +63,15 @@ class LinkedInService:
             Profile data dictionary
         """
         try:
+            # Use OpenID Connect userinfo endpoint
             response = await self.http_client.get(
-                f"{self.BASE_URL}/me",
+                f"{self.BASE_URL}/userinfo",
                 headers={"Authorization": f"Bearer {access_token}"}
             )
             response.raise_for_status()
             profile = response.json()
 
-            logger.info(f"Retrieved LinkedIn profile: {profile.get('localizedFirstName')}")
+            logger.info(f"Retrieved LinkedIn profile: {profile.get('name')} ({profile.get('sub')})")
             return profile
 
         except httpx.HTTPStatusError as e:
@@ -118,6 +119,47 @@ class LinkedInService:
         except Exception as e:
             logger.error(f"Error getting organizations: {e}")
             raise LinkedInAPIError(f"Error getting organizations: {str(e)}")
+
+    async def get_organization_name(
+        self,
+        access_token: str,
+        org_urn: str,
+    ) -> str:
+        """
+        Get organization name from LinkedIn API.
+
+        Args:
+            access_token: LinkedIn access token
+            org_urn: Organization URN (urn:li:organization:{id})
+
+        Returns:
+            Organization name or generic fallback
+        """
+        try:
+            # Extract org ID from URN
+            org_id = org_urn.split(":")[-1]
+
+            response = await self.http_client.get(
+                f"{self.BASE_URL}/organizations/{org_id}",
+                headers={"Authorization": f"Bearer {access_token}"},
+                params={"projection": "(localizedName)"}
+            )
+            response.raise_for_status()
+            data = response.json()
+
+            org_name = data.get("localizedName", f"Organization {org_id}")
+            logger.info(f"Retrieved organization name: {org_name}")
+            return org_name
+
+        except httpx.HTTPStatusError as e:
+            logger.warning(f"Failed to get organization name for {org_urn}: {e.response.text}")
+            # Return generic name as fallback
+            org_id = org_urn.split(":")[-1]
+            return f"Organization {org_id}"
+        except Exception as e:
+            logger.warning(f"Error getting organization name: {e}")
+            org_id = org_urn.split(":")[-1]
+            return f"Organization {org_id}"
 
     async def publish_ugc_post(
         self,
@@ -288,6 +330,130 @@ class LinkedInService:
             logger.error(f"Error getting statistics: {e}")
             raise LinkedInAPIError(f"Error getting statistics: {str(e)}")
 
+    async def fetch_available_destinations(
+        self,
+        code: str,
+        redirect_uri: str,
+        state: str,
+        user_id: str,
+    ) -> Dict[str, Any]:
+        """
+        Fetch available LinkedIn destinations without saving them.
+
+        This allows users to choose which destination to connect
+        following the "One Connection Action = One Billable Destination" principle.
+
+        Args:
+            code: Authorization code from LinkedIn
+            redirect_uri: OAuth redirect URI
+            state: OAuth state parameter for validation
+            user_id: User connecting the account
+
+        Returns:
+            Dict with access_token, expires_in, and list of available destinations
+        """
+        # Validate state
+        if not self.oauth_service.state_manager.validate_state(state, user_id):
+            raise LinkedInAPIError("Invalid OAuth state parameter")
+
+        # Exchange code for access token
+        token_data = await self.oauth_service.exchange_code_for_token(
+            "linkedin",
+            code,
+            redirect_uri
+        )
+
+        access_token = token_data["access_token"]
+        expires_in = token_data.get("expires_in", 5184000)  # Default 60 days
+
+        # Get user profile
+        profile = await self.get_user_profile(access_token)
+
+        # OpenID Connect returns 'sub' as the user ID and 'name' for full name
+        person_id = profile["sub"]  # OpenID Connect user identifier
+        person_urn = f"urn:li:person:{person_id}"
+        profile_name = profile.get("name", "LinkedIn Profile")
+        profile_picture = profile.get("picture")  # Optional profile picture URL
+
+        destinations = []
+
+        # Add personal profile as an option
+        destinations.append({
+            "destination_id": person_id,
+            "destination_name": profile_name,
+            "destination_type": "profile",
+            "profile_image_url": profile_picture,
+            "author_urn": person_urn,
+            "scopes": ["openid", "profile", "w_member_social"],
+        })
+
+        # Get organization pages (if any)
+        try:
+            orgs = await self.get_organization_access_control(access_token, person_urn)
+
+            for org in orgs:
+                org_urn = org.get("organization")
+                if not org_urn:
+                    continue
+
+                # Extract org ID from URN
+                org_id = org_urn.split(":")[-1]
+
+                # Fetch actual org name
+                org_name = await self.get_organization_name(access_token, org_id)
+
+                destinations.append({
+                    "destination_id": org_id,
+                    "destination_name": org_name,
+                    "destination_type": "page",
+                    "profile_image_url": None,  # Orgs don't have profile pics in our current flow
+                    "author_urn": org_urn,
+                    "scopes": ["w_organization_social"],
+                })
+
+        except LinkedInAPIError as e:
+            logger.warning(f"Could not retrieve organizations: {e}")
+            # Continue anyway with just personal profile
+
+        logger.info(f"Fetched {len(destinations)} available LinkedIn destinations for user {user_id}")
+
+        return {
+            "access_token": access_token,
+            "expires_in": expires_in,
+            "destinations": destinations,
+        }
+
+    async def get_organization_name(self, access_token: str, org_id: str) -> str:
+        """
+        Fetch organization name from LinkedIn API.
+
+        Args:
+            access_token: LinkedIn access token
+            org_id: Organization ID (numeric)
+
+        Returns:
+            Organization name
+        """
+        try:
+            response = await self.http_client.get(
+                f"{self.BASE_URL}/organizations/{org_id}",
+                headers={"Authorization": f"Bearer {access_token}"},
+                params={"projection": "(localizedName)"}
+            )
+            response.raise_for_status()
+            data = response.json()
+
+            org_name = data.get("localizedName", f"Organization {org_id}")
+            logger.info(f"Retrieved organization name: {org_name}")
+            return org_name
+
+        except httpx.HTTPStatusError as e:
+            logger.warning(f"Failed to get org name for {org_id}: {e.response.text}")
+            return f"Organization {org_id}"
+        except Exception as e:
+            logger.warning(f"Error getting org name: {e}")
+            return f"Organization {org_id}"
+
     async def handle_oauth_callback(
         self,
         code: str,
@@ -298,6 +464,9 @@ class LinkedInService:
     ) -> List[Dict[str, Any]]:
         """
         Complete OAuth flow and save connected LinkedIn account.
+
+        DEPRECATED: This auto-connects ALL destinations. Use fetch_available_destinations()
+        instead to implement granular destination control.
 
         Args:
             code: Authorization code from LinkedIn
@@ -326,11 +495,11 @@ class LinkedInService:
         # Get user profile
         profile = await self.get_user_profile(access_token)
 
-        person_id = profile["id"]
+        # OpenID Connect returns 'sub' as the user ID and 'name' for full name
+        person_id = profile["sub"]  # OpenID Connect user identifier
         person_urn = f"urn:li:person:{person_id}"
-        first_name = profile.get("localizedFirstName", "")
-        last_name = profile.get("localizedLastName", "")
-        profile_name = f"{first_name} {last_name}".strip() or "LinkedIn Profile"
+        profile_name = profile.get("name", "LinkedIn Profile")
+        profile_picture = profile.get("picture")  # Optional profile picture URL
 
         connected_accounts = []
 
@@ -344,7 +513,8 @@ class LinkedInService:
                 "id": person_id,
                 "name": profile_name,
                 "account_type": "profile",
-                "scopes": ["w_member_social", "r_basicprofile"],
+                "profile_image_url": profile_picture,
+                "scopes": ["openid", "profile", "w_member_social"],
                 "author_urn": person_urn,
             },
         )
@@ -368,7 +538,7 @@ class LinkedInService:
 
                 # Extract org ID from URN
                 org_id = org_urn.split(":")[-1]
-                org_name = f"Organization {org_id}"  # TODO: Get org name from API
+                org_name = await self.get_organization_name(access_token, org_id)
 
                 # Save organization account
                 org_account = await self.oauth_service.save_connected_account(

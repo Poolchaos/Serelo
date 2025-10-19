@@ -1,0 +1,503 @@
+pipeline {
+    agent any
+
+    environment {
+        GHCR_URL = 'ghcr.io/artemis-innovations-2'
+        IMAGE_NAME = 'tm-sanity-web'
+        PROD_SERVER = 'tmsanity_admin@165.73.87.59'
+        DOCKER_BUILDKIT = '1'
+    }
+
+    options {
+        skipDefaultCheckout(true)
+        // Allow concurrent builds but with memory management
+        timeout(time: 45, unit: 'MINUTES')
+    }
+
+    stages {
+        stage('Safe Memory Management') {
+            steps {
+                script {
+                    echo "🚦 === SAFE MEMORY MANAGEMENT ==="
+
+                    // Apply SAFE cleanup like API builds (no destructive container stopping)
+                    sh '''
+                        echo "🧹 Starting SAFE memory cleanup for web build..."
+
+                        # SAFE Docker cleanup (same as API pipeline)
+                        echo "🧹 Basic Docker cleanup..."
+                        docker container prune -f 2>/dev/null || echo "Container cleanup completed"
+                        docker image prune -f 2>/dev/null || echo "Image cleanup completed"
+
+                        # Check available memory after cleanup
+                        AVAILABLE_MB=$(free -m | awk 'NR==2{printf "%d", $7}')
+                        echo "💾 Available memory after cleanup: ${AVAILABLE_MB}MB"
+
+                        if [ "$AVAILABLE_MB" -lt "300" ]; then
+                            echo "❌ ERROR: Insufficient memory for web build (${AVAILABLE_MB}MB < 300MB required)"
+                            exit 1
+                        fi
+
+                        echo "✅ Safe memory cleanup completed - Ready for web build"
+                    '''
+                }
+            }
+        }
+
+        stage('Initial Memory Check') {
+            steps {
+                script {
+                    echo "🚦 === WEB BUILD MEMORY CHECK ==="
+
+                    // Simple memory check (no external scripts)
+                    sh '''
+                        echo "📊 Memory status for web build:"
+                        free -h
+
+                        # Get available memory
+                        AVAILABLE_MB=$(free -m | awk 'NR==2{printf "%d", $7}')
+                        echo "💾 Available memory: ${AVAILABLE_MB}MB"
+
+                        # Quick cleanup if needed
+                        if [ "$AVAILABLE_MB" -lt "400" ]; then
+                            echo "🧹 Quick Docker cleanup..."
+                            docker container prune -f 2>/dev/null || echo "Container cleanup completed"
+                            docker image prune -f 2>/dev/null || echo "Image cleanup completed"
+                        fi
+
+                        # Create simple web build lock
+                        mkdir -p /tmp/jenkins-web-build
+                        echo "$(date +%s):$$:web" > /tmp/jenkins-web-build/lock
+
+                        echo "✅ Ready for web build"
+                    '''
+                }
+            }
+        }
+
+        stage('Workspace Setup') {
+            steps {
+                echo "🧹 === WORKSPACE SETUP ==="
+                script {
+                    // Complete workspace cleanup and setup
+                    deleteDir()
+
+                    // Explicit checkout with full automation
+                    checkout([
+                        $class: 'GitSCM',
+                        branches: [[name: '*/main']],
+                        doGenerateSubmoduleConfigurations: false,
+                        extensions: [
+                            [$class: 'CleanBeforeCheckout'],
+                            [$class: 'CloneOption', depth: 1, shallow: true]
+                        ],
+                        userRemoteConfigs: [[
+                            url: 'https://github.com/Artemis-Innovations-2/TM-Sanity.git',
+                            credentialsId: 'github-repo-access'
+                        ]]
+                    ])
+
+                    // Set environment variables
+                    env.IMAGE_TAG = sh(script: 'git rev-parse --short HEAD', returnStdout: true).trim()
+                    env.FULL_IMAGE_NAME = "${GHCR_URL}/${IMAGE_NAME}:${env.IMAGE_TAG}"
+
+                    // Automated verification
+                    sh '''
+                        echo "✅ Checkout completed"
+                        echo "📋 Image: ${FULL_IMAGE_NAME}"
+
+                        # Check critical files exist
+                        if [ ! -f "package.json" ]; then
+                            echo "❌ ERROR: Root package.json not found!"
+                            exit 1
+                        fi
+
+                        if [ ! -d "web" ] || [ ! -f "web/package.json" ] || [ ! -f "web/Dockerfile" ]; then
+                            echo "❌ ERROR: Web directory structure incomplete!"
+                            exit 1
+                        fi
+
+                        echo "✅ Workspace verification passed"
+                    '''
+                }
+            }
+        }
+
+        stage('Build Sequencing') {
+            steps {
+                script {
+                    echo "🚦 === BUILD SEQUENCING ==="
+
+                    // Wait for API builds to complete to avoid memory conflicts
+                    sh '''
+                        echo "⏱️ Checking for concurrent builds..."
+
+                        # Wait for any API builds to complete
+                        MAX_WAIT=300  # 5 minutes max wait
+                        WAIT_TIME=0
+
+                        while [ $WAIT_TIME -lt $MAX_WAIT ]; do
+                            # Check if API build is running
+                            if ! pgrep -f "Jenkinsfile.api" >/dev/null 2>&1; then
+                                echo "✅ No API builds detected - proceeding with web build"
+                                break
+                            fi
+
+                            echo "⏳ API build in progress... waiting 30 seconds ($WAIT_TIME/$MAX_WAIT)"
+                            sleep 30
+                            WAIT_TIME=$((WAIT_TIME + 30))
+                        done
+
+                        if [ $WAIT_TIME -ge $MAX_WAIT ]; then
+                            echo "⚠️ Max wait time reached - proceeding anyway"
+                        fi
+
+                        # Final memory check before build
+                        AVAILABLE_MB=$(free -m | awk 'NR==2{printf "%d", $7}')
+                        echo "💾 Available memory before web build: ${AVAILABLE_MB}MB"
+
+                        if [ "$AVAILABLE_MB" -lt "500" ]; then
+                            echo "❌ ERROR: Insufficient memory for web build (${AVAILABLE_MB}MB < 500MB required)"
+                            exit 1
+                        fi
+
+                        echo "✅ Build sequencing complete - ready for web build"
+                    '''
+                }
+            }
+        }
+
+        stage('Docker Build') {
+            steps {
+                withCredentials([
+                    string(credentialsId: 'VITE_PAYSTACK_PUBLIC_KEY', variable: 'VITE_PAYSTACK_PUBLIC_KEY')
+                ]) {
+                    script {
+                        echo "🐳 === DOCKER BUILD ==="
+                        echo "Building: ${env.FULL_IMAGE_NAME}"
+
+                        // Ultra-minimal Docker build with tight memory limits
+                        sh '''
+                            set -e
+
+                            echo "🔍 Pre-build verification..."
+                            echo "Build context: $(pwd)"
+                            echo "Dockerfile location: $(ls -la web/Dockerfile)"
+
+                            # Get available memory for build strategy
+                            AVAILABLE_MB=$(free -m | awk 'NR==2{printf "%d", $7}')
+                            echo "💾 Available memory: ${AVAILABLE_MB}MB"
+
+                            # Use optimized build with layer caching enabled
+                            echo "📦 Building with optimized Docker strategy (caching enabled)..."
+                            docker build \\
+                                --build-arg VITE_API_BASE_URL=https://apiv01.tm-sanity.com/api/v1 \\
+                                --build-arg VITE_PAYSTACK_PUBLIC_KEY=${VITE_PAYSTACK_PUBLIC_KEY} \\
+                                --progress=plain \\
+                                --memory=800m \\
+                                --memory-swap=1200m \\
+                                --cpu-quota=30000 \\
+                                --cpu-period=100000 \\
+                                --shm-size=64m \\
+                                -f web/Dockerfile.ultra-minimal \\
+                                -t ${FULL_IMAGE_NAME} \\
+                                .
+
+                            echo "✅ WEB Docker image built successfully"
+
+                            # Verify image was created
+                            docker images | grep ${IMAGE_NAME} | grep ${IMAGE_TAG} || {
+                                echo "❌ Image verification failed"
+                                exit 1
+                            }
+
+                            echo "✅ Image verification passed"
+                        '''
+                    }
+                }
+            }
+        }
+
+        stage('Push to Registry') {
+            steps {
+                withCredentials([
+                    string(credentialsId: 'GHCR_USERNAME', variable: 'GHCR_USER'),
+                    string(credentialsId: 'GHCR_TOKEN', variable: 'GHCR_PAT')
+                ]) {
+                    script {
+                        echo "📤 === WEB PUSH TO REGISTRY ==="
+
+                        sh '''
+                            set -e
+
+                            echo "📤 Pushing Web Docker image..."
+                            echo "${GHCR_PAT}" | docker login ghcr.io -u "${GHCR_USER}" --password-stdin
+                            docker push ${FULL_IMAGE_NAME}
+
+                            # Only push latest tag for main branch builds
+                            if [ "${GIT_BRANCH}" = "origin/main" ] || [ "${GIT_BRANCH}" = "main" ]; then
+                                echo "🏷️ Pushing latest tag for main branch..."
+                                docker tag ${FULL_IMAGE_NAME} ${GHCR_URL}/${IMAGE_NAME}:latest
+                                docker push ${GHCR_URL}/${IMAGE_NAME}:latest
+                                echo "✅ Latest tag updated"
+                            else
+                                echo "⏭️ Skipping latest tag (not main branch)"
+                            fi
+
+                            echo "✅ Web image pushed successfully: ${FULL_IMAGE_NAME}"
+                        '''
+                    }
+                }
+            }
+        }
+
+        stage('Approve Deploy') {
+            steps {
+                script {
+                    echo "🤔 === DEPLOY CONFIRMATION REQUIRED ==="
+                    echo "📋 Ready to deploy: ${env.FULL_IMAGE_NAME}"
+                    echo "🎯 Target: Web Production"
+                    echo "🌐 URL: https://tm-sanity.com"
+
+                    // Manual approval
+                    def deploymentParams = input message: '🚀 Deploy Web to Production?', ok: 'Deploy Now',
+                          parameters: [
+                              choice(name: 'DEPLOYMENT_STRATEGY',
+                                     choices: ['immediate', 'rolling'],
+                                     description: 'Choose deployment strategy'),
+                              booleanParam(name: 'BACKUP_BEFORE_DEPLOY',
+                                           defaultValue: true,
+                                           description: 'Create backup before deployment?')
+                          ]
+
+                    env.DEPLOYMENT_STRATEGY = deploymentParams.DEPLOYMENT_STRATEGY
+                    env.BACKUP_BEFORE_DEPLOY = deploymentParams.BACKUP_BEFORE_DEPLOY.toString()
+
+                    echo "✅ Deployment approved - proceeding with ${env.DEPLOYMENT_STRATEGY} strategy"
+                }
+            }
+        }
+
+        stage('Deploy to Production') {
+            steps {
+                withCredentials([
+                    string(credentialsId: 'GHCR_USERNAME', variable: 'GHCR_USER'),
+                    string(credentialsId: 'GHCR_TOKEN', variable: 'GHCR_PAT')
+                ]) {
+                    script {
+                        echo "🚀 === DEPLOYING WEB TO PRODUCTION ==="
+                        echo "🎯 Deployment strategy: ${env.DEPLOYMENT_STRATEGY}"
+
+                        sh '''
+                            echo "🔗 Connecting to production server..."
+                            ssh -o StrictHostKeyChecking=no ${PROD_SERVER} "
+                                set -e
+                                echo '🎯 Starting Web deployment...'
+
+                                # Login to registry
+                                echo '🔐 Logging into container registry...'
+                                echo '${GHCR_PAT}' | docker login ghcr.io -u '${GHCR_USER}' --password-stdin
+
+                                # Pull new image
+                                echo '📥 Pulling new Web image...'
+                                docker pull ${FULL_IMAGE_NAME}
+
+                                # Simple immediate deployment for web (less complex than API)
+                                echo '⚡ Performing web deployment...'
+
+                                # Robust container replacement strategy
+                                echo '🔄 === ROBUST CONTAINER REPLACEMENT ==='
+
+                                # Step 1: Nuclear cleanup of target container name (all states)
+                                echo '🧹 Step 1: Remove ALL containers with name web-prod...'
+                                docker ps -aq --filter name=web-prod | xargs -r docker rm -f 2>/dev/null || echo 'No web-prod containers to remove'
+
+                                # Step 2: Find and kill containers ONLY on port 8080 (web port)
+                                echo '🧹 Step 2: Remove containers using EXACTLY port 8080...'
+                                docker ps -a --format 'table {{.Names}}\\t{{.Ports}}' | grep ' 8080:80\\|:8080->' | awk '{print \$1}' | grep -v NAMES | xargs -r docker rm -f 2>/dev/null || echo 'No exact port 8080 containers to remove'
+
+                                # Step 3: Verify cleanup
+                                echo '🔍 Step 3: Verify cleanup...'
+                                REMAINING=\$(docker ps -aq --filter name=web-prod | wc -l)
+                                echo \"Remaining web-prod containers: \$REMAINING\"
+
+                                # Step 4: Wait for port 8080 to be completely free (web port)
+                                echo '⏳ Step 4: Wait for port 8080 to be completely free...'
+                                for i in {1..12}; do
+                                    if ! ss -tuln | grep ':8080 ' >/dev/null 2>&1; then
+                                        echo '✅ Port 8080 is now free'
+                                        break
+                                    fi
+                                    echo \"   Attempt \$i/12: Port 8080 still in use, waiting 5 seconds...\"
+                                    sleep 5
+                                done
+                                echo '✅ Port wait completed'
+
+                                # Step 5: Targeted network interface cleanup (for veth allocation issue)
+                                echo '🧹 Step 5: Cleaning up orphaned network interfaces...'
+                                # Clean up unused Docker networks (safe - only removes unused networks)
+                                docker network prune -f 2>/dev/null || echo 'Network cleanup completed'
+                                # Wait for Linux networking stack to release veth interface memory
+                                echo '⏳ Allowing kernel networking cleanup...'
+                                sleep 3
+                                # Check if we have available memory for network interface creation
+                                AVAILABLE_MB=\$(free -m | awk 'NR==2{printf "%d", \$7}')
+                                echo \"💾 Available memory after cleanup: \${AVAILABLE_MB}MB\"
+                                if [ \"\$AVAILABLE_MB\" -lt \"100\" ]; then
+                                    echo '🚨 CRITICAL: Very low memory, may fail'
+                                fi
+
+                                # Step 6: Start new container (back to original port 8080)
+                                echo '🚀 Step 6: Starting new web-prod container on port 8080...'
+                                docker run -d --name web-prod \\
+                                    -p 8080:80 \\
+                                    --restart unless-stopped \\
+                                    --memory=256m \\
+                                    --memory-swap=256m \\
+                                    --shm-size=32m \\
+                                    --network bridge \\
+                                    ${FULL_IMAGE_NAME}
+
+                                # Step 7: Verify container is running
+                                echo '✅ Step 7: Verifying container...'
+                                sleep 5
+                                if docker ps --filter name=web-prod --format '{{.Status}}' | grep -q 'Up'; then
+                                    echo '✅ Container verified running'
+                                else
+                                    echo '❌ Container failed to start'
+                                    docker logs web-prod --tail 10 2>/dev/null || echo 'No logs available'
+                                    exit 1
+                                fi
+
+                                echo '✅ Web deployment completed'
+                            "
+                        '''
+
+                        echo "✅ Web deployed successfully to production"
+                    }
+                }
+            }
+        }
+
+        stage('Post-Deploy Verification') {
+            steps {
+                script {
+                    echo "🔍 === POST-DEPLOY VERIFICATION ==="
+
+                    sh '''
+                        echo "🔍 Verifying web deployment..."
+                        sleep 5
+                        curl -f https://tm-sanity.com || echo "Web health check failed"
+                    '''
+
+                    echo "✅ Post-deploy verification completed"
+                }
+            }
+        }
+
+        stage('Version Bump Confirmation') {
+            steps {
+                script {
+                    echo "🔄 === OPTIONAL VERSION BUMP ==="
+                    echo "Web deployment completed successfully!"
+                    echo "You can now test the deployment at: https://tm-sanity.com"
+                    echo ""
+                    echo "⚠️  Version bump will notify all users to refresh their browser cache"
+                    echo "📋 Current web version: ${sh(script: "grep '\"version\"' web/package.json | head -1 | awk -F: '{ print \$2 }' | sed 's/[\",]//g' | xargs", returnStdout: true).trim()}"
+
+                    def userInput = input(
+                        message: 'Do you want to bump the version and notify users of the update?',
+                        parameters: [
+                            choice(
+                                name: 'VERSION_ACTION',
+                                choices: ['Skip - Keep testing without notifying users', 'Bump Version - Notify users to refresh cache'],
+                                description: 'Choose whether to bump version and notify users'
+                            )
+                        ]
+                    )
+
+                    if (userInput == 'Bump Version - Notify users to refresh cache') {
+                        withCredentials([string(credentialsId: 'INTERNAL_API_SECRET', variable: 'INTERNAL_API_SECRET')]) {
+                            echo "🚀 Bumping version and notifying users..."
+                            def webVersion = sh(
+                                script: "grep '\"version\"' web/package.json | head -1 | awk -F: '{ print \$2 }' | sed 's/[\",]//g' | xargs",
+                                returnStdout: true
+                            ).trim()
+                            sh """
+                                ssh ${PROD_SERVER} 'docker exec tm-sanity-api curl -s -X POST http://localhost:3000/api/v1/status/version \\
+                                    -H "Content-Type: application/json" \\
+                                    -H "X-Internal-Secret: ${INTERNAL_API_SECRET}" \\
+                                    -d '"'"'{
+                                        "service": "web",
+                                        "version": "${webVersion}",
+                                        "commit": "${IMAGE_TAG}"
+                                    }'"'"''
+                            """
+                            echo "✅ Version ${webVersion} registered - Users will be notified to refresh"
+                        }
+                    } else {
+                        echo "⏭️  Version bump skipped - Users will not be notified"
+                        echo "💡 You can deploy and test without affecting existing users"
+                    }
+                }
+            }
+        }
+
+        stage('Finalizing deployment') {
+            steps {
+                script {
+                    echo "🧹 === POST-BUILD MEMORY CLEANUP ==="
+
+                    // Aggressive cleanup after web build to free memory for future builds
+                    sh '''
+                        echo "🔥 Final cleanup after web build..."
+
+                        # Remove web build lock
+                        rm -rf /tmp/jenkins-web-build 2>/dev/null || echo "Lock cleanup completed"
+
+                        # Aggressive Docker cleanup to free memory
+                        docker image prune -af --filter "until=10m" 2>/dev/null || echo "Old image cleanup completed"
+                        docker container prune -f 2>/dev/null || echo "Container cleanup completed"
+                        docker system prune -f 2>/dev/null || echo "System cleanup completed"
+
+                        # Final memory status
+                        FINAL_MB=$(free -m | awk 'NR==2{printf "%d", $7}')
+                        echo "💾 Final available memory: ${FINAL_MB}MB"
+
+                        echo "✅ Post-build cleanup completed - memory freed for future builds"
+                    '''
+                }
+            }
+        }
+    }
+
+    post {
+        always {
+            script {
+                echo "🧹 === FINAL CLEANUP ==="
+                sh '''
+                    # Ensure web build lock is removed
+                    rm -rf /tmp/jenkins-web-build 2>/dev/null || echo "Lock cleanup completed"
+
+                    # Final light cleanup
+                    docker container prune -f 2>/dev/null || echo "Final container cleanup completed"
+
+                    echo "✅ Always cleanup completed"
+                '''
+            }
+        }
+        success {
+            script {
+                echo "🎉 === WEB BUILD SUCCESS ==="
+                echo "✅ Web build and deployment completed successfully"
+                echo "🌐 Web URL: https://tm-sanity.com"
+            }
+        }
+        failure {
+            script {
+                echo "💥 === WEB BUILD FAILED ==="
+                echo "❌ Web build or deployment failed"
+            }
+        }
+    }
+}

@@ -66,7 +66,7 @@ class LinkService {
     if (options?.search) params.append('search', options.search);
 
     const queryString = params.toString();
-    const url = `/api/v1/projects/${projectId}/links${queryString ? `?${queryString}` : ''}`;
+    const url = `/projects/${projectId}/links${queryString ? `?${queryString}` : ''}`;
 
     const response = await apiClient.get<LinkListResponse>(url);
     return response.data;
@@ -77,7 +77,7 @@ class LinkService {
    */
   async getLink(projectId: string, linkId: string): Promise<InternalLink> {
     const response = await apiClient.get<InternalLink>(
-      `/api/v1/projects/${projectId}/links/${linkId}`
+      `/projects/${projectId}/links/${linkId}`
     );
     return response.data;
   }
@@ -87,7 +87,7 @@ class LinkService {
    */
   async createLink(projectId: string, data: CreateLinkData): Promise<InternalLink> {
     const response = await apiClient.post<InternalLink>(
-      `/api/v1/projects/${projectId}/links`,
+      `/projects/${projectId}/links`,
       data
     );
     return response.data;
@@ -102,7 +102,7 @@ class LinkService {
     data: UpdateLinkData
   ): Promise<InternalLink> {
     const response = await apiClient.put<InternalLink>(
-      `/api/v1/projects/${projectId}/links/${linkId}`,
+      `/projects/${projectId}/links/${linkId}`,
       data
     );
     return response.data;
@@ -112,7 +112,7 @@ class LinkService {
    * Delete a link
    */
   async deleteLink(projectId: string, linkId: string): Promise<void> {
-    await apiClient.delete(`/api/v1/projects/${projectId}/links/${linkId}`);
+    await apiClient.delete(`/projects/${projectId}/links/${linkId}`);
   }
 
   /**
@@ -128,7 +128,7 @@ class LinkService {
     formData.append('skip_duplicates', skipDuplicates.toString());
 
     const response = await apiClient.post<CSVImportResponse>(
-      `/api/v1/projects/${projectId}/links/import-csv`,
+      `/projects/${projectId}/links/import-csv`,
       formData,
       {
         headers: {

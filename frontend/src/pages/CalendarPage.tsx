@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Calendar as CalendarIcon, Clock, CheckCircle, AlertCircle, RefreshCw } from 'lucide-react';
 import { listScheduledPosts, ScheduledPost } from '../services/scheduledPostService';
+import { Layout } from '../components/layout/Layout';
 import toast from 'react-hot-toast';
 
 /**
@@ -83,9 +84,10 @@ export function CalendarPage() {
   };
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-      {/* Page Header */}
-      <div className="mb-8">
+    <Layout>
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        {/* Page Header */}
+        <div className="mb-8">
         <div className="flex items-center justify-between">
           <div>
             <h1 className="text-3xl font-bold text-gray-900 flex items-center gap-3">
@@ -271,5 +273,6 @@ export function CalendarPage() {
         </div>
       )}
     </div>
+    </Layout>
   );
 }

@@ -39,6 +39,7 @@ export function useOAuth(options: UseOAuthOptions = {}): UseOAuthReturn {
   const [isConnecting, setIsConnecting] = useState(false);
   const [error, setError] = useState<Error | null>(null);
   const [oauthWindow, setOauthWindow] = useState<Window | null>(null);
+  const [oauthCompleted, setOauthCompleted] = useState(false);
 
   /**
    * Initiate OAuth flow for a platform
@@ -47,6 +48,7 @@ export function useOAuth(options: UseOAuthOptions = {}): UseOAuthReturn {
     try {
       setIsConnecting(true);
       setError(null);
+      setOauthCompleted(false);
 
       // Get authorization URL from backend
       const { authorization_url, state } = await socialMediaService.initiateOAuth(platform);
@@ -99,31 +101,59 @@ export function useOAuth(options: UseOAuthOptions = {}): UseOAuthReturn {
       if (event.data?.type === 'oauth-callback') {
         const { platform, code, state } = event.data;
 
-        try {
-          // Validate state parameter
-          const storedState = sessionStorage.getItem(`oauth_state_${platform}`);
-          if (!storedState || storedState !== state) {
-            throw new Error('Invalid OAuth state. Please try connecting again.');
-          }
+        console.log('[useOAuth] Received oauth-callback message:', { platform, code: code?.substring(0, 10), state: state?.substring(0, 10) });
 
+        // Validate state parameter FIRST (before making API call)
+        const storedState = sessionStorage.getItem(`oauth_state_${platform}`);
+        console.log('[useOAuth] State validation:', { stored: storedState?.substring(0, 10), received: state?.substring(0, 10), match: storedState === state });
+
+        if (!storedState || storedState !== state) {
+          // State already consumed or invalid - this is likely a duplicate message
+          console.log('[useOAuth] State mismatch - ignoring (likely duplicate callback)');
+          return; // Exit early without throwing error
+        }
+
+        // Clear state IMMEDIATELY to prevent duplicate processing if message fires twice
+        sessionStorage.removeItem(`oauth_state_${platform}`);
+        sessionStorage.removeItem(`oauth_platform`);
+
+        // Mark OAuth as completed successfully IMMEDIATELY to prevent "cancelled" message
+        // This happens as soon as we receive the callback, before the API call
+        setOauthCompleted(true);
+
+        try {
+          console.log('[useOAuth] Calling backend callback API...');
           // Complete OAuth flow on backend
           const response = await socialMediaService.handleOAuthCallback(platform, code, state);
-
-          // Clean up
-          sessionStorage.removeItem(`oauth_state_${platform}`);
-          sessionStorage.removeItem(`oauth_platform`);
+          console.log('[useOAuth] Backend callback response:', response);
 
           // Close popup if still open
           if (oauthWindow && !oauthWindow.closed) {
             oauthWindow.close();
           }
 
-          // Success!
-          toast.success(response.message, { id: `oauth-${platform}` });
-          setIsConnecting(false);
+          // Check response format
+          if (response.destinations && response.oauth_data) {
+            // New format (LinkedIn) - destinations available for selection
+            // Don't show success toast yet - let the component handle destination selection
+            toast.dismiss(`oauth-${platform}`);
+            setIsConnecting(false);
 
-          if (options.onSuccess) {
-            options.onSuccess(response);
+            if (options.onSuccess) {
+              options.onSuccess(response);
+            }
+          } else if (response.success && response.message) {
+            // Old format (Facebook) - auto-connected
+            toast.success(response.message, { id: `oauth-${platform}` });
+            setIsConnecting(false);
+
+            if (options.onSuccess) {
+              options.onSuccess(response);
+            }
+          } else {
+            // Unknown format
+            toast.error('Unexpected response format', { id: `oauth-${platform}` });
+            setIsConnecting(false);
           }
 
         } catch (err) {
@@ -159,8 +189,8 @@ export function useOAuth(options: UseOAuthOptions = {}): UseOAuthReturn {
       if (oauthWindow.closed) {
         const platform = sessionStorage.getItem('oauth_platform');
 
-        // Only show cancellation message if we're still in connecting state
-        if (isConnecting) {
+        // Only show cancellation message if we're still connecting AND OAuth didn't complete
+        if (isConnecting && !oauthCompleted) {
           toast.dismiss(`oauth-${platform}`);
           toast.error('OAuth connection cancelled');
           setIsConnecting(false);
@@ -177,7 +207,7 @@ export function useOAuth(options: UseOAuthOptions = {}): UseOAuthReturn {
     }, 500);
 
     return () => clearInterval(checkInterval);
-  }, [oauthWindow, isConnecting]);
+  }, [oauthWindow, isConnecting, oauthCompleted]);
 
   return {
     initiateOAuth,

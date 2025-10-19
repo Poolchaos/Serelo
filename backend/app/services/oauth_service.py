@@ -28,6 +28,7 @@ from typing import Optional, Tuple, Dict, Any
 from urllib.parse import urlencode
 
 import httpx
+from bson import ObjectId
 from cryptography.fernet import Fernet
 from motor.motor_asyncio import AsyncIOMotorDatabase
 
@@ -161,7 +162,7 @@ class PlatformOAuthConfig:
     LINKEDIN = {
         "auth_url": "https://www.linkedin.com/oauth/v2/authorization",
         "token_url": "https://www.linkedin.com/oauth/v2/accessToken",
-        "scopes": ["w_member_social", "r_basicprofile"],
+        "scopes": ["openid", "profile", "w_member_social"],
         "token_expiry_days": 60,  # LinkedIn tokens expire in 60 days
     }
 
@@ -317,8 +318,48 @@ class OAuthService:
         # Calculate token expiry
         token_expires_at = datetime.utcnow() + timedelta(seconds=token_expires_in)
 
-        # Create account record
+        # Check if account already exists (same user, platform, and account_id)
+        existing = await self.db.connected_accounts.find_one({
+            "userId": ObjectId(user_id),
+            "platform": platform,
+            "accountId": account_data["id"],
+        })
+
+        # Prepare account data
+        account_dict = {
+            "userId": ObjectId(user_id),
+            "platform": platform,
+            "accountType": account_data.get("account_type", "profile"),
+            "accountName": account_data.get("name", "Unknown Account"),
+            "accountId": account_data["id"],
+            "profileImageUrl": account_data.get("profile_image_url"),
+            "encryptedAccessToken": encrypted_token,
+            "refreshToken": refresh_token,
+            "tokenExpiresAt": token_expires_at,
+            "scopes": account_data.get("scopes", []),
+            "status": "active",
+            "lastVerifiedAt": datetime.utcnow(),
+        }
+
+        if existing:
+            # Update existing account
+            await self.db.connected_accounts.update_one(
+                {"_id": existing["_id"]},
+                {"$set": account_dict}
+            )
+            account_id = existing["_id"]
+            logger.info(f"Updated existing connected account: {platform} - {account_dict['accountName']} (user: {user_id})")
+        else:
+            # Insert new account
+            account_dict["connectedAt"] = datetime.utcnow()
+            account_dict["postsPublished"] = 0
+            result = await self.db.connected_accounts.insert_one(account_dict)
+            account_id = result.inserted_id
+            logger.info(f"Saved new connected account: {platform} - {account_dict['accountName']} (user: {user_id})")
+
+        # Create ConnectedAccount instance
         account = ConnectedAccount(
+            id=account_id,
             user_id=user_id,
             platform=SocialPlatform(platform),
             account_type=AccountType(account_data.get("account_type", "profile")),
@@ -332,11 +373,6 @@ class OAuthService:
             status=AccountStatus.ACTIVE,
         )
 
-        # Save to database
-        result = await self.db.connected_accounts.insert_one(account.dict(by_alias=True, exclude={"id"}))
-        account.id = result.inserted_id
-
-        logger.info(f"Saved connected account: {platform} - {account.account_name} (user: {user_id})")
         return account
 
     async def get_decrypted_token(self, account_id: str) -> Optional[str]:
@@ -415,8 +451,8 @@ class OAuthService:
             True if successfully disconnected
         """
         result = await self.db.connected_accounts.update_one(
-            {"_id": account_id, "user_id": user_id},
-            {"$set": {"status": AccountStatus.REVOKED, "updated_at": datetime.utcnow()}}
+            {"_id": ObjectId(account_id), "userId": ObjectId(user_id)},
+            {"$set": {"status": "revoked", "lastVerifiedAt": datetime.utcnow()}}
         )
 
         if result.modified_count > 0:

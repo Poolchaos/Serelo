@@ -65,16 +65,34 @@ export interface OAuthInitResponse {
   state: string;
 }
 
+export interface AvailableDestination {
+  destination_id: string;
+  destination_name: string;
+  destination_type: 'profile' | 'page' | 'group';
+  profile_image_url?: string;
+  author_urn: string;
+  scopes: string[];
+}
+
 export interface OAuthCallbackResponse {
-  success: boolean;
-  accounts: Array<{
+  // New format (LinkedIn with destination chooser)
+  platform?: string;
+  destinations?: AvailableDestination[];
+  oauth_data?: {
+    access_token: string;
+    expires_in: number;
+  };
+
+  // Old format (Facebook - auto-connect)
+  success?: boolean;
+  accounts?: Array<{
     id: string;
     platform: string;
     account_name: string;
     account_id: string;
     profile_image_url?: string;
   }>;
-  message: string;
+  message?: string;
 }
 
 export interface AccountsResponse {
@@ -110,6 +128,22 @@ export async function handleOAuthCallback(
       params: { code, state },
     }
   );
+  return response.data;
+}
+
+/**
+ * Choose a specific destination to connect (for LinkedIn granular control)
+ */
+export async function chooseDestination(
+  platform: SocialPlatform,
+  destinationId: string,
+  oauthData: { access_token: string; expires_in: number }
+): Promise<ConnectedAccount> {
+  const response = await apiClient.post<ConnectedAccount>('/social/choose-destination', {
+    platform,
+    destination_id: destinationId,
+    oauth_data: oauthData,
+  });
   return response.data;
 }
 
@@ -260,6 +294,7 @@ export function openOAuthPopup(url: string, platform: SocialPlatform): Window | 
 export const socialMediaService = {
   initiateOAuth,
   handleOAuthCallback,
+  chooseDestination,
   listConnectedAccounts,
   getConnectedAccount,
   verifyConnectedAccount,

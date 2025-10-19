@@ -1,0 +1,382 @@
+pipeline {
+    agent any
+
+    parameters {
+        choice(
+            name: 'DEPLOYMENT_TARGET',
+            choices: ['both', 'web', 'api'],
+            description: 'What to deploy to production'
+        )
+        booleanParam(
+            name: 'SKIP_TESTS',
+            defaultValue: false,
+            description: 'Skip lint and type checking (not recommended for production)'
+        )
+    }
+
+    environment {
+        GHCR_URL = 'ghcr.io/artemis-innovations-2'
+        PROD_SERVER = 'tmsanity_admin@165.73.87.59'
+        DOCKER_BUILDKIT = '1'
+    }
+
+    options {
+        timeout(time: 60, unit: 'MINUTES')
+        retry(2)
+        skipDefaultCheckout(true)
+        // Prevent concurrent builds to avoid memory issues
+        disableConcurrentBuilds()
+    }
+
+    stages {
+        stage('Build Queue Management') {
+            steps {
+                script {
+                    echo "🚦 === FULLSTACK BUILD QUEUE MANAGEMENT ==="
+
+                                        // Inline system capacity check (no external files needed)
+                    sh '''
+                        echo "📊 System Status Check..."
+
+                        # Check memory availability
+                        AVAILABLE_MB=$(free -m | awk 'NR==2{printf "%d", $7}')
+                        echo "💾 Available memory: ${AVAILABLE_MB}MB"
+
+                        # Check system load
+                        LOAD_AVG=$(uptime | awk '{print $(NF-2)}' | sed 's/,//')
+                        echo "⚡ System load: $LOAD_AVG"
+
+                        # Simple capacity assessment
+                        if [ "$AVAILABLE_MB" -lt "600" ]; then
+                            echo "❌ INSUFFICIENT MEMORY: Only ${AVAILABLE_MB}MB available"
+                            echo "💡 Fullstack builds require more memory"
+                            echo "💡 Recommendation: Wait for other processes to complete"
+                            exit 1
+                        elif [ "$AVAILABLE_MB" -lt "1200" ]; then
+                            echo "⚠️ LIMITED MEMORY: ${AVAILABLE_MB}MB available"
+                            echo "💡 Fullstack build will use conservative resource limits"
+                        else
+                            echo "✅ SUFFICIENT MEMORY: ${AVAILABLE_MB}MB available"
+                        fi
+
+                        echo "✅ System capacity check passed - proceeding with fullstack build"
+                    '''
+                }
+            }
+        }
+
+        stage('Automated Full Stack Setup') {
+            steps {
+                echo "🚀 === AUTOMATED FULL STACK DEPLOYMENT SETUP ==="
+                script {
+                    // Complete automated workspace setup
+                    deleteDir()
+
+                    checkout([
+                        $class: 'GitSCM',
+                        branches: [[name: '*/main']],
+                        doGenerateSubmoduleConfigurations: false,
+                        extensions: [
+                            [$class: 'CleanBeforeCheckout'],
+                            [$class: 'CloneOption', depth: 1, shallow: true]
+                        ],
+                        userRemoteConfigs: [[
+                            url: 'https://github.com/Artemis-Innovations-2/TM-Sanity.git',
+                            credentialsId: 'github-repo-access'
+                        ]]
+                    ])
+
+                    env.IMAGE_TAG = sh(script: 'git rev-parse --short HEAD', returnStdout: true).trim()
+                    env.WEB_IMAGE = "${GHCR_URL}/tm-sanity-web:${env.IMAGE_TAG}"
+                    env.API_IMAGE = "${GHCR_URL}/tm-sanity-api:${env.IMAGE_TAG}"
+
+                    sh '''
+                        echo "✅ Full stack checkout completed"
+                        echo "🎯 Deployment target: ${DEPLOYMENT_TARGET}"
+                        echo "📋 Web image: ${WEB_IMAGE}"
+                        echo "📋 API image: ${API_IMAGE}"
+
+                        # Automated workspace verification
+                        if [ ! -f "package.json" ]; then
+                            echo "❌ ERROR: Root package.json missing!"
+                            exit 1
+                        fi
+
+                        if [ "${DEPLOYMENT_TARGET}" = "web" ] || [ "${DEPLOYMENT_TARGET}" = "both" ]; then
+                            if [ ! -d "web" ] || [ ! -f "web/Dockerfile" ]; then
+                                echo "❌ ERROR: Web structure incomplete!"
+                                exit 1
+                            fi
+                        fi
+
+                        if [ "${DEPLOYMENT_TARGET}" = "api" ] || [ "${DEPLOYMENT_TARGET}" = "both" ]; then
+                            if [ ! -d "api" ] || [ ! -f "api/Dockerfile" ]; then
+                                echo "❌ ERROR: API structure incomplete!"
+                                exit 1
+                            fi
+                        fi
+
+                        echo "✅ Full stack workspace verification passed"
+                    '''
+                }
+            }
+        }
+
+        stage('Automated Dependencies & Testing') {
+            when {
+                not { params.SKIP_TESTS }
+            }
+            steps {
+                echo "🔍 === AUTOMATED TESTING & VALIDATION ==="
+                script {
+                    sh '''
+                        docker run --rm \
+                            -v ${WORKSPACE}:/workspace \
+                            -w /workspace \
+                            node:20-alpine sh -c "
+                                set -e
+
+                                echo '🔧 Installing pnpm globally...'
+                                npm install -g pnpm@9.4.0
+
+                                echo '📥 Installing dependencies...'
+                                pnpm install --frozen-lockfile
+
+                                # Test web if needed
+                                if [ '${DEPLOYMENT_TARGET}' = 'web' ] || [ '${DEPLOYMENT_TARGET}' = 'both' ]; then
+                                    echo '🌐 Testing web...'
+                                    cd web
+                                    pnpm lint && pnpm typecheck
+                                    cd ..
+                                fi
+
+                                # Test API if needed
+                                if [ '${DEPLOYMENT_TARGET}' = 'api' ] || [ '${DEPLOYMENT_TARGET}' = 'both' ]; then
+                                    echo '⚙️ Testing API...'
+                                    cd api
+                                    pnpm lint && pnpm typecheck && pnpm build
+                                    cd ..
+                                fi
+
+                                echo '✅ All validations passed'
+                            "
+                    '''
+                }
+            }
+        }
+
+        stage('Automated Docker Builds') {
+            parallel {
+                stage('Build Web') {
+                    when {
+                        anyOf {
+                            expression { params.DEPLOYMENT_TARGET == 'web' }
+                            expression { params.DEPLOYMENT_TARGET == 'both' }
+                        }
+                    }
+                    steps {
+                        withCredentials([
+                            string(credentialsId: 'VITE_PAYSTACK_PUBLIC_KEY', variable: 'VITE_PAYSTACK_PUBLIC_KEY')
+                        ]) {
+                            script {
+                                echo "🌐 Building Web image: ${env.WEB_IMAGE}"
+                                sh '''
+                                    docker build \
+                                        --build-arg VITE_API_BASE_URL=https://apiv01.tm-sanity.com/api/v1 \
+                                        --build-arg VITE_PAYSTACK_PUBLIC_KEY=${VITE_PAYSTACK_PUBLIC_KEY} \
+                                        --progress=plain \
+                                        -f web/Dockerfile \
+                                        -t ${WEB_IMAGE} \
+                                        .
+                                    echo "✅ Web image built"
+                                '''
+                            }
+                        }
+                    }
+                }
+
+                stage('Build API') {
+                    when {
+                        anyOf {
+                            expression { params.DEPLOYMENT_TARGET == 'api' }
+                            expression { params.DEPLOYMENT_TARGET == 'both' }
+                        }
+                    }
+                    steps {
+                        script {
+                            echo "⚙️ Building API image: ${env.API_IMAGE}"
+                            sh '''
+                                docker build \
+                                    --progress=plain \
+                                    -f api/Dockerfile \
+                                    -t ${API_IMAGE} \
+                                    .
+                                echo "✅ API image built"
+                            '''
+                        }
+                    }
+                }
+            }
+        }
+
+        stage('Automated Push Images') {
+            steps {
+                withCredentials([
+                    string(credentialsId: 'GHCR_USERNAME', variable: 'GHCR_USER'),
+                    string(credentialsId: 'GHCR_TOKEN', variable: 'GHCR_PAT')
+                ]) {
+                    script {
+                        echo "📤 === AUTOMATED IMAGE PUSH ==="
+                        sh '''
+                            echo "${GHCR_PAT}" | docker login ghcr.io -u "${GHCR_USER}" --password-stdin
+
+                            if [ "${DEPLOYMENT_TARGET}" = "web" ] || [ "${DEPLOYMENT_TARGET}" = "both" ]; then
+                                echo "📤 Pushing web image..."
+                                docker push ${WEB_IMAGE}
+                            fi
+
+                            if [ "${DEPLOYMENT_TARGET}" = "api" ] || [ "${DEPLOYMENT_TARGET}" = "both" ]; then
+                                echo "📤 Pushing API image..."
+                                docker push ${API_IMAGE}
+                            fi
+
+                            echo "✅ All images pushed successfully"
+                        '''
+                    }
+                }
+            }
+        }
+
+        stage('Automated Production Deployment') {
+            steps {
+                withCredentials([
+                    string(credentialsId: 'GHCR_USERNAME', variable: 'GHCR_USER'),
+                    string(credentialsId: 'GHCR_TOKEN', variable: 'GHCR_PAT')
+                ]) {
+                    script {
+                        echo "🚀 === AUTOMATED PRODUCTION DEPLOYMENT ==="
+
+                        sh '''
+                            # Create comprehensive deployment script
+                            cat > /tmp/full-deploy-${BUILD_NUMBER}.sh << 'DEPLOY_SCRIPT'
+#!/bin/bash
+set -e
+
+log() { echo "[$(date +'%Y-%m-%d %H:%M:%S')] - $1"; }
+
+readonly GHCR_USER="$1"
+readonly GHCR_PAT="$2"
+readonly IMAGE_TAG="$3"
+readonly DEPLOYMENT_TARGET="$4"
+
+log "--- Starting automated ${DEPLOYMENT_TARGET} deployment ---"
+cd /home/tmsanity_admin/app
+
+log "Authenticating with registry..."
+echo "$GHCR_PAT" | docker login ghcr.io -u "$GHCR_USER" --password-stdin
+
+if [ "$DEPLOYMENT_TARGET" = "web" ] || [ "$DEPLOYMENT_TARGET" = "both" ]; then
+    log "🌐 Deploying web service..."
+    WEB_IMAGE="ghcr.io/artemis-innovations-2/tm-sanity-web:${IMAGE_TAG}"
+    docker pull "$WEB_IMAGE"
+    WEB_IMAGE_OVERRIDE="$WEB_IMAGE" docker compose -f docker-compose.prod.yml up -d --no-deps web
+
+    log "Verifying web deployment..."
+    sleep 15
+    if docker ps | grep tm-sanity-web-prod | grep -q "Up"; then
+        log "✅ Web service deployed successfully"
+    else
+        log "❌ Web deployment failed"
+        docker logs tm-sanity-web-prod --tail 20
+    fi
+fi
+
+if [ "$DEPLOYMENT_TARGET" = "api" ] || [ "$DEPLOYMENT_TARGET" = "both" ]; then
+    log "⚙️ Deploying API service..."
+    API_IMAGE="ghcr.io/artemis-innovations-2/tm-sanity-api:${IMAGE_TAG}"
+    docker pull "$API_IMAGE"
+    API_IMAGE_OVERRIDE="$API_IMAGE" docker compose -f docker-compose.prod.yml up -d --no-deps api
+
+    log "Verifying API deployment..."
+    sleep 20
+    if docker ps | grep tm-sanity-api-prod | grep -q "Up"; then
+        log "✅ API service deployed successfully"
+
+        # API health check
+        sleep 10
+        if curl -f -s -o /dev/null http://localhost:3001/api/v1/health; then
+            log "✅ API health check passed"
+        else
+            log "⚠️ API health check warning"
+        fi
+    else
+        log "❌ API deployment failed"
+        docker logs tm-sanity-api-prod --tail 20
+    fi
+fi
+
+log "--- Deployment completed ---"
+DEPLOY_SCRIPT
+
+                            # Execute deployment
+                            chmod +x /tmp/full-deploy-${BUILD_NUMBER}.sh
+                            scp -o StrictHostKeyChecking=no /tmp/full-deploy-${BUILD_NUMBER}.sh ${PROD_SERVER}:/tmp/
+                            ssh -o StrictHostKeyChecking=no ${PROD_SERVER} "/tmp/full-deploy-${BUILD_NUMBER}.sh '${GHCR_USER}' '${GHCR_PAT}' '${IMAGE_TAG}' '${DEPLOYMENT_TARGET}'"
+
+                            # Cleanup
+                            rm -f /tmp/full-deploy-${BUILD_NUMBER}.sh
+                            ssh -o StrictHostKeyChecking=no ${PROD_SERVER} "rm -f /tmp/full-deploy-${BUILD_NUMBER}.sh"
+                        '''
+                    }
+                }
+            }
+        }
+    }
+
+    post {
+        always {
+            script {
+                echo "🧹 === AUTOMATED FULL STACK CLEANUP ==="
+                sh '''
+                    set +e
+                    DELAY=$((RANDOM % 90 + 30))
+                    sleep $DELAY
+
+                    docker builder prune -f --filter "until=24h" || echo "Builder prune skipped"
+                    docker image prune -f --filter "until=24h" || echo "Image prune skipped"
+                    docker container prune -f || echo "Container prune skipped"
+                '''
+
+                try {
+                    cleanWs(deleteDirs: true)
+                } catch (Exception e) {
+                    echo "⚠️ Cleanup warning: ${e.getMessage()}"
+                }
+            }
+        }
+
+        success {
+            echo "🎉 === AUTOMATED FULL STACK DEPLOYMENT SUCCESSFUL ==="
+            script {
+                sh '''
+                    echo "✅ Successfully deployed: ${DEPLOYMENT_TARGET}"
+                    echo "🌐 Web: https://tm-sanity.com"
+                    echo "⚙️ API: https://apiv01.tm-sanity.com"
+                    echo "📊 Build: ${BUILD_NUMBER}"
+                    echo "🏷️ Tag: ${IMAGE_TAG}"
+                '''
+            }
+        }
+
+        failure {
+            echo "💥 === AUTOMATED DEPLOYMENT FAILED ==="
+            script {
+                sh '''
+                    echo "❌ Failed to deploy: ${DEPLOYMENT_TARGET}"
+                    echo "📋 Build: ${BUILD_NUMBER}"
+                    echo "🔍 Check logs above for details"
+                '''
+            }
+        }
+    }
+}

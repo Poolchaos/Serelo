@@ -29,7 +29,7 @@ class JobService {
    * Get a single job by ID
    */
   async getJob(jobId: string): Promise<Job> {
-    const response = await apiClient.get<Job>(`/api/v1/jobs/${jobId}`);
+    const response = await apiClient.get<Job>(`/jobs/${jobId}`);
     return response.data;
   }
 
@@ -45,7 +45,7 @@ class JobService {
       params.status = status;
     }
 
-    const response = await apiClient.get<Job[]>('/api/v1/jobs/', { params });
+    const response = await apiClient.get<Job[]>('/jobs/', { params });
     return response.data;
   }
 
@@ -65,7 +65,7 @@ class JobService {
    * Cancel a running or pending job
    */
   async cancelJob(jobId: string): Promise<{ success: boolean; message: string }> {
-    const response = await apiClient.post<{ success: boolean; message: string }>(`/api/v1/jobs/${jobId}/cancel`);
+    const response = await apiClient.post<{ success: boolean; message: string }>(`/jobs/${jobId}/cancel`);
     return response.data;
   }
 }

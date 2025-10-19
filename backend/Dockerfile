@@ -18,6 +18,7 @@ COPY app/ ./app/
 COPY pyproject.toml .
 COPY verify_setup.py .
 COPY seed_test_data.py .
+COPY update_quota_from_subscription.py .
 COPY startup.sh .
 
 # Make startup script executable

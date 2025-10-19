@@ -9,14 +9,18 @@
  * - View platform-specific previews
  */
 
-import React, { useState, useEffect } from 'react';
-import { X, Calendar, Send, Users, ChevronDown } from 'lucide-react';
+import React, { useState, useEffect, useCallback } from 'react';
+import { X, Calendar, Send, Users, ChevronDown, Layers, ExternalLink } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import {
   listPublishingProfiles,
   PublishingProfile,
 } from '../../services/publishingProfileService';
-import { ConnectedAccount } from '../../services/socialMediaService';
+import {
+  ConnectedAccount,
+  socialMediaService
+} from '../../services/socialMediaService';
 
 interface PublisherModalProps {
   isOpen: boolean;
@@ -41,41 +45,54 @@ const PublisherModal: React.FC<PublisherModalProps> = ({
   postTitle,
   onPublish,
 }) => {
+  const [connectedAccounts, setConnectedAccounts] = useState<ConnectedAccount[]>([]);
   const [profiles, setProfiles] = useState<PublishingProfile[]>([]);
+  const [viewMode, setViewMode] = useState<'accounts' | 'profiles'>('accounts');
   const [selectedProfileId, setSelectedProfileId] = useState<string>('');
   const [selectedAccountIds, setSelectedAccountIds] = useState<string[]>([]);
   const [publishNow, setPublishNow] = useState(true);
   const [scheduleDate, setScheduleDate] = useState('');
   const [scheduleTime, setScheduleTime] = useState('');
   const [loading, setLoading] = useState(false);
-  const [loadingProfiles, setLoadingProfiles] = useState(true);
+  const [loadingData, setLoadingData] = useState(true);
+
+  const loadData = useCallback(async () => {
+    try {
+      setLoadingData(true);
+
+      // Load connected accounts (primary source)
+      const accountsResponse = await socialMediaService.listConnectedAccounts();
+      setConnectedAccounts(accountsResponse.accounts);
+
+      // Load profiles (optional shortcuts)
+      try {
+        const profilesData = await listPublishingProfiles();
+        setProfiles(profilesData);
+
+        // Auto-select default profile if exists and in profiles view
+        const defaultProfile = profilesData.find((p: PublishingProfile) => p.isDefault);
+        if (defaultProfile && viewMode === 'profiles') {
+          setSelectedProfileId(defaultProfile.id);
+          setSelectedAccountIds(defaultProfile.accountIds);
+        }
+      } catch (profileError) {
+        // Profiles are optional - don't fail if they can't be loaded
+        console.warn('Could not load publishing profiles:', profileError);
+      }
+    } catch (error) {
+      console.error('Error loading accounts:', error);
+      toast.error('Failed to load connected accounts');
+    } finally {
+      setLoadingData(false);
+    }
+  }, [viewMode]);
 
   useEffect(() => {
     if (isOpen) {
-      loadProfiles();
+      loadData();
       resetForm();
     }
-  }, [isOpen]);
-
-  const loadProfiles = async () => {
-    try {
-      setLoadingProfiles(true);
-      const profilesData = await listPublishingProfiles();
-      setProfiles(profilesData);
-
-      // Auto-select default profile if exists
-      const defaultProfile = profilesData.find((p: PublishingProfile) => p.isDefault);
-      if (defaultProfile) {
-        setSelectedProfileId(defaultProfile.id);
-        setSelectedAccountIds(defaultProfile.accountIds);
-      }
-    } catch (error) {
-      console.error('Error loading profiles:', error);
-      toast.error('Failed to load publishing profiles');
-    } finally {
-      setLoadingProfiles(false);
-    }
-  };
+  }, [isOpen, loadData]);
 
   const resetForm = () => {
     setSelectedProfileId('');
@@ -90,6 +107,8 @@ const PublisherModal: React.FC<PublisherModalProps> = ({
     const profile = profiles.find((p) => p.id === profileId);
     if (profile) {
       setSelectedAccountIds(profile.accountIds);
+    } else {
+      setSelectedAccountIds([]);
     }
   };
 
@@ -104,7 +123,15 @@ const PublisherModal: React.FC<PublisherModalProps> = ({
   };
 
   const getSelectedAccounts = (): ConnectedAccount[] => {
+    // Build map from both connected accounts and profile accounts
     const accountsMap = new Map<string, ConnectedAccount>();
+
+    // Add all connected accounts
+    connectedAccounts.forEach((account: ConnectedAccount) => {
+      accountsMap.set(account.id, account);
+    });
+
+    // Add accounts from profiles (if any)
     profiles.forEach((profile: PublishingProfile) => {
       profile.accounts.forEach((account: ConnectedAccount) => {
         accountsMap.set(account.id, account);
@@ -208,46 +235,62 @@ const PublisherModal: React.FC<PublisherModalProps> = ({
           <div>
             <h3 className="text-lg font-semibold text-gray-900 mb-3">Where to Publish</h3>
 
-            {loadingProfiles ? (
+            {loadingData ? (
               <div className="flex items-center justify-center py-8">
                 <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
               </div>
-            ) : profiles.length === 0 ? (
+            ) : connectedAccounts.length === 0 ? (
               <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4">
-                <p className="text-sm text-yellow-800">
-                  No publishing profiles found. Create a profile from the Publishing Profiles page or
-                  connect social accounts first.
+                <p className="text-sm text-yellow-800 mb-3">
+                  No connected accounts found. You need to connect your LinkedIn, Facebook, or other social media accounts before you can publish.
                 </p>
+                <Link
+                  to="/social-accounts"
+                  onClick={onClose}
+                  className="inline-flex items-center gap-2 px-4 py-2 bg-yellow-600 text-white rounded-lg hover:bg-yellow-700 transition-colors text-sm font-medium"
+                >
+                  Connect Social Accounts
+                  <ExternalLink className="w-4 h-4" />
+                </Link>
               </div>
             ) : (
               <>
-                {/* Profile Selector */}
-                <div className="mb-4">
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Select Profile (optional)
-                  </label>
-                  <div className="relative">
-                    <select
-                      value={selectedProfileId}
-                      onChange={(e) => handleProfileChange(e.target.value)}
-                      className="w-full px-4 py-2 pr-10 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent appearance-none"
+                {/* View Mode Tabs */}
+                <div className="flex border-b border-gray-200 mb-4">
+                  <button
+                    onClick={() => setViewMode('accounts')}
+                    className={`flex-1 px-4 py-2 text-sm font-medium border-b-2 transition-colors ${
+                      viewMode === 'accounts'
+                        ? 'border-blue-600 text-blue-600'
+                        : 'border-transparent text-gray-600 hover:text-gray-900 hover:border-gray-300'
+                    }`}
+                  >
+                    <div className="flex items-center justify-center gap-2">
+                      <Users className="w-4 h-4" />
+                      Individual Accounts
+                    </div>
+                  </button>
+                  {profiles.length > 0 && (
+                    <button
+                      onClick={() => setViewMode('profiles')}
+                      className={`flex-1 px-4 py-2 text-sm font-medium border-b-2 transition-colors ${
+                        viewMode === 'profiles'
+                          ? 'border-blue-600 text-blue-600'
+                          : 'border-transparent text-gray-600 hover:text-gray-900 hover:border-gray-300'
+                      }`}
                     >
-                      <option value="">Select individual accounts...</option>
-                      {profiles.map((profile) => (
-                        <option key={profile.id} value={profile.id}>
-                          {profile.name} ({profile.accounts.length} account
-                          {profile.accounts.length !== 1 ? 's' : ''})
-                        </option>
-                      ))}
-                    </select>
-                    <ChevronDown className="absolute right-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-gray-400 pointer-events-none" />
-                  </div>
+                      <div className="flex items-center justify-center gap-2">
+                        <Layers className="w-4 h-4" />
+                        Use Profile ({profiles.length})
+                      </div>
+                    </button>
+                  )}
                 </div>
 
-                {/* Account Checkboxes */}
-                {selectedProfileId === '' && (
-                  <div className="space-y-2 max-h-48 overflow-y-auto border border-gray-200 rounded-lg p-3">
-                    {profiles.flatMap((profile) => profile.accounts).map((account) => (
+                {/* Accounts View */}
+                {viewMode === 'accounts' && (
+                  <div className="space-y-2 max-h-64 overflow-y-auto border border-gray-200 rounded-lg p-3">
+                    {connectedAccounts.map((account) => (
                       <label
                         key={account.id}
                         className="flex items-center gap-3 p-2 hover:bg-gray-50 rounded-lg cursor-pointer"
@@ -273,6 +316,33 @@ const PublisherModal: React.FC<PublisherModalProps> = ({
                         </div>
                       </label>
                     ))}
+                  </div>
+                )}
+
+                {/* Profiles View */}
+                {viewMode === 'profiles' && (
+                  <div>
+                    <div className="mb-4">
+                      <label className="block text-sm font-medium text-gray-700 mb-2">
+                        Select a Publishing Profile
+                      </label>
+                      <div className="relative">
+                        <select
+                          value={selectedProfileId}
+                          onChange={(e) => handleProfileChange(e.target.value)}
+                          className="w-full px-4 py-2 pr-10 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent appearance-none"
+                        >
+                          <option value="">Choose a profile...</option>
+                          {profiles.map((profile) => (
+                            <option key={profile.id} value={profile.id}>
+                              {profile.name} ({profile.accounts.length} account
+                              {profile.accounts.length !== 1 ? 's' : ''})
+                            </option>
+                          ))}
+                        </select>
+                        <ChevronDown className="absolute right-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-gray-400 pointer-events-none" />
+                      </div>
+                    </div>
                   </div>
                 )}
 

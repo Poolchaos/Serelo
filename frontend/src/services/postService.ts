@@ -72,7 +72,7 @@ class PostService {
    */
   async generatePost(data: GeneratePostRequest): Promise<GeneratePostResponse> {
     const response = await apiClient.post<GeneratePostResponse>(
-      '/api/v1/posts/generate',
+      '/posts/generate',
       data
     );
     return response.data;
@@ -82,7 +82,7 @@ class PostService {
    * Get job status for post generation
    */
   async getJobStatus(jobId: string): Promise<JobStatus> {
-    const response = await apiClient.get<JobStatus>(`/api/v1/jobs/${jobId}`);
+    const response = await apiClient.get<JobStatus>(`/jobs/${jobId}`);
     return response.data;
   }
 
@@ -90,7 +90,7 @@ class PostService {
    * Get a post by ID
    */
   async getPost(postId: string): Promise<Post> {
-    const response = await apiClient.get<Post>(`/api/v1/posts/${postId}`);
+    const response = await apiClient.get<Post>(`/posts/${postId}`);
     return response.data;
   }
 
@@ -99,7 +99,7 @@ class PostService {
    */
   async getPosts(projectId: string): Promise<Post[]> {
     const response = await apiClient.get<{ posts: Post[] }>(
-      `/api/v1/posts/projects/${projectId}/posts`
+      `/posts/projects/${projectId}/posts`
     );
     return response.data.posts;
   }
@@ -148,7 +148,7 @@ class PostService {
    * Delete a post
    */
   async deletePost(postId: string): Promise<void> {
-    await apiClient.delete(`/api/v1/posts/${postId}`);
+    await apiClient.delete(`/posts/${postId}`);
   }
 }
 

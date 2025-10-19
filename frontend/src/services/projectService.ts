@@ -33,7 +33,7 @@ class ProjectService {
    * Get all projects for the current user
    */
   async getProjects(): Promise<Project[]> {
-    const response = await apiClient.get<{ projects: Project[] }>('/api/v1/projects');
+    const response = await apiClient.get<{ projects: Project[] }>('/projects');
     return response.data.projects;
   }
 
@@ -41,7 +41,7 @@ class ProjectService {
    * Get a single project by ID
    */
   async getProject(id: string): Promise<Project> {
-    const response = await apiClient.get<Project>(`/api/v1/projects/${id}`);
+    const response = await apiClient.get<Project>(`/projects/${id}`);
     return response.data;
   }
 
@@ -49,7 +49,7 @@ class ProjectService {
    * Create a new project
    */
   async createProject(data: CreateProjectData): Promise<Project> {
-    const response = await apiClient.post<Project>('/api/v1/projects', data);
+    const response = await apiClient.post<Project>('/projects', data);
     return response.data;
   }
 
@@ -57,7 +57,7 @@ class ProjectService {
    * Update an existing project
    */
   async updateProject(id: string, data: UpdateProjectData): Promise<Project> {
-    const response = await apiClient.put<Project>(`/api/v1/projects/${id}`, data);
+    const response = await apiClient.put<Project>(`/projects/${id}`, data);
     return response.data;
   }
 
@@ -65,7 +65,7 @@ class ProjectService {
    * Delete a project
    */
   async deleteProject(id: string): Promise<void> {
-    await apiClient.delete(`/api/v1/projects/${id}`);
+    await apiClient.delete(`/projects/${id}`);
   }
 }
 

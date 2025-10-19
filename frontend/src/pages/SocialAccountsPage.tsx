@@ -5,11 +5,14 @@
 
 import { useState, useEffect } from 'react';
 import { Layout } from '../components/layout/Layout';
+import { DisconnectAccountModal } from '../components/DisconnectAccountModal';
+import { DestinationChooserModal } from '../components/social/DestinationChooserModal';
 import {
   socialMediaService,
   ConnectedAccount,
   QuotaStatus,
-  SocialPlatform
+  SocialPlatform,
+  type AvailableDestination
 } from '../services/socialMediaService';
 import { useOAuth } from '../hooks/useOAuth';
 import toast from 'react-hot-toast';
@@ -35,10 +38,28 @@ export function SocialAccountsPage() {
   const [quota, setQuota] = useState<QuotaStatus | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [verifyingId, setVerifyingId] = useState<string | null>(null);
+  const [disconnectModalOpen, setDisconnectModalOpen] = useState(false);
+  const [accountToDisconnect, setAccountToDisconnect] = useState<ConnectedAccount | null>(null);
+
+  // Destination chooser state
+  const [destinationChooserOpen, setDestinationChooserOpen] = useState(false);
+  const [availableDestinations, setAvailableDestinations] = useState<AvailableDestination[]>([]);
+  const [currentPlatform, setCurrentPlatform] = useState<SocialPlatform | null>(null);
+  const [oauthData, setOauthData] = useState<{access_token: string; expires_in: number} | null>(null);
 
   const { initiateOAuth, isConnecting } = useOAuth({
-    onSuccess: () => {
-      loadAccounts();
+    onSuccess: (response) => {
+      // Check if we got destinations (new LinkedIn flow)
+      if (response.destinations && response.oauth_data) {
+        // Show destination chooser modal
+        setAvailableDestinations(response.destinations);
+        setCurrentPlatform(response.platform as SocialPlatform);
+        setOauthData(response.oauth_data);
+        setDestinationChooserOpen(true);
+      } else {
+        // Old flow (Facebook) - auto-connected
+        loadAccounts();
+      }
     },
   });
 
@@ -98,13 +119,16 @@ export function SocialAccountsPage() {
   };
 
   const handleDisconnect = async (account: ConnectedAccount) => {
-    if (!confirm(`Are you sure you want to disconnect ${account.account_name}?`)) {
-      return;
-    }
+    setAccountToDisconnect(account);
+    setDisconnectModalOpen(true);
+  };
+
+  const confirmDisconnect = async () => {
+    if (!accountToDisconnect) return;
 
     try {
-      setDeletingId(account.id);
-      await socialMediaService.disconnectAccount(account.id);
+      setDeletingId(accountToDisconnect.id);
+      await socialMediaService.disconnectAccount(accountToDisconnect.id);
       toast.success('Account disconnected successfully');
       await loadAccounts();
       await loadQuota();
@@ -113,6 +137,31 @@ export function SocialAccountsPage() {
       toast.error('Failed to disconnect account');
     } finally {
       setDeletingId(null);
+      setDisconnectModalOpen(false);
+      setAccountToDisconnect(null);
+    }
+  };
+
+  const handleDestinationSelect = async (destinationId: string) => {
+    if (!currentPlatform || !oauthData) return;
+
+    try {
+      await socialMediaService.chooseDestination(currentPlatform, destinationId, oauthData);
+      toast.success('Destination connected successfully!');
+
+      // Refresh accounts and quota
+      await loadAccounts();
+      await loadQuota();
+
+      // Close modal
+      setDestinationChooserOpen(false);
+      setAvailableDestinations([]);
+      setCurrentPlatform(null);
+      setOauthData(null);
+    } catch (error) {
+      console.error('Error connecting destination:', error);
+      toast.error('Failed to connect destination');
+      throw error; // Re-throw so modal can handle it
     }
   };
 
@@ -166,6 +215,11 @@ export function SocialAccountsPage() {
           <p className="mt-2 text-gray-600">
             Connect your social media accounts to publish and schedule content directly from Serelo.
           </p>
+          <div className="mt-4 bg-blue-50 border border-blue-200 rounded-lg p-4">
+            <p className="text-sm text-blue-800">
+              <strong>Note:</strong> When you connect LinkedIn, you may see multiple accounts created - one for your personal profile and additional ones for any company pages you manage. Each destination counts as a separate account.
+            </p>
+          </div>
         </div>
 
         {/* Quota Card */}
@@ -190,7 +244,7 @@ export function SocialAccountsPage() {
                     </span>
                   </div>
                   <div className="flex items-center gap-4">
-                    <span className="text-sm text-gray-600">Posts This Month:</span>
+                    <span className="text-sm text-gray-600">Social Posts This Month:</span>
                     <span className="font-semibold text-gray-900">
                       {quota.current_usage.posts_published_this_month} / {' '}
                       {quota.limits.max_posts_per_month === 'unlimited'
@@ -199,6 +253,9 @@ export function SocialAccountsPage() {
                     </span>
                   </div>
                 </div>
+                <p className="text-xs text-gray-500 mt-3 italic">
+                  Note: This quota is for posts published to social media. Your content generation limit is separate.
+                </p>
               </div>
               {!quota.within_limits.accounts && (
                 <div className="text-right">
@@ -397,6 +454,38 @@ export function SocialAccountsPage() {
           </a>
         </div>
       </div>
+
+      {/* Disconnect Confirmation Modal */}
+      <DisconnectAccountModal
+        isOpen={disconnectModalOpen}
+        onClose={() => {
+          setDisconnectModalOpen(false);
+          setAccountToDisconnect(null);
+        }}
+        onConfirm={confirmDisconnect}
+        account={accountToDisconnect}
+        isLoading={deletingId === accountToDisconnect?.id}
+      />
+
+      {/* Destination Chooser Modal */}
+      <DestinationChooserModal
+        isOpen={destinationChooserOpen}
+        onClose={() => {
+          setDestinationChooserOpen(false);
+          setAvailableDestinations([]);
+          setCurrentPlatform(null);
+          setOauthData(null);
+        }}
+        platform={currentPlatform || 'linkedin'}
+        destinations={availableDestinations.map(dest => ({
+          id: dest.destination_id,
+          name: dest.destination_name,
+          type: dest.destination_type,
+          profileImageUrl: dest.profile_image_url,
+          platform: currentPlatform || 'linkedin',
+        }))}
+        onSelect={handleDestinationSelect}
+      />
     </Layout>
   );
 }

@@ -12,15 +12,24 @@ export function OAuthCallbackPage() {
   const [searchParams] = useSearchParams();
 
   useEffect(() => {
+    console.log('[OAuth Callback] Page loaded');
+    console.log('[OAuth Callback] Current URL:', window.location.href);
+    console.log('[OAuth Callback] Pathname:', window.location.pathname);
+
     // Get OAuth parameters from URL
     const code = searchParams.get('code');
     const state = searchParams.get('state');
     const error = searchParams.get('error');
     const errorDescription = searchParams.get('error_description');
 
+    console.log('[OAuth Callback] Parameters:', { code, state, error, errorDescription });
+
     // Get platform from path (e.g., /auth/facebook/callback)
     const pathParts = window.location.pathname.split('/');
     const platform = pathParts[pathParts.length - 2]; // Second to last segment
+
+    console.log('[OAuth Callback] Detected platform:', platform);
+    console.log('[OAuth Callback] Has opener:', !!window.opener);
 
     if (error) {
       // OAuth error occurred

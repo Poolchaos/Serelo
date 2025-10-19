@@ -63,6 +63,7 @@ export function Header({ className = '' }: HeaderProps) {
     { path: '/projects', label: 'Projects' },
     { path: '/generate', label: 'Generate' },
     { path: '/calendar', label: 'Calendar' },
+    { path: '/social-accounts', label: 'Social Accounts' },
     { path: '/billing', label: 'Billing' },
   ];
 

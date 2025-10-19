@@ -39,31 +39,31 @@ class ConnectedAccount(BaseModel):
     Security: Access tokens MUST be encrypted before storage.
     """
     id: Optional[PyObjectId] = Field(default=None, alias="_id")
-    user_id: PyObjectId
-    org_id: Optional[PyObjectId] = None  # For team/enterprise accounts
+    user_id: PyObjectId = Field(alias="userId")
+    org_id: Optional[PyObjectId] = Field(default=None, alias="orgId")
 
     # Platform Details
     platform: SocialPlatform
-    account_type: AccountType
-    account_name: str  # Display name (e.g., "My Business Page")
-    account_id: str  # Platform's unique identifier
-    profile_image_url: Optional[str] = None
+    account_type: AccountType = Field(alias="accountType")
+    account_name: str = Field(alias="accountName")
+    account_id: str = Field(alias="accountId")
+    profile_image_url: Optional[str] = Field(default=None, alias="profileImageUrl")
 
     # OAuth Credentials (ENCRYPTED AT REST)
-    encrypted_access_token: str
-    refresh_token: Optional[str] = None
-    token_expires_at: datetime
+    encrypted_access_token: str = Field(alias="encryptedAccessToken")
+    refresh_token: Optional[str] = Field(default=None, alias="refreshToken")
+    token_expires_at: datetime = Field(alias="tokenExpiresAt")
     scopes: List[str] = Field(default_factory=list)
 
     # Metadata
-    connected_at: datetime = Field(default_factory=datetime.utcnow)
-    last_verified_at: datetime = Field(default_factory=datetime.utcnow)
-    status: AccountStatus = AccountStatus.ACTIVE
-    error_message: Optional[str] = None
+    connected_at: datetime = Field(default_factory=datetime.utcnow, alias="connectedAt")
+    last_verified_at: datetime = Field(default_factory=datetime.utcnow, alias="lastVerifiedAt")
+    status: AccountStatus = Field(default=AccountStatus.ACTIVE)
+    error_message: Optional[str] = Field(default=None, alias="errorMessage")
 
     # Usage Tracking
-    posts_published: int = 0
-    last_published_at: Optional[datetime] = None
+    posts_published: int = Field(default=0, alias="postsPublished")
+    last_published_at: Optional[datetime] = Field(default=None, alias="lastPublishedAt")
 
     class Config:
         populate_by_name = True
@@ -201,24 +201,24 @@ class SocialMediaQuota(BaseModel):
     Resets monthly based on quota period.
     """
     id: Optional[PyObjectId] = Field(default=None, alias="_id")
-    user_id: PyObjectId
+    user_id: PyObjectId = Field(alias="userId")
 
     # Current Usage
-    connected_accounts_count: int = 0
-    posts_scheduled_this_month: int = 0
-    posts_published_this_month: int = 0
-    ai_images_generated_this_month: int = 0
+    connected_accounts_count: int = Field(default=0, alias="connectedAccountsCount")
+    posts_scheduled_this_month: int = Field(default=0, alias="postsScheduledThisMonth")
+    posts_published_this_month: int = Field(default=0, alias="postsPublishedThisMonth")
+    ai_images_generated_this_month: int = Field(default=0, alias="aiImagesGeneratedThisMonth")
 
     # Plan Limits (cached from billing)
-    max_connected_accounts: int = 0  # -1 for unlimited
-    max_posts_per_month: int = 0  # -1 for unlimited
-    max_ai_images_per_month: int = 0  # -1 for unlimited
+    max_connected_accounts: int = Field(default=0, alias="maxConnectedAccounts")  # -1 for unlimited
+    max_posts_per_month: int = Field(default=0, alias="maxPostsPerMonth")  # -1 for unlimited
+    max_ai_images_per_month: int = Field(default=0, alias="maxAiImagesPerMonth")  # -1 for unlimited
 
     # Reset Tracking
-    quota_period_start: datetime = Field(default_factory=datetime.utcnow)
-    quota_period_end: datetime = Field(default_factory=datetime.utcnow)
+    quota_period_start: datetime = Field(default_factory=datetime.utcnow, alias="quotaPeriodStart")
+    quota_period_end: datetime = Field(default_factory=datetime.utcnow, alias="quotaPeriodEnd")
 
-    updated_at: datetime = Field(default_factory=datetime.utcnow)
+    updated_at: datetime = Field(default_factory=datetime.utcnow, alias="updatedAt")
 
     def is_within_limit(self, resource_type: str) -> bool:
         """Check if user is within quota limit for a resource."""

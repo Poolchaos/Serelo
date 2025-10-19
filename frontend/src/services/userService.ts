@@ -54,7 +54,7 @@ class UserService {
    * Get current user profile
    */
   async getProfile(): Promise<UserProfile> {
-    const response = await apiClient.get<UserProfile>(`/api/v1/users/me`);
+    const response = await apiClient.get<UserProfile>(`/users/me`);
     return response.data;
   }
 
@@ -62,7 +62,7 @@ class UserService {
    * Update user profile
    */
   async updateProfile(data: UpdateProfileRequest): Promise<UserProfile> {
-    const response = await apiClient.put<UserProfile>(`/api/v1/users/me`, data);
+    const response = await apiClient.put<UserProfile>(`/users/me`, data);
     return response.data;
   }
 
@@ -70,7 +70,7 @@ class UserService {
    * Change user password
    */
   async changePassword(data: ChangePasswordRequest): Promise<{ message: string }> {
-    const response = await apiClient.post<{ message: string }>(`/api/v1/users/me/password`, data);
+    const response = await apiClient.post<{ message: string }>(`/users/me/password`, data);
     return response.data;
   }
 
@@ -78,7 +78,7 @@ class UserService {
    * Get recent user activity
    */
   async getActivity(limit: number = 10): Promise<UserActivity[]> {
-    const response = await apiClient.get<UserActivity[]>(`/api/v1/users/me/activity`, {
+    const response = await apiClient.get<UserActivity[]>(`/users/me/activity`, {
       params: { limit }
     });
     return response.data;
@@ -88,7 +88,7 @@ class UserService {
    * Get user statistics for dashboard
    */
   async getStats(days: number = 30): Promise<UserStats> {
-    const response = await apiClient.get<UserStats>(`/api/v1/users/me/stats`, {
+    const response = await apiClient.get<UserStats>(`/users/me/stats`, {
       params: { days }
     });
     return response.data;

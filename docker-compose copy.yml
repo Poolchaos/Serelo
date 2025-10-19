@@ -1,0 +1,60 @@
+version: '3.8'
+services:
+  # MongoDB database
+  artemis-mongodb:
+    image: mongo:7.0
+    restart: unless-stopped
+    environment:
+      - MONGO_INITDB_DATABASE=tmsanity
+    ports:
+      - '27017:27017'
+    volumes:
+      - mongo_data:/data/db
+    networks:
+      - artemis-network
+
+  # Node.js API backend
+  api:
+    build:
+      context: ./api
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      - NODE_ENV=production
+      - DATABASE_URL=mongodb://artemis-mongodb:27017/tmsanity_prod
+      - JWT_SECRET=your-super-secret-jwt-key-change-in-production
+      - OPENAI_API_KEY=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
+      - API_HOST=0.0.0.0
+      - API_PORT=3000
+      - WEB_URL=http://localhost:5173
+    ports:
+      - '3000:3000'
+    depends_on:
+      - artemis-mongodb
+    networks:
+      - artemis-network
+    volumes:
+      - /dev/shm:/dev/shm # For Chrome to avoid crashes
+    shm_size: 2gb # Increase shared memory for Chrome
+
+  # React frontend (commented out for now - will enable once ready)
+  # web:
+  #   build:
+  #     context: ./web
+  #     dockerfile: Dockerfile
+  #   restart: unless-stopped
+  #   environment:
+  #     - VITE_API_BASE_URL=http://localhost:3000/api/v1
+  #   ports:
+  #     - '5173:3000'
+  #   depends_on:
+  #     - api
+  #   networks:
+  #     - artemis-network
+
+volumes:
+  mongo_data:
+
+networks:
+  artemis-network:
+    driver: bridge

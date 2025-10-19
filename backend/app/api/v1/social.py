@@ -14,6 +14,7 @@ from fastapi import APIRouter, HTTPException, status, Depends, Request, Query, H
 from fastapi.responses import RedirectResponse
 from motor.motor_asyncio import AsyncIOMotorDatabase
 from bson import ObjectId
+from pydantic import BaseModel
 
 from app.db.mongodb import get_database
 from app.core.security import decode_token
@@ -24,9 +25,11 @@ from app.models.social_media import (
     SocialMediaQuota,
     PLAN_QUOTAS,
 )
-from app.services.oauth_service import get_oauth_service
+from app.services.oauth_service import get_oauth_service, OAuthService
 from app.services.facebook_service import get_facebook_service, FacebookAPIError
 from app.services.linkedin_service import get_linkedin_service, LinkedInAPIError
+from app.schemas import social as schemas
+from app.schemas.social import PublishNowRequest, PublishResult, PublishNowResponse
 
 
 logger = logging.getLogger(__name__)
@@ -84,15 +87,36 @@ async def get_or_create_quota(
     user_plan: str,
     db: AsyncIOMotorDatabase,
 ) -> SocialMediaQuota:
-    """Get or create quota record for user."""
-    quota_doc = await db.social_media_quotas.find_one({"user_id": ObjectId(user_id)})
+    """Get or create quota record for user, ensuring limits match current plan."""
+    quota_doc = await db.social_media_quotas.find_one({"userId": ObjectId(user_id)})
+
+    # Get current plan limits
+    plan_limits = PLAN_QUOTAS.get(user_plan, PLAN_QUOTAS["free"])
 
     if quota_doc:
+        # Check if limits need to be updated to match current plan
+        needs_update = (
+            quota_doc.get("maxConnectedAccounts") != plan_limits["max_connected_accounts"] or
+            quota_doc.get("maxPostsPerMonth") != plan_limits["max_posts_per_month"] or
+            quota_doc.get("maxAiImagesPerMonth") != plan_limits["max_ai_images_per_month"]
+        )
+
+        if needs_update:
+            # Update limits to match current plan (use camelCase for MongoDB)
+            await db.social_media_quotas.update_one(
+                {"userId": ObjectId(user_id)},
+                {"$set": {
+                    "maxConnectedAccounts": plan_limits["max_connected_accounts"],
+                    "maxPostsPerMonth": plan_limits["max_posts_per_month"],
+                    "maxAiImagesPerMonth": plan_limits["max_ai_images_per_month"],
+                }}
+            )
+            # Refresh the document
+            quota_doc = await db.social_media_quotas.find_one({"userId": ObjectId(user_id)})
+
         return SocialMediaQuota(**quota_doc)
 
     # Create new quota based on plan
-    plan_limits = PLAN_QUOTAS.get(user_plan, PLAN_QUOTAS["free"])
-
     quota = SocialMediaQuota(
         user_id=ObjectId(user_id),
         **plan_limits
@@ -102,6 +126,35 @@ async def get_or_create_quota(
     quota.id = result.inserted_id
 
     return quota
+
+
+async def increment_quota(
+    user_id: str,
+    counter_type: str,
+    db: AsyncIOMotorDatabase,
+) -> None:
+    """Increment a quota counter for the user.
+
+    Args:
+        user_id: User ID to increment quota for
+        counter_type: Type of counter ('posts', 'ai_images')
+        db: Database instance
+    """
+    field_map = {
+        "posts": "postsPublishedThisMonth",
+        "ai_images": "aiImagesGeneratedThisMonth",
+    }
+
+    if counter_type not in field_map:
+        raise ValueError(f"Invalid counter type: {counter_type}")
+
+    field_name = field_map[counter_type]
+
+    await db.social_media_quotas.update_one(
+        {"userId": ObjectId(user_id)},
+        {"$inc": {field_name: 1}}
+    )
+    logger.debug(f"Incremented {field_name} for user {user_id}")
 
 
 # ============================================================================
@@ -126,8 +179,20 @@ async def initiate_oauth(
             detail=f"Unsupported platform: {platform}"
         )
 
+    # Get user's actual plan from subscription
+    subscription_doc = await db.subscriptions.find_one({
+        "user_id": user["_id"],
+        "status": {"$in": ["active", "pending"]}
+    })
+
+    # Use subscription plan_type if available, otherwise fall back to user.plan or "free"
+    if subscription_doc and "plan_type" in subscription_doc:
+        user_plan = subscription_doc["plan_type"]
+    else:
+        user_plan = user.get("plan", "free")
+
     # Check quota limits
-    quota = await get_or_create_quota(str(user["_id"]), user.get("plan", "free"), db)
+    quota = await get_or_create_quota(str(user["_id"]), user_plan, db)
 
     if not quota.is_within_limit("accounts"):
         raise HTTPException(
@@ -179,7 +244,8 @@ async def oauth_callback(
     """
     Handle OAuth callback from social media platform.
 
-    Completes the OAuth flow and saves connected account(s).
+    Returns available destinations for user to choose from.
+    Implements "One Connection Action = One Billable Destination" principle.
     """
     # Validate platform
     if platform.lower() not in ["facebook", "linkedin"]:
@@ -192,34 +258,61 @@ async def oauth_callback(
     redirect_uri = os.getenv(f"{platform.upper()}_REDIRECT_URI")
 
     try:
-        if platform.lower() == "facebook":
+        if platform.lower() == "linkedin":
+            linkedin_service = get_linkedin_service(oauth_service)
+            result = await linkedin_service.fetch_available_destinations(
+                code, redirect_uri, state, str(user["_id"])
+            )
+
+            destinations = result["destinations"]
+
+            # Store OAuth data temporarily (encrypted) for later use
+            from app.schemas.social import AvailableDestination, AvailableDestinationsResponse
+
+            response_destinations = [
+                AvailableDestination(**dest) for dest in destinations
+            ]
+
+            # Encrypt and encode OAuth data for client
+            import base64
+            encrypted_token = oauth_service.encryption.encrypt_token(result["access_token"])
+
+            oauth_data = {
+                "access_token": base64.b64encode(encrypted_token.encode('utf-8')).decode('utf-8'),
+                "expires_in": result["expires_in"],
+            }
+
+            logger.info(f"Fetched {len(destinations)} available LinkedIn destinations for user {user['_id']}")
+
+            return AvailableDestinationsResponse(
+                platform="linkedin",
+                destinations=response_destinations,
+                oauth_data=oauth_data,
+            )
+
+        elif platform.lower() == "facebook":
+            # Facebook not yet updated - still uses old auto-connect flow
             facebook_service = get_facebook_service(oauth_service)
             accounts = await facebook_service.handle_oauth_callback(
                 code, redirect_uri, state, str(user["_id"]), db
             )
 
-        elif platform.lower() == "linkedin":
-            linkedin_service = get_linkedin_service(oauth_service)
-            accounts = await linkedin_service.handle_oauth_callback(
-                code, redirect_uri, state, str(user["_id"]), db
+            # Update quota
+            quota = await get_or_create_quota(str(user["_id"]), user.get("plan", "free"), db)
+            quota.increment_usage("accounts", len(accounts))
+
+            await db.social_media_quotas.update_one(
+                {"_id": quota.id},
+                {"$set": quota.dict(by_alias=True, exclude={"id"})}
             )
 
-        # Update quota
-        quota = await get_or_create_quota(str(user["_id"]), user.get("plan", "free"), db)
-        quota.increment_usage("accounts", len(accounts))
+            logger.info(f"Successfully connected {len(accounts)} facebook accounts for user {user['_id']}")
 
-        await db.social_media_quotas.update_one(
-            {"_id": quota.id},
-            {"$set": quota.dict(by_alias=True, exclude={"id"})}
-        )
-
-        logger.info(f"Successfully connected {len(accounts)} {platform} accounts for user {user['_id']}")
-
-        return {
-            "success": True,
-            "accounts": accounts,
-            "message": f"Successfully connected {len(accounts)} {platform} account(s)"
-        }
+            return {
+                "success": True,
+                "accounts": accounts,
+                "message": f"Successfully connected {len(accounts)} facebook account(s)"
+            }
 
     except (FacebookAPIError, LinkedInAPIError) as e:
         logger.error(f"OAuth callback error for {platform}: {e}")
@@ -232,6 +325,130 @@ async def oauth_callback(
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Failed to complete OAuth flow: {str(e)}"
+        )
+
+
+@router.post("/choose-destination")
+async def choose_destination(
+    request: schemas.ChooseDestinationRequest,
+    user=Depends(get_current_user),
+    db: AsyncIOMotorDatabase = Depends(get_database),
+):
+    """
+    Save a single chosen destination from OAuth flow.
+
+    Implements "One Connection Action = One Billable Destination" principle.
+    """
+    try:
+        # Check quota before connecting
+        quota = await get_or_create_quota(str(user["_id"]), user.get("plan", "free"), db)
+
+        if quota.usage.get("accounts", 0) >= quota.limits.get("accounts", 0):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="You've reached your plan's limit for connected destinations. Please upgrade your plan."
+            )
+
+        oauth_service = get_oauth_service(db)
+
+        # Decrypt OAuth data
+        import base64
+        encrypted_token = base64.b64decode(request.oauth_data["access_token"])
+        access_token = oauth_service.encryption.decrypt_token(encrypted_token.decode())
+        expires_in = request.oauth_data["expires_in"]
+
+        if request.platform.lower() == "linkedin":
+            linkedin_service = get_linkedin_service(oauth_service)
+
+            # Re-fetch destinations to get full data for the chosen one
+            # (We could also pass it from the frontend, but refetching ensures data integrity)
+            user_profile = await linkedin_service.get_user_profile(access_token)
+            person_id = user_profile["sub"]
+            person_urn = f"urn:li:person:{person_id}"
+
+            # Find the chosen destination
+            destination_data = None
+
+            if request.destination_id == person_id:
+                # Chose personal profile
+                destination_data = {
+                    "id": person_id,
+                    "name": user_profile.get("name", "LinkedIn Profile"),
+                    "account_type": "profile",
+                    "profile_image_url": user_profile.get("picture"),
+                    "scopes": ["openid", "profile", "w_member_social"],
+                    "author_urn": person_urn,
+                }
+            else:
+                # Chose organization page
+                orgs = await linkedin_service.get_organization_access_control(access_token, person_urn)
+
+                for org in orgs:
+                    org_urn = org.get("organization")
+                    if not org_urn:
+                        continue
+
+                    org_id = org_urn.split(":")[-1]
+
+                    if org_id == request.destination_id:
+                        org_name = await linkedin_service.get_organization_name(access_token, org_id)
+                        destination_data = {
+                            "id": org_id,
+                            "name": org_name,
+                            "account_type": "page",
+                            "scopes": ["w_organization_social"],
+                            "author_urn": org_urn,
+                        }
+                        break
+
+            if not destination_data:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="Invalid destination selected"
+                )
+
+            # Save the single chosen destination
+            connected_account = await oauth_service.save_connected_account(
+                user_id=str(user["_id"]),
+                platform="linkedin",
+                access_token=access_token,
+                token_expires_in=expires_in,
+                account_data=destination_data,
+            )
+
+            # Increment quota by exactly 1
+            quota.increment_usage("accounts", 1)
+            await db.social_media_quotas.update_one(
+                {"_id": quota.id},
+                {"$set": quota.dict(by_alias=True, exclude={"id"})}
+            )
+
+            logger.info(f"Connected 1 LinkedIn destination ({destination_data['name']}) for user {user['_id']}")
+
+            from app.schemas.social import ConnectedAccountResponse
+            return ConnectedAccountResponse(
+                id=str(connected_account.id),
+                platform="linkedin",
+                account_name=destination_data["name"],
+                account_id=destination_data["id"],
+                account_type=destination_data["account_type"],
+                profile_image_url=destination_data.get("profile_image_url"),
+                connected_at=connected_account.connected_at.isoformat(),
+            )
+
+        else:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Platform {request.platform} not supported for granular destination selection yet"
+            )
+
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error saving chosen destination: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to save destination: {str(e)}"
         )
 
 
@@ -250,7 +467,10 @@ async def list_connected_accounts(
 
     Optionally filter by platform.
     """
-    query = {"user_id": user["_id"]}
+    query = {
+        "userId": user["_id"],
+        "status": {"$ne": "revoked"}  # Exclude disconnected accounts
+    }
 
     if platform:
         if platform.lower() not in ["facebook", "linkedin"]:
@@ -459,13 +679,13 @@ async def disconnect_account(
                 detail="Connected account not found"
             )
 
-        # Update quota
+        # Update quota - decrement account count
         quota = await get_or_create_quota(str(user["_id"]), user.get("plan", "free"), db)
         quota.increment_usage("accounts", -1)  # Decrement
 
         await db.social_media_quotas.update_one(
-            {"_id": quota.id},
-            {"$set": {"connected_accounts_count": quota.connected_accounts_count}}
+            {"userId": quota.user_id},
+            {"$inc": {"connectedAccountsCount": -1}}
         )
 
         logger.info(f"Disconnected account {account_id} for user {user['_id']}")
@@ -495,10 +715,22 @@ async def get_quota_status(
     db: AsyncIOMotorDatabase = Depends(get_database),
 ):
     """Get current quota status and limits for the user's plan."""
-    quota = await get_or_create_quota(str(user["_id"]), user.get("plan", "free"), db)
+    # Get user's actual plan from subscription
+    subscription_doc = await db.subscriptions.find_one({
+        "user_id": user["_id"],
+        "status": {"$in": ["active", "pending"]}
+    })
+
+    # Use subscription plan_type if available, otherwise fall back to user.plan or "free"
+    if subscription_doc and "plan_type" in subscription_doc:
+        user_plan = subscription_doc["plan_type"]
+    else:
+        user_plan = user.get("plan", "free")
+
+    quota = await get_or_create_quota(str(user["_id"]), user_plan, db)
 
     return {
-        "plan": user.get("plan", "free"),
+        "plan": user_plan,
         "current_usage": {
             "connected_accounts": quota.connected_accounts_count,
             "posts_scheduled_this_month": quota.posts_scheduled_this_month,
@@ -809,6 +1041,183 @@ async def delete_publishing_profile(
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Failed to delete publishing profile"
+        )
+
+
+# ============================================================================
+# Immediate Publishing Endpoint
+# ============================================================================
+
+
+@router.post("/publish", response_model=PublishNowResponse, status_code=status.HTTP_201_CREATED)
+async def publish_now(
+    data: PublishNowRequest,
+    user=Depends(get_current_user),
+    db: AsyncIOMotorDatabase = Depends(get_database),
+):
+    """
+    Publish content immediately to one or more social media accounts.
+
+    This endpoint:
+    1. Validates account ownership
+    2. Checks user's publishing quota
+    3. Publishes to each account (LinkedIn only for now)
+    4. Increments quota counter for successful publishes
+    5. Returns detailed results for each account
+
+    Args:
+        data: Publishing request with content and account IDs
+
+    Returns:
+        Results for each account with success/failure status
+
+    Raises:
+        400: If account IDs are invalid or not owned by user
+        429: If user has exceeded their publishing quota
+        500: If all publishes fail
+    """
+    try:
+        # Get OAuth service
+        oauth_service = get_oauth_service(db)
+
+        # Validate account ownership and fetch accounts
+        account_ids = [ObjectId(acc_id) for acc_id in data.account_ids]
+        accounts_cursor = db.social_accounts.find({
+            "_id": {"$in": account_ids},
+            "user_id": user["_id"]
+        })
+        accounts = await accounts_cursor.to_list(length=len(account_ids))
+
+        if len(accounts) != len(account_ids):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="One or more accounts not found or not owned by user"
+            )
+
+        # Check quota - verify user hasn't exceeded monthly limit
+        quota = await get_or_create_quota(str(user["_id"]), user.get("plan", "free"), db)
+        if not quota.is_within_limit("posts"):
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail=f"Monthly post quota exceeded ({quota.posts_published_this_month}/{quota.max_posts_per_month})"
+            )
+
+        # Check if publishing would exceed quota
+        potential_publishes = quota.posts_published_this_month + len(accounts)
+        if potential_publishes > quota.max_posts_per_month:
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail=f"Publishing to {len(accounts)} accounts would exceed quota "
+                       f"({potential_publishes}/{quota.max_posts_per_month})"
+            )
+
+        # Get LinkedIn service
+        linkedin_service = get_linkedin_service(oauth_service)
+
+        # Publish to each account
+        results = []
+        success_count = 0
+        failure_count = 0
+
+        for account in accounts:
+            account_id_str = str(account["_id"])
+            platform = account["platform"]
+            account_name = account.get("account_name", "Unknown")
+
+            try:
+                if platform == "linkedin":
+                    # Get decrypted access token
+                    access_token = oauth_service.decrypt_token(account["encrypted_access_token"])
+                    author_urn = account.get("author_urn")
+
+                    if not author_urn:
+                        raise ValueError("Account missing author_urn")
+
+                    # Publish via LinkedIn service
+                    publish_result = await linkedin_service.publish_ugc_post(
+                        access_token=access_token,
+                        author_urn=author_urn,
+                        text=data.content,
+                        link_url=data.link_url,
+                        link_title=data.link_title,
+                        link_description=data.link_description,
+                        image_url=data.image_url,
+                    )
+
+                    # Increment quota for successful publish
+                    await increment_quota(str(user["_id"]), "posts", db)
+
+                    results.append(PublishResult(
+                        account_id=account_id_str,
+                        platform=platform,
+                        account_name=account_name,
+                        success=True,
+                        platform_post_id=publish_result["id"],
+                        post_url=publish_result["post_url"],
+                    ))
+                    success_count += 1
+                    logger.info(f"Published to LinkedIn account {account_id_str}: {publish_result['id']}")
+
+                elif platform == "facebook":
+                    # Facebook publishing not yet implemented
+                    results.append(PublishResult(
+                        account_id=account_id_str,
+                        platform=platform,
+                        account_name=account_name,
+                        success=False,
+                        error_message="Facebook publishing not yet implemented"
+                    ))
+                    failure_count += 1
+
+                else:
+                    results.append(PublishResult(
+                        account_id=account_id_str,
+                        platform=platform,
+                        account_name=account_name,
+                        success=False,
+                        error_message=f"Unknown platform: {platform}"
+                    ))
+                    failure_count += 1
+
+            except LinkedInAPIError as e:
+                logger.error(f"LinkedIn API error for account {account_id_str}: {e}")
+                results.append(PublishResult(
+                    account_id=account_id_str,
+                    platform=platform,
+                    account_name=account_name,
+                    success=False,
+                    error_message=f"LinkedIn error: {str(e)}"
+                ))
+                failure_count += 1
+
+            except Exception as e:
+                logger.error(f"Error publishing to account {account_id_str}: {e}")
+                results.append(PublishResult(
+                    account_id=account_id_str,
+                    platform=platform,
+                    account_name=account_name,
+                    success=False,
+                    error_message=str(e)
+                ))
+                failure_count += 1
+
+        # Log summary
+        logger.info(f"Publishing complete: {success_count} succeeded, {failure_count} failed")
+
+        # Return results (even if some failed)
+        return PublishNowResponse(
+            results=results,
+            success_count=success_count,
+            failure_count=failure_count
+        )
+
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error in publish_now endpoint: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to publish: {str(e)}"
         )
 
 
