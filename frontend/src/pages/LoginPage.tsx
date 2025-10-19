@@ -78,19 +78,9 @@ export function LoginPage() {
     setOAuthLoading(true);
 
     try {
-      const response = await loginWithOAuth(provider);
-
-      // Show appropriate success message based on scenario
-      if (response.scenario === 'new_user') {
-        toast.success('Welcome to Serelo! Your account has been created.');
-      } else if (response.scenario === 'existing_user_linked') {
-        toast.success('Account linked successfully!');
-      } else {
-        toast.success('Welcome back!');
-      }
-
-      // Navigate after successful OAuth login
-      navigate('/dashboard');
+      // This will redirect to OAuth provider - no return value
+      await loginWithOAuth(provider);
+      // Code after this won't execute due to redirect
     } catch (err) {
       // Properly extract error message
       let errorMessage = 'Authentication failed. Please try again.';
@@ -106,7 +96,6 @@ export function LoginPage() {
       setError(errorMessage);
       toast.error(errorMessage);
       console.error('[Login] OAuth Error:', err);
-    } finally {
       setOAuthLoading(false);
     }
   };
