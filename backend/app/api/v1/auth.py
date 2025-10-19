@@ -1075,7 +1075,7 @@ async def oauth_callback(
             user_id=new_user.id,
             plan_type=PlanType.FREE,
             status=SubscriptionStatus.ACTIVE,
-            posts_limit=5  # Free plan limit
+            posts_limit=10  # Free plan limit
         )
         await db.subscriptions.insert_one(subscription.model_dump(by_alias=True, exclude={"id"}))
 

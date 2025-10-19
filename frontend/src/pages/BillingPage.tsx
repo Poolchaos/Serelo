@@ -5,6 +5,7 @@
 import { useState, useEffect } from 'react';
 import { Layout } from '../components/layout/Layout';
 import { useUserPlan } from '../hooks/useUserPlan';
+import { httpClient } from '../services/httpClient';
 import { toast } from 'react-hot-toast';
 
 interface PlanTier {
@@ -43,36 +44,26 @@ export function BillingPage() {
 
   const loadPlans = async () => {
     try {
-      const response = await fetch('/api/v1/billing/plans', {
-        headers: {
-          'Authorization': `Bearer ${localStorage.getItem('access_token')}`,
-        },
-      });
-
-      if (response.ok) {
-        const data = await response.json();
-        // API returns array directly, not wrapped in object
-        // Map plan_type to id for frontend consistency
-        const mappedPlans = data.map((plan: ApiPlan) => ({
-          id: plan.plan_type,
-          name: plan.name,
-          price: parseFloat(plan.price),
-          currency: 'ZAR',
-          posts_limit: plan.post_limit,
-          posts_limit_display: plan.post_limit_display,
-          max_users_display: plan.max_users_display,
-          features: plan.features,
-          popular: plan.is_popular || false
-        }));
-        setPlans(mappedPlans);
-      }
+      const response = await httpClient.get<ApiPlan[]>('/api/v1/billing/plans');
+      
+      // Map plan_type to id for frontend consistency
+      const mappedPlans = response.data.map((plan: ApiPlan) => ({
+        id: plan.plan_type,
+        name: plan.name,
+        price: parseFloat(plan.price),
+        currency: 'ZAR',
+        posts_limit: plan.post_limit,
+        posts_limit_display: plan.post_limit_display,
+        max_users_display: plan.max_users_display,
+        features: plan.features,
+        popular: plan.is_popular || false
+      }));
+      setPlans(mappedPlans);
     } catch (error) {
       console.error('Error loading plans:', error);
       toast.error('Failed to load pricing plans. Please refresh the page.');
     }
-  };
-
-  const handleUpgrade = async (planId: string) => {
+  };  const handleUpgrade = async (planId: string) => {
     setIsLoading(true);
     try {
       const response = await fetch('/api/v1/billing/checkout', {
