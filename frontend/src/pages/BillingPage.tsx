@@ -13,6 +13,8 @@ interface PlanTier {
   price: number;
   currency: string;
   posts_limit: number;
+  posts_limit_display: string;
+  max_users_display: string;
   features: string[];
   popular?: boolean;
 }
@@ -22,6 +24,9 @@ interface ApiPlan {
   name: string;
   price: string;
   post_limit: number;
+  post_limit_display: string;
+  max_users: number;
+  max_users_display: string;
   features: string[];
   is_popular?: boolean;
 }
@@ -54,6 +59,8 @@ export function BillingPage() {
           price: parseFloat(plan.price),
           currency: 'ZAR',
           posts_limit: plan.post_limit,
+          posts_limit_display: plan.post_limit_display,
+          max_users_display: plan.max_users_display,
           features: plan.features,
           popular: plan.is_popular || false
         }));
@@ -61,58 +68,7 @@ export function BillingPage() {
       }
     } catch (error) {
       console.error('Error loading plans:', error);
-      // Fallback to static plans (accurate as of 2025-10-14)
-      setPlans([
-        {
-          id: 'free',
-          name: 'Free',
-          price: 0,
-          currency: 'ZAR',
-          posts_limit: 10,
-          features: [
-            '10 posts per month',
-            'Single post generation',
-            'Core SEO metadata',
-            '4 voice presets',
-            'Basic HTML/Markdown export',
-            'Community support'
-          ]
-        },
-        {
-          id: 'starter',
-          name: 'Starter',
-          price: 450,
-          currency: 'ZAR',
-          posts_limit: 100,
-          features: [
-            '100 posts per month',
-            'Bulk CSV generation (100 posts/batch)',
-            'WordPress publishing',
-            'Post regeneration',
-            'HTML/Markdown/ZIP export',
-            'Advanced SEO analysis',
-            'Email support'
-          ],
-          popular: true
-        },
-        {
-          id: 'pro',
-          name: 'Pro',
-          price: 1200,
-          currency: 'ZAR',
-          posts_limit: 250,
-          features: [
-            '250 posts per month',
-            'Everything in Starter',
-            'Bulk generation (500 posts/batch)',
-            'White-label exports (no branding)',
-            'Increased rate limits (50/hr)',
-            'Priority support',
-            '🚀 Team collaboration (coming soon)',
-            '🚀 Advanced analytics (coming soon)'
-          ]
-        }
-      ]);
+      toast.error('Failed to load pricing plans. Please refresh the page.');
     }
   };
 
@@ -276,7 +232,7 @@ export function BillingPage() {
                   <span className="text-gray-500">/month</span>
                 </div>
                 <p className="mt-2 text-sm text-gray-600">
-                  {plan.posts_limit} posts per month
+                  {plan.posts_limit_display || `${plan.posts_limit} posts per month`}
                 </p>
               </div>
 
