@@ -336,11 +336,7 @@ pipeline {
                     string(credentialsId: 'SERELO_OPENAI_KEY', variable: 'SERELO_OPENAI_KEY'),
                     string(credentialsId: 'SERELO_PAYSTACK_SECRET', variable: 'SERELO_PAYSTACK_SECRET'),
                     string(credentialsId: 'SERELO_PAYSTACK_PUBLIC', variable: 'SERELO_PAYSTACK_PUBLIC'),
-                    string(credentialsId: 'SERELO_SOCIAL_ENCRYPTION_KEY', variable: 'SERELO_SOCIAL_ENCRYPTION_KEY'),
-                    string(credentialsId: 'SERELO_FACEBOOK_APP_ID', variable: 'SERELO_FACEBOOK_APP_ID'),
-                    string(credentialsId: 'SERELO_FACEBOOK_APP_SECRET', variable: 'SERELO_FACEBOOK_APP_SECRET'),
-                    string(credentialsId: 'SERELO_LINKEDIN_CLIENT_ID', variable: 'SERELO_LINKEDIN_CLIENT_ID'),
-                    string(credentialsId: 'SERELO_LINKEDIN_CLIENT_SECRET', variable: 'SERELO_LINKEDIN_CLIENT_SECRET')
+                    string(credentialsId: 'SERELO_SOCIAL_ENCRYPTION_KEY', variable: 'SERELO_SOCIAL_ENCRYPTION_KEY')
                 ]) {
                     script {
                         echo "🚀 === DEPLOYING SERELO API TO PRODUCTION ==="
@@ -384,10 +380,6 @@ pipeline {
                                     -e PAYSTACK_SECRET_KEY='${SERELO_PAYSTACK_SECRET}' \\
                                     -e PAYSTACK_PUBLIC_KEY='${SERELO_PAYSTACK_PUBLIC}' \\
                                     -e SOCIAL_TOKEN_ENCRYPTION_KEY='${SERELO_SOCIAL_ENCRYPTION_KEY}' \\
-                                    -e FACEBOOK_APP_ID='${SERELO_FACEBOOK_APP_ID}' \\
-                                    -e FACEBOOK_APP_SECRET='${SERELO_FACEBOOK_APP_SECRET}' \\
-                                    -e LINKEDIN_CLIENT_ID='${SERELO_LINKEDIN_CLIENT_ID}' \\
-                                    -e LINKEDIN_CLIENT_SECRET='${SERELO_LINKEDIN_CLIENT_SECRET}' \\
                                     -e TEST_MODE=false \\
                                     ${FULL_IMAGE_NAME}
 
