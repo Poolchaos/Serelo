@@ -200,13 +200,6 @@ pipeline {
                                 set -e
                                 echo '🎯 Starting Serelo Web deployment...'
 
-                                # Backup if requested
-                                if [ '${BACKUP_BEFORE_DEPLOY}' = 'true' ]; then
-                                    echo '💾 Creating deployment backup...'
-                                    BACKUP_TAG=backup-$(date +%Y%m%d-%H%M%S)
-                                    docker tag ghcr.io/poolchaos/serelo-web:latest ghcr.io/poolchaos/serelo-web:\$BACKUP_TAG 2>/dev/null || echo 'No previous image to backup'
-                                fi
-
                                 # Login to registry
                                 echo '🔐 Logging into container registry...'
                                 echo '${GHCR_PAT}' | docker login ghcr.io -u '${GHCR_USER}' --password-stdin
@@ -223,7 +216,7 @@ pipeline {
                                 # Start new container
                                 echo '🚀 Starting new Serelo Web container...'
                                 docker run -d --name serelo-web-prod \\
-                                    -p 127.0.0.1:3000:80 \\
+                                    -p 127.0.0.1:3001:80 \\
                                     --restart unless-stopped \\
                                     --network serelo-net \\
                                     ${FULL_IMAGE_NAME}
