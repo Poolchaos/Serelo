@@ -133,6 +133,10 @@ pipeline {
                         echo "Build context: $(pwd)/backend"
                         echo "Dockerfile location: $(ls -la backend/Dockerfile)"
 
+                        # Pull latest image for cache
+                        echo "📥 Pulling latest image for build cache..."
+                        docker pull ${GHCR_URL}/${IMAGE_NAME}:latest || echo "No cache image available, will build from scratch"
+
                         # Memory-adaptive build strategy
                         AVAILABLE_MB=$(free -m | awk 'NR==2{printf "%d", $7}')
                         echo "💾 Available memory: ${AVAILABLE_MB}MB"
@@ -160,7 +164,8 @@ pipeline {
 
                         docker build \\
                             --progress=plain \\
-                            --no-cache \\
+                            --cache-from ${GHCR_URL}/${IMAGE_NAME}:latest \\
+                            --build-arg BUILDKIT_INLINE_CACHE=1 \\
                             --memory=$MEMORY_LIMIT \\
                             --memory-swap=$SWAP_LIMIT \\
                             --cpu-quota=$CPU_QUOTA \\
