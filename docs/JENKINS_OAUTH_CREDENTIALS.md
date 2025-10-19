@@ -35,9 +35,11 @@ Example output: `xK7vN2pQmR8sT9wA3bC5dE6fG1hJ4iL0mN8oP2qR5sT7uV9wX2yZ4aB6cD8eF1g
 |-------|-------|
 | **Kind** | Secret text |
 | **Scope** | Global |
-| **Secret** | `REDACTED-GOOGLE-CLIENT-ID.apps.googleusercontent.com` |
+| **Secret** | `<COPY_FROM_YOUR_.ENV_FILE>` |
 | **ID** | `google-auth-client-id` |
 | **Description** | Google OAuth Client ID for user login/registration |
+
+**⚠️ Get your value from:** `backend/.env` → `GOOGLE_AUTH_CLIENT_ID`
 
 ---
 
@@ -47,9 +49,11 @@ Example output: `xK7vN2pQmR8sT9wA3bC5dE6fG1hJ4iL0mN8oP2qR5sT7uV9wX2yZ4aB6cD8eF1g
 |-------|-------|
 | **Kind** | Secret text |
 | **Scope** | Global |
-| **Secret** | `GOCSPX-REDACTED-ROTATED` |
+| **Secret** | `<COPY_FROM_YOUR_.ENV_FILE>` |
 | **ID** | `google-auth-client-secret` |
 | **Description** | Google OAuth Client Secret for user login/registration |
+
+**⚠️ Get your value from:** `backend/.env` → `GOOGLE_AUTH_CLIENT_SECRET`
 
 ---
 
