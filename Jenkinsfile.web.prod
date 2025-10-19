@@ -223,12 +223,12 @@ pipeline {
 
                                 # Stop and remove old container
                                 echo '🔄 Stopping old container...'
-                                docker stop serelo-web 2>/dev/null || echo 'No running container to stop'
-                                docker rm serelo-web 2>/dev/null || echo 'No container to remove'
+                                docker stop serelo-web-prod 2>/dev/null || echo 'No running container to stop'
+                                docker rm serelo-web-prod 2>/dev/null || echo 'No container to remove'
 
                                 # Start new container
                                 echo '🚀 Starting new Serelo Web container...'
-                                docker run -d --name serelo-web \\
+                                docker run -d --name serelo-web-prod \\
                                     -p 127.0.0.1:3000:80 \\
                                     --restart unless-stopped \\
                                     --network serelo-net \\
@@ -237,7 +237,7 @@ pipeline {
                                 # Verify container is running
                                 echo '✅ Verifying container...'
                                 sleep 5
-                                if docker ps --filter name=serelo-web --format '{{.Status}}' | grep -q 'Up'; then
+                                if docker ps --filter name=serelo-web-prod --format '{{.Status}}' | grep -q 'Up'; then
                                     echo '✅ Container verified running'
                                 else
                                     echo '❌ Container failed to start'

@@ -111,7 +111,7 @@ Only add these if you're enabling social media publishing:
 - ✅ **Already have**: 3 (GHCR_USERNAME, GHCR_TOKEN, github-repo-access)
 - 🆕 **Must add**: 14 Serelo-specific credentials
   - MongoDB: 5
-  - S3/MinIO: 3  
+  - S3/MinIO: 3
   - Security: 2
   - AI: 1
   - Payments: 2
@@ -138,7 +138,7 @@ Password: <you have this>
 ```powershell
 # Run this 4 times in PowerShell for:
 # - SERELO_S3_ACCESS_KEY
-# - SERELO_S3_SECRET_KEY  
+# - SERELO_S3_SECRET_KEY
 # - SERELO_JWT_SECRET (use 64 chars)
 # - SERELO_SOCIAL_ENCRYPTION_KEY
 
@@ -252,6 +252,6 @@ docker network inspect serelo-net
 
 ---
 
-**Last Updated**: October 19, 2025  
-**Serelo Version**: Production Deployment v1.0  
+**Last Updated**: October 19, 2025
+**Serelo Version**: Production Deployment v1.0
 **All credentials use `SERELO_` prefix for clarity**

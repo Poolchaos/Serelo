@@ -177,7 +177,7 @@ After adding credentials, verify in Jenkins:
 
 **You should see:**
 - SERELO_ROOT_USERNAME
-- SERELO_ROOT_PASSWORD  
+- SERELO_ROOT_PASSWORD
 - SERELO_MONGODB_URL
 - SERELO_MONGODB_DB_NAME
 - SERELO_REDIS_URL
