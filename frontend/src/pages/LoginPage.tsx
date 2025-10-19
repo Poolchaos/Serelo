@@ -1,18 +1,22 @@
 import { useState, FormEvent, useEffect, useRef } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
+import { OAuthButtonGroup, OAuthDivider } from '../components/OAuthButton';
+import { OAuthProvider } from '../services/oauthService';
+import toast from 'react-hot-toast';
 
 export function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
+  const [oauthLoading, setOAuthLoading] = useState(false);
   const [error, setError] = useState('');
   const [emailInvalid, setEmailInvalid] = useState(false);
   const [passwordInvalid, setPasswordInvalid] = useState(false);
   const emailRef = useRef<HTMLInputElement>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
   const navigate = useNavigate();
-  const { login } = useAuth();
+  const { login, loginWithOAuth } = useAuth();
 
   useEffect(() => {
     // Set page title
@@ -49,6 +53,7 @@ export function LoginPage() {
 
     try {
       await login(email, password);
+      toast.success('Welcome back!');
       // Navigate after successful login
       navigate('/dashboard');
     } catch (err) {
@@ -68,6 +73,44 @@ export function LoginPage() {
     }
   };
 
+  const handleOAuthLogin = async (provider: OAuthProvider) => {
+    setError('');
+    setOAuthLoading(true);
+
+    try {
+      const response = await loginWithOAuth(provider);
+
+      // Show appropriate success message based on scenario
+      if (response.scenario === 'new_user') {
+        toast.success('Welcome to Serelo! Your account has been created.');
+      } else if (response.scenario === 'existing_user_linked') {
+        toast.success('Account linked successfully!');
+      } else {
+        toast.success('Welcome back!');
+      }
+
+      // Navigate after successful OAuth login
+      navigate('/dashboard');
+    } catch (err) {
+      // Properly extract error message
+      let errorMessage = 'Authentication failed. Please try again.';
+
+      if (err instanceof Error) {
+        errorMessage = err.message;
+      } else if (typeof err === 'object' && err !== null && 'message' in err) {
+        errorMessage = String((err as { message: unknown }).message);
+      } else if (typeof err === 'string') {
+        errorMessage = err;
+      }
+
+      setError(errorMessage);
+      toast.error(errorMessage);
+      console.error('[Login] OAuth Error:', err);
+    } finally {
+      setOAuthLoading(false);
+    }
+  };
+
   return (
     <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-50 to-indigo-100 px-4">
       <div className="card max-w-md w-full shadow-lg border-0">
@@ -75,6 +118,18 @@ export function LoginPage() {
           <h1 className="text-3xl font-bold text-gray-900 mb-2">Welcome Back</h1>
           <p className="text-gray-600">Sign in to your Serelo account</p>
         </div>
+
+        {/* OAuth Buttons */}
+        <div className="mb-6">
+          <OAuthButtonGroup
+            providers={['google', 'github']}
+            onInitiate={handleOAuthLogin}
+            disabled={loading || oauthLoading}
+            variant="login"
+          />
+        </div>
+
+        <OAuthDivider />
 
         <form onSubmit={handleSubmit} className="space-y-6" data-testid="login-form">
           <div>
