@@ -231,14 +231,14 @@ pipeline {
                     '''
 
                     // Manual approval
-                    def deploymentParams = input message: '🚀 Deploy Serelo API to Production?', ok: 'Deploy Now',
+                    def deploymentStrategy = input message: '🚀 Deploy Serelo API to Production?', ok: 'Deploy Now',
                           parameters: [
                               choice(name: 'DEPLOYMENT_STRATEGY',
                                      choices: ['rolling', 'immediate'],
                                      description: 'Choose deployment strategy')
                           ]
 
-                    env.DEPLOYMENT_STRATEGY = deploymentParams.DEPLOYMENT_STRATEGY
+                    env.DEPLOYMENT_STRATEGY = deploymentStrategy
 
                     echo "✅ Deployment approved - proceeding with ${env.DEPLOYMENT_STRATEGY} strategy"
                 }
