@@ -959,6 +959,7 @@ async def oauth_callback(
         # Scenario: OAuth account already exists (login)
         if existing_oauth:
             user = User(**existing_oauth)
+            user.id = existing_oauth["_id"]  # Ensure ID is set from MongoDB
 
             # Generate tokens
             access_token = create_access_token({"sub": str(user.id)})
@@ -992,6 +993,7 @@ async def oauth_callback(
         existing_email = await users_collection.find_one({"email": email})
         if existing_email:
             user = User(**existing_email)
+            user.id = existing_email["_id"]  # Ensure ID is set from MongoDB
 
             # If user has password, require explicit linking
             if user.hashed_password:
