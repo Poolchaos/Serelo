@@ -12,6 +12,8 @@ class PlanType(str, Enum):
     FREE = "free"
     STARTER = "starter"
     PRO = "pro"
+    BUSINESS = "business"
+    ENTERPRISE = "enterprise"
 
 
 class PaymentStatus(str, Enum):
@@ -35,7 +37,9 @@ class PlanDetails(BaseModel):
     plan_type: PlanType
     name: str
     price: Decimal = Field(..., description="Price in ZAR")
-    post_limit: int = Field(..., description="Maximum posts per month")
+    currency: str = Field(default="ZAR", description="Currency code")
+    post_limit: int = Field(..., description="Maximum posts per month (-1 for unlimited)")
+    max_users: int = Field(default=1, description="Maximum team members (-1 for unlimited)")
     features: list[str] = Field(default_factory=list)
     is_popular: bool = False
 
@@ -50,7 +54,8 @@ class CreateCheckoutResponse(BaseModel):
     """Response from creating a checkout session."""
     checkout_url: str
     reference: str
-    amount: int = Field(..., description="Amount in kobo (ZAR cents)")
+    amount: int = Field(..., description="Amount in cents (ZAR kobo)")
+    currency: str = Field(default="ZAR", description="Currency code")
 
 
 class PaymentWebhookData(BaseModel):

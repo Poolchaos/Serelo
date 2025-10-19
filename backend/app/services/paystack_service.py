@@ -110,15 +110,16 @@ class PaystackService:
         plan_type: PlanType,
         callback_url: Optional[str] = None,
         customer_code: Optional[str] = None,
+        currency: str = "ZAR",
     ) -> Dict[str, Any]:
         """Initialize a Paystack transaction."""
-        # Convert ZAR to kobo (cents)
+        # Convert to kobo (ZAR cents)
         amount_kobo = int(float(amount) * 100)
 
         data = {
             "email": email,
             "amount": amount_kobo,
-            "currency": "ZAR",
+            "currency": currency,
             "metadata": {
                 "plan_type": plan_type.value,
                 "cancel_action": f"{settings.FRONTEND_URL}/billing/cancelled"
@@ -157,22 +158,25 @@ class PaystackService:
 
         return response["data"]
 
-    async def create_plan(self, plan_type: PlanType) -> str:
+    async def create_plan(self, plan_type: PlanType, currency: str = "ZAR") -> str:
         """Create a Paystack plan and return plan code."""
         plan_info = PLAN_DEFINITIONS[plan_type]
 
         if plan_type == PlanType.FREE:
             raise ValueError("Cannot create billing plan for free tier")
 
-        # Convert ZAR to kobo (cents)
+        # Convert to kobo (ZAR cents)
         amount_kobo = int(plan_info["price"] * 100)
+
+        # Handle unlimited posts
+        post_limit_text = "unlimited posts" if plan_info["post_limit"] == -1 else f"{plan_info['post_limit']} posts"
 
         data = {
             "name": f"Serelo {plan_info['name']} Plan",
             "interval": "monthly",
             "amount": amount_kobo,
-            "currency": "ZAR",
-            "description": f"Monthly subscription for {plan_info['post_limit']} posts",
+            "currency": currency,
+            "description": f"Monthly subscription for {post_limit_text}",
         }
 
         response = await self._make_request("POST", "plan", data)

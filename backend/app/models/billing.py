@@ -52,6 +52,7 @@ class Subscription(BaseModel):
 
     # Billing details
     amount: Optional[float] = None  # Monthly amount in ZAR
+    currency: str = "ZAR"  # Currency code (ZAR, USD, etc.)
     next_billing_date: Optional[datetime] = None
 
     # Metadata
@@ -76,6 +77,7 @@ class PaymentTransaction(BaseModel):
     # Transaction details
     reference: str = Field(..., index=True)
     amount: float  # Amount in ZAR
+    currency: str = "ZAR"  # Currency code (ZAR, USD, etc.)
     status: PaymentStatus
     plan_type: PlanType
 
@@ -129,41 +131,89 @@ PLAN_DEFINITIONS = {
     PlanType.FREE: {
         "name": "Free",
         "price": Decimal("0.00"),
+        "currency": "ZAR",
         "post_limit": 10,
         "features": [
             "10 posts per month",
-            "Basic templates",
+            "Basic AI content generation",
+            "1 brand voice",
             "Community support"
         ],
         "paystack_plan_code": None,  # No recurring billing for free
     },
     PlanType.STARTER: {
         "name": "Starter",
-        "price": Decimal("450.00"),
-        "post_limit": 100,
+        "price": Decimal("399.00"),
+        "currency": "ZAR",
+        "post_limit": 50,
         "features": [
-            "100 posts per month",
-            "Premium templates",
+            "50 posts per month",
+            "AI social post generation",
+            "1 brand voice",
+            "Basic analytics",
+            "20+ content templates",
             "Email support",
-            "Advanced SEO optimization",
-            "Social media integration"
+            "Save 60% vs hiring writers"
         ],
-        "paystack_plan_code": "PLN_r9ptmk9rksmp70p",
+        "paystack_plan_code": "PLN_wji3yk722495nu4",
         "is_popular": True,
     },
     PlanType.PRO: {
-        "name": "Professional",
-        "price": Decimal("1200.00"),
-        "post_limit": 250,
+        "name": "Pro",
+        "price": Decimal("999.00"),
+        "currency": "ZAR",
+        "post_limit": 150,
         "features": [
-            "250 posts per month",
-            "All premium templates",
+            "150 posts per month",
+            "Advanced AI content generation",
+            "3 brand voices",
             "Priority support",
-            "Advanced analytics",
-            "White-label options",
+            "Advanced analytics dashboard",
+            "Social media scheduling",
+            "Chrome extension",
             "API access",
-            "Team collaboration"
+            "46% cheaper than competitors"
         ],
-        "paystack_plan_code": "PLN_b7wethiwiuq495q",
+        "paystack_plan_code": "PLN_0204dphkwgu6umd",
+    },
+    PlanType.BUSINESS: {
+        "name": "Business",
+        "price": Decimal("1999.00"),
+        "currency": "ZAR",
+        "post_limit": 500,
+        "max_users": 5,
+        "features": [
+            "500 posts per month",
+            "Up to 5 team members",
+            "Unlimited brand voices",
+            "Team collaboration tools",
+            "Advanced approval workflows",
+            "Dedicated account manager",
+            "White-label options",
+            "Full API access",
+            "Priority phone + email support",
+            "Only R400 per team member"
+        ],
+        "paystack_plan_code": "PLN_a5tis9hr0bio7ck",
+    },
+    PlanType.ENTERPRISE: {
+        "name": "Enterprise",
+        "price": Decimal("3999.00"),
+        "currency": "ZAR",
+        "post_limit": -1,  # Unlimited
+        "max_users": -1,  # Unlimited
+        "features": [
+            "Unlimited posts",
+            "Unlimited team members",
+            "Unlimited brand voices",
+            "SSO/SAML authentication",
+            "Custom AI model training",
+            "Advanced security & compliance",
+            "Dedicated Customer Success Manager",
+            "Custom integrations & API",
+            "99.9% uptime SLA",
+            "4-hour response time guarantee"
+        ],
+        "paystack_plan_code": "PLN_u2ybd8cj1itdwq5",
     },
 }

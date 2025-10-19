@@ -34,7 +34,9 @@ async def get_plans():
             plan_type=plan_type,
             name=plan_info["name"],
             price=plan_info["price"],
+            currency=plan_info.get("currency", "ZAR"),
             post_limit=plan_info["post_limit"],
+            max_users=plan_info.get("max_users", 1),
             features=plan_info["features"],
             is_popular=plan_info.get("is_popular", False)
         ))
@@ -132,11 +134,13 @@ async def create_checkout(
 
     # Initialize Paystack transaction
     try:
+        currency = plan_info.get("currency", "ZAR")
         transaction_data = await paystack_service.initialize_transaction(
             email=current_user["email"],
             amount=float(plan_info["price"]),
             plan_type=request.plan_type,
-            callback_url=request.callback_url or f"{settings.FRONTEND_URL}/billing/success"
+            callback_url=request.callback_url or f"{settings.FRONTEND_URL}/billing/success",
+            currency=currency
         )
 
         # Store transaction record
@@ -145,6 +149,7 @@ async def create_checkout(
             user_id=PyObjectId(current_user["_id"]),
             reference=transaction_data["reference"],
             amount=float(plan_info["price"]),
+            currency=currency,
             status=PaymentStatus.PENDING,
             plan_type=request.plan_type,
             paystack_reference=transaction_data["reference"]
