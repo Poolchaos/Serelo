@@ -4,7 +4,7 @@
  */
 import React, { createContext, useState, useEffect, useCallback } from 'react';
 import { authService } from '../services/authService';
-import { oauthService, OAuthCallbackResponse, OAuthProvider } from '../services/oauthService';
+import { oauthService, OAuthProvider } from '../services/oauthService';
 import { httpClient, HttpError } from '../services/httpClient';
 
 export interface SocialConnection {
@@ -31,9 +31,11 @@ export interface AuthContextType {
   isLoading: boolean;
   isAuthenticated: boolean;
   login: (email: string, password: string) => Promise<void>;
-  loginWithOAuth: (provider: OAuthProvider) => Promise<OAuthCallbackResponse>;
+  loginWithOAuth: (provider: OAuthProvider) => Promise<void>;
   logout: () => Promise<void>;
   refetchUser: () => Promise<void>;
+  setToken: (token: string | null) => void;
+  setUser: (user: User | null) => void;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -118,34 +120,15 @@ export function AuthProvider({ children }: AuthProviderProps) {
     }
   }, []);
 
-  const loginWithOAuth = useCallback(async (provider: OAuthProvider): Promise<OAuthCallbackResponse> => {
+  const loginWithOAuth = useCallback(async (provider: OAuthProvider): Promise<void> => {
     setIsLoading(true);
     try {
-      const response = await oauthService.initiateLogin(provider);
-
-      // Set token first
-      const newToken = response.access_token;
-      setToken(newToken);
-
-      // Set user data from OAuth response
-      setUser({
-        id: response.user.id,
-        email: response.user.email,
-        first_name: response.user.first_name || '',
-        last_name: response.user.last_name || '',
-        is_verified: response.user.is_verified,
-        plan: 'free', // Default plan
-        created_at: response.user.created_at,
-        social_connections: response.user.social_connections,
-      });
-
-      return response;
+      // This will redirect to OAuth provider, no return value
+      await oauthService.initiateLogin(provider);
+      // User will be redirected, code after this won't execute
     } catch (error) {
-      setToken(null);
-      setUser(null);
-      throw error;
-    } finally {
       setIsLoading(false);
+      throw error;
     }
   }, []);
 
@@ -227,6 +210,8 @@ export function AuthProvider({ children }: AuthProviderProps) {
     loginWithOAuth,
     logout,
     refetchUser,
+    setToken,
+    setUser,
   };
 
   return (

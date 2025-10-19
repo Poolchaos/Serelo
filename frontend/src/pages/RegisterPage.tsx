@@ -83,17 +83,9 @@ export function RegisterPage() {
     setOAuthLoading(true);
 
     try {
-      const response = await loginWithOAuth(provider);
-
-      // Show appropriate success message based on scenario
-      if (response.scenario === 'new_user') {
-        toast.success('Welcome to Serelo! Your account has been created.');
-      } else {
-        toast.success('Welcome back! You already have an account.');
-      }
-
-      // Navigate after successful OAuth signup
-      navigate('/dashboard');
+      // This will redirect to OAuth provider - no return value
+      await loginWithOAuth(provider);
+      // Code after this won't execute due to redirect
     } catch (err) {
       // Properly extract error message
       let errorMessage = 'Sign up failed. Please try again.';
@@ -109,7 +101,6 @@ export function RegisterPage() {
       setError(errorMessage);
       toast.error(errorMessage);
       console.error('[Register] OAuth Error:', err);
-    } finally {
       setOAuthLoading(false);
     }
   };
