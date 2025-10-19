@@ -1,8 +1,9 @@
 import { useState, FormEvent, useEffect, useRef } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, useSearchParams, Link } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import { OAuthButtonGroup, OAuthDivider } from '../components/OAuthButton';
 import { OAuthProvider } from '../services/oauthService';
+import { recaptchaService } from '../services/recaptchaService';
 import toast from 'react-hot-toast';
 
 export function LoginPage() {
@@ -16,12 +17,31 @@ export function LoginPage() {
   const emailRef = useRef<HTMLInputElement>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const { login, loginWithOAuth } = useAuth();
 
   useEffect(() => {
     // Set page title
     document.title = 'Login - Serelo';
-  }, []);
+
+    // Handle redirect messages
+    const message = searchParams.get('message');
+    if (message === 'verification_required') {
+      toast('Please verify your email before logging in.', {
+        icon: '📧',
+        duration: 5000,
+      });
+    } else if (message === 'password_reset_success') {
+      toast.success('Password reset successfully! Please login with your new password.');
+    }
+
+    // Preload reCAPTCHA v3
+    if (recaptchaService.isConfigured()) {
+      recaptchaService.loadRecaptcha().catch(err => {
+        console.error('[Login] Failed to load reCAPTCHA:', err);
+      });
+    }
+  }, [searchParams]);
 
   // Check HTML5 validity on input change
   const handleEmailChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -52,7 +72,10 @@ export function LoginPage() {
     setLoading(true);
 
     try {
-      await login(email, password);
+      // Get reCAPTCHA token (invisible, no user interaction)
+      const captchaToken = await recaptchaService.getLoginToken();
+
+      await login(email, password, captchaToken);
       toast.success('Welcome back!');
       // Navigate after successful login
       navigate('/dashboard');

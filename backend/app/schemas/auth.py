@@ -10,10 +10,10 @@ class RegisterRequest(BaseModel):
     """Request schema for user registration."""
 
     email: EmailStr
-    password: str = Field(..., min_length=8)
-    first_name: str = Field(..., min_length=1, max_length=50)
-    last_name: str = Field(..., min_length=1, max_length=50)
-    captcha_token: Optional[str] = None  # hCaptcha response token
+    password: str = Field(..., min_length=8, description="User password (min 8 characters)")
+    first_name: Optional[str] = Field(None, description="User's first name")
+    last_name: Optional[str] = Field(None, description="User's last name")
+    captcha_token: Optional[str] = None  # Google reCAPTCHA v3 response token
 
     @field_validator("password")
     @classmethod
@@ -58,20 +58,10 @@ class RegisterResponse(BaseModel):
 
 
 class LoginRequest(BaseModel):
-    """Request schema for user login."""
-
-    email: EmailStr
-    password: str
-    captcha_token: Optional[str] = None  # hCaptcha response token
-
-    class Config:
-        json_schema_extra = {
-            "example": {
-                "email": "user@example.com",
-                "password": "SecurePass123!",
-                "captcha_token": "optional-captcha-token-here"
-            }
-        }
+    """Login request model"""
+    email: str = Field(..., description="User email address")
+    password: str = Field(..., description="User password")
+    captcha_token: Optional[str] = None  # Google reCAPTCHA v3 response token
 
 
 class TokenResponse(BaseModel):

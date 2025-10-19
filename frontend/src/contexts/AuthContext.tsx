@@ -30,7 +30,7 @@ export interface AuthContextType {
   token: string | null;
   isLoading: boolean;
   isAuthenticated: boolean;
-  login: (email: string, password: string) => Promise<void>;
+  login: (email: string, password: string, captchaToken?: string) => Promise<void>;
   loginWithOAuth: (provider: OAuthProvider) => void;
   logout: () => Promise<void>;
   refetchUser: () => Promise<void>;
@@ -79,10 +79,14 @@ export function AuthProvider({ children }: AuthProviderProps) {
     }
   }, [token, logout]);
 
-  const login = useCallback(async (email: string, password: string) => {
+  const login = useCallback(async (email: string, password: string, captchaToken?: string) => {
     setIsLoading(true);
     try {
-      const response = await authService.login({ email, password });
+      const response = await authService.login({
+        email,
+        password,
+        captcha_token: captchaToken
+      });
 
       // Set token first
       const newToken = response.access_token;

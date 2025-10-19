@@ -1,17 +1,23 @@
 """
 Trust & Safety: CAPTCHA Verification Service
 
-This service prevents bot abuse by verifying hCaptcha tokens during user
+This service prevents bot abuse by verifying Google reCAPTCHA v3 tokens during user
 registration and login. CAPTCHA is essential for:
 - Preventing automated bot signups
 - Reducing credential stuffing attacks
 - Mitigating brute force login attempts
 - Blocking scraping and data harvesting
 
+reCAPTCHA v3 returns a score (0.0-1.0) where:
+- 1.0 is very likely a human
+- 0.0 is very likely a bot
+- Default threshold: 0.5
+
 Feature flags:
 - TANDS_CAPTCHA_ENABLED: Enable/disable CAPTCHA verification (default: false)
 - TANDS_CAPTCHA_MONITOR_ONLY: Log but don't block (default: true)
-- HCAPTCHA_SECRET_KEY: Secret key from hCaptcha dashboard (required)
+- RECAPTCHA_SECRET_KEY: Secret key from Google reCAPTCHA dashboard (required)
+- RECAPTCHA_SCORE_THRESHOLD: Minimum score to pass (default: 0.5)
 
 Usage:
     from app.services.captcha_service import get_captcha_service
@@ -33,8 +39,8 @@ logger = logging.getLogger(__name__)
 # Singleton instance
 _captcha_service: Optional['CaptchaService'] = None
 
-# hCaptcha API endpoint
-HCAPTCHA_VERIFY_URL = "https://hcaptcha.com/siteverify"
+# Google reCAPTCHA v3 API endpoint
+RECAPTCHA_VERIFY_URL = "https://www.google.com/recaptcha/api/siteverify"
 
 
 # Import audit logging (deferred to avoid circular imports)
@@ -83,18 +89,20 @@ class CaptchaService:
         """Initialize the CAPTCHA service"""
         self.enabled = os.getenv("TANDS_CAPTCHA_ENABLED", "false").lower() == "true"
         self.monitor_only = os.getenv("TANDS_CAPTCHA_MONITOR_ONLY", "true").lower() == "true"
-        self.secret_key = os.getenv("HCAPTCHA_SECRET_KEY", "")
+        self.secret_key = os.getenv("RECAPTCHA_SECRET_KEY", "")
+        self.score_threshold = float(os.getenv("RECAPTCHA_SCORE_THRESHOLD", "0.5"))
 
         if self.enabled and not self.secret_key:
             logger.error(
-                "CAPTCHA service enabled but HCAPTCHA_SECRET_KEY not set. "
+                "CAPTCHA service enabled but RECAPTCHA_SECRET_KEY not set. "
                 "CAPTCHA verification will fail."
             )
 
         logger.info(
             f"CaptchaService initialized: enabled={self.enabled}, "
             f"monitor_only={self.monitor_only}, "
-            f"has_secret_key={bool(self.secret_key)}"
+            f"has_secret_key={bool(self.secret_key)}, "
+            f"score_threshold={self.score_threshold}"
         )
 
     async def verify_captcha(
@@ -102,16 +110,18 @@ class CaptchaService:
         token: str,
         user_ip: Optional[str] = None,
         expected_hostname: Optional[str] = None,
-        user_id: Optional[str] = None
+        user_id: Optional[str] = None,
+        expected_action: Optional[str] = None
     ) -> CaptchaVerificationResult:
         """
-        Verify a CAPTCHA token with hCaptcha API.
+        Verify a CAPTCHA token with Google reCAPTCHA v3 API.
 
         Args:
             token: The CAPTCHA response token from the client
             user_ip: User's IP address (optional, recommended for security)
             expected_hostname: Expected hostname (optional, for additional validation)
             user_id: User ID for audit logging (optional)
+            expected_action: Expected action name (e.g., 'register', 'login')
 
         Returns:
             CaptchaVerificationResult with verification details
@@ -123,13 +133,19 @@ class CaptchaService:
 
         # No token provided
         if not token:
-            logger.warning("CAPTCHA verification failed: No token provided")
-            result = CaptchaVerificationResult(
-                success=False,
-                error_codes=["missing-input-response"]
-            )
-            await self._log_audit(result, user_ip, user_id)
-            return result
+            if self.monitor_only:
+                logger.warning("[MONITOR-ONLY] CAPTCHA token missing - allowing request")
+                result = CaptchaVerificationResult(success=True, error_codes=["missing-input-response"])
+                await self._log_audit(result, user_ip, user_id)
+                return result
+            else:
+                logger.warning("CAPTCHA verification failed: No token provided")
+                result = CaptchaVerificationResult(
+                    success=False,
+                    error_codes=["missing-input-response"]
+                )
+                await self._log_audit(result, user_ip, user_id)
+                return result
 
         # No secret key configured
         if not self.secret_key:
@@ -157,10 +173,10 @@ class CaptchaService:
             payload["remoteip"] = user_ip
 
         try:
-            # Make API request to hCaptcha
+            # Make API request to Google reCAPTCHA v3
             async with httpx.AsyncClient() as client:
                 response = await client.post(
-                    HCAPTCHA_VERIFY_URL,
+                    RECAPTCHA_VERIFY_URL,
                     data=payload,
                     timeout=10.0  # 10 second timeout
                 )
@@ -172,7 +188,12 @@ class CaptchaService:
             challenge_ts = result_data.get("challenge_ts")
             hostname = result_data.get("hostname")
             score = result_data.get("score")
-            score_reason = result_data.get("score_reason", [])
+            action = result_data.get("action")
+
+            # reCAPTCHA v3 doesn't have score_reason, but we can add our own logic
+            score_reason = []
+            if score is not None and score < self.score_threshold:
+                score_reason.append(f"score_below_threshold_{self.score_threshold}")
 
             # Validate hostname if expected
             if expected_hostname and hostname and hostname != expected_hostname:
@@ -182,6 +203,25 @@ class CaptchaService:
                 if not self.monitor_only:
                     success = False
                     error_codes.append("hostname-mismatch")
+
+            # Validate action if expected (reCAPTCHA v3 feature)
+            if expected_action and action and action != expected_action:
+                logger.warning(
+                    f"CAPTCHA action mismatch: expected={expected_action}, got={action}"
+                )
+                if not self.monitor_only:
+                    success = False
+                    error_codes.append("action-mismatch")
+
+            # Check score threshold (reCAPTCHA v3)
+            if success and score is not None:
+                if score < self.score_threshold:
+                    logger.warning(
+                        f"CAPTCHA score below threshold: score={score}, threshold={self.score_threshold}"
+                    )
+                    if not self.monitor_only:
+                        success = False
+                        error_codes.append("score-too-low")
 
             result = CaptchaVerificationResult(
                 success=success,
@@ -195,8 +235,7 @@ class CaptchaService:
             # Log result
             if success:
                 logger.info(
-                    f"CAPTCHA verification PASSED: token={token[:16]}..., "
-                    f"hostname={hostname}, score={score}"
+                    f"reCAPTCHA verification PASSED: hostname={hostname}, score={score}, action={action}"
                 )
             else:
                 if self.monitor_only:

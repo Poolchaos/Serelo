@@ -45,7 +45,7 @@ export function BillingPage() {
   const loadPlans = async () => {
     try {
       const response = await httpClient.get<ApiPlan[]>('/api/v1/billing/plans');
-      
+
       // Map plan_type to id for frontend consistency
       const mappedPlans = response.data.map((plan: ApiPlan) => ({
         id: plan.plan_type,
