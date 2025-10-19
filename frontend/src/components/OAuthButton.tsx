@@ -10,7 +10,7 @@ import type { OAuthProvider } from '../services/oauthService';
 
 interface OAuthButtonProps {
   provider: OAuthProvider;
-  onInitiate: (provider: OAuthProvider) => Promise<void>;
+  onInitiate: (provider: OAuthProvider) => void | Promise<void>;
   disabled?: boolean;
   variant?: 'login' | 'signup' | 'link';
   className?: string;
@@ -151,7 +151,7 @@ export function OAuthDivider() {
  */
 interface OAuthButtonGroupProps {
   providers: OAuthProvider[];
-  onInitiate: (provider: OAuthProvider) => Promise<void>;
+  onInitiate: (provider: OAuthProvider) => void | Promise<void>;
   disabled?: boolean;
   variant?: 'login' | 'signup' | 'link';
   className?: string;

@@ -57,82 +57,35 @@ class OAuthService {
    * Redirects to OAuth provider authorization page
    * @param provider OAuth provider (google or github)
    */
-  async initiateLogin(provider: OAuthProvider): Promise<void> {
-    try {
-      auditLogger.logAuthEvent(
-        'oauth_login_initiated',
-        `OAuth login initiated for provider: ${provider}`,
-        { provider, loginMethod: 'oauth' }
-      );
+  initiateLogin(provider: OAuthProvider): void {
+    auditLogger.logAuthEvent(
+      'oauth_login_initiated',
+      `OAuth login initiated for provider: ${provider}`,
+      { provider, loginMethod: 'oauth' }
+    );
 
-      // Get authorization URL from backend (without response_type=json)
-      const response = await httpClient.get<{ authorization_url: string }>(
-        `/api/v1/auth/oauth/${provider}`
-      );
-
-      if (!response.data.authorization_url) {
-        throw new Error('No authorization URL received from server');
-      }
-
-      // Direct redirect to OAuth provider
-      window.location.href = response.data.authorization_url;
-    } catch (error) {
-      auditLogger.logAuthEvent(
-        'oauth_login_failed',
-        `OAuth login failed for provider: ${provider}`,
-        {
-          provider,
-          failureReason: error instanceof Error ? error.message : 'Unknown error',
-          loginMethod: 'oauth'
-        },
-        'error'
-      );
-      throw new Error(`Failed to initialize ${provider} login. Please try again.`);
-    }
+    // Direct navigation to backend OAuth endpoint
+    // Backend will redirect to OAuth provider (302)
+    const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:8000';
+    window.location.href = `${apiUrl}/api/v1/auth/oauth/${provider}`;
   }
 
   /**
    * Link OAuth provider to existing authenticated account
    * User must be already logged in
    * @param provider OAuth provider to link
-   * @returns Promise that resolves - redirects to OAuth provider
    */
-  async linkAccount(provider: OAuthProvider): Promise<void> {
-    try {
-      auditLogger.logAuthEvent(
-        'oauth_link_initiated',
-        `OAuth account linking initiated for provider: ${provider}`,
-        { provider }
-      );
+  linkAccount(provider: OAuthProvider): void {
+    auditLogger.logAuthEvent(
+      'oauth_link_initiated',
+      `OAuth account linking initiated for provider: ${provider}`,
+      { provider }
+    );
 
-      // Get authorization URL for linking (linking=true, redirect mode)
-      const response = await httpClient.get<{ authorization_url: string }>(
-        `/api/v1/auth/oauth/${provider}`,
-        {
-          params: {
-            linking: 'true'
-          }
-        }
-      );
-
-      if (!response.data.authorization_url) {
-        throw new Error('No authorization URL received from server');
-      }
-
-      // Direct redirect to OAuth provider
-      window.location.href = response.data.authorization_url;
-    } catch (error) {
-      auditLogger.logAuthEvent(
-        'oauth_link_failed',
-        `OAuth account linking failed for provider: ${provider}`,
-        {
-          provider,
-          failureReason: error instanceof Error ? error.message : 'Unknown error',
-        },
-        'error'
-      );
-      throw new Error(`Failed to link ${provider} account. Please try again.`);
-    }
+    // Direct navigation to backend OAuth endpoint with linking parameter
+    // Backend will redirect to OAuth provider (302)
+    const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:8000';
+    window.location.href = `${apiUrl}/api/v1/auth/oauth/${provider}?linking=true`;
   }
 
   /**

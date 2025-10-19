@@ -31,7 +31,7 @@ export interface AuthContextType {
   isLoading: boolean;
   isAuthenticated: boolean;
   login: (email: string, password: string) => Promise<void>;
-  loginWithOAuth: (provider: OAuthProvider) => Promise<void>;
+  loginWithOAuth: (provider: OAuthProvider) => void;
   logout: () => Promise<void>;
   refetchUser: () => Promise<void>;
   setToken: (token: string | null) => void;
@@ -120,16 +120,10 @@ export function AuthProvider({ children }: AuthProviderProps) {
     }
   }, []);
 
-  const loginWithOAuth = useCallback(async (provider: OAuthProvider): Promise<void> => {
-    setIsLoading(true);
-    try {
-      // This will redirect to OAuth provider, no return value
-      await oauthService.initiateLogin(provider);
-      // User will be redirected, code after this won't execute
-    } catch (error) {
-      setIsLoading(false);
-      throw error;
-    }
+  const loginWithOAuth = useCallback((provider: OAuthProvider): void => {
+    // This will redirect to OAuth provider (synchronous navigation)
+    oauthService.initiateLogin(provider);
+    // User will be redirected immediately, code after this won't execute
   }, []);
 
   // Initialize auth state on mount

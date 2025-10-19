@@ -73,31 +73,13 @@ export function LoginPage() {
     }
   };
 
-  const handleOAuthLogin = async (provider: OAuthProvider) => {
+  const handleOAuthLogin = (provider: OAuthProvider) => {
     setError('');
     setOAuthLoading(true);
 
-    try {
-      // This will redirect to OAuth provider - no return value
-      await loginWithOAuth(provider);
-      // Code after this won't execute due to redirect
-    } catch (err) {
-      // Properly extract error message
-      let errorMessage = 'Authentication failed. Please try again.';
-
-      if (err instanceof Error) {
-        errorMessage = err.message;
-      } else if (typeof err === 'object' && err !== null && 'message' in err) {
-        errorMessage = String((err as { message: unknown }).message);
-      } else if (typeof err === 'string') {
-        errorMessage = err;
-      }
-
-      setError(errorMessage);
-      toast.error(errorMessage);
-      console.error('[Login] OAuth Error:', err);
-      setOAuthLoading(false);
-    }
+    // This will redirect to OAuth provider immediately
+    loginWithOAuth(provider);
+    // Code after this won't execute due to redirect
   };
 
   return (
