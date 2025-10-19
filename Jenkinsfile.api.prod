@@ -235,14 +235,10 @@ pipeline {
                           parameters: [
                               choice(name: 'DEPLOYMENT_STRATEGY',
                                      choices: ['rolling', 'immediate'],
-                                     description: 'Choose deployment strategy'),
-                              booleanParam(name: 'BACKUP_BEFORE_DEPLOY',
-                                           defaultValue: true,
-                                           description: 'Create backup before deployment?')
+                                     description: 'Choose deployment strategy')
                           ]
 
                     env.DEPLOYMENT_STRATEGY = deploymentParams.DEPLOYMENT_STRATEGY
-                    env.BACKUP_BEFORE_DEPLOY = deploymentParams.BACKUP_BEFORE_DEPLOY.toString()
 
                     echo "✅ Deployment approved - proceeding with ${env.DEPLOYMENT_STRATEGY} strategy"
                 }
@@ -354,14 +350,6 @@ pipeline {
                             ssh -o StrictHostKeyChecking=no ${PROD_SERVER} "
                                 set -e
                                 echo '🎯 Starting Serelo API deployment...'
-
-                                # Backup if requested
-                                if [ '${BACKUP_BEFORE_DEPLOY}' = 'true' ]; then
-                                    echo '💾 Creating deployment backup...'
-                                    BACKUP_TAG=backup-$(date +%Y%m%d-%H%M%S)
-                                    docker tag ghcr.io/poolchaos/serelo-api:latest ghcr.io/poolchaos/serelo-api:\$BACKUP_TAG 2>/dev/null || echo 'No previous image to backup'
-                                    echo '✅ Backup created: \$BACKUP_TAG'
-                                fi
 
                                 # Login to registry
                                 echo '🔐 Logging into container registry...'
