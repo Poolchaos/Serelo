@@ -1,5 +1,6 @@
-import { useOutletContext, useParams } from 'react-router-dom';
+import { useOutletContext, useParams, Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
+import { Sparkles, FileText } from 'lucide-react';
 import { PostsList } from '../../components/posts/PostsList';
 import { ProjectContextType } from './ProjectLayout';
 
@@ -7,7 +8,7 @@ import { ProjectContextType } from './ProjectLayout';
  * ProjectPosts Component
  *
  * Dedicated page for viewing and managing generated posts.
- * Route: /projects/:id/posts
+ * Route: /projects/:id (default tab)
  */
 export function ProjectPosts() {
   const { projectId } = useParams<{ projectId: string }>();
@@ -87,12 +88,41 @@ export function ProjectPosts() {
 
   return (
     <div className="max-w-5xl mx-auto">
-      <PostsList
-        posts={posts}
-        onPostsChange={setPosts}
-        onExportCSV={handleExportCSV}
-        onExportZIP={handleExportZIP}
-      />
+      {posts.length === 0 ? (
+        /* Empty State */
+        <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-12 text-center">
+          <FileText className="w-16 h-16 mx-auto text-gray-400 mb-4" />
+          <h3 className="text-lg font-semibold text-gray-900 mb-2">No posts yet</h3>
+          <p className="text-gray-600 mb-6">Generate your first post to get started</p>
+          <Link
+            to={`/projects/${projectId}/generate`}
+            className="inline-flex items-center gap-2 px-6 py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition-colors font-medium"
+          >
+            <Sparkles className="w-5 h-5" />
+            Generate Post
+          </Link>
+        </div>
+      ) : (
+        /* Posts List with Generate Button */
+        <div className="space-y-4">
+          <div className="flex justify-between items-center">
+            <h2 className="text-xl font-semibold text-gray-900">Generated Posts</h2>
+            <Link
+              to={`/projects/${projectId}/generate`}
+              className="inline-flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition-colors font-medium"
+            >
+              <Sparkles className="w-5 h-5" />
+              Generate New Post
+            </Link>
+          </div>
+          <PostsList
+            posts={posts}
+            onPostsChange={setPosts}
+            onExportCSV={handleExportCSV}
+            onExportZIP={handleExportZIP}
+          />
+        </div>
+      )}
     </div>
   );
 }

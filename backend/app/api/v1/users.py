@@ -429,6 +429,7 @@ async def get_stats(
             "$match": {
                 "userId": user_id,
                 "deletedAt": None,
+                "status": {"$in": ["generated", "published", "scheduled"]},
                 "createdAt": {"$gte": start_date}
             }
         },
@@ -466,7 +467,8 @@ async def get_stats(
     total_sources = await db.sources.count_documents({"userId": user_id})
     total_posts = await db.posts.count_documents({
         "userId": user_id,
-        "deletedAt": None
+        "deletedAt": None,
+        "status": {"$in": ["generated", "published", "scheduled"]}
     })
 
     # Calculate storage usage
@@ -486,7 +488,8 @@ async def get_stats(
         {
             "$match": {
                 "userId": user_id,
-                "deletedAt": None
+                "deletedAt": None,
+                "status": {"$in": ["generated", "published", "scheduled"]}
             }
         },
         {

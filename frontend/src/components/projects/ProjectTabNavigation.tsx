@@ -21,10 +21,22 @@ export function ProjectTabNavigation() {
       icon: LayoutDashboard,
     },
     {
+      id: 'posts',
+      label: 'Posts',
+      path: `/projects/${projectId}/posts`,
+      icon: FileText,
+    },
+    {
       id: 'generate',
       label: 'Generate',
       path: `/projects/${projectId}/generate`,
       icon: Sparkles,
+    },
+    {
+      id: 'sources',
+      label: 'Sources',
+      path: `/projects/${projectId}/sources`,
+      icon: FolderOpen,
     },
     {
       id: 'bulk',
@@ -39,18 +51,6 @@ export function ProjectTabNavigation() {
       path: `/projects/${projectId}/links`,
       icon: Link2,
       badge: 'SEO',
-    },
-    {
-      id: 'sources',
-      label: 'Sources',
-      path: `/projects/${projectId}/sources`,
-      icon: FolderOpen,
-    },
-    {
-      id: 'posts',
-      label: 'Posts',
-      path: `/projects/${projectId}/posts`,
-      icon: FileText,
     },
   ];
 

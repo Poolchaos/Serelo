@@ -152,16 +152,16 @@ function App() {
               >
                 {/* Default tab - Overview */}
                 <Route index element={<ProjectOverview />} />
+                {/* Posts tab */}
+                <Route path="posts" element={<ProjectPosts />} />
                 {/* Generate tab */}
                 <Route path="generate" element={<ProjectGenerate />} />
+                {/* Sources tab */}
+                <Route path="sources" element={<ProjectSources />} />
                 {/* Bulk tab (plan-gated) */}
                 <Route path="bulk" element={<ProjectBulk />} />
                 {/* Links tab */}
                 <Route path="links" element={<ProjectLinks />} />
-                {/* Sources tab */}
-                <Route path="sources" element={<ProjectSources />} />
-                {/* Posts tab */}
-                <Route path="posts" element={<ProjectPosts />} />
               </Route>
               {/* Redirect /generate to projects - generation is now project-based */}
               <Route
