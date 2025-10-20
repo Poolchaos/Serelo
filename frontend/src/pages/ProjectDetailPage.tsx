@@ -85,6 +85,9 @@ export function ProjectDetailPage() {
   const [error, setError] = useState('');
   const [selectedSources, setSelectedSources] = useState<string[]>([]);
 
+  // Tab state: 'posts' | 'generate' | 'sources' | 'advanced'
+  const [activeTab, setActiveTab] = useState<'posts' | 'generate' | 'sources' | 'advanced'>('posts');
+
   // Brief-first form fields
   const [topic, setTopic] = useState('');
   const [customInstructions, setCustomInstructions] = useState('');
@@ -530,8 +533,337 @@ export function ProjectDetailPage() {
             <p className="text-gray-600">{project.description || 'No description'}</p>
           </div>
 
+          {/* Tab Navigation */}
+          <div className="bg-white rounded-lg shadow-sm border border-gray-200">
+            <div className="border-b border-gray-200">
+              <nav className="flex -mb-px">
+                <button
+                  onClick={() => setActiveTab('posts')}
+                  className={`px-6 py-3 text-sm font-medium border-b-2 transition-colors ${
+                    activeTab === 'posts'
+                      ? 'border-blue-500 text-blue-600'
+                      : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
+                  }`}
+                >
+                  <div className="flex items-center gap-2">
+                    <Archive className="w-4 h-4" />
+                    Posts ({posts.length})
+                  </div>
+                </button>
+                <button
+                  onClick={() => setActiveTab('generate')}
+                  className={`px-6 py-3 text-sm font-medium border-b-2 transition-colors ${
+                    activeTab === 'generate'
+                      ? 'border-blue-500 text-blue-600'
+                      : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
+                  }`}
+                >
+                  <div className="flex items-center gap-2">
+                    <Sparkles className="w-4 h-4" />
+                    Generate
+                  </div>
+                </button>
+                <button
+                  onClick={() => setActiveTab('sources')}
+                  className={`px-6 py-3 text-sm font-medium border-b-2 transition-colors ${
+                    activeTab === 'sources'
+                      ? 'border-blue-500 text-blue-600'
+                      : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
+                  }`}
+                >
+                  <div className="flex items-center gap-2">
+                    <Archive className="w-4 h-4" />
+                    Sources ({sources.length})
+                  </div>
+                </button>
+                <button
+                  onClick={() => setActiveTab('advanced')}
+                  className={`px-6 py-3 text-sm font-medium border-b-2 transition-colors ${
+                    activeTab === 'advanced'
+                      ? 'border-blue-500 text-blue-600'
+                      : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
+                  }`}
+                >
+                  <div className="flex items-center gap-2">
+                    <Table className="w-4 h-4" />
+                    Advanced
+                  </div>
+                </button>
+              </nav>
+            </div>
+
+            {/* Tab Content */}
+            <div className="p-6">
+              {/* Posts Tab */}
+              {activeTab === 'posts' && (
+                <div className="space-y-4">
+                  {posts.length === 0 ? (
+                    <div className="text-center py-12">
+                      <Archive className="w-16 h-16 mx-auto text-gray-400 mb-4" />
+                      <h3 className="text-lg font-semibold text-gray-900 mb-2">No posts yet</h3>
+                      <p className="text-gray-600 mb-6">Generate your first post to get started</p>
+                      <button
+                        onClick={() => setActiveTab('generate')}
+                        className="btn btn-primary inline-flex items-center gap-2"
+                      >
+                        <Sparkles className="w-4 h-4" />
+                        Generate Post
+                      </button>
+                    </div>
+                  ) : (
+                    <>
+                      <div className="flex justify-between items-center mb-4">
+                        <h3 className="text-lg font-semibold text-gray-900">Generated Posts</h3>
+                        <button
+                          onClick={() => setActiveTab('generate')}
+                          className="btn btn-primary inline-flex items-center gap-2"
+                        >
+                          <Sparkles className="w-4 h-4" />
+                          Generate New Post
+                        </button>
+                      </div>
+                      <PostsList
+                        posts={posts}
+                        onPostsChange={setPosts}
+                        onExportCSV={handleExportCSV}
+                        onExportZIP={handleExportZIP}
+                      />
+                    </>
+                  )}
+                </div>
+              )}
+
+              {/* Generate Tab */}
+              {activeTab === 'generate' && (
+                <div className="space-y-6">
           {/* Generate Post Section - Primary Focus */}
-          <div className="card border-2 border-blue-200 bg-blue-50">
+          <div className="border-2 border-blue-200 bg-blue-50 rounded-lg p-6">
+            <h2 className="text-xl font-bold text-gray-900 mb-4">Generate Post</h2>
+
+            {/* Topic Input - Required */}
+            <div className="mb-4">
+              <label htmlFor="topic" className="block text-sm font-semibold text-gray-900 mb-2">
+                What do you want to write about? <span className="text-red-500">*</span>
+              </label>
+              <input
+                id="topic"
+                type="text"
+                value={topic}
+                onChange={(e) => setTopic(e.target.value)}
+                placeholder="E.g., 'The benefits of AI in healthcare' or 'How to optimize your workflow'"
+                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                maxLength={200}
+              />
+              <p className="text-xs text-gray-500 mt-1">{topic.length}/200 characters</p>
+            </div>
+
+            {/* Voice Selection */}
+            <div className="mb-4">
+              <label htmlFor="voice" className="block text-sm font-semibold text-gray-900 mb-2">
+                Voice / Tone
+              </label>
+              <select
+                id="voice"
+                value={voice}
+                onChange={(e) => setVoice(e.target.value as 'Professional' | 'Casual' | 'Witty' | 'Technical')}
+                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+              >
+                <option value="Professional">Professional - Clear, authoritative, formal</option>
+                <option value="Casual">Casual - Friendly, conversational, relaxed</option>
+                <option value="Witty">Witty - Clever, engaging, humorous</option>
+                <option value="Technical">Technical - Precise, detailed, expert-level</option>
+              </select>
+            </div>
+
+            {/* Target Length */}
+            <div className="mb-4">
+              <label htmlFor="targetLength" className="block text-sm font-semibold text-gray-900 mb-2">
+                Target Length
+              </label>
+              <select
+                id="targetLength"
+                value={targetLength}
+                onChange={(e) => setTargetLength(e.target.value as 'snippet' | 'feature' | 'deep-dive' | 'pillar')}
+                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+              >
+                <option value="snippet">Snippet (300-500 words) - Quick insight, ~2-3 min read</option>
+                <option value="feature">Feature (800-1200 words) - Standard article, ~4-6 min read</option>
+                <option value="deep-dive">Deep Dive (1500-2000 words) - Comprehensive guide, ~8-10 min read</option>
+                <option value="pillar">Pillar (2500+ words) - Evergreen content, ~12+ min read</option>
+              </select>
+            </div>
+
+            {/* Custom Instructions - Optional */}
+            <div className="mb-4">
+              <label htmlFor="customInstructions" className="block text-sm font-semibold text-gray-900 mb-2">
+                Additional Instructions (Optional)
+              </label>
+              <textarea
+                id="customInstructions"
+                value={customInstructions}
+                onChange={(e) => setCustomInstructions(e.target.value)}
+                placeholder="E.g., 'Focus on practical examples' or 'Include statistics from recent studies'"
+                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                rows={3}
+                maxLength={2000}
+              />
+              <p className="text-xs text-gray-500 mt-1">{customInstructions.length}/2000 characters</p>
+            </div>
+
+            {/* Source Selection Hint */}
+            {sources.length > 0 && (
+              <div className="mb-4 p-4 bg-blue-100 border border-blue-200 rounded-lg">
+                <p className="text-sm text-blue-800">
+                  💡 <strong>Tip:</strong> Switch to the <button onClick={() => setActiveTab('sources')} className="underline font-semibold">Sources tab</button> to select files for grounding your content.
+                  {selectedSources.length > 0 && ` (${selectedSources.length} selected)`}
+                </p>
+              </div>
+            )}
+
+            {/* Linking Configuration */}
+            <div className="mb-4 p-4 bg-white border border-gray-200 rounded-lg">
+              <LinkingConfigForm
+                config={linkingConfig}
+                onChange={setLinkingConfig}
+                disabled={generating}
+                availablePostsCount={internalLinksCount}
+                hasExternalLinks={false}
+              />
+            </div>
+
+            {/* Generate Button */}
+            <button
+              onClick={handleGeneratePost}
+              disabled={!topic.trim() || generating}
+              className="btn btn-primary w-full text-lg flex items-center justify-center gap-2"
+            >
+              {generating ? (
+                <>
+                  <Loader2 className="w-5 h-5 animate-spin" />
+                  Generating Post...
+                </>
+              ) : selectedSources.length > 0 ? (
+                <>
+                  <Sparkles className="w-5 h-5" />
+                  Generate Post (grounded with {selectedSources.length} source{selectedSources.length !== 1 ? 's' : ''})
+                </>
+              ) : (
+                <>
+                  <Sparkles className="w-5 h-5" />
+                  Generate Post from Brief
+                </>
+              )}
+            </button>
+
+            {selectedSources.length === 0 && !generating && (
+              <p className="text-sm text-gray-600 mt-3 text-center">
+                💡 <strong>Tip:</strong> For more accurate content, select source files in the Sources tab to ground your post with specific information.
+              </p>
+            )}
+
+            {/* Real-Time Progress Indicator */}
+            <div ref={progressRef}>
+              {generating && generationStartTime && (
+                <GenerationProgress
+                  progress={progress}
+                  message={progressMessage}
+                  startTime={generationStartTime}
+                  onCancel={handleCancelGeneration}
+                />
+              )}
+            </div>
+          </div>
+                </div>
+              )}
+
+              {/* Sources Tab */}
+              {activeTab === 'sources' && projectId && (
+                <SourcesList
+                  projectId={projectId}
+                  sources={sources}
+                  selectedSources={selectedSources}
+                  onSourcesChange={setSources}
+                  onSelectionChange={setSelectedSources}
+                  uploading={uploading}
+                  setUploading={setUploading}
+                />
+              )}
+
+              {/* Advanced Tab */}
+              {activeTab === 'advanced' && (
+                <div className="space-y-6">{/* Bulk Generation Section */}
+          <div className="card border-2 border-purple-200 bg-purple-50">
+            <div className="flex justify-between items-start mb-4">
+              <div>
+                <h2 className="text-xl font-bold text-gray-900 mb-2">Bulk Generation</h2>
+                <p className="text-gray-600 text-sm">
+                  Generate multiple posts at once by uploading a CSV file with topics and settings.
+                </p>
+              </div>
+              <div className="bg-purple-100 text-purple-800 text-xs font-semibold px-2 py-1 rounded">
+                NEW
+              </div>
+            </div>
+
+            <div className="flex gap-3">
+              <Link
+                to={`/projects/${projectId}/bulk`}
+                className="flex items-center gap-2 px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-lg transition-colors font-medium"
+              >
+                <Table className="w-4 h-4" />
+                Open Bulk Generator
+              </Link>
+              <a
+                href="/api/v1/posts/bulk-template"
+                download="bulk-generation-template.csv"
+                className="flex items-center gap-2 px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg transition-colors"
+              >
+                <Archive className="w-4 h-4" />
+                Download Template
+              </a>
+            </div>
+          </div>
+
+          {/* Link Library Section */}
+          <div className="card border-2 border-green-200 bg-green-50">
+            <div className="flex justify-between items-start mb-4">
+              <div>
+                <h2 className="text-xl font-bold text-gray-900 mb-2">Link Library</h2>
+                <p className="text-gray-600 text-sm">
+                  Manage internal link opportunities for automatic linking in your content.
+                </p>
+              </div>
+              <div className="bg-green-100 text-green-800 text-xs font-semibold px-2 py-1 rounded">
+                SEO
+              </div>
+            </div>
+
+            <div className="flex gap-3">
+              <Link
+                to={`/projects/${projectId}/links`}
+                className="flex items-center gap-2 px-4 py-2 bg-green-600 hover:bg-green-700 text-white rounded-lg transition-colors font-medium"
+              >
+                <Link2 className="w-4 h-4" />
+                Manage Link Library
+              </Link>
+              <button
+                className="flex items-center gap-2 px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg transition-colors"
+                onClick={() => toast.success('Link Library documentation coming soon!')}
+              >
+                <Archive className="w-4 h-4" />
+                Learn More
+              </button>
+            </div>
+          </div>
+</div>
+              )}
+            </div>
+          </div>
+
+          {/* Old sections removed - now in tabs */}
+
+          {/* Generate Post Section - Primary Focus */}
+          <div className="card border-2 border-blue-200 bg-blue-50" style={{ display: 'none' }}>
             <h2 className="text-xl font-bold text-gray-900 mb-4">Generate Post</h2>
 
             {/* Topic Input - Required */}
@@ -723,26 +1055,7 @@ export function ProjectDetailPage() {
             </div>
           </div>
 
-          {/* Sources Section - Enhanced with SourcesList Component */}
-          {projectId && (
-            <SourcesList
-              projectId={projectId}
-              sources={sources}
-              selectedSources={selectedSources}
-              onSourcesChange={setSources}
-              onSelectionChange={setSelectedSources}
-              uploading={uploading}
-              setUploading={setUploading}
-            />
-          )}
-
-          {/* Generated Posts Section - Enhanced with PostsList Component */}
-          <PostsList
-            posts={posts}
-            onPostsChange={setPosts}
-            onExportCSV={handleExportCSV}
-            onExportZIP={handleExportZIP}
-          />
+          {/* Old duplicate sections - Now integrated into tabs above */}
         </div>
       </main>
     </div>

@@ -374,6 +374,7 @@ async def list_project_posts(
     query_filter = {
         "projectId": project_obj_id,
         "userId": user_id,
+        "deletedAt": None,  # Exclude soft-deleted posts
     }
 
     # Exclude empty draft/failed posts (from failed generation attempts)
@@ -1622,3 +1623,143 @@ async def get_system_health(
         "metrics": health_status
     }
 
+
+@router.post("/{post_id}/analyze-seo", response_model=dict)
+async def analyze_post_seo(
+    post_id: str,
+    target_keyword: Optional[str] = None,
+    current_user: dict = Depends(get_current_user),
+    db: AsyncIOMotorDatabase = Depends(get_database),
+):
+    """
+    Run internal SEO analysis on a post.
+
+    This is the Phase 1 "Starter Plan" feature that analyzes:
+    - Readability (Flesch Reading Ease)
+    - Keyword density and placement
+    - Content structure (headings, paragraphs)
+    - Content length optimization
+
+    Does NOT include SERP analysis or competitor data (that's Phase 3).
+
+    **Query Parameters**:
+    - target_keyword: Optional keyword to analyze for density and placement
+
+    Returns:
+        SEO analysis results with overall score and actionable recommendations
+    """
+    from app.core.seo_analysis import get_seo_analyzer
+
+    user_id = current_user["_id"]
+
+    # Validate post ID and ownership
+    try:
+        post_oid = ObjectId(post_id)
+    except Exception:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid post ID format"
+        )
+
+    post = await db.posts.find_one({
+        "_id": post_oid,
+        "userId": user_id
+    })
+
+    if not post:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Post not found or access denied"
+        )
+
+    # Check that post has content
+    body_md = post.get("bodyMd")
+    if not body_md:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Post has no content to analyze"
+        )
+
+    # Run SEO analysis
+    analyzer = get_seo_analyzer()
+    title = post.get("title")
+
+    try:
+        result = analyzer.analyze(
+            content=body_md,
+            title=title,
+            target_keyword=target_keyword
+        )
+    except Exception as e:
+        logger.error(f"SEO analysis failed for post {post_id}: {e}", exc_info=True)
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to analyze post content"
+        )
+
+    # Save analysis results to post
+    analysis_data = result.to_dict()
+    analysis_data["targetKeyword"] = target_keyword
+    analysis_data["analyzedAt"] = datetime.utcnow()
+
+    await db.posts.update_one(
+        {"_id": post_oid},
+        {
+            "$set": {
+                "internalSeoAnalysis": analysis_data,
+                "updatedAt": datetime.utcnow()
+            }
+        }
+    )
+
+    logger.info(f"SEO analysis completed for post {post_id}: score={result.overall_score:.1f}")
+
+    return {
+        "success": True,
+        "postId": post_id,
+        "analysis": analysis_data
+    }
+
+
+@router.get("/{post_id}/seo-analysis", response_model=dict)
+async def get_post_seo_analysis(
+    post_id: str,
+    current_user: dict = Depends(get_current_user),
+    db: AsyncIOMotorDatabase = Depends(get_database),
+):
+    """
+    Get the stored SEO analysis for a post.
+
+    Returns the most recent internal SEO analysis results,
+    or null if the post hasn't been analyzed yet.
+    """
+    user_id = current_user["_id"]
+
+    # Validate post ID and ownership
+    try:
+        post_oid = ObjectId(post_id)
+    except Exception:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid post ID format"
+        )
+
+    post = await db.posts.find_one({
+        "_id": post_oid,
+        "userId": user_id
+    }, {
+        "internalSeoAnalysis": 1,
+        "premiumSeoAudit": 1
+    })
+
+    if not post:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Post not found or access denied"
+        )
+
+    return {
+        "postId": post_id,
+        "internalAnalysis": post.get("internalSeoAnalysis"),
+        "premiumAudit": post.get("premiumSeoAudit")
+    }

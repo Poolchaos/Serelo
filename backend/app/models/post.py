@@ -1,7 +1,7 @@
 """Post data model with embedded SEO and links."""
 from datetime import datetime
 from enum import Enum
-from typing import Optional, List
+from typing import Optional, List, Dict
 
 from pydantic import BaseModel, Field
 from bson import ObjectId
@@ -170,6 +170,62 @@ class ContentQualityScore(BaseModel):
         populate_by_name = True
 
 
+class InternalSEOAnalysis(BaseModel):
+    """Internal SEO analysis results (Phase 1 - Starter plan)."""
+    overall_score: float = Field(alias="overallScore")  # 0-100
+    readability_score: float = Field(alias="readabilityScore")  # 0-100
+    keyword_score: float = Field(alias="keywordScore")  # 0-100
+    structure_score: float = Field(alias="structureScore")  # 0-100
+    length_score: float = Field(alias="lengthScore")  # 0-100
+
+    # Detailed metrics
+    flesch_reading_ease: float = Field(alias="fleschReadingEase")
+    reading_level: str = Field(alias="readingLevel")
+
+    keyword_density: float = Field(alias="keywordDensity")
+    keyword_count: int = Field(alias="keywordCount")
+    keyword_in_title: bool = Field(alias="keywordInTitle")
+    keyword_in_first_paragraph: bool = Field(alias="keywordInFirstParagraph")
+    keyword_in_headings: int = Field(alias="keywordInHeadings")
+
+    heading_count: Dict[str, int] = Field(alias="headingCount")
+    paragraph_count: int = Field(alias="paragraphCount")
+    sentence_count: int = Field(alias="sentenceCount")
+    word_count: int = Field(alias="wordCount")
+
+    avg_sentence_length: float = Field(alias="avgSentenceLength")
+    avg_paragraph_length: float = Field(alias="avgParagraphLength")
+
+    recommendations: List[str] = Field(default_factory=list)
+    warnings: List[str] = Field(default_factory=list)
+
+    analyzed_at: datetime = Field(default_factory=datetime.utcnow, alias="analyzedAt")
+    target_keyword: Optional[str] = Field(default=None, alias="targetKeyword")
+
+    class Config:
+        populate_by_name = True
+
+
+class PremiumSEOAudit(BaseModel):
+    """Premium SEO audit results (Phase 3 - Professional plan)."""
+    overall_score: float = Field(alias="overallScore")  # 0-100
+
+    # SERP analysis (from third-party API)
+    serp_competitor_data: Optional[dict] = Field(default=None, alias="serpCompetitorData")
+    recommended_word_count: Optional[int] = Field(default=None, alias="recommendedWordCount")
+    content_gap_analysis: Optional[List[str]] = Field(default=None, alias="contentGapAnalysis")
+
+    # Top recommendations from AI/API
+    top_recommendations: List[str] = Field(default_factory=list, alias="topRecommendations")
+
+    analyzed_at: datetime = Field(default_factory=datetime.utcnow, alias="analyzedAt")
+    target_keyword: str = Field(alias="targetKeyword")
+    api_provider: str = Field(alias="apiProvider")  # "surfer", "marketmuse", "chatgpt", etc.
+
+    class Config:
+        populate_by_name = True
+
+
 class Post(BaseModel):
     """Post model with embedded SEO data, links, and version history."""
 
@@ -194,6 +250,10 @@ class Post(BaseModel):
     guardrails_metadata: Optional[GuardrailsMetadata] = Field(default=None, alias="guardrailsMetadata")
     section_budgets: List[SectionBudget] = Field(default_factory=list, alias="sectionBudgets")
     quality_score: Optional[ContentQualityScore] = Field(default=None, alias="qualityScore")
+
+    # SEO Analysis (Phase 1 & 3)
+    internal_seo_analysis: Optional[InternalSEOAnalysis] = Field(default=None, alias="internalSeoAnalysis")
+    premium_seo_audit: Optional[PremiumSEOAudit] = Field(default=None, alias="premiumSeoAudit")
 
     # Embedded documents
     seo: Optional[SEOData] = None

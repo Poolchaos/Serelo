@@ -49,6 +49,11 @@ celery_app.conf.beat_schedule = {
         'task': 'cleanup_stale_jobs',
         'schedule': 300.0,  # Every 5 minutes (300 seconds)
     },
+    # Clean up stale generating posts every 5 minutes
+    'cleanup-stale-generating-posts': {
+        'task': 'cleanup_stale_generating_posts',
+        'schedule': 300.0,  # Every 5 minutes (300 seconds)
+    },
     # Check job health every 10 minutes
     'check-job-health': {
         'task': 'check_job_health',
