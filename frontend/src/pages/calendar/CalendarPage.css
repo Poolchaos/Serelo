@@ -1,0 +1,354 @@
+/* Calendar Page Custom Styles */
+
+/* Override react-big-calendar default styles */
+.rbc-calendar {
+  font-family: inherit;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.rbc-header {
+  padding: 12px 8px;
+  font-weight: 600;
+  color: #374151;
+  background-color: #f9fafb;
+  border-bottom: 2px solid #e5e7eb;
+}
+
+.rbc-today {
+  background-color: #eff6ff;
+}
+
+.rbc-off-range-bg {
+  background-color: #f9fafb;
+}
+
+.rbc-event {
+  background-color: transparent;
+  border: none;
+  padding: 0;
+}
+
+.rbc-event:focus {
+  outline: 2px solid #3b82f6;
+  outline-offset: 2px;
+}
+
+.rbc-month-view {
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  overflow: visible; /* Allow all rows to show */
+  height: 100%; /* Fill parent height */
+  display: flex;
+  flex-direction: column;
+  max-width: 100%; /* Prevent overflow */
+}
+
+.rbc-month-header {
+  flex-shrink: 0; /* Prevent header from shrinking */
+}
+
+.rbc-month-body {
+  flex: 1; /* Take remaining space */
+  overflow: visible; /* Show all rows - let page scroll */
+  min-height: 0; /* Allow flex shrinking */
+  display: flex;
+  flex-direction: column;
+}
+
+.rbc-day-bg {
+  border-left: 1px solid #e5e7eb;
+}
+
+.rbc-month-row {
+  border-top: 1px solid #e5e7eb;
+  min-height: 120px;
+  flex: 1; /* Each row takes equal space */
+}
+
+.rbc-date-cell {
+  padding: 8px;
+  text-align: right;
+}
+
+.rbc-date-cell.rbc-now {
+  font-weight: 700;
+  color: #2563eb;
+}
+
+.rbc-show-more {
+  font-size: 0.75rem;
+  color: #6b7280;
+  background-color: #f3f4f6;
+  border-radius: 4px;
+  padding: 2px 6px;
+  margin: 2px;
+}
+
+.rbc-show-more:hover {
+  background-color: #e5e7eb;
+  color: #374151;
+}
+
+/* Week view */
+.rbc-time-view {
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.rbc-time-header {
+  background-color: #f9fafb;
+}
+
+.rbc-time-content {
+  border-top: 1px solid #e5e7eb;
+}
+
+.rbc-time-slot {
+  border-top: 1px solid #f3f4f6;
+}
+
+.rbc-current-time-indicator {
+  background-color: #ef4444;
+  height: 2px;
+}
+
+/* Loading state */
+.calendar-loading {
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+/* Week and Day view event styling */
+.rbc-time-slot .rbc-event,
+.rbc-day-slot .rbc-event {
+  /* Ensure events have minimum readable height but compact for overlapping */
+  min-height: 31px !important;
+  padding: 2px !important;
+  margin: 1px 2px !important; /* Small gap between overlapping events */
+}
+
+.rbc-time-slot .rbc-event-content,
+.rbc-day-slot .rbc-event-content {
+  /* Full height for content */
+  height: 100%;
+  overflow: hidden;
+}
+
+/* Time column events (Week/Day views) */
+.rbc-time-column .rbc-event {
+  /* Allow vertical stacking of content */
+  display: flex;
+  flex-direction: column;
+}
+
+/* Overlapping events - make them narrower so they can be side-by-side */
+.rbc-addons-dnd .rbc-addons-dnd-resizable {
+  width: auto !important;
+}
+
+/* Event label in time views - hide the time range */
+.rbc-event-label {
+  display: none !important; /* Hide "8:00 AM - 8:00 AM" completely */
+}
+
+/* Make overlapping events display better - side by side */
+.rbc-events-container {
+  margin-right: 0 !important;
+}
+
+.rbc-event {
+  max-width: 100% !important;
+}
+
+/* When multiple events overlap, reduce width proportionally */
+.rbc-row-segment {
+  padding: 0 !important;
+}
+
+/* Agenda view styling */
+.rbc-agenda-view {
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.rbc-agenda-table {
+  border-collapse: collapse;
+}
+
+.rbc-agenda-date-cell,
+.rbc-agenda-time-cell,
+.rbc-agenda-event-cell {
+  padding: 12px;
+  border-bottom: 1px solid #e5e7eb;
+}
+
+.rbc-agenda-date-cell {
+  font-weight: 600;
+  color: #1f2937;
+  background-color: #f9fafb;
+  width: 120px;
+}
+
+.rbc-agenda-time-cell {
+  color: #6b7280;
+  white-space: nowrap;
+  width: 150px;
+}
+
+/* Mobile Responsive Styles */
+@media (max-width: 768px) {
+  /* Calendar container adjustments */
+  .rbc-calendar {
+    font-size: 12px; /* Smaller base font */
+    min-width: 100%;
+    overflow-x: hidden;
+  }
+
+  /* Prevent horizontal scroll */
+  .rbc-month-view,
+  .rbc-time-view,
+  .rbc-agenda-view {
+    overflow-x: hidden;
+    max-width: 100%;
+  }
+
+  /* Headers - more compact */
+  .rbc-header {
+    padding: 6px 4px;
+    font-size: 11px;
+    font-weight: 500;
+  }
+
+  /* Month view - smaller rows */
+  .rbc-month-row {
+    min-height: 80px; /* Reduced from 120px */
+  }
+
+  /* Date cells - smaller padding */
+  .rbc-date-cell {
+    padding: 4px;
+    font-size: 12px;
+  }
+
+  /* Events in month view - ultra compact */
+  .rbc-event {
+    font-size: 10px !important;
+    padding: 1px 3px !important;
+  }
+
+  /* Show more button - smaller */
+  .rbc-show-more {
+    font-size: 9px;
+    padding: 1px 4px;
+  }
+
+  /* Week/Day view adjustments */
+  .rbc-time-view {
+    font-size: 11px;
+  }
+
+  .rbc-time-header-content {
+    font-size: 10px;
+  }
+
+  .rbc-time-slot {
+    min-height: 30px; /* Smaller time slots */
+  }
+
+  /* Time column narrower */
+  .rbc-time-column {
+    min-width: 50px; /* Reduced from default */
+  }
+
+  .rbc-time-slot .rbc-event,
+  .rbc-day-slot .rbc-event {
+    min-height: 40px !important; /* Smaller events */
+    padding: 2px 3px !important;
+    font-size: 9px !important;
+  }
+
+  /* Agenda view - stack content */
+  .rbc-agenda-view {
+    font-size: 12px;
+  }
+
+  .rbc-agenda-date-cell {
+    width: 70px; /* Narrower date column */
+    font-size: 11px;
+    padding: 8px;
+  }
+
+  .rbc-agenda-time-cell {
+    width: 80px; /* Narrower time column */
+    font-size: 10px;
+    padding: 8px;
+  }
+
+  .rbc-agenda-event-cell {
+    padding: 8px;
+    font-size: 11px;
+  }
+
+  /* Toolbar spacing - handled by CalendarToolbar component */
+}
+
+/* Extra small devices (phones in portrait) */
+@media (max-width: 480px) {
+  .rbc-calendar {
+    font-size: 11px;
+  }
+
+  .rbc-header {
+    padding: 4px 2px;
+    font-size: 10px;
+  }
+
+  /* Ultra compact month view */
+  .rbc-month-row {
+    min-height: 60px;
+  }
+
+  .rbc-date-cell {
+    padding: 2px;
+    font-size: 11px;
+  }
+
+  /* Hide weekday names, just show abbreviation */
+  .rbc-header span {
+    display: inline-block;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* Time gutter even narrower */
+  .rbc-time-column {
+    min-width: 45px;
+  }
+
+  .rbc-time-header-gutter {
+    min-width: 45px;
+  }
+
+  /* Agenda view - very compact */
+  .rbc-agenda-date-cell {
+    width: 60px;
+    font-size: 10px;
+    padding: 6px 4px;
+  }
+
+  .rbc-agenda-time-cell {
+    width: 65px;
+    font-size: 9px;
+    padding: 6px 4px;
+  }
+
+  .rbc-agenda-event-cell {
+    padding: 6px 4px;
+    font-size: 10px;
+  }
+}

@@ -13,7 +13,7 @@ import { BillingSuccessPage } from './pages/BillingSuccessPage';
 import { BillingCancelledPage } from './pages/BillingCancelledPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { SocialAccountsPage } from './pages/SocialAccountsPage';
-import { CalendarPage } from './pages/CalendarPage';
+import { CalendarPage } from './pages/calendar/CalendarPage';
 import PublishingProfilesPage from './pages/PublishingProfilesPage';
 import { OAuthCallbackPage } from './pages/OAuthCallbackPage';
 import { ProtectedRoute } from './components/ProtectedRoute';
@@ -150,20 +150,13 @@ function App() {
                   </ProtectedRoute>
                 }
               >
-                {/* Default tab - Overview */}
                 <Route index element={<ProjectOverview />} />
-                {/* Posts tab */}
                 <Route path="posts" element={<ProjectPosts />} />
-                {/* Generate tab */}
                 <Route path="generate" element={<ProjectGenerate />} />
-                {/* Sources tab */}
                 <Route path="sources" element={<ProjectSources />} />
-                {/* Bulk tab (plan-gated) */}
                 <Route path="bulk" element={<ProjectBulk />} />
-                {/* Links tab */}
                 <Route path="links" element={<ProjectLinks />} />
               </Route>
-              {/* Redirect /generate to projects - generation is now project-based */}
               <Route
                 path="/generate"
                 element={<Navigate to="/projects" replace />}
