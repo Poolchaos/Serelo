@@ -61,7 +61,6 @@ export function Header({ className = '' }: HeaderProps) {
   const navItems = [
     { path: '/dashboard', label: 'Dashboard' },
     { path: '/projects', label: 'Projects' },
-    { path: '/generate', label: 'Generate' },
     { path: '/calendar', label: 'Calendar' },
     { path: '/social-accounts', label: 'Social Accounts' },
     { path: '/billing', label: 'Billing' },

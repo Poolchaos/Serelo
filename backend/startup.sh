@@ -4,6 +4,10 @@
 
 echo "🚀 Starting Serelo API..."
 
+# Pre-download ML models (optional, won't fail if it errors)
+echo "📦 Pre-downloading ML models..."
+python download_models.py || echo "⚠️  Model download failed, using fallbacks"
+
 # Run database seeding
 echo "🌱 Seeding database with test data and subscriptions..."
 python seed_test_data.py
