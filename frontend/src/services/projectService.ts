@@ -33,8 +33,17 @@ class ProjectService {
    * Get all projects for the current user
    */
   async getProjects(): Promise<Project[]> {
-    const response = await apiClient.get<{ projects: Project[] }>('/projects');
-    return response.data.projects;
+    try {
+      const response = await apiClient.get<{ projects: Project[] }>('/projects');
+      return response.data.projects;
+    } catch (error) {
+      // Return empty array for new users with no projects (404)
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      if ((error as any)?.response?.status === 404) {
+        return [];
+      }
+      throw error;
+    }
   }
 
   /**

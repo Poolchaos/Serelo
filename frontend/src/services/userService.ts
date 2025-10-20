@@ -78,20 +78,50 @@ class UserService {
    * Get recent user activity
    */
   async getActivity(limit: number = 10): Promise<UserActivity[]> {
-    const response = await apiClient.get<UserActivity[]>(`/users/me/activity`, {
-      params: { limit }
-    });
-    return response.data;
+    try {
+      const response = await apiClient.get<UserActivity[]>(`/users/me/activity`, {
+        params: { limit }
+      });
+      return response.data;
+    } catch (error) {
+      // Return empty array for new users with no activity (404)
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      if ((error as any)?.response?.status === 404) {
+        return [];
+      }
+      throw error;
+    }
   }
 
   /**
    * Get user statistics for dashboard
    */
   async getStats(days: number = 30): Promise<UserStats> {
-    const response = await apiClient.get<UserStats>(`/users/me/stats`, {
-      params: { days }
-    });
-    return response.data;
+    try {
+      const response = await apiClient.get<UserStats>(`/users/me/stats`, {
+        params: { days }
+      });
+      return response.data;
+    } catch (error) {
+      // Return empty stats for new users (404)
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      if ((error as any)?.response?.status === 404) {
+        return {
+          posts_timeline: [],
+          totals: {
+            projects: 0,
+            sources: 0,
+            posts: 0,
+            storage_mb: 0,
+            word_count: 0,
+          },
+          averages: {
+            posts_per_project: 0,
+          },
+        };
+      }
+      throw error;
+    }
   }
 }
 

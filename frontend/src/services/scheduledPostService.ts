@@ -66,15 +66,24 @@ export async function createScheduledPost(data: ScheduledPostCreate): Promise<Sc
  * List scheduled posts with optional filters
  */
 export async function listScheduledPosts(filters?: ScheduledPostFilters): Promise<ScheduledPost[]> {
-  const params = new URLSearchParams();
+  try {
+    const params = new URLSearchParams();
 
-  if (filters?.status) params.append('status', filters.status);
-  if (filters?.platform) params.append('platform', filters.platform);
-  if (filters?.dateFrom) params.append('dateFrom', filters.dateFrom);
-  if (filters?.dateTo) params.append('dateTo', filters.dateTo);
+    if (filters?.status) params.append('status', filters.status);
+    if (filters?.platform) params.append('platform', filters.platform);
+    if (filters?.dateFrom) params.append('dateFrom', filters.dateFrom);
+    if (filters?.dateTo) params.append('dateTo', filters.dateTo);
 
-  const response = await apiClient.get(`/social/schedule?${params.toString()}`);
-  return response.data;
+    const response = await apiClient.get(`/social/schedule?${params.toString()}`);
+    return response.data;
+  } catch (error) {
+    // Return empty array for new users with no scheduled posts (404)
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    if ((error as any)?.response?.status === 404) {
+      return [];
+    }
+    throw error;
+  }
 }
 
 /**
