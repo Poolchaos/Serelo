@@ -179,15 +179,45 @@ def _format_for_social_media(
 
     # Add image placeholder if requested
     if include_image_placeholder:
+        # Generate AI-powered contextual image description
+        try:
+            provider = get_llm_provider()
+
+            # Create a concise prompt for image description
+            image_prompt = [
+                LLMMessage(
+                    role="system",
+                    content="You are an expert at creating concise, vivid image descriptions for social media posts. Generate a 2-sentence description of what image would best accompany this content. Be specific and visual."
+                ),
+                LLMMessage(
+                    role="user",
+                    content=f"Create a 2-sentence image description for this social media post:\n\n{formatted[:500]}"
+                )
+            ]
+
+            # Generate description with low temperature for consistency
+            response = asyncio.run(provider.generate(
+                messages=image_prompt,
+                temperature=0.3,
+                max_tokens=100
+            ))
+
+            image_description = response.content.strip()
+
+        except Exception as e:
+            logger.warning(f"Failed to generate AI image description: {e}")
+            # Fallback to generic description
+            image_description = "Relevant visual representation of the content"
+
         # Insert near the top (after first paragraph)
         paragraphs = formatted.split('\n\n')
         if len(paragraphs) > 1:
             # Add after first paragraph
-            image_tag = "\n\n[IMAGE: Relevant visual representation of the content]\n\n"
+            image_tag = f"\n\n[IMAGE: {image_description}]\n\n"
             formatted = paragraphs[0] + image_tag + '\n\n'.join(paragraphs[1:])
         else:
             # Add at the end if only one paragraph
-            formatted += "\n\n[IMAGE: Relevant visual representation of the content]"
+            formatted += f"\n\n[IMAGE: {image_description}]"
 
     # Add link attachment if provided
     if link_attachment:

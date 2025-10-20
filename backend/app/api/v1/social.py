@@ -1389,8 +1389,12 @@ async def list_scheduled_posts(
         # Build query
         query = {"user_id": user["_id"]}
 
+        # By default, exclude cancelled posts unless explicitly requested
         if status_filter:
             query["status"] = status_filter
+        else:
+            # Hide cancelled posts by default
+            query["status"] = {"$ne": PublishStatus.CANCELLED}
 
         if date_from or date_to:
             query["scheduled_for"] = {}
@@ -1436,19 +1440,19 @@ async def list_scheduled_posts(
                 "accounts": [
                     {
                         "id": str(acc["_id"]),
-                        "platform": acc["platform"],
+                "platform": acc["platform"],
                         "account_name": acc.get("account_name", "Unknown"),
                         "profile_image_url": acc.get("profile_image_url"),
                     }
                     for acc in accounts
                 ],
-                "scheduledFor": post["scheduled_for"].isoformat(),
+                "scheduledFor": post["scheduled_for"].isoformat() if post["scheduled_for"].tzinfo else post["scheduled_for"].isoformat() + 'Z',
                 "status": post["status"],
                 "publishResults": post.get("publish_results", []),
-                "createdAt": post["created_at"].isoformat(),
-                "updatedAt": post["updated_at"].isoformat(),
-                "publishedAt": post["published_at"].isoformat() if post.get("published_at") else None,
-                "cancelledAt": post["cancelled_at"].isoformat() if post.get("cancelled_at") else None,
+                "createdAt": post["created_at"].isoformat() if post["created_at"].tzinfo else post["created_at"].isoformat() + 'Z',
+                "updatedAt": post["updated_at"].isoformat() if post["updated_at"].tzinfo else post["updated_at"].isoformat() + 'Z',
+                "publishedAt": (post["published_at"].isoformat() if post["published_at"].tzinfo else post["published_at"].isoformat() + 'Z') if post.get("published_at") else None,
+                "cancelledAt": (post["cancelled_at"].isoformat() if post["cancelled_at"].tzinfo else post["cancelled_at"].isoformat() + 'Z') if post.get("cancelled_at") else None,
                 "errorMessage": post.get("error_message"),
             }
             result.append(post_data)
@@ -1558,9 +1562,11 @@ async def update_scheduled_post(
         update_doc = {"updated_at": datetime.utcnow()}
 
         if data.content is not None:
+            logger.info(f"Updating content: {data.content[:50]}...")
             update_doc["content"] = data.content
 
         if data.account_ids is not None:
+            logger.info(f"Updating account_ids: {data.account_ids}")
             # Validate account ownership
             account_ids = [ObjectId(acc_id) for acc_id in data.account_ids]
             accounts_cursor = db.social_accounts.find({
@@ -1578,13 +1584,20 @@ async def update_scheduled_post(
             update_doc["account_ids"] = data.account_ids
 
         if data.scheduled_for is not None:
+            logger.info(f"Updating scheduled_for: {data.scheduled_for}")
             # Validate scheduled time is in the future
-            if data.scheduled_for <= datetime.utcnow():
+            # Make both datetimes timezone-aware for comparison
+            scheduled_time = data.scheduled_for.replace(tzinfo=None) if data.scheduled_for.tzinfo else data.scheduled_for
+            current_time = datetime.utcnow()
+
+            if scheduled_time <= current_time:
                 raise HTTPException(
                     status_code=status.HTTP_400_BAD_REQUEST,
                     detail="Scheduled time must be in the future"
                 )
             update_doc["scheduled_for"] = data.scheduled_for
+
+        logger.info(f"Final update_doc: {update_doc}")
 
         # Update post
         result = await db.scheduled_posts.update_one(
