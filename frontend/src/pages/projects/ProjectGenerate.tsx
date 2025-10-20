@@ -457,10 +457,10 @@ export function ProjectGenerate() {
               />
               <div className="flex-1">
                 <label htmlFor="includeImagePlaceholder" className="text-sm font-medium text-gray-900 cursor-pointer">
-                  Include Image Placeholder
+                  Include AI Image Placeholder
                 </label>
                 <p className="text-xs text-gray-600 mt-1">
-                  Adds an <code className="px-1 py-0.5 bg-gray-200 rounded text-xs">[IMAGE: description]</code> tag in the generated content where a visual would enhance engagement. You can replace this with an actual image later.
+                  Adds an AI-generated <code className="px-1 py-0.5 bg-gray-200 rounded text-xs">[IMAGE: description]</code> tag with a contextual 2-sentence description of what visual would best accompany your content. Replace with an actual image when publishing.
                 </p>
               </div>
             </div>

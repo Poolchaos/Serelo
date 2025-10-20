@@ -126,6 +126,13 @@ async def authenticated_client(test_db) -> AsyncGenerator:
 
 
 @pytest.fixture
+async def test_user_with_id(authenticated_client, db):
+    """Get the test user from database with _id (must be used after authenticated_client)."""
+    user = await db.users.find_one({"email": "test@example.com"})
+    return user
+
+
+@pytest.fixture
 async def second_user_client(test_db) -> AsyncGenerator:
     """Create a second authenticated HTTP client for ownership testing."""
     async with AsyncClient(app=app, base_url="http://test") as ac:

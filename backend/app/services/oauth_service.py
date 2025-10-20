@@ -155,7 +155,9 @@ class PlatformOAuthConfig:
     FACEBOOK = {
         "auth_url": "https://www.facebook.com/v18.0/dialog/oauth",
         "token_url": "https://graph.facebook.com/v18.0/oauth/access_token",
-        "scopes": ["pages_manage_posts", "pages_read_engagement", "public_profile"],
+        # Development mode: Only use approved permissions
+        # After Facebook App Review, add: "pages_manage_posts", "pages_read_engagement"
+        "scopes": ["public_profile", "email"],
         "token_expiry_days": 60,  # Facebook tokens expire in 60 days
     }
 
