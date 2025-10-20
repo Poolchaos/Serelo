@@ -6,6 +6,7 @@ from celery import shared_task
 
 from app.db.mongodb import get_database
 from app.models.job import JobStatus
+from app.models.post import PostStatus
 
 logger = logging.getLogger(__name__)
 
@@ -89,6 +90,65 @@ def cleanup_stale_jobs():
     except Exception as e:
         logger.error(f"Error in cleanup_stale_jobs task: {str(e)}", exc_info=True)
         # Don't re-raise - we want the task to complete even if cleanup fails
+        return 0
+
+
+@shared_task(name="cleanup_stale_generating_posts")
+def cleanup_stale_generating_posts():
+    """
+    Clean up posts stuck in 'generating' status for more than 15 minutes.
+
+    This handles posts that are orphaned when:
+    - Job cleanup runs but post status isn't updated
+    - Worker crashes during generation
+    - Job marked as failed but post status not synced
+
+    Returns:
+        int: Number of posts cleaned up
+    """
+    try:
+        db = get_database()
+
+        # Calculate cutoff time (15 minutes ago)
+        cutoff_time = datetime.utcnow() - timedelta(minutes=15)
+
+        # Find posts stuck in generating status
+        stale_posts_query = {
+            "status": PostStatus.GENERATING.value,
+            "createdAt": {"$lt": cutoff_time},
+            "deletedAt": None  # Don't touch deleted posts
+        }
+
+        # Count how many we'll update
+        stale_count = db.posts.count_documents(stale_posts_query)
+
+        if stale_count == 0:
+            logger.debug("No stale generating posts found")
+            return 0
+
+        # Update all stale posts to failed status
+        result = db.posts.update_many(
+            stale_posts_query,
+            {
+                "$set": {
+                    "status": PostStatus.FAILED.value,
+                    "updatedAt": datetime.utcnow()
+                }
+            }
+        )
+
+        cleaned_count = result.modified_count
+
+        if cleaned_count > 0:
+            logger.warning(
+                f"Cleaned up {cleaned_count} posts stuck in 'generating' status "
+                f"for more than 15 minutes"
+            )
+
+        return cleaned_count
+
+    except Exception as e:
+        logger.error(f"Error in cleanup_stale_generating_posts task: {str(e)}", exc_info=True)
         return 0
 
 

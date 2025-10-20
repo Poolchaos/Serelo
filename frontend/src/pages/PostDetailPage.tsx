@@ -20,6 +20,8 @@ import {
 import { postService, Post } from '../services/postService';
 import PublisherModal, { PublishData } from '../components/social/PublisherModal';
 import { createScheduledPost } from '../services/scheduledPostService';
+import { SEOAnalysisPanel } from '../components/seo/SEOAnalysisPanel';
+import { PremiumSEOAuditButton } from '../components/seo/PremiumSEOAuditButton';
 import toast from 'react-hot-toast';
 
 export function PostDetailPage() {
@@ -851,6 +853,19 @@ ${post.bodyMd.split('\n').map(line => {
                 </pre>
               </div>
             )}
+          </div>
+
+          {/* SEO Analysis Section */}
+          <div className="space-y-4">
+            <SEOAnalysisPanel
+              postId={postId!}
+              initialAnalysis={null}
+            />
+
+            <PremiumSEOAuditButton
+              postId={postId!}
+              onUpgradeClick={() => navigate('/billing')}
+            />
           </div>
         </div>
       </main>
