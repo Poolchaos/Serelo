@@ -376,6 +376,17 @@ async def list_project_posts(
         "userId": user_id,
     }
 
+    # Exclude empty draft/failed posts (from failed generation attempts)
+    # Only show posts that either:
+    # 1. Have content (bodyMd is not None), OR
+    # 2. Are actively generating, OR
+    # 3. User explicitly filtered by status
+    if not status_filter:
+        query_filter["$or"] = [
+            {"bodyMd": {"$ne": None}},  # Has content
+            {"status": "generating"},   # Currently generating
+        ]
+
     if status_filter:
         # Validate status
         valid_statuses = ["draft", "generating", "generated", "review", "scheduled", "published", "failed"]

@@ -1111,8 +1111,9 @@ async def publish_now(
                        f"({potential_publishes}/{quota.max_posts_per_month})"
             )
 
-        # Get LinkedIn service
+        # Get LinkedIn and Facebook services
         linkedin_service = get_linkedin_service(oauth_service)
+        facebook_service = get_facebook_service(oauth_service)
 
         # Publish to each account
         results = []
@@ -1159,15 +1160,42 @@ async def publish_now(
                     logger.info(f"Published to LinkedIn account {account_id_str}: {publish_result['id']}")
 
                 elif platform == "facebook":
-                    # Facebook publishing not yet implemented
+                    # Decrypt the Facebook page access token
+                    page_access_token = oauth_service.decrypt_token(account["encrypted_access_token"])
+                    page_id = account.get("account_id")
+
+                    if not page_id:
+                        results.append(PublishResult(
+                            account_id=account_id_str,
+                            platform=platform,
+                            account_name=account_name,
+                            success=False,
+                            error_message="Facebook page ID not found"
+                        ))
+                        failure_count += 1
+                        continue
+
+                    # Publish to Facebook Page
+                    publish_result = await facebook_service.publish_post(
+                        page_id=page_id,
+                        page_access_token=page_access_token,
+                        message=data.content,
+                        link=data.link_url,
+                    )
+
+                    # Increment quota on success
+                    await increment_quota(db, quota, user.id)
+
                     results.append(PublishResult(
                         account_id=account_id_str,
                         platform=platform,
                         account_name=account_name,
-                        success=False,
-                        error_message="Facebook publishing not yet implemented"
+                        success=True,
+                        platform_post_id=publish_result["id"],
+                        post_url=publish_result.get("post_url", f"https://www.facebook.com/{publish_result['id']}"),
                     ))
-                    failure_count += 1
+                    success_count += 1
+                    logger.info(f"Published to Facebook page {account_id_str}: {publish_result['id']}")
 
                 else:
                     results.append(PublishResult(
@@ -1187,6 +1215,17 @@ async def publish_now(
                     account_name=account_name,
                     success=False,
                     error_message=f"LinkedIn error: {str(e)}"
+                ))
+                failure_count += 1
+
+            except FacebookAPIError as e:
+                logger.error(f"Facebook API error for account {account_id_str}: {e}")
+                results.append(PublishResult(
+                    account_id=account_id_str,
+                    platform=platform,
+                    account_name=account_name,
+                    success=False,
+                    error_message=f"Facebook error: {str(e)}"
                 ))
                 failure_count += 1
 

@@ -78,7 +78,7 @@ export function ProjectGenerate() {
   const { projectId } = useParams<{ projectId: string }>();
   const { sources, posts: _posts, setPosts, refreshPosts } = useOutletContext<ProjectContextType>();
   const { lastEvent } = useEventSource();
-  const { usage, refetch: refetchUserPlan } = useUserPlan();
+  const { usage, subscription, refetch: refetchUserPlan } = useUserPlan();
   const navigate = useNavigate();
 
   // Form state
@@ -248,7 +248,13 @@ export function ProjectGenerate() {
         voice,
         customInstructions: customInstructions.trim() || undefined,
         targetLength,
-        linkingConfig,
+        // Disable linking for free users
+        linkingConfig: subscription?.plan_type === 'free' ? {
+          enableInternalLinking: false,
+          enableExternalLinking: false,
+          internalLinksPerK: { min: 0, max: 0 },
+          externalLinksPerK: { min: 0, max: 0 },
+        } : linkingConfig,
         channel, // Content channel (blog, linkedin, facebook)
         includeImagePlaceholder: channel !== 'blog' ? includeImagePlaceholder : undefined,
         linkAttachment: channel !== 'blog' && linkAttachment.trim() ? linkAttachment.trim() : undefined,
@@ -515,11 +521,34 @@ export function ProjectGenerate() {
         )}
 
         {/* Linking Configuration */}
-        <div className="mb-4 p-4 bg-white border border-gray-200 rounded-lg">
+        <div className="mb-4 p-4 bg-white border border-gray-200 rounded-lg relative">
+          {subscription?.plan_type === 'free' && (
+            <div className="absolute inset-0 bg-gray-50/80 backdrop-blur-[1px] rounded-lg flex items-center justify-center z-10">
+              <div className="bg-white border-2 border-blue-500 rounded-lg p-6 max-w-md shadow-lg">
+                <div className="text-center">
+                  <svg className="w-12 h-12 text-blue-600 mx-auto mb-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+                  </svg>
+                  <h3 className="text-lg font-semibold text-gray-900 mb-2">
+                    Automatic Linking - Pro Feature
+                  </h3>
+                  <p className="text-sm text-gray-600 mb-4">
+                    Upgrade to Starter or higher to automatically insert internal and external links during post generation.
+                  </p>
+                  <button
+                    onClick={() => navigate('/billing')}
+                    className="btn btn-primary w-full"
+                  >
+                    Upgrade to Unlock
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
           <LinkingConfigForm
             config={linkingConfig}
             onChange={setLinkingConfig}
-            disabled={generating}
+            disabled={generating || subscription?.plan_type === 'free'}
             availablePostsCount={internalLinksCount}
             hasExternalLinks={false} // TODO: Implement external links tracking
           />

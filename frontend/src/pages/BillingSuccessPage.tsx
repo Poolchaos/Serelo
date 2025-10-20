@@ -2,7 +2,7 @@
  * Billing Success Page
  * Handles successful payment callback from Paystack
  */
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Layout } from '../components/layout/Layout';
 import { toast } from 'react-hot-toast';
@@ -12,6 +12,7 @@ export function BillingSuccessPage() {
   const navigate = useNavigate();
   const [isVerifying, setIsVerifying] = useState(true);
   const [verificationStatus, setVerificationStatus] = useState<'pending' | 'success' | 'failed'>('pending');
+  const hasVerified = useRef(false);
 
   const verifyPayment = useCallback(async (reference: string) => {
     try {
@@ -48,6 +49,11 @@ export function BillingSuccessPage() {
   useEffect(() => {
     document.title = 'Payment Processing - Serelo';
 
+    // Prevent duplicate verification in React Strict Mode
+    if (hasVerified.current) {
+      return;
+    }
+
     const reference = searchParams.get('reference') || searchParams.get('trxref');
 
     if (!reference) {
@@ -56,6 +62,7 @@ export function BillingSuccessPage() {
       return;
     }
 
+    hasVerified.current = true;
     verifyPayment(reference);
   }, [searchParams, navigate, verifyPayment]);
 
