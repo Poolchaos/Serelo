@@ -179,8 +179,9 @@ async def cancel_job(
         )
 
     # Check if job can be cancelled
+    # Allow cancelling PENDING, RUNNING, or FAILED (for retrying jobs)
     current_status = job.get("status")
-    if current_status not in [JobStatus.PENDING.value, JobStatus.RUNNING.value]:
+    if current_status not in [JobStatus.PENDING.value, JobStatus.RUNNING.value, JobStatus.FAILED.value]:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=f"Cannot cancel job with status: {current_status}. Job is already {current_status.lower()}."

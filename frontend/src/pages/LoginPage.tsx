@@ -221,7 +221,7 @@ export function LoginPage() {
             Don't have an account?{' '}
             <Link
               to="/register"
-              className="font-medium text-blue-600 hover:text-blue-500 transition-colors duration-200 min-h-[44px] min-w-[44px] flex items-center"
+              className="font-medium text-blue-600 hover:text-blue-500 transition-colors duration-200"
             >
               Create one now
             </Link>

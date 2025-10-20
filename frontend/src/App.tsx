@@ -8,7 +8,6 @@ import { ResetPasswordPage } from './pages/ResetPasswordPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { ProjectsPage } from './pages/ProjectsPage';
 import { PostDetailPage } from './pages/PostDetailPage';
-import { GeneratePage } from './pages/GeneratePage';
 import { BillingPage } from './pages/BillingPage';
 import { BillingSuccessPage } from './pages/BillingSuccessPage';
 import { BillingCancelledPage } from './pages/BillingCancelledPage';
@@ -164,13 +163,10 @@ function App() {
                 {/* Posts tab */}
                 <Route path="posts" element={<ProjectPosts />} />
               </Route>
+              {/* Redirect /generate to projects - generation is now project-based */}
               <Route
                 path="/generate"
-                element={
-                  <ProtectedRoute>
-                    <GeneratePage />
-                  </ProtectedRoute>
-                }
+                element={<Navigate to="/projects" replace />}
               />
               <Route
                 path="/billing"

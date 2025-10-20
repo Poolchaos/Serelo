@@ -362,7 +362,7 @@ export function DashboardPage() {
                 </button>
 
                 <Link
-                  to="/generate"
+                  to="/projects"
                   className="flex items-center p-3 bg-green-50 hover:bg-green-100 rounded-lg transition-colors group"
                 >
                   <div className="flex-shrink-0">
