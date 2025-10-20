@@ -168,6 +168,67 @@
   padding: 0 !important;
 }
 
+/* Drag and Drop Styles */
+
+/* All events are draggable - show cursor */
+.rbc-event {
+  cursor: move;
+  cursor: grab;
+  transition: opacity 0.2s, transform 0.2s, box-shadow 0.2s;
+}
+
+.rbc-event:active {
+  cursor: grabbing;
+}
+
+/* Event being dragged */
+.rbc-addons-dnd-dragging {
+  opacity: 0.5;
+  transform: scale(0.95);
+}
+
+/* Drag preview (the element following cursor) */
+.rbc-addons-dnd-drag-preview {
+  opacity: 0.8 !important;
+  transform: scale(1.05);
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.3) !important;
+  z-index: 1000;
+}
+
+/* Drop zones get highlighted */
+.rbc-addons-dnd-over {
+  background-color: #dbeafe !important; /* Light blue */
+  transition: background-color 0.2s;
+}
+
+/* Month view drop target */
+.rbc-month-view .rbc-addons-dnd-over {
+  background-color: #dbeafe;
+}
+
+/* Mobile: Add visual feedback for touch */
+@media (max-width: 768px) {
+  .rbc-event:active {
+    transform: scale(1.05);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+    z-index: 100;
+  }
+
+  /* Long-press feedback animation */
+  @keyframes pulse {
+    0%, 100% {
+      transform: scale(1);
+    }
+    50% {
+      transform: scale(1.02);
+    }
+  }
+
+  .rbc-event:active {
+    animation: pulse 0.3s ease-in-out;
+  }
+}
+
 /* Agenda view styling */
 .rbc-agenda-view {
   border: 1px solid #e5e7eb;
