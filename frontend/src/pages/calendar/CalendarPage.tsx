@@ -1,11 +1,13 @@
 import { useState, useEffect, useMemo } from 'react';
 import { Calendar as BigCalendar, dateFnsLocalizer, View } from 'react-big-calendar';
+import withDragAndDrop from 'react-big-calendar/lib/addons/dragAndDrop';
 import { format, parse, startOfWeek, getDay, addMonths, subMonths, startOfMonth, endOfMonth } from 'date-fns';
 import { enUS } from 'date-fns/locale';
 import { Calendar as CalendarIcon } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import 'react-big-calendar/lib/css/react-big-calendar.css';
+import 'react-big-calendar/lib/addons/dragAndDrop/styles.css';
 import './CalendarPage.css';
 import { Layout } from '../../components/layout/Layout';
 import { CalendarToolbar } from '../../components/calendar/CalendarToolbar';
@@ -14,6 +16,7 @@ import { PostDetailModal } from '../../components/calendar/PostDetailModal';
 import { DayCell } from '../../components/calendar/DayCell';
 import EditPostModal from '../../components/calendar/EditPostModal';
 import ConfirmDialog from '../../components/common/ConfirmDialog';
+import { RescheduleConfirmModal } from '../../components/calendar/RescheduleConfirmModal';
 import { useCalendarPosts } from '../../hooks/useCalendarPosts';
 import { updateScheduledPost, cancelScheduledPost } from '../../services/scheduledPostService';
 import type { ScheduledPost } from '../../services/scheduledPostService';
@@ -41,6 +44,9 @@ const localizer = dateFnsLocalizer({
   getDay,
   locales,
 });
+
+// Create drag-and-drop enabled calendar
+const DnDCalendar = withDragAndDrop(BigCalendar);
 
 /**
  * Visual Content Calendar Page
@@ -74,6 +80,14 @@ export function CalendarPage() {
 
   // Delete confirmation state
   const [deletingPost, setDeletingPost] = useState<ScheduledPost | null>(null);
+
+  // Reschedule confirmation state
+  const [rescheduling, setRescheduling] = useState<{
+    post: ScheduledPost;
+    oldDate: Date;
+    newDate: Date;
+  } | null>(null);
+  const [isRescheduling, setIsRescheduling] = useState(false);
 
   // Calculate date range for data fetching - memoize to prevent infinite loops
   const dateRange = useMemo(() => {
@@ -110,7 +124,8 @@ export function CalendarPage() {
   };
 
   // Handle event selection (click on post)
-  const handleSelectEvent = (event: { title: string; resource: Post }) => {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const handleSelectEvent = (event: any) => {
     setSelectedPost(event.resource);
   };
 
@@ -199,6 +214,62 @@ export function CalendarPage() {
     }
   };
 
+  // Handle drag-and-drop event move
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const handleEventDrop = ({ event, start }: any) => {
+    const post = event.resource as Post;
+    const newStart = typeof start === 'string' ? new Date(start) : start;
+
+    // Prevent rescheduling past dates
+    const now = new Date();
+    if (newStart < now) {
+      toast.error('Cannot reschedule to a past date');
+      return;
+    }
+
+    // Prevent rescheduling published/failed posts
+    if (post.fullPost && ['published', 'failed'].includes(post.fullPost.status)) {
+      toast.error(`Cannot reschedule ${post.fullPost.status} posts`);
+      return;
+    }
+
+    // Show confirmation modal
+    if (post.fullPost) {
+      setRescheduling({
+        post: post.fullPost,
+        oldDate: post.start,
+        newDate: newStart,
+      });
+    }
+  };
+
+  // Confirm reschedule
+  const handleConfirmReschedule = async () => {
+    if (!rescheduling) return;
+
+    setIsRescheduling(true);
+    try {
+      // Update the scheduled time
+      await updateScheduledPost(rescheduling.post.id, {
+        scheduledFor: rescheduling.newDate.toISOString(),
+      });
+
+      toast.success('Post rescheduled successfully');
+      setRescheduling(null);
+      refetch(); // Reload calendar data
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Failed to reschedule post';
+      toast.error(message);
+    } finally {
+      setIsRescheduling(false);
+    }
+  };
+
+  // Cancel reschedule
+  const handleCancelReschedule = () => {
+    setRescheduling(null);
+  };
+
   // Filter posts by platform
   const filteredPosts = useMemo(() => {
     if (platformFilter === 'all') return posts;
@@ -266,7 +337,7 @@ export function CalendarPage() {
             </div>
           ) : (
             <div className="bg-white rounded-none sm:rounded-lg shadow-sm border-0 sm:border border-gray-200 p-1 sm:p-4">
-              <BigCalendar
+              <DnDCalendar
                 localizer={localizer}
                 events={events}
                 view={view}
@@ -274,6 +345,9 @@ export function CalendarPage() {
                 date={currentDate}
                 onNavigate={(date: Date) => setCurrentDate(date)}
                 onSelectEvent={handleSelectEvent}
+                onEventDrop={handleEventDrop}
+                draggableAccessor={() => true} // All events are draggable
+                resizable={false} // Disable resizing, only allow drag-and-drop
                 components={{
                   event: PostEvent, // Custom post card component
                   month: {
@@ -321,7 +395,6 @@ export function CalendarPage() {
       )}
 
       {/* Delete Confirmation Dialog */}
-      {/* Delete Confirmation Dialog */}
       <ConfirmDialog
         isOpen={deletingPost !== null}
         title="Cancel Scheduled Post?"
@@ -332,6 +405,19 @@ export function CalendarPage() {
         onConfirm={handleDeletePost}
         onCancel={() => setDeletingPost(null)}
       />
+
+      {/* Reschedule Confirmation Modal */}
+      {rescheduling && (
+        <RescheduleConfirmModal
+          isOpen={true}
+          postTitle={rescheduling.post.content}
+          oldDate={rescheduling.oldDate}
+          newDate={rescheduling.newDate}
+          onConfirm={handleConfirmReschedule}
+          onCancel={handleCancelReschedule}
+          loading={isRescheduling}
+        />
+      )}
     </Layout>
   );
 }
