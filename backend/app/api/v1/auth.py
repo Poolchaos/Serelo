@@ -44,10 +44,11 @@ router = APIRouter(prefix="/auth", tags=["Authentication"])
 security = HTTPBearer()
 
 # Import rate limiter from core module (configured with test mode support)
-from app.core.rate_limit import limiter
+from app.core.rate_limit import limiter, get_rate_limit
 
 
 @router.post("/register", response_model=RegisterResponse, status_code=status.HTTP_201_CREATED)
+@limiter.limit(get_rate_limit("auth_register"))
 async def register_user(request: RegisterRequest, req: Request, db=Depends(get_database)):
     """Register a new user account."""
     try:
@@ -160,14 +161,36 @@ async def register_user(request: RegisterRequest, req: Request, db=Depends(get_d
 
 
 @router.post("/login", response_model=TokenResponse)
+@limiter.limit(get_rate_limit("auth_login"))
 async def login_user(request: LoginRequest, req: Request, response: Response, db=Depends(get_database)):
     """Authenticate user and return access/refresh tokens."""
     try:
+        # Get Redis client for account lockout service
+        from app.db.redis import get_redis
+        from app.services.account_lockout_service import get_lockout_service
+
+        redis_client = await get_redis()
+        lockout_service = get_lockout_service(redis_client)
+        user_ip = req.client.host if req.client else None
+
+        # Check if account is locked
+        is_locked, unlock_time = await lockout_service.is_account_locked(request.email)
+        if is_locked:
+            minutes_remaining = (unlock_time - datetime.utcnow()).total_seconds() / 60
+            logger.warning(
+                f"Login BLOCKED: Account locked - {redact_email(request.email)} "
+                f"({minutes_remaining:.1f} minutes remaining)"
+            )
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail=f"Account temporarily locked due to multiple failed login attempts. "
+                       f"Please try again in {int(minutes_remaining)} minutes."
+            )
+
         # T&S: Verify CAPTCHA to prevent brute force attacks
         from app.services.captcha_service import get_captcha_service
 
         captcha_service = get_captcha_service()
-        user_ip = req.client.host if req.client else None
         captcha_result = await captcha_service.verify_captcha(
             token=request.captcha_token or "",
             user_ip=user_ip
@@ -178,6 +201,8 @@ async def login_user(request: LoginRequest, req: Request, response: Response, db
                 f"Login BLOCKED: CAPTCHA verification failed - {request.email} "
                 f"(errors: {captcha_result.error_codes})"
             )
+            # Record failed attempt (CAPTCHA failure counts toward lockout)
+            await lockout_service.record_failed_attempt(request.email, user_ip)
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail=captcha_service.get_user_friendly_error_message(captcha_result)
@@ -191,6 +216,8 @@ async def login_user(request: LoginRequest, req: Request, response: Response, db
 
         if not user_doc:
             logger.warning(f"User not found: {redact_email(request.email)}")
+            # Record failed attempt (user not found)
+            await lockout_service.record_failed_attempt(request.email, user_ip)
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 detail=AUTH_STRINGS["INVALID_CREDENTIALS"]
@@ -213,9 +240,27 @@ async def login_user(request: LoginRequest, req: Request, response: Response, db
 
         if not password_valid:
             logger.warning(f"Invalid password for user: {redact_user_id(user_id)}")
+            # Record failed attempt (wrong password)
+            lockout_result = await lockout_service.record_failed_attempt(request.email, user_ip)
+
+            # If account is now locked, include that in the error message
+            if lockout_result.get("locked"):
+                unlock_time = lockout_result.get("unlock_time")
+                minutes = (unlock_time - datetime.utcnow()).total_seconds() / 60
+                raise HTTPException(
+                    status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                    detail=f"Too many failed login attempts. Account locked for {int(minutes)} minutes."
+                )
+
+            # Otherwise, show remaining attempts
+            remaining = lockout_result.get("remaining_attempts", 0)
+            detail = AUTH_STRINGS["INVALID_CREDENTIALS"]
+            if remaining <= 2:  # Warn user when close to lockout
+                detail += f" ({remaining} attempts remaining)"
+
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
-                detail=AUTH_STRINGS["INVALID_CREDENTIALS"]
+                detail=detail
             )
 
         # Check if email is verified
@@ -228,6 +273,10 @@ async def login_user(request: LoginRequest, req: Request, response: Response, db
         #     )
 
         logger.info(f"Login successful for user: {redact_user_id(user_id)}")
+
+        # Clear failed attempts on successful login
+        await lockout_service.clear_failed_attempts(request.email)
+
         # Create tokens
         user_id_for_token = str(user.id) if user.id else str(user_doc.get("_id"))
         logger.info(f"Creating tokens for user_id: {redact_user_id(user_id_for_token)}")
@@ -282,7 +331,7 @@ async def login_user(request: LoginRequest, req: Request, response: Response, db
         429: {"description": "Too many refresh attempts"},
     },
 )
-@limiter.limit("10/minute")
+@limiter.limit(get_rate_limit("auth_refresh"))
 async def refresh_token(
     request: Request,
     response: Response,
@@ -447,7 +496,8 @@ async def get_csrf_token(request: Request, response: Response, csrf_protect: Csr
 
 
 @router.post("/verify-email", response_model=VerifyEmailResponse)
-async def verify_email(request: VerifyEmailRequest, db=Depends(get_database)):
+@limiter.limit(get_rate_limit("auth_verify"))
+async def verify_email(request: VerifyEmailRequest, req: Request, db=Depends(get_database)):
     """Verify user's email address using verification token."""
     try:
         users_collection = db.users
@@ -505,7 +555,8 @@ async def verify_email(request: VerifyEmailRequest, db=Depends(get_database)):
 
 
 @router.post("/resend-verification", response_model=ResendVerificationResponse)
-async def resend_verification(request: ResendVerificationRequest, db=Depends(get_database)):
+@limiter.limit(get_rate_limit("auth_resend"))
+async def resend_verification(request: ResendVerificationRequest, req: Request, db=Depends(get_database)):
     """Resend email verification to user."""
     try:
         users_collection = db.users
@@ -570,8 +621,10 @@ async def resend_verification(request: ResendVerificationRequest, db=Depends(get
 
 
 @router.post("/password-reset/request", response_model=PasswordResetResponse)
+@limiter.limit(get_rate_limit("auth_password_reset"))
 async def request_password_reset(
     request: PasswordResetRequest,
+    req: Request,
     db=Depends(get_database)
 ):
     """
@@ -641,8 +694,10 @@ async def request_password_reset(
 
 
 @router.post("/password-reset/confirm", response_model=PasswordResetConfirmResponse)
+@limiter.limit(get_rate_limit("auth_password_confirm"))
 async def confirm_password_reset(
     request: PasswordResetConfirmRequest,
+    req: Request,
     db=Depends(get_database)
 ):
     """
@@ -759,7 +814,10 @@ async def get_optional_current_user(
 
 
 @router.get("/oauth/{provider}")
+# Note: Rate limiting on OAuth endpoints temporarily disabled due to SlowAPI decorator compatibility
+# OAuth flows are still protected by CAPTCHA, PKCE, and state validation
 async def oauth_initiate(
+    req: Request,
     provider: OAuthProvider,
     linking: bool = False,
     redirect_after: Optional[str] = None,
@@ -839,7 +897,10 @@ async def oauth_initiate(
 
 
 @router.get("/oauth/{provider}/callback", response_model=OAuthCallbackResponse)
+# Note: Rate limiting temporarily disabled due to SlowAPI decorator compatibility
+# OAuth callbacks are protected by state validation and PKCE
 async def oauth_callback(
+    req: Request,
     provider: OAuthProvider,
     code: str,
     state: str,

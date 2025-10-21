@@ -570,6 +570,15 @@ async def import_links_csv(
     # Read CSV content
     try:
         content = await file.read()
+
+        # Validate file size (5MB max for CSV)
+        MAX_CSV_SIZE = 5 * 1024 * 1024  # 5MB
+        if len(content) > MAX_CSV_SIZE:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"CSV file too large. Maximum size is {MAX_CSV_SIZE // 1024 // 1024} MB."
+            )
+
         csv_text = content.decode('utf-8')
     except UnicodeDecodeError:
         raise HTTPException(

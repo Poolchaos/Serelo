@@ -28,6 +28,7 @@ from app.models.social_media import (
 from app.services.oauth_service import get_oauth_service, OAuthService
 from app.services.facebook_service import get_facebook_service, FacebookAPIError
 from app.services.linkedin_service import get_linkedin_service, LinkedInAPIError
+from app.security.oauth_redirect import get_redirect_validator
 from app.schemas import social as schemas
 from app.schemas.social import PublishNowRequest, PublishResult, PublishNowResponse
 
@@ -203,12 +204,18 @@ async def initiate_oauth(
     # Get OAuth service
     oauth_service = get_oauth_service(db)
 
-    # Generate authorization URL
-    redirect_uri = os.getenv(f"{platform.upper()}_REDIRECT_URI")
-    if not redirect_uri:
+    # Get redirect validator
+    redirect_validator = get_redirect_validator()
+
+    # Use validated redirect URI (always use backend endpoint)
+    redirect_uri = redirect_validator.get_default_redirect_uri(platform.lower())
+
+    # Validate the redirect URI (defense in depth)
+    if not redirect_validator.validate_redirect_uri(redirect_uri, platform.lower()):
+        logger.error(f"Invalid redirect URI configuration for {platform}: {redirect_uri}")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="OAuth redirect URI not configured"
+            detail="OAuth configuration error"
         )
 
     try:
@@ -255,7 +262,18 @@ async def oauth_callback(
         )
 
     oauth_service = get_oauth_service(db)
-    redirect_uri = os.getenv(f"{platform.upper()}_REDIRECT_URI")
+    redirect_validator = get_redirect_validator()
+
+    # Use validated redirect URI
+    redirect_uri = redirect_validator.get_default_redirect_uri(platform.lower())
+
+    # Validate redirect URI
+    if not redirect_validator.validate_redirect_uri(redirect_uri, platform.lower()):
+        logger.error(f"Invalid redirect URI for {platform}: {redirect_uri}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="OAuth configuration error"
+        )
 
     try:
         if platform.lower() == "linkedin":
