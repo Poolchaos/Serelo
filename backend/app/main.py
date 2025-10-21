@@ -9,16 +9,20 @@ from slowapi.errors import RateLimitExceeded
 from fastapi_csrf_protect import CsrfProtect
 from fastapi_csrf_protect.exceptions import CsrfProtectError
 
-from app.api.v1 import auth, users, projects, sources, jobs, posts, events, admin_bulk, billing, links, social
+from app.api.v1 import auth, users, projects, sources, jobs, posts, events, admin_bulk, billing, links, social, incidents
 from app.core.config import settings
 from app.core.csrf import csrf_settings
 from app.core.rate_limit import limiter
 from app.core.s3 import s3_client
 from app.db.mongodb import connect_to_mongo, close_mongo_connection, check_database_health
 from app.db.redis import connect_to_redis, close_redis_connection
+from app.db.init_indexes import ensure_incident_indexes
 from app.middleware.security import SecurityHeadersMiddleware
 from app.tasks.background import start_background_tasks, stop_background_tasks
 from app.monitoring.bulk_monitoring import setup_monitoring
+
+# Prometheus instrumentation
+from prometheus_fastapi_instrumentator import Instrumentator
 
 
 @asynccontextmanager
@@ -31,6 +35,14 @@ async def lifespan(app: FastAPI):
     print("🚀 Starting Serelo API...")
     await connect_to_mongo()
     await connect_to_redis()
+
+    # Ensure database indexes exist
+    print("🔧 Ensuring database indexes...")
+    try:
+        await ensure_incident_indexes()
+        print("✅ Database indexes verified")
+    except Exception as e:
+        print(f"⚠️  Warning: Failed to create indexes: {e}")
 
     # Initialize S3/MinIO bucket
     print("📦 Initializing S3/MinIO storage...")
@@ -118,6 +130,10 @@ app.add_middleware(
 # Security headers middleware - adds CSP, X-Frame-Options, etc.
 app.add_middleware(SecurityHeadersMiddleware)
 
+# Prometheus metrics instrumentation
+# This automatically tracks HTTP request metrics
+Instrumentator().instrument(app).expose(app, endpoint="/metrics", include_in_schema=False)
+
 # Include API routers
 app.include_router(auth.router, prefix="/api/v1")
 app.include_router(users.router, prefix="/api/v1")
@@ -130,6 +146,7 @@ app.include_router(admin_bulk.router, prefix="/api/v1")  # Admin endpoints for b
 app.include_router(billing.router, prefix="/api/v1")  # Billing and subscription endpoints
 app.include_router(links.router, prefix="/api/v1")  # Link library management (Release 0.6)
 app.include_router(social.router, prefix="/api/v1")  # Social media account management
+app.include_router(incidents.router, prefix="/api/v1")  # Security incident management and breach register
 
 
 @app.get(
