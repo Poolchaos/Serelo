@@ -185,9 +185,9 @@ services:
       - redis_data:/data
     networks:
       - serelo-net
-    command: redis-server --appendonly yes
+    command: redis-server --appendonly yes --requirepass ${REDIS_PASSWORD}
     healthcheck:
-      test: ['CMD', 'redis-cli', 'ping']
+      test: ['CMD', 'redis-cli', '-a', '${REDIS_PASSWORD}', 'ping']
       interval: 30s
       timeout: 10s
       retries: 3

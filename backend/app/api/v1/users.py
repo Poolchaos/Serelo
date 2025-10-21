@@ -17,6 +17,9 @@ from app.schemas.user import (
 from app.services.account_deletion_service import get_deletion_service
 from bson import ObjectId
 from datetime import datetime
+import logging
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/users", tags=["Users"])
 security = HTTPBearer()
@@ -120,12 +123,25 @@ async def get_me(
     storage_bytes = storage_result[0]["total"] if storage_result else 0
     storage_mb = round(storage_bytes / (1024 * 1024), 2)
 
+    # Ensure created_at and updated_at exist (should always be present)
+    created_at = current_user.get("created_at")
+    if not created_at:
+        # This should never happen, but if it does, set it now and update the user
+        created_at = datetime.utcnow()
+        await db.users.update_one(
+            {"_id": user_id},
+            {"$set": {"created_at": created_at, "updated_at": created_at}}
+        )
+        logger.warning(f"User {user_id} missing created_at timestamp - added retroactively")
+
+    updated_at = current_user.get("updated_at", created_at)
+
     return UserProfileResponse(
         id=str(current_user["_id"]),
         email=current_user["email"],
         plan=current_user["plan"],
-        created_at=current_user["created_at"],
-        updated_at=current_user.get("updated_at", current_user["created_at"]),
+        created_at=created_at,
+        updated_at=updated_at,
         total_projects=total_projects,
         total_sources=total_sources,
         total_posts=total_posts,

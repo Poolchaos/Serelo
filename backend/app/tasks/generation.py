@@ -28,6 +28,7 @@ from app.core.config import settings
 from app.core.llm import get_llm_provider, LLMMessage, LLMInsufficientDataError
 from app.core.redis_events import publish_job_event
 from app.core.linking import process_link_opportunities
+from app.security.prompt_injection import PromptInjectionFilter, validate_llm_output
 from app.core.quality import (
     SectionContext,
     calculate_section_budgets,
@@ -495,6 +496,12 @@ def _generate_outline(
     finally:
         loop.close()
 
+    # Validate LLM output for prompt leakage
+    is_safe, leak_reason = validate_llm_output(response.content)
+    if not is_safe:
+        logger.error(f"LLM output validation failed: {leak_reason}")
+        raise ValueError(f"LLM output contains potential prompt leakage: {leak_reason}")
+
     # Parse JSON response (STRICT: reject code fences)
     response_text = response.content.strip()
 
@@ -699,6 +706,12 @@ def _generate_sections(
     finally:
         loop.close()
 
+    # Validate LLM output for prompt leakage
+    is_safe, leak_reason = validate_llm_output(response.content)
+    if not is_safe:
+        logger.error(f"LLM output validation failed for H1: {leak_reason}")
+        raise ValueError(f"LLM output contains potential prompt leakage: {leak_reason}")
+
     # Extract content and track tokens
     h1_content = response.content.strip()
     total_prompt_tokens += response.prompt_tokens
@@ -790,6 +803,20 @@ def _generate_sections(
                 )
             finally:
                 loop.close()
+
+            # Validate LLM output for prompt leakage
+            is_safe, leak_reason = validate_llm_output(response.content)
+            if not is_safe:
+                logger.error(f"LLM output validation failed for section '{h2_heading}': {leak_reason}")
+                # Continue with retry logic - treat as validation failure
+                h2_content = ""
+                validation_stats["failed_validations"] += 1
+                validation_stats["total_retries"] += 1
+                if attempt < max_retries - 1:
+                    constraint_violation_prefix = "⚠️ Previous response was rejected due to security concerns. Please regenerate the content following the guidelines strictly."
+                    continue
+                else:
+                    raise ValueError(f"LLM output contains potential prompt leakage after {max_retries} attempts: {leak_reason}")
 
             h2_content = response.content.strip()
             total_prompt_tokens += response.prompt_tokens
@@ -947,6 +974,12 @@ Fix all issues above and regenerate the section.
             finally:
                 loop.close()
 
+            # Validate LLM output for prompt leakage
+            is_safe, leak_reason = validate_llm_output(response.content)
+            if not is_safe:
+                logger.error(f"LLM output validation failed for H3 '{h3_heading}': {leak_reason}")
+                raise ValueError(f"LLM output contains potential prompt leakage: {leak_reason}")
+
             h3_content = response.content.strip()
             total_prompt_tokens += response.prompt_tokens
             total_completion_tokens += response.completion_tokens
@@ -1028,6 +1061,12 @@ def _generate_metadata(provider, full_draft: str) -> Dict:
         )
     finally:
         loop.close()
+
+    # Validate LLM output for prompt leakage
+    is_safe, leak_reason = validate_llm_output(response.content)
+    if not is_safe:
+        logger.error(f"LLM output validation failed for metadata: {leak_reason}")
+        raise ValueError(f"LLM output contains potential prompt leakage: {leak_reason}")
 
     # Parse JSON response (STRICT: reject code fences)
     response_text = response.content.strip()
@@ -1172,6 +1211,55 @@ def generate_post(
         })
         _update_post(post_id, {"status": PostStatus.GENERATING.value})
 
+        # ========== PROMPT INJECTION PROTECTION ==========
+        # Initialize filter in strict mode to block any injection attempts
+        injection_filter = PromptInjectionFilter(strict_mode=True)
+
+        # Sanitize user inputs before using in prompts
+        allowed, safe_topic, rejection_reason = injection_filter.filter_input(topic)
+        if not allowed:
+            error_msg = f"Input validation failed: {rejection_reason}"
+            logger.warning(f"Topic blocked by prompt injection filter: job={job_id}")
+            _add_job_log(job_id, f"Security: Topic rejected for safety concerns")
+
+            # Mark job as FAILED
+            _update_job(job_id, {
+                "status": JobStatus.FAILED.value,
+                "errorMessage": error_msg,
+                "completedAt": datetime.utcnow(),
+                "logs": ["Topic blocked due to security validation"]
+            })
+            _update_post(post_id, {"status": PostStatus.FAILED.value})
+            return
+
+        safe_custom_instructions = None
+        if custom_instructions:
+            allowed, safe_custom_instructions, rejection_reason = injection_filter.filter_input(custom_instructions)
+            if not allowed:
+                error_msg = f"Input validation failed: {rejection_reason}"
+                logger.warning(f"Custom instructions blocked by prompt injection filter: job={job_id}")
+                _add_job_log(job_id, f"Security: Instructions rejected for safety concerns")
+
+                # Mark job as FAILED
+                _update_job(job_id, {
+                    "status": JobStatus.FAILED.value,
+                    "errorMessage": error_msg,
+                    "completedAt": datetime.utcnow(),
+                    "logs": ["Instructions blocked due to security validation"]
+                })
+                _update_post(post_id, {"status": PostStatus.FAILED.value})
+                return
+
+        # Log if any inputs were sanitized or blocked
+        if injection_filter.blocked_count > 0 or injection_filter.sanitized_count > 0:
+            logger.info(
+                f"Prompt injection filter applied: job={job_id}, "
+                f"blocked={injection_filter.blocked_count}, "
+                f"sanitized={injection_filter.sanitized_count}"
+            )
+            if injection_filter.sanitized_count > 0:
+                _add_job_log(job_id, "Security: Sanitized user input for safety")
+
         # Initialize LLM provider
         _add_job_log(job_id, "Initializing AI provider...")
         provider = get_llm_provider()
@@ -1254,7 +1342,7 @@ def generate_post(
             "progress": 10,
             "logs": ["Generating outline..."]
         })
-        outline_result = _generate_outline(provider, topic, sources, voice, target_length, core_angle=None, custom_instructions=custom_instructions)
+        outline_result = _generate_outline(provider, safe_topic, sources, voice, target_length, core_angle=None, custom_instructions=safe_custom_instructions)
         outline = outline_result["outline"]
         outline_tokens = outline_result["tokens"]
 
@@ -1273,8 +1361,8 @@ def generate_post(
             provider, outline, sources, voice, job_id, user_id, target_length,
             section_budgets=section_budgets,
             domain=domain,
-            custom_instructions=custom_instructions,
-            topic=topic
+            custom_instructions=safe_custom_instructions,
+            topic=safe_topic
         )
         content_blocks = sections_result["content_blocks"]
         full_draft = sections_result["full_draft"]

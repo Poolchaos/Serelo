@@ -6,7 +6,7 @@ import { useState, useEffect } from 'react';
 import { Layout } from '../components/layout/Layout';
 import { userService, UserProfile } from '../services/userService';
 import toast from 'react-hot-toast';
-import { User, Lock, Bell } from 'lucide-react';
+import { User, Lock, Bell, Copy } from 'lucide-react';
 import { SkeletonStatCard, SkeletonInput, SkeletonButton } from '../components/common/Skeleton';
 import { ConnectedAccounts } from '../components/ConnectedAccounts';
 
@@ -175,15 +175,15 @@ export function ProfilePage() {
           </div>
           <div className="bg-gradient-to-br from-green-50 to-green-100 rounded-lg p-4 border border-green-200">
             <p className="text-sm text-green-700 font-medium">Projects</p>
-            <p className="text-2xl font-bold text-green-900">{profile?.total_projects}</p>
+            <p className="text-2xl font-bold text-green-900">{profile?.total_projects ?? 0}</p>
           </div>
           <div className="bg-gradient-to-br from-purple-50 to-purple-100 rounded-lg p-4 border border-purple-200">
             <p className="text-sm text-purple-700 font-medium">Posts</p>
-            <p className="text-2xl font-bold text-purple-900">{profile?.total_posts}</p>
+            <p className="text-2xl font-bold text-purple-900">{profile?.total_posts ?? 0}</p>
           </div>
           <div className="bg-gradient-to-br from-orange-50 to-orange-100 rounded-lg p-4 border border-orange-200">
             <p className="text-sm text-orange-700 font-medium">Storage</p>
-            <p className="text-2xl font-bold text-orange-900">{profile?.storage_used_mb.toFixed(1)} MB</p>
+            <p className="text-2xl font-bold text-orange-900">{(profile?.storage_used_mb ?? 0).toFixed(1)} MB</p>
           </div>
         </div>
 
@@ -236,28 +236,48 @@ export function ProfilePage() {
               <div className="pt-4 border-t border-gray-200">
                 <h3 className="text-sm font-medium text-gray-900 mb-3">Account Details</h3>
                 <div className="space-y-2 text-sm">
-                  <div className="flex justify-between">
+                  <div className="flex justify-between items-center gap-4">
                     <span className="text-gray-600">Account ID:</span>
-                    <span className="font-mono text-gray-900">{profile?.id.slice(0, 12)}...</span>
+                    <div className="flex items-center gap-2">
+                      <span className="font-mono text-gray-900 text-xs">{profile?.id}</span>
+                      <button
+                        onClick={() => {
+                          if (profile?.id) {
+                            navigator.clipboard.writeText(profile.id);
+                            toast.success('Account ID copied to clipboard');
+                          }
+                        }}
+                        className="text-gray-400 hover:text-blue-600 transition-colors"
+                        title="Copy account ID"
+                      >
+                        <Copy size={14} />
+                      </button>
+                    </div>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-gray-600">Member since:</span>
                     <span className="text-gray-900">
-                      {new Date(profile?.created_at || '').toLocaleDateString('en-US', {
-                        year: 'numeric',
-                        month: 'long',
-                        day: 'numeric',
-                      })}
+                      {profile?.created_at
+                        ? new Date(profile.created_at).toLocaleDateString('en-US', {
+                            year: 'numeric',
+                            month: 'long',
+                            day: 'numeric',
+                          })
+                        : 'N/A'
+                      }
                     </span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-gray-600">Last updated:</span>
                     <span className="text-gray-900">
-                      {new Date(profile?.updated_at || '').toLocaleDateString('en-US', {
-                        year: 'numeric',
-                        month: 'long',
-                        day: 'numeric',
-                      })}
+                      {profile?.updated_at
+                        ? new Date(profile.updated_at).toLocaleDateString('en-US', {
+                            year: 'numeric',
+                            month: 'long',
+                            day: 'numeric',
+                          })
+                        : 'N/A'
+                      }
                     </span>
                   </div>
                 </div>
