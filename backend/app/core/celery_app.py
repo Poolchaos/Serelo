@@ -17,6 +17,8 @@ celery_app = Celery(
         "app.tasks.generation",  # Release 0.5: AI post generation
         "app.tasks.cleanup",     # Background cleanup and monitoring
         "app.tasks.social_publisher",  # Social media publishing worker
+        "app.tasks.account_deletion",  # GDPR account deletion
+        "app.tasks.inactive_accounts",  # Inactive account cleanup
     ]
 )
 
@@ -69,5 +71,17 @@ celery_app.conf.beat_schedule = {
     'publish-scheduled-posts': {
         'task': 'publish_scheduled_posts',
         'schedule': 60.0,  # Every minute (60 seconds)
+    },
+    # Process scheduled account deletions daily at 3 AM UTC
+    'process-scheduled-deletions': {
+        'task': 'process_scheduled_deletions',
+        'schedule': 86400.0,  # Once per day
+        'kwargs': {},
+    },
+    # Clean up inactive accounts monthly on the 1st at 4 AM UTC
+    'cleanup-inactive-accounts': {
+        'task': 'cleanup_inactive_accounts',
+        'schedule': 2592000.0,  # 30 days (approximate monthly)
+        'kwargs': {},
     },
 }

@@ -50,6 +50,7 @@ services:
       - RECAPTCHA_SCORE_THRESHOLD=0.5
     volumes:
       - ./backend/app:/app/app
+      - ./backend/scripts:/app/scripts
       - ./tests:/app/tests
       - ./backend/seed_test_data.py:/app/seed_test_data.py
     depends_on:
@@ -87,6 +88,7 @@ services:
       - TANDS_MODERATION_MONITOR_ONLY=true
     volumes:
       - ./backend/app:/app/app
+      - ./backend/scripts:/app/scripts
     depends_on:
       - mongodb
       - redis
@@ -110,6 +112,7 @@ services:
       - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}
     volumes:
       - ./backend/app:/app/app
+      - ./backend/scripts:/app/scripts
     depends_on:
       - mongodb
       - redis
