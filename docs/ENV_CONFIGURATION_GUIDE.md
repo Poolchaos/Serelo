@@ -51,7 +51,7 @@ SMTP_PASSWORD=your-mailgun-password
 
 **For Development (localhost):**
 ```bash
-FRONTEND_URL=http://localhost:3001
+FRONTEND_URL=http://localhost:3000
 ```
 
 **For Production:**
@@ -80,7 +80,7 @@ GOOGLE_AUTH_CLIENT_SECRET=GOCSPX-xxxxxxxxxxxxx
 ```
 
 **Important:** Make sure redirect URIs are configured:
-- Development: `http://localhost:3001/auth/callback/google`
+- Development: `http://localhost:3000/auth/callback/google`
 - Production: `https://app.serelo.artemisinnovations.co.za/auth/callback/google`
 
 ---
@@ -190,7 +190,7 @@ If you just want to get started quickly with minimal configuration:
 - GitHub/Microsoft OAuth - not needed for Phase 1
 
 **Must configure:**
-1. **FRONTEND_URL** (already set to `http://localhost:3001`)
+1. **FRONTEND_URL** (already set to `http://localhost:3000`)
 2. **OAUTH_STATE_SECRET** (generate even if not using OAuth yet - for future):
    ```bash
    python -c "import secrets; print(secrets.token_urlsafe(32))"

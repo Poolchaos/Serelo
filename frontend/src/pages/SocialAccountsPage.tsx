@@ -14,7 +14,6 @@ import {
   SocialPlatform,
   type AvailableDestination
 } from '../services/socialMediaService';
-import { useOAuth } from '../hooks/useOAuth';
 import toast from 'react-hot-toast';
 import {
   Facebook,
@@ -38,6 +37,7 @@ export function SocialAccountsPage() {
   const [quota, setQuota] = useState<QuotaStatus | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [verifyingId, setVerifyingId] = useState<string | null>(null);
+  const [isConnecting, setIsConnecting] = useState(false);
   const [disconnectModalOpen, setDisconnectModalOpen] = useState(false);
   const [accountToDisconnect, setAccountToDisconnect] = useState<ConnectedAccount | null>(null);
 
@@ -47,26 +47,32 @@ export function SocialAccountsPage() {
   const [currentPlatform, setCurrentPlatform] = useState<SocialPlatform | null>(null);
   const [oauthData, setOauthData] = useState<{access_token: string; expires_in: number} | null>(null);
 
-  const { initiateOAuth, isConnecting } = useOAuth({
-    onSuccess: (response) => {
-      // Check if we got destinations (new LinkedIn flow)
-      if (response.destinations && response.oauth_data) {
-        // Show destination chooser modal
-        setAvailableDestinations(response.destinations);
-        setCurrentPlatform(response.platform as SocialPlatform);
-        setOauthData(response.oauth_data);
-        setDestinationChooserOpen(true);
-      } else {
-        // Old flow (Facebook) - auto-connected
-        loadAccounts();
-      }
-    },
-  });
-
   useEffect(() => {
     document.title = 'Social Accounts - Serelo';
     loadAccounts();
     loadQuota();
+
+    // Check for OAuth redirect data (LinkedIn destination chooser)
+    const oauthDestinations = sessionStorage.getItem('oauth_destinations');
+    const oauthData = sessionStorage.getItem('oauth_data');
+    const oauthPlatform = sessionStorage.getItem('oauth_platform');
+
+    if (oauthDestinations && oauthData && oauthPlatform) {
+      // Parse the data
+      const destinations = JSON.parse(oauthDestinations);
+      const data = JSON.parse(oauthData);
+
+      // Open destination chooser modal
+      setAvailableDestinations(destinations);
+      setCurrentPlatform(oauthPlatform as SocialPlatform);
+      setOauthData(data);
+      setDestinationChooserOpen(true);
+
+      // Clear sessionStorage
+      sessionStorage.removeItem('oauth_destinations');
+      sessionStorage.removeItem('oauth_data');
+      sessionStorage.removeItem('oauth_platform');
+    }
   }, []);
 
   const loadAccounts = async () => {
@@ -101,7 +107,22 @@ export function SocialAccountsPage() {
       return;
     }
 
-    await initiateOAuth(platform);
+    try {
+      setIsConnecting(true);
+
+      // Get OAuth authorization URL from backend
+      const { authorization_url } = await socialMediaService.initiateOAuth(platform);
+
+      // Store current page state before redirecting
+      sessionStorage.setItem('oauth_return_page', '/social-accounts');
+
+      // Full page redirect to OAuth provider (mobile-friendly)
+      window.location.href = authorization_url;
+    } catch (error) {
+      console.error('Error initiating OAuth:', error);
+      toast.error('Failed to start connection process');
+      setIsConnecting(false);
+    }
   };
 
   const handleVerify = async (accountId: string) => {
