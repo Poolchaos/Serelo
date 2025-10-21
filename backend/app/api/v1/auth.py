@@ -16,7 +16,6 @@ from app.core.security import (
     verify_password,
     create_access_token,
     create_refresh_token,
-    verify_token,
     decode_token,
 )
 from app.core.pii_redaction import redact_email, redact_user_id
