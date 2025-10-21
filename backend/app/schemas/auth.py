@@ -222,3 +222,39 @@ class PasswordResetConfirmResponse(BaseModel):
                 "message": "Password reset successfully"
             }
         }
+
+
+class PasswordStrengthRequest(BaseModel):
+    """Request schema for password strength check."""
+
+    password: str = Field(..., description="Password to check strength")
+    email: Optional[str] = Field(None, description="User email (for context-aware validation)")
+
+    class Config:
+        json_schema_extra = {
+            "example": {
+                "password": "MySecureP@ssw0rd123",
+                "email": "user@example.com"
+            }
+        }
+
+
+class PasswordStrengthResponse(BaseModel):
+    """Response schema for password strength check."""
+
+    strength: str = Field(..., description="Password strength level: weak, fair, good, or strong")
+    score: int = Field(..., ge=0, le=100, description="Password strength score (0-100)")
+    feedback: list[str] = Field(..., description="List of suggestions for improvement")
+    is_valid: bool = Field(..., description="Whether password meets minimum requirements")
+    validation_issues: Optional[list[str]] = Field(None, description="Validation errors if is_valid=False")
+
+    class Config:
+        json_schema_extra = {
+            "example": {
+                "strength": "strong",
+                "score": 85,
+                "feedback": [],
+                "is_valid": True,
+                "validation_issues": None
+            }
+        }

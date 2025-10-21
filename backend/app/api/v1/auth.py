@@ -35,6 +35,8 @@ from app.schemas.auth import (
     PasswordResetResponse,
     PasswordResetConfirmRequest,
     PasswordResetConfirmResponse,
+    PasswordStrengthRequest,
+    PasswordStrengthResponse,
 )
 from app.services.email_service import email_service, generate_verification_token, is_token_expired
 
@@ -70,6 +72,28 @@ async def register_user(request: RegisterRequest, req: Request, db=Depends(get_d
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail=captcha_service.get_user_friendly_error_message(captcha_result)
+            )
+
+        # Validate password strength
+        from app.services.password_validation_service import (
+            get_password_service,
+            PasswordValidationError
+        )
+
+        password_service = get_password_service()
+        try:
+            password_service.validate_password(request.password, user_email=request.email)
+        except PasswordValidationError as e:
+            logger.warning(
+                f"Registration BLOCKED: Weak password - {request.email} "
+                f"(issues: {', '.join(e.issues)})"
+            )
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail={
+                    "message": "Password does not meet security requirements",
+                    "issues": e.issues
+                }
             )
 
         # Check if user already exists
@@ -739,6 +763,31 @@ async def confirm_password_reset(
                 detail="Password reset token has expired. Please request a new one."
             )
 
+        # Validate new password strength
+        from app.services.password_validation_service import (
+            get_password_service, 
+            PasswordValidationError
+        )
+        
+        password_service = get_password_service()
+        try:
+            password_service.validate_password(
+                request.new_password, 
+                user_email=user.get("email")
+            )
+        except PasswordValidationError as e:
+            logger.warning(
+                f"Password reset BLOCKED: Weak password for user {redact_user_id(str(user.get('_id')))} "
+                f"(issues: {', '.join(e.issues)})"
+            )
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail={
+                    "message": "Password does not meet security requirements",
+                    "issues": e.issues
+                }
+            )
+
         # Hash new password
         hashed_password = hash_password(request.new_password)
 
@@ -769,6 +818,62 @@ async def confirm_password_reset(
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Failed to reset password. Please try again."
+        )
+
+
+@router.post("/password-strength", response_model=PasswordStrengthResponse)
+async def check_password_strength(request: PasswordStrengthRequest):
+    """Check password strength and get real-time feedback.
+    
+    This endpoint is used by the frontend to provide real-time password
+    strength feedback as the user types. It doesn't require authentication
+    and can be called before registration or password change.
+    
+    Returns:
+    - strength: "weak", "fair", "good", or "strong"
+    - score: 0-100 numerical score
+    - feedback: List of suggestions to improve password
+    - is_valid: Whether password meets minimum requirements
+    - validation_issues: List of validation errors (if any)
+    """
+    try:
+        from app.services.password_validation_service import (
+            get_password_service,
+            PasswordValidationError
+        )
+        
+        password_service = get_password_service()
+        
+        # Calculate password strength
+        strength_result = password_service.calculate_strength(request.password)
+        
+        # Check if password meets validation requirements
+        is_valid = True
+        validation_issues = None
+        
+        try:
+            password_service.validate_password(request.password, user_email=request.email)
+        except PasswordValidationError as e:
+            is_valid = False
+            validation_issues = e.issues
+        
+        return PasswordStrengthResponse(
+            strength=strength_result["strength"],
+            score=strength_result["score"],
+            feedback=strength_result["feedback"],
+            is_valid=is_valid,
+            validation_issues=validation_issues
+        )
+    
+    except Exception as e:
+        logger.error(f"Password strength check error: {e}")
+        # Return weak strength on error (fail-safe)
+        return PasswordStrengthResponse(
+            strength="weak",
+            score=0,
+            feedback=["Unable to validate password strength. Please try again."],
+            is_valid=False,
+            validation_issues=["Password validation service unavailable"]
         )
 
 

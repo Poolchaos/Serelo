@@ -354,3 +354,7 @@ import { Check } from 'lucide-react';
 - Test file emojis testing emoji support should remain
 - Focus on user-facing code first
 - Document decisions for deferred features
+
+
+
+ALso need to check for any content or implementation placeholders and check any and all emails to ensure we use the right emails
