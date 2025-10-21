@@ -16,8 +16,10 @@ from app.core.security import (
     verify_password,
     create_access_token,
     create_refresh_token,
+    verify_token,
     decode_token,
 )
+from app.core.pii_redaction import redact_email, redact_user_id
 from app.core.strings import AUTH_STRINGS
 from app.db.mongodb import get_database
 from app.models.user import User, UserInDB, UserResponse
@@ -182,20 +184,21 @@ async def login_user(request: LoginRequest, req: Request, response: Response, db
                 detail=captcha_service.get_user_friendly_error_message(captcha_result)
             )
 
-        logger.info(f"Login attempt for email: {request.email}")
+        logger.info(f"Login attempt for email: {redact_email(request.email)}")
 
         # Find user by email
         users_collection = db.users
         user_doc = await users_collection.find_one({"email": request.email})
 
         if not user_doc:
-            logger.warning(f"User not found: {request.email}")
+            logger.warning(f"User not found: {redact_email(request.email)}")
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 detail=AUTH_STRINGS["INVALID_CREDENTIALS"]
             )
 
-        logger.info(f"User found: {request.email}, fields: {list(user_doc.keys())}")
+        user_id = str(user_doc.get("_id"))
+        logger.info(f"User found: {redact_user_id(user_id)}, fields: {list(user_doc.keys())}")
 
         try:
             user = UserInDB(**user_doc)
@@ -205,12 +208,12 @@ async def login_user(request: LoginRequest, req: Request, response: Response, db
             raise
 
         # Verify password
-        logger.info(f"Verifying password for {request.email}")
+        logger.info(f"Verifying password for {redact_user_id(user_id)}")
         password_valid = verify_password(request.password, user.hashed_password)
         logger.info(f"Password verification result: {password_valid}")
 
         if not password_valid:
-            logger.warning(f"Invalid password for user: {request.email}")
+            logger.warning(f"Invalid password for user: {redact_user_id(user_id)}")
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 detail=AUTH_STRINGS["INVALID_CREDENTIALS"]
@@ -219,16 +222,16 @@ async def login_user(request: LoginRequest, req: Request, response: Response, db
         # Check if email is verified
         # TODO: Re-enable email verification once email service is configured
         # if not user.is_verified:
-        #     logger.warning(f"Email not verified for user: {request.email}")
+        #     logger.warning(f"Email not verified for user: {redact_user_id(user_id)}")
         #     raise HTTPException(
         #         status_code=status.HTTP_403_FORBIDDEN,
         #         detail=AUTH_STRINGS["EMAIL_NOT_VERIFIED"]
         #     )
 
-        logger.info(f"Login successful for user: {request.email}")
+        logger.info(f"Login successful for user: {redact_user_id(user_id)}")
         # Create tokens
         user_id_for_token = str(user.id) if user.id else str(user_doc.get("_id"))
-        logger.info(f"Creating tokens for user_id: {user_id_for_token}")
+        logger.info(f"Creating tokens for user_id: {redact_user_id(user_id_for_token)}")
         access_token = create_access_token(data={"sub": user_id_for_token})
         refresh_token = create_refresh_token(data={"sub": user_id_for_token})
 
@@ -611,7 +614,8 @@ async def request_password_reset(
                 reset_link = f"{frontend_url}/reset-password?token={reset_token}"
 
                 # For now, just log the reset link since email service is not configured
-                logger.info(f"Password reset requested for {request.email}")
+                user_id = str(user.get("_id"))
+                logger.info(f"Password reset requested for user: {redact_user_id(user_id)}")
                 logger.info(f"Reset link (email service not configured): {reset_link}")
 
                 # TODO: Uncomment when email service is configured
@@ -697,7 +701,8 @@ async def confirm_password_reset(
             }
         )
 
-        logger.info(f"Password reset successful for user: {user.get('email')}")
+        user_id_str = str(user.get("_id"))
+        logger.info(f"Password reset successful for user: {redact_user_id(user_id_str)}")
 
         return PasswordResetConfirmResponse(
             message="Password reset successfully. You can now login with your new password."
@@ -963,7 +968,7 @@ async def oauth_callback(
 
             # Verify user.id is set
             if not user.id:
-                logger.error(f"User ID is None after OAuth login for {email}")
+                logger.error(f"User ID is None after OAuth login for email: {redact_email(email)}")
                 raise HTTPException(
                     status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
                     detail="Failed to retrieve user information"
@@ -979,7 +984,7 @@ async def oauth_callback(
                 {"$set": {"last_login_at": datetime.utcnow()}}
             )
 
-            logger.info(f"OAuth login successful for {email}")
+            logger.info(f"OAuth login successful for user: {redact_user_id(user.id)}")
 
             return OAuthCallbackResponse(
                 success=True,
@@ -1005,7 +1010,7 @@ async def oauth_callback(
 
             # Verify user.id is set
             if not user.id:
-                logger.error(f"User ID is None for existing email user {email}")
+                logger.error(f"User ID is None for existing email user: {redact_email(email)}")
                 raise HTTPException(
                     status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
                     detail="Failed to retrieve user information"
@@ -1040,7 +1045,7 @@ async def oauth_callback(
                         }
                     }
                 )
-                logger.info(f"Auto-linked {provider.value} to existing account {email}")
+                logger.info(f"Auto-linked {provider.value} to existing account: {redact_user_id(user.id)}")
             else:
                 # Already linked, just update last login
                 await users_collection.update_one(
@@ -1052,7 +1057,7 @@ async def oauth_callback(
             access_token = create_access_token({"sub": str(user.id)})
             refresh_token = create_refresh_token({"sub": str(user.id)})
 
-            logger.info(f"Linked {provider.value} to existing OAuth user {email}")
+            logger.info(f"Linked {provider.value} to existing OAuth user: {redact_user_id(user.id)}")
 
             return OAuthCallbackResponse(
                 success=True,
@@ -1096,7 +1101,7 @@ async def oauth_callback(
 
         # Verify user.id is set after insertion
         if not new_user.id:
-            logger.error(f"Failed to set user ID after registration for {email}")
+            logger.error(f"Failed to set user ID after registration for email: {redact_email(email)}")
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
                 detail="Failed to create user account"
@@ -1118,7 +1123,7 @@ async def oauth_callback(
         access_token = create_access_token({"sub": str(new_user.id)})
         refresh_token = create_refresh_token({"sub": str(new_user.id)})
 
-        logger.info(f"New user registered via {provider.value}: {email}")
+        logger.info(f"New user registered via {provider.value}: {redact_user_id(new_user.id)}")
 
         return OAuthCallbackResponse(
             success=True,

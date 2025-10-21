@@ -1,19 +1,20 @@
 """User management endpoints."""
-from typing import Annotated
+from typing import Annotated, Optional
 
-from fastapi import APIRouter, HTTPException, status, Depends
+from fastapi import APIRouter, HTTPException, status, Depends, Body
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 
 from app.core.security import decode_token, hash_password, verify_password
 from app.core.strings import AUTH_STRINGS
 from app.db.mongodb import get_database
-from app.models.user import UserResponse
+from app.models.user import UserResponse, UserStatus
 from app.schemas.user import (
     UserProfileResponse,
     UserProfileUpdateRequest,
     PasswordChangeRequest,
     PasswordChangeResponse,
 )
+from app.services.account_deletion_service import get_deletion_service
 from bson import ObjectId
 from datetime import datetime
 
@@ -515,3 +516,105 @@ async def get_stats(
             "posts_per_project": avg_posts_per_project
         }
     }
+
+
+# ============================================================================
+# ACCOUNT DELETION ENDPOINTS (GDPR Right to Erasure)
+# ============================================================================
+
+@router.post("/me/request-deletion")
+async def request_account_deletion(
+    current_user: dict = Depends(get_current_user),
+    reason: Optional[str] = Body(None, embed=True),
+    immediate: bool = Body(False, embed=True),
+    db=Depends(get_database)
+):
+    """
+    Request account deletion (GDPR Art. 17 Right to Erasure).
+
+    - **Soft Delete**: 30-day grace period (default)
+    - **Immediate Delete**: Skip grace period if user confirms
+
+    Args:
+        reason: Optional user-provided reason for deletion
+        immediate: If true, skip 30-day grace period
+
+    Returns:
+        Deletion request confirmation with scheduled date
+    """
+    user_id = str(current_user["_id"])
+    deletion_service = get_deletion_service(db)
+
+    try:
+        result = await deletion_service.request_deletion(
+            user_id=user_id,
+            reason=reason,
+            immediate=immediate
+        )
+        return result
+    except ValueError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+    except Exception as e:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Failed to request account deletion: {str(e)}"
+        )
+
+
+@router.post("/me/cancel-deletion")
+async def cancel_account_deletion(
+    current_user: dict = Depends(get_current_user),
+    db=Depends(get_database)
+):
+    """
+    Cancel pending account deletion (restore to active status).
+
+    Returns:
+        Cancellation confirmation
+    """
+    user_id = str(current_user["_id"])
+    deletion_service = get_deletion_service(db)
+
+    try:
+        result = await deletion_service.cancel_deletion(user_id)
+        return result
+    except ValueError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+    except Exception as e:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Failed to cancel account deletion: {str(e)}"
+        )
+
+
+@router.get("/me/deletion-status")
+async def get_deletion_status(
+    current_user: dict = Depends(get_current_user)
+):
+    """
+    Get current account deletion status.
+
+    Returns:
+        Status, scheduled date (if pending), and grace period info
+    """
+    status_val = current_user.get("status", UserStatus.ACTIVE)
+
+    if status_val == UserStatus.PENDING_DELETION:
+        return {
+            "status": "pending_deletion",
+            "deletion_requested_at": current_user.get("deletion_requested_at"),
+            "deletion_scheduled_at": current_user.get("deletion_scheduled_at"),
+            "deletion_reason": current_user.get("deletion_reason"),
+            "can_cancel": True,
+            "message": "Account is scheduled for deletion. You can cancel this request."
+        }
+    elif status_val == UserStatus.DELETED:
+        return {
+            "status": "deleted",
+            "message": "Account has been permanently deleted"
+        }
+    else:
+        return {
+            "status": "active",
+            "message": "Account is active"
+        }
