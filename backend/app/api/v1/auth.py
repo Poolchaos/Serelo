@@ -765,14 +765,14 @@ async def confirm_password_reset(
 
         # Validate new password strength
         from app.services.password_validation_service import (
-            get_password_service, 
+            get_password_service,
             PasswordValidationError
         )
-        
+
         password_service = get_password_service()
         try:
             password_service.validate_password(
-                request.new_password, 
+                request.new_password,
                 user_email=user.get("email")
             )
         except PasswordValidationError as e:
@@ -822,13 +822,20 @@ async def confirm_password_reset(
 
 
 @router.post("/password-strength", response_model=PasswordStrengthResponse)
-async def check_password_strength(request: PasswordStrengthRequest):
+async def check_password_strength(
+    request: PasswordStrengthRequest,
+    req: Request,
+    csrf_protect: CsrfProtect = Depends()
+):
     """Check password strength and get real-time feedback.
-    
+
     This endpoint is used by the frontend to provide real-time password
     strength feedback as the user types. It doesn't require authentication
     and can be called before registration or password change.
-    
+
+    **CSRF Protection**: This endpoint requires a valid CSRF token in the
+    X-CSRF-Token header. Get a token from /api/v1/auth/csrf-token first.
+
     Returns:
     - strength: "weak", "fair", "good", or "strong"
     - score: 0-100 numerical score
@@ -836,27 +843,30 @@ async def check_password_strength(request: PasswordStrengthRequest):
     - is_valid: Whether password meets minimum requirements
     - validation_issues: List of validation errors (if any)
     """
+    # Validate CSRF token for this POST request
+    await csrf_protect.validate_csrf(req)
+
     try:
         from app.services.password_validation_service import (
             get_password_service,
             PasswordValidationError
         )
-        
+
         password_service = get_password_service()
-        
+
         # Calculate password strength
         strength_result = password_service.calculate_strength(request.password)
-        
+
         # Check if password meets validation requirements
         is_valid = True
         validation_issues = None
-        
+
         try:
             password_service.validate_password(request.password, user_email=request.email)
         except PasswordValidationError as e:
             is_valid = False
             validation_issues = e.issues
-        
+
         return PasswordStrengthResponse(
             strength=strength_result["strength"],
             score=strength_result["score"],
@@ -864,7 +874,7 @@ async def check_password_strength(request: PasswordStrengthRequest):
             is_valid=is_valid,
             validation_issues=validation_issues
         )
-    
+
     except Exception as e:
         logger.error(f"Password strength check error: {e}")
         # Return weak strength on error (fail-safe)
