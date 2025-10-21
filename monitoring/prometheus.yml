@@ -1,0 +1,47 @@
+# Prometheus configuration for Serelo monitoring
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+  external_labels:
+    environment: 'development'
+    app: 'serelo'
+
+# Alerting configuration (optional - can add Alertmanager later)
+# alerting:
+#   alertmanagers:
+#     - static_configs:
+#         - targets:
+#           - alertmanager:9093
+
+# Rule files (can add alerting rules later)
+# rule_files:
+#   - "alerts/*.yml"
+
+scrape_configs:
+  # Scrape Prometheus itself
+  - job_name: 'prometheus'
+    static_configs:
+      - targets: ['localhost:9090']
+
+  # Scrape FastAPI application metrics
+  - job_name: 'serelo_api'
+    static_configs:
+      - targets: ['api:8000']
+    metrics_path: '/metrics'
+    scrape_interval: 10s
+    scrape_timeout: 5s
+
+  # MongoDB metrics (if MongoDB exporter is added later)
+  # - job_name: 'mongodb'
+  #   static_configs:
+  #     - targets: ['mongodb-exporter:9216']
+
+  # Redis metrics (if Redis exporter is added later)
+  # - job_name: 'redis'
+  #   static_configs:
+  #     - targets: ['redis-exporter:9121']
+
+  # Celery metrics (if Celery exporter is added later)
+  # - job_name: 'celery'
+  #   static_configs:
+  #     - targets: ['celery-exporter:9808']
