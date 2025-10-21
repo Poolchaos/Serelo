@@ -154,7 +154,7 @@ FACEBOOK = {
    ```
 
 2. **View Calendar**:
-   - Go to http://localhost:3001/calendar
+   - Go to http://localhost:3000/calendar
    - Click "Refresh" to load posts
    - Test all interactive features
 

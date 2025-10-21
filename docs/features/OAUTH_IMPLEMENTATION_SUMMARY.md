@@ -348,7 +348,7 @@ OAUTH_STATE_SECRET=<32+ char secure random string>
 
 **Development:**
 ```bash
-FRONTEND_URL=http://localhost:3001
+FRONTEND_URL=http://localhost:3000
 GOOGLE_AUTH_CLIENT_ID=dev-xxxxx.apps.googleusercontent.com
 GOOGLE_AUTH_CLIENT_SECRET=GOCSPX-dev-xxxxx
 OAUTH_STATE_SECRET=<32+ char secure random string>
