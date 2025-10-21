@@ -307,6 +307,39 @@ async def login_user(request: LoginRequest, req: Request, response: Response, db
         access_token = create_access_token(data={"sub": user_id_for_token})
         refresh_token = create_refresh_token(data={"sub": user_id_for_token})
 
+        # Create session for tracking
+        from app.services.session_manager import get_session_manager
+
+        # Decode refresh token to get JWT ID for session tracking
+        refresh_payload = decode_token(refresh_token)
+        session_id = refresh_payload.get("jti") if refresh_payload else None
+
+        if session_id:
+            try:
+                session_manager = get_session_manager(redis_client)
+
+                # Parse user agent for device info
+                user_agent = req.headers.get("user-agent", "Unknown")
+                device_info = "Unknown Device"
+                if "Mobile" in user_agent:
+                    device_info = "Mobile"
+                elif "Tablet" in user_agent:
+                    device_info = "Tablet"
+                else:
+                    device_info = "Desktop"
+
+                await session_manager.create_session(
+                    session_id=session_id,
+                    user_id=user_id_for_token,
+                    ip_address=user_ip,
+                    user_agent=user_agent,
+                    device_info=device_info
+                )
+                logger.info(f"Created session {session_id} for user {redact_user_id(user_id_for_token)}")
+            except Exception as e:
+                # Log error but don't fail login if session creation fails
+                logger.error(f"Failed to create session: {e}")
+
         # Set refresh token as HttpOnly cookie
         logger.info("Setting refresh token cookie")
         response.set_cookie(
@@ -453,18 +486,41 @@ async def refresh_token(
         200: {"description": "Successfully logged out"},
     },
 )
-async def logout(response: Response) -> dict:
-    """Logout user by clearing the refresh token cookie.
+async def logout(
+    response: Response,
+    refresh_token: Optional[str] = Cookie(None)
+) -> dict:
+    """Logout user by clearing the refresh token cookie and destroying the session.
 
-    This endpoint clears the HttpOnly refresh token cookie, effectively
-    logging out the user. The client should also discard the access token.
+    This endpoint clears the HttpOnly refresh token cookie and destroys the
+    associated session, effectively logging out the user. The client should
+    also discard the access token.
 
     Args:
         response: The HTTP response (used to clear cookie)
+        refresh_token: Refresh token from cookie (for session cleanup)
 
     Returns:
         dict: Success message
     """
+    # Destroy session if we have a refresh token
+    if refresh_token:
+        try:
+            from app.db.redis import get_redis
+            from app.services.session_manager import get_session_manager
+
+            # Decode token to get session ID (jti)
+            payload = decode_token(refresh_token)
+            if payload and payload.get("jti"):
+                session_id = payload["jti"]
+                redis_client = await get_redis()
+                session_manager = get_session_manager(redis_client)
+                await session_manager.destroy_session(session_id, reason="logout")
+                logger.info(f"Destroyed session {session_id} on logout")
+        except Exception as e:
+            # Log error but don't fail logout if session cleanup fails
+            logger.error(f"Failed to destroy session on logout: {e}")
+
     # Clear the refresh token cookie by setting max_age to 0
     response.set_cookie(
         key="refresh_token",
