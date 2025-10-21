@@ -204,7 +204,7 @@ async def create_mock_posts(user_id: str):
             print(f"   - {sum(1 for p in posts if p['status'] == 'scheduled')} scheduled")
             print(f"   - {sum(1 for p in posts if p['status'] == 'published')} published")
             print(f"   - {sum(1 for p in posts if p['status'] == 'failed')} failed")
-            print("\n🎉 You can now view them in the calendar at http://localhost:3001/calendar")
+            print("\n🎉 You can now view them in the calendar at http://localhost:3000/calendar")
 
     finally:
         client.close()

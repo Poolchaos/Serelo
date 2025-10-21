@@ -108,7 +108,7 @@ To get the app running with OAuth backend support:
 ### Must Have:
 ```bash
 OAUTH_STATE_SECRET=<generate-with-python-command-above>
-FRONTEND_URL=http://localhost:3001  # ✅ Already set
+FRONTEND_URL=http://localhost:3000  # ✅ Already set
 ```
 
 ### Should Have (for full functionality):

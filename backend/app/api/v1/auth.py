@@ -997,7 +997,7 @@ async def oauth_callback(
                 ).model_dump()
             )
 
-        # Scenario: Email exists with password (link or error)
+        # Scenario: Email exists with password (auto-link OAuth)
         existing_email = await users_collection.find_one({"email": email})
         if existing_email:
             user = User(**existing_email)
@@ -1011,15 +1011,7 @@ async def oauth_callback(
                     detail="Failed to retrieve user information"
                 )
 
-            # If user has password, require explicit linking
-            if user.hashed_password:
-                return OAuthCallbackResponse(
-                    success=False,
-                    message="Account with this email already exists. Please log in and link your account.",
-                    action_required="login_and_link"
-                )
-
-            # OAuth-only user, link this provider
+            # Automatically link OAuth account (modern UX - seamless login)
             from app.models.user import SocialConnection
             social_connection = SocialConnection(
                 provider=provider.value,
@@ -1029,20 +1021,31 @@ async def oauth_callback(
                 connected_at=datetime.utcnow()
             )
 
-            await users_collection.update_one(
-                {"_id": user.id},
-                {
-                    "$push": {"social_connections": social_connection.model_dump()},
-                    "$set": {"updated_at": datetime.utcnow()}
-                }
+            # Check if this OAuth provider is already linked
+            existing_connection = next(
+                (conn for conn in (user.social_connections or [])
+                 if conn.get('provider') == provider.value),
+                None
             )
 
-            # Verify user.id is set before creating tokens
-            if not user.id:
-                logger.error(f"User ID is None for OAuth-only user {email}")
-                raise HTTPException(
-                    status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-                    detail="Failed to retrieve user information"
+            if not existing_connection:
+                # Link the OAuth account
+                await users_collection.update_one(
+                    {"_id": user.id},
+                    {
+                        "$push": {"social_connections": social_connection.model_dump()},
+                        "$set": {
+                            "updated_at": datetime.utcnow(),
+                            "last_login_at": datetime.utcnow()
+                        }
+                    }
+                )
+                logger.info(f"Auto-linked {provider.value} to existing account {email}")
+            else:
+                # Already linked, just update last login
+                await users_collection.update_one(
+                    {"_id": user.id},
+                    {"$set": {"last_login_at": datetime.utcnow()}}
                 )
 
             # Generate tokens

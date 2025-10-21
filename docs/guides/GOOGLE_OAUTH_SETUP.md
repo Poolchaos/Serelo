@@ -205,12 +205,12 @@ For local testing, create a separate OAuth client:
 2. **Name:** `Serelo Development`
 3. **Authorized JavaScript origins:**
    ```
-   http://localhost:3001
+   http://localhost:3000
    http://localhost:3000
    ```
 4. **Authorized redirect URIs:**
    ```
-   http://localhost:3001/auth/callback/google
+   http://localhost:3000/auth/callback/google
    http://localhost:8000/api/v1/auth/oauth/google/callback
    ```
 
@@ -218,7 +218,7 @@ For local testing, create a separate OAuth client:
    ```bash
    GOOGLE_AUTH_CLIENT_ID="dev-client-id.apps.googleusercontent.com"
    GOOGLE_AUTH_CLIENT_SECRET="GOCSPX-dev-secret"
-   FRONTEND_URL="http://localhost:3001"
+   FRONTEND_URL="http://localhost:3000"
    ```
 
 ## Security Best Practices

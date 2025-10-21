@@ -188,12 +188,12 @@ To test locally, create a **separate** OAuth client:
 1. **Name:** `Serelo Development`
 2. **Authorized JavaScript origins:**
    ```
-   http://localhost:3001
+   http://localhost:3000
    http://localhost:8000
    ```
 3. **Authorized redirect URIs:**
    ```
-   http://localhost:3001/auth/callback/google
+   http://localhost:3000/auth/callback/google
    http://localhost:8000/api/v1/auth/oauth/google/callback
    ```
 4. Use these credentials in your local `.env` file
