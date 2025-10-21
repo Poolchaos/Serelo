@@ -659,3 +659,252 @@ async def get_deletion_status(
             "status": "active",
             "message": "Account is active"
         }
+
+
+# ============================================================================
+# Session Management Endpoints
+# ============================================================================
+
+
+@router.get(
+    "/me/sessions",
+    summary="List active sessions",
+    responses={
+        200: {"description": "List of active sessions"},
+        401: {"description": "Not authenticated"},
+    },
+)
+async def list_my_sessions(
+    current_user: dict = Depends(get_current_user),
+    credentials: HTTPAuthorizationCredentials = Depends(security)
+) -> dict:
+    """Get list of all active sessions for the current user.
+
+    Returns information about each active session including:
+    - Session ID
+    - Device information
+    - IP address
+    - Created timestamp
+    - Last activity timestamp
+    - Whether it's the current session
+
+    This is useful for security monitoring - users can see where they're logged in
+    and log out suspicious sessions.
+
+    Args:
+        current_user: Current authenticated user
+        credentials: JWT token (to identify current session)
+
+    Returns:
+        dict: List of active sessions with metadata
+    """
+    from app.db.redis import get_redis
+    from app.services.session_manager import get_session_manager
+
+    try:
+        # Get current session ID from token
+        token = credentials.credentials
+        payload = decode_token(token)
+        current_session_id = payload.get("jti") if payload else None
+
+        # Get all sessions for user
+        redis_client = await get_redis()
+        session_manager = get_session_manager(redis_client)
+        user_id = str(current_user["_id"])
+
+        sessions = await session_manager.get_user_sessions(user_id)
+
+        # Format sessions for response
+        session_list = []
+        for session in sessions:
+            session_dict = session.to_dict()
+            session_dict["is_current"] = session.session_id == current_session_id
+            session_list.append(session_dict)
+
+        # Sort by last activity (most recent first)
+        session_list.sort(key=lambda x: x["last_activity"], reverse=True)
+
+        return {
+            "sessions": session_list,
+            "total": len(session_list),
+        }
+
+    except Exception as e:
+        logger.error(f"Failed to list sessions for user {current_user['_id']}: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail={
+                "code": "SESSION_LIST_FAILED",
+                "message": "Failed to retrieve sessions",
+            }
+        )
+
+
+@router.delete(
+    "/me/sessions/{session_id}",
+    summary="Logout specific session",
+    responses={
+        200: {"description": "Session terminated"},
+        400: {"description": "Cannot logout current session"},
+        401: {"description": "Not authenticated"},
+        404: {"description": "Session not found"},
+    },
+)
+async def logout_session(
+    session_id: str,
+    current_user: dict = Depends(get_current_user),
+    credentials: HTTPAuthorizationCredentials = Depends(security)
+) -> dict:
+    """Terminate a specific session (logout from a specific device).
+
+    This allows users to remotely log out from other devices. For example,
+    if you left your phone somewhere, you can log it out from your computer.
+
+    You cannot use this endpoint to logout your current session - use the
+    /logout endpoint for that.
+
+    Args:
+        session_id: ID of the session to terminate
+        current_user: Current authenticated user
+        credentials: JWT token (to identify current session)
+
+    Returns:
+        dict: Success message
+    """
+    from app.db.redis import get_redis
+    from app.services.session_manager import get_session_manager
+
+    try:
+        # Get current session ID from token
+        token = credentials.credentials
+        payload = decode_token(token)
+        current_session_id = payload.get("jti") if payload else None
+
+        # Don't allow logging out the current session
+        if session_id == current_session_id:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail={
+                    "code": "CANNOT_LOGOUT_CURRENT_SESSION",
+                    "message": "Cannot logout your current session. Use /logout endpoint instead.",
+                }
+            )
+
+        # Verify the session belongs to the current user
+        redis_client = await get_redis()
+        session_manager = get_session_manager(redis_client)
+
+        session = await session_manager.get_session(session_id)
+        if not session:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail={
+                    "code": "SESSION_NOT_FOUND",
+                    "message": "Session not found",
+                }
+            )
+
+        # Verify ownership
+        if session.user_id != str(current_user["_id"]):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail={
+                    "code": "SESSION_NOT_YOURS",
+                    "message": "Cannot logout another user's session",
+                }
+            )
+
+        # Destroy the session
+        await session_manager.destroy_session(session_id, reason="user_logout_other")
+        logger.info(f"User {current_user['_id']} logged out session {session_id}")
+
+        return {
+            "message": "Session terminated successfully",
+            "session_id": session_id,
+        }
+
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Failed to logout session {session_id}: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail={
+                "code": "SESSION_LOGOUT_FAILED",
+                "message": "Failed to terminate session",
+            }
+        )
+
+
+@router.delete(
+    "/me/sessions",
+    summary="Logout all other sessions",
+    responses={
+        200: {"description": "All other sessions terminated"},
+        401: {"description": "Not authenticated"},
+    },
+)
+async def logout_all_other_sessions(
+    current_user: dict = Depends(get_current_user),
+    credentials: HTTPAuthorizationCredentials = Depends(security)
+) -> dict:
+    """Terminate all sessions except the current one.
+
+    This is useful for security purposes - if you suspect your account
+    has been compromised, you can log out all other devices while keeping
+    your current session active.
+
+    Args:
+        current_user: Current authenticated user
+        credentials: JWT token (to identify current session)
+
+    Returns:
+        dict: Success message with count of terminated sessions
+    """
+    from app.db.redis import get_redis
+    from app.services.session_manager import get_session_manager
+
+    try:
+        # Get current session ID from token
+        token = credentials.credentials
+        payload = decode_token(token)
+        current_session_id = payload.get("jti") if payload else None
+
+        if not current_session_id:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail={
+                    "code": "NO_SESSION_ID",
+                    "message": "Could not identify current session",
+                }
+            )
+
+        # Destroy all other sessions
+        redis_client = await get_redis()
+        session_manager = get_session_manager(redis_client)
+        user_id = str(current_user["_id"])
+
+        count = await session_manager.destroy_all_user_sessions(
+            user_id,
+            except_session_id=current_session_id,
+            reason="user_logout_all_other"
+        )
+
+        logger.info(f"User {user_id} logged out {count} other sessions")
+
+        return {
+            "message": f"Successfully logged out {count} other session(s)",
+            "terminated_count": count,
+        }
+
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Failed to logout all other sessions: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail={
+                "code": "SESSION_LOGOUT_ALL_FAILED",
+                "message": "Failed to terminate other sessions",
+            }
+        )

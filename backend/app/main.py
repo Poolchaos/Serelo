@@ -21,6 +21,7 @@ from app.db.init_indexes import ensure_incident_indexes
 from app.middleware.security import SecurityHeadersMiddleware
 from app.middleware.request_size import RequestSizeLimitMiddleware
 from app.middleware.nosql_protection import NoSQLInjectionMiddleware
+from app.middleware.session_activity import SessionActivityMiddleware
 from app.tasks.background import start_background_tasks, stop_background_tasks
 from app.monitoring.bulk_monitoring import setup_monitoring
 
@@ -132,6 +133,9 @@ app.add_middleware(
 
 # Security headers middleware - adds CSP, X-Frame-Options, etc.
 app.add_middleware(SecurityHeadersMiddleware)
+
+# Session activity tracking middleware - updates last_activity for authenticated requests
+app.add_middleware(SessionActivityMiddleware)
 
 # Request size limit middleware - prevents DoS from oversized requests
 app.add_middleware(RequestSizeLimitMiddleware)
