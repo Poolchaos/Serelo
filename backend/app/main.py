@@ -15,9 +15,12 @@ from app.core.csrf import csrf_settings
 from app.core.rate_limit import limiter
 from app.core.s3 import s3_client
 from app.db.mongodb import connect_to_mongo, close_mongo_connection, check_database_health
+from app.db.redis_client import check_redis_health, close_redis_connection
 from app.db.redis import connect_to_redis, close_redis_connection
 from app.db.init_indexes import ensure_incident_indexes
 from app.middleware.security import SecurityHeadersMiddleware
+from app.middleware.request_size import RequestSizeLimitMiddleware
+from app.middleware.nosql_protection import NoSQLInjectionMiddleware
 from app.tasks.background import start_background_tasks, stop_background_tasks
 from app.monitoring.bulk_monitoring import setup_monitoring
 
@@ -130,6 +133,12 @@ app.add_middleware(
 # Security headers middleware - adds CSP, X-Frame-Options, etc.
 app.add_middleware(SecurityHeadersMiddleware)
 
+# Request size limit middleware - prevents DoS from oversized requests
+app.add_middleware(RequestSizeLimitMiddleware)
+
+# NoSQL injection protection middleware - sanitizes query parameters
+app.add_middleware(NoSQLInjectionMiddleware)
+
 # Prometheus metrics instrumentation
 # This automatically tracks HTTP request metrics
 Instrumentator().instrument(app).expose(app, endpoint="/metrics", include_in_schema=False)
@@ -175,11 +184,9 @@ async def health_check():
         Dictionary with overall status and individual service health checks
     """
     mongodb_healthy = await check_database_health()
+    redis_healthy = await check_redis_health()
 
-    # TODO: Add Redis health check when Celery integration is complete
-    redis_healthy = False
-
-    status = "healthy" if mongodb_healthy else "degraded"
+    status = "healthy" if (mongodb_healthy and redis_healthy) else "degraded"
 
     return {
         "status": status,

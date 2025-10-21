@@ -1115,7 +1115,17 @@ async def create_bulk_generation(
 
     # Read CSV content
     try:
-        csv_content = (await csv_file.read()).decode('utf-8')
+        csv_bytes = await csv_file.read()
+
+        # Validate file size (10MB max for bulk CSV)
+        MAX_CSV_SIZE = 10 * 1024 * 1024  # 10MB
+        if len(csv_bytes) > MAX_CSV_SIZE:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"CSV file too large. Maximum size is {MAX_CSV_SIZE // 1024 // 1024} MB."
+            )
+
+        csv_content = csv_bytes.decode('utf-8')
     except UnicodeDecodeError:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
