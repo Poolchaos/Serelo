@@ -27,7 +27,7 @@ class RegisterRequest(BaseModel):
         json_schema_extra = {
             "example": {
                 "email": "newuser@example.com",
-                "password": "SecurePass123!",
+                "password": "************",  # Must meet: 12+ chars, uppercase, lowercase, digit, special
                 "first_name": "John",
                 "last_name": "Doe",
                 "captcha_token": "optional-captcha-token-here"
@@ -233,7 +233,7 @@ class PasswordStrengthRequest(BaseModel):
     class Config:
         json_schema_extra = {
             "example": {
-                "password": "MySecureP@ssw0rd123",
+                "password": "************",  # Your strong password here (12+ chars)
                 "email": "user@example.com"
             }
         }
