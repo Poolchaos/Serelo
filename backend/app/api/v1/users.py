@@ -296,6 +296,31 @@ async def change_password(
             detail="Current password is incorrect"
         )
 
+    # Validate new password strength
+    from app.services.password_validation_service import (
+        get_password_service, 
+        PasswordValidationError
+    )
+    
+    password_service = get_password_service()
+    try:
+        password_service.validate_password(
+            password_data.new_password, 
+            user_email=current_user.get("email")
+        )
+    except PasswordValidationError as e:
+        logger.warning(
+            f"Password change BLOCKED: Weak password for user {user_id} "
+            f"(issues: {', '.join(e.issues)})"
+        )
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail={
+                "message": "Password does not meet security requirements",
+                "issues": e.issues
+            }
+        )
+
     # Hash new password
     new_hashed_password = hash_password(password_data.new_password)
 
