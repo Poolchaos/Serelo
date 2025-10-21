@@ -33,7 +33,7 @@ for password, description in test_passwords:
         f"{API_BASE}/auth/password-strength",
         json={"password": password, "email": "test@example.com"}
     )
-    
+
     if response.status_code == 200:
         data = response.json()
         status = "✅" if data["is_valid"] else "❌"
@@ -76,11 +76,11 @@ for weak_pwd, reason in weak_passwords:
             "captcha_token": "test-captcha-token"  # This will fail CAPTCHA, but we're testing password
         }
     )
-    
+
     status = "✅ Blocked" if response.status_code == 400 else f"❌ Accepted ({response.status_code})"
     print(f"\n{status} {reason}")
     print(f"   Password: {weak_pwd}")
-    
+
     if response.status_code == 400:
         error = response.json()
         if isinstance(error.get('detail'), dict) and 'issues' in error['detail']:
@@ -113,16 +113,16 @@ for password, expected in validation_tests:
         f"{API_BASE}/auth/password-strength",
         json={"password": password, "email": "test@example.com"}
     )
-    
+
     if response.status_code == 200:
         data = response.json()
         actual = "✅ Valid" if data["is_valid"] else "❌ Invalid"
         match = "✅" if (actual in expected) else "⚠️"
-        
+
         print(f"\n{match} {expected}")
         print(f"   Password: {password}")
         print(f"   Result: {actual} (strength: {data['strength']}, score: {data['score']})")
-        
+
         if not data['is_valid'] and data['validation_issues']:
             print(f"   Issues: {data['validation_issues'][0]}")
 
