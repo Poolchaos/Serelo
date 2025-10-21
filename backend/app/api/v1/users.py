@@ -298,14 +298,14 @@ async def change_password(
 
     # Validate new password strength
     from app.services.password_validation_service import (
-        get_password_service, 
+        get_password_service,
         PasswordValidationError
     )
-    
+
     password_service = get_password_service()
     try:
         password_service.validate_password(
-            password_data.new_password, 
+            password_data.new_password,
             user_email=current_user.get("email")
         )
     except PasswordValidationError as e:
