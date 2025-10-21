@@ -1,10 +1,19 @@
 """User data model."""
 from datetime import datetime
 from typing import Optional, Any
+from enum import Enum
 
 from pydantic import BaseModel, EmailStr, Field, GetCoreSchemaHandler
 from pydantic_core import core_schema
 from bson import ObjectId
+
+
+class UserStatus(str, Enum):
+    """User account status."""
+    ACTIVE = "active"
+    PENDING_DELETION = "pending_deletion"
+    DELETED = "deleted"
+    SUSPENDED = "suspended"  # For future moderation use
 
 
 class PyObjectId(ObjectId):
@@ -63,6 +72,11 @@ class User(BaseModel):
     verification_token_expires: Optional[datetime] = None  # Token expiry
     password_reset_token: Optional[str] = None  # Single-use password reset token
     password_reset_token_expires: Optional[datetime] = None  # Token expiry (1 hour)
+    status: UserStatus = UserStatus.ACTIVE  # Account status
+    deletion_requested_at: Optional[datetime] = None  # When user requested deletion
+    deletion_scheduled_at: Optional[datetime] = None  # When permanent deletion will occur
+    deletion_reason: Optional[str] = None  # User-provided reason for deletion
+    last_login_at: Optional[datetime] = None  # Track last login for inactivity cleanup
     created_at: datetime = Field(default_factory=datetime.utcnow)
     updated_at: datetime = Field(default_factory=datetime.utcnow)
 

@@ -25,6 +25,7 @@ import logging
 import os
 from typing import Optional, Set
 from dataclasses import dataclass
+from app.core.pii_redaction import redact_email
 
 logger = logging.getLogger(__name__)
 
@@ -425,7 +426,7 @@ class EmailValidationService:
 
         # Basic format validation
         if not email or "@" not in email:
-            logger.warning(f"Invalid email format: {email}")
+            logger.warning(f"Invalid email format: {redact_email(email)}")
             result = EmailValidationResult(
                 email=email,
                 is_valid=False,
@@ -441,7 +442,7 @@ class EmailValidationService:
         try:
             domain = email.split("@")[1].lower().strip()
         except IndexError:
-            logger.warning(f"Could not extract domain from email: {email}")
+            logger.warning(f"Could not extract domain from email: {redact_email(email)}")
             result = EmailValidationResult(
                 email=email,
                 is_valid=False,
@@ -461,11 +462,11 @@ class EmailValidationService:
 
             if self.monitor_only:
                 logger.warning(
-                    f"[MONITOR-ONLY] Disposable email detected: {email} (domain: {domain}). "
+                    f"[MONITOR-ONLY] Disposable email detected: {redact_email(email)} (domain: {domain}). "
                     f"Would block: {self.block_disposable}"
                 )
             elif should_block:
-                logger.warning(f"BLOCKED disposable email: {email} (domain: {domain})")
+                logger.warning(f"BLOCKED disposable email: {redact_email(email)} (domain: {domain})")
 
             result = EmailValidationResult(
                 email=email,
@@ -479,7 +480,7 @@ class EmailValidationService:
             return result
 
         # Valid email, not disposable
-        logger.info(f"Email validation PASSED: {email}")
+        logger.info(f"Email validation PASSED: {redact_email(email)}")
         result = EmailValidationResult(
             email=email,
             is_valid=True,
