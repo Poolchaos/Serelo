@@ -13,13 +13,10 @@ export class AuthUtils {
    */
   async navigateToLogin() {
     await this.page.goto('/login');
-    await this.page.waitForLoadState('domcontentloaded');
+    await this.page.waitForLoadState('networkidle');
 
-    // Wait a moment for React to render
-    await this.page.waitForTimeout(1000);
-
-    // Verify login page elements are present using actual structure
-    await expect(this.page.locator('form')).toBeVisible();
+    // Wait for form to be rendered and visible (React hydration complete)
+    await expect(this.page.locator('form')).toBeVisible({ timeout: 5000 });
     await expect(this.page.locator('input[type="email"]')).toBeVisible();
     await expect(this.page.locator('input[type="password"]')).toBeVisible();
     await expect(this.page.locator('button[type="submit"]')).toBeVisible();
@@ -83,26 +80,20 @@ export class AuthUtils {
       // Continue even if response wait fails - test will catch the actual issue
     }
 
-    // Give React time to update state and trigger navigation/error display
-    console.log('[AUTH] Waiting 500ms for React state update...');
-    await this.page.waitForTimeout(500);
+    // Wait for React to finish state update by observing DOM/URL changes
+    console.log('[AUTH] Waiting for React state update (navigation or error)...');
+    await this.page.waitForFunction(
+      () => {
+        const url = window.location.href;
+        const errorVisible = document.querySelector('[data-testid="error-message"], .error, .alert-error');
+        return !url.includes('/login') || errorVisible !== null;
+      },
+      { timeout: 15000 }
+    );
 
-    // Check current URL before waiting
+    // Check current URL after wait
     const currentURL = this.page.url();
-    console.log('[AUTH] Current URL after wait:', currentURL);
-
-    // Now wait for either navigation away from login OR error to appear
-    await Promise.race([
-      this.page.waitForURL(url => !url.pathname.includes('/login'), { timeout: 15000 }).then(() => {
-        console.log('[AUTH] Navigation detected to:', this.page.url());
-      }),
-      this.page.locator('[data-testid="error-message"], .error, .alert-error').first().waitFor({ state: 'visible', timeout: 15000 }).then(() => {
-        console.log('[AUTH] Error message appeared');
-      }),
-    ]).catch(() => {
-      // If both fail, just continue - the test will fail with better error message
-      console.log('[AUTH] Both navigation and error wait failed. Current URL:', this.page.url());
-    });
+    console.log('[AUTH] State update complete. Current URL:', currentURL);
   }
 
   /**
@@ -134,14 +125,15 @@ export class AuthUtils {
       // Continue even if response wait fails - test will catch the actual issue
     }
 
-    // Give React time to update state and trigger navigation/error display
-    await this.page.waitForTimeout(500);
-
-    // Wait for either navigation away from register page OR error message to appear
-    await Promise.race([
-      this.page.waitForURL(url => !url.pathname.includes('/register'), { timeout: 15000 }),
-      this.page.locator('[data-testid="error-message"], .error, .alert-error').first().waitFor({ state: 'visible', timeout: 15000 }),
-    ]).catch(() => {});
+    // Wait for React to finish state update by observing DOM/URL changes
+    await this.page.waitForFunction(
+      () => {
+        const url = window.location.href;
+        const errorVisible = document.querySelector('[data-testid="error-message"], .error, .alert-error');
+        return !url.includes('/register') || errorVisible !== null;
+      },
+      { timeout: 15000 }
+    );
   }
 
   /**
@@ -153,10 +145,7 @@ export class AuthUtils {
     await userMenu.waitFor({ state: 'visible', timeout: 5000 });
     await userMenu.click();
 
-    // Wait for dropdown animation
-    await this.page.waitForTimeout(1000);
-
-    // Click logout button
+    // Wait for logout button to appear in dropdown (deterministic wait)
     const logoutButton = this.page.locator('[data-testid="logout-button"]');
     await logoutButton.waitFor({ state: 'visible', timeout: 5000 });
 
