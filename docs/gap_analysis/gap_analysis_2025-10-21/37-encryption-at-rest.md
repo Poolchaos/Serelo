@@ -483,7 +483,7 @@ Create: `docs/security/ENCRYPTION.md`
 
 ---
 
-**Questions?** Contact: security@serelo.com
+**Questions?** Contact: security@artemisinnovations.co.za
 ```
 
 ---

@@ -16,6 +16,15 @@ import { SocialAccountsPage } from './pages/SocialAccountsPage';
 import { CalendarPage } from './pages/calendar/CalendarPage';
 import PublishingProfilesPage from './pages/PublishingProfilesPage';
 import { OAuthCallbackPage } from './pages/OAuthCallbackPage';
+import { TermsOfServicePage } from './pages/legal/TermsOfServicePage';
+import { PrivacyPolicyPage } from './pages/legal/PrivacyPolicyPage';
+import { CookiePolicyPage } from './pages/legal/CookiePolicyPage';
+import { HelpPage } from './pages/HelpPage';
+import { ContactPage } from './pages/ContactPage';
+import { CareersPage } from './pages/CareersPage';
+import { SecurityPage } from './pages/SecurityPage';
+import { SecurityPolicyPage } from './pages/security/SecurityPolicyPage';
+import { SecurityAcknowledgmentsPage } from './pages/security/SecurityAcknowledgmentsPage';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { PublicRoute } from './components/PublicRoute';
 import { ErrorBoundary } from './components/common/ErrorBoundary';
@@ -121,6 +130,48 @@ function App() {
               <Route
                 path="/reset-password"
                 element={<ResetPasswordPage />}
+              />
+
+              {/* Legal Pages - Public Routes */}
+              <Route
+                path="/legal/terms"
+                element={<TermsOfServicePage />}
+              />
+              <Route
+                path="/legal/privacy"
+                element={<PrivacyPolicyPage />}
+              />
+              <Route
+                path="/legal/cookies"
+                element={<CookiePolicyPage />}
+              />
+
+              {/* Informational Pages - Public Routes */}
+              <Route
+                path="/help"
+                element={<HelpPage />}
+              />
+              <Route
+                path="/contact"
+                element={<ContactPage />}
+              />
+              <Route
+                path="/careers"
+                element={<CareersPage />}
+              />
+
+              {/* Security Pages - Public Routes */}
+              <Route
+                path="/security"
+                element={<SecurityPage />}
+              />
+              <Route
+                path="/security/policy"
+                element={<SecurityPolicyPage />}
+              />
+              <Route
+                path="/security/acknowledgments"
+                element={<SecurityAcknowledgmentsPage />}
               />
 
               {/* Protected Routes */}

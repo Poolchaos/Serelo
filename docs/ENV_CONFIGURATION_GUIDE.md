@@ -21,7 +21,7 @@ SMTP_HOST=smtp.gmail.com
 SMTP_PORT=587
 SMTP_USERNAME=your-email@gmail.com
 SMTP_PASSWORD=xxxx xxxx xxxx xxxx  # 16-char app password from step 3
-EMAIL_FROM=noreply@serelo.com
+EMAIL_FROM=noreply@artemisinnovations.co.za
 EMAIL_FROM_NAME=Serelo
 ```
 

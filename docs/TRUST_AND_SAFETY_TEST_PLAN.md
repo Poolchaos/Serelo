@@ -212,7 +212,7 @@ LEGITIMATE_EMAILS = [
     "user@gmail.com",
     "admin@outlook.com",
     "contact@company.com",
-    "support@serelo.com",
+    "support@artemisinnovations.co.za",
 ]
 ```
 

@@ -503,7 +503,7 @@ We are writing to notify you of a personal data breach in accordance with Articl
 
 4. CONTACT DETAILS
    Data Protection Officer: [Name]
-   Email: [dpo@serelo.com]
+   Email: [dpo@artemisinnovations.co.za]
    Phone: [Number]
 
 5. LIKELY CONSEQUENCES
@@ -565,7 +565,7 @@ We recommend you take the following steps:
 
 QUESTIONS?
 If you have questions or concerns, please contact us:
-- Email: security@serelo.com
+- Email: security@artemisinnovations.co.za
 - Subject line: "Security Incident [Ref: BREACH-YYYY-MM-DD-XXX]"
 
 We sincerely apologize for this incident and are committed to protecting your information.
@@ -1176,7 +1176,7 @@ if alert:
 ## Scenario: Database Backup Exposure
 
 **Background:**
-A security researcher contacts us via email (security@serelo.com) at 14:30 UTC on Tuesday, reporting that they found a publicly accessible S3 bucket containing a MongoDB backup from our production database.
+A security researcher contacts us via email (security@artemisinnovations.co.za) at 14:30 UTC on Tuesday, reporting that they found a publicly accessible S3 bucket containing a MongoDB backup from our production database.
 
 **Timeline:**
 - **T+0 (14:30):** Email received

@@ -17,6 +17,7 @@ export function RegisterPage() {
   const [oauthLoading, setOAuthLoading] = useState(false);
   const [error, setError] = useState('');
   const [passwordsMatch, setPasswordsMatch] = useState(true);
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
 
   // Validation states
   const [emailValid, setEmailValid] = useState(true);
@@ -143,6 +144,13 @@ export function RegisterPage() {
       return;
     }
 
+    // Validate ToS acceptance
+    if (!acceptedTerms) {
+      console.log('[RegisterPage] Validation failed: terms not accepted');
+      setError('You must accept the Terms of Service and Privacy Policy to register');
+      return;
+    }
+
     // Validate password strength (match backend requirements)
     if (password.length < 12) {
       console.log('[RegisterPage] Validation failed: password too short');
@@ -247,7 +255,7 @@ export function RegisterPage() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-50 to-indigo-100 px-4">
+    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-50 to-indigo-100 px-4 py-12 pb-20">
       <div className="card max-w-md w-full shadow-lg border-0">
         <div className="text-center mb-8">
           <h1 className="text-3xl font-bold text-gray-900 mb-2">Create Account</h1>
@@ -476,6 +484,49 @@ export function RegisterPage() {
             </div>
           )}
 
+          {/* Terms of Service Acceptance */}
+          <div className="flex items-start">
+            <div className="flex items-center h-5">
+              <input
+                id="accept-terms"
+                name="accept-terms"
+                type="checkbox"
+                checked={acceptedTerms}
+                onChange={(e) => setAcceptedTerms(e.target.checked)}
+                className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded cursor-pointer"
+                required
+                disabled={loading}
+                aria-describedby="terms-description"
+              />
+            </div>
+            <div className="ml-3 text-sm">
+              <label htmlFor="accept-terms" className="font-medium text-gray-700 cursor-pointer">
+                <span id="terms-description">
+                  I agree to the{' '}
+                  <a
+                    href="/legal/terms"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-blue-600 hover:text-blue-700 underline"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    Terms of Service
+                  </a>
+                  {' '}and{' '}
+                  <a
+                    href="/legal/privacy"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-blue-600 hover:text-blue-700 underline"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    Privacy Policy
+                  </a>
+                </span>
+              </label>
+            </div>
+          </div>
+
           <button
             type="submit"
             className="btn btn-primary w-full"
@@ -495,6 +546,25 @@ export function RegisterPage() {
             Login
           </Link>
         </p>
+      </div>
+
+      {/* Legal Footer */}
+      <div className="fixed bottom-0 left-0 right-0 bg-white/80 backdrop-blur-sm border-t border-gray-200 py-3">
+        <div className="max-w-7xl mx-auto px-4 text-center">
+          <div className="flex flex-wrap justify-center gap-4 text-xs text-gray-600">
+            <a href="/legal/terms" target="_blank" rel="noopener noreferrer" className="hover:text-blue-600 underline">
+              Terms of Service
+            </a>
+            <span className="text-gray-400">•</span>
+            <a href="/legal/privacy" target="_blank" rel="noopener noreferrer" className="hover:text-blue-600 underline">
+              Privacy Policy
+            </a>
+            <span className="text-gray-400">•</span>
+            <a href="/legal/cookies" target="_blank" rel="noopener noreferrer" className="hover:text-blue-600 underline">
+              Cookie Policy
+            </a>
+          </div>
+        </div>
       </div>
     </div>
   );

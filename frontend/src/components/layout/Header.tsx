@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
 import { useUserPlan } from '../../hooks/useUserPlan';
+import { siteConfig } from '../../config/site';
 
 interface HeaderProps {
   className?: string;
@@ -73,8 +74,9 @@ export function Header({ className = '' }: HeaderProps) {
           {/* Logo and Navigation */}
           <div className="flex items-center">
             <div className="flex-shrink-0">
-              <Link to="/dashboard" className="text-2xl font-bold text-gray-900">
-                Serelo
+              <Link to="/dashboard" className="flex flex-col">
+                <span className="text-base font-bold text-gray-900 leading-tight">{siteConfig.companyName}</span>
+                <span className="text-xs text-blue-600 font-medium leading-tight">{siteConfig.productName}</span>
               </Link>
             </div>
 

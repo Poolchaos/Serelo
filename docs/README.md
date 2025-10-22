@@ -295,7 +295,7 @@ Diagrams are automatically regenerated on every push to `main`:
 
 - **Issues:** [GitHub Issues](https://github.com/Poolchaos/serelo/issues)
 - **Discussions:** [GitHub Discussions](https://github.com/Poolchaos/serelo/discussions)
-- **Email:** support@serelo.io (coming soon)
+- **Email:** support@artemisinnovations.co.za
 
 ---
 

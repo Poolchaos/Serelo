@@ -484,10 +484,10 @@ SLACK_WEBHOOK_ABUSE_REPORTS=https://hooks.slack.com/...
 ### 6.3 User Messaging
 
 **Blocked Input Example**:
-> "Your request couldn't be completed because it may violate our Acceptable Use Policy. Please review our [content guidelines](#) and try again with a different topic. If you believe this is an error, contact support@serelo.com."
+> "Your request couldn't be completed because it may violate our Acceptable Use Policy. Please review our [content guidelines](#) and try again with a different topic. If you believe this is an error, contact support@artemisinnovations.co.za."
 
 **Blocked Signup Example**:
-> "We couldn't create your account at this time. This may be due to security checks to protect our platform. Please try again later or contact support@serelo.com with reference ID: [ABC123]."
+> "We couldn't create your account at this time. This may be due to security checks to protect our platform. Please try again later or contact support@artemisinnovations.co.za with reference ID: [ABC123]."
 
 **Risk Score Verification**:
 > "For your security, please verify your email address to continue. Check your inbox for a verification link."
