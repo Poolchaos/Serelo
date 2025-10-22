@@ -567,8 +567,8 @@ async def test_generate_multiple_concurrent_posts(authenticated_client, test_pro
             assert "jobId" in response.json()
             assert "postId" in response.json()
 
-        # Verify all posts were created
+        # Verify all posts were created - use draft status to see posts without content
         list_response = await authenticated_client.get(
-            f"/api/v1/posts/projects/{test_project['id']}/posts"
+            f"/api/v1/posts/projects/{test_project['id']}/posts?status=draft"
         )
         assert list_response.json()["total"] == 3

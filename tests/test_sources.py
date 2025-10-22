@@ -162,8 +162,8 @@ class TestSourceUpload:
             files=files,
         )
 
-        assert response.status_code == 400
-        assert "exceeds maximum allowed" in response.json()["detail"]
+        # Request middleware returns 413 for payload too large
+        assert response.status_code == 413
 
     @pytest.mark.asyncio
     async def test_upload_to_nonexistent_project(
