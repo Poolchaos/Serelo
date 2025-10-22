@@ -189,27 +189,34 @@ async def register_user(request: RegisterRequest, req: Request, db=Depends(get_d
 async def login_user(request: LoginRequest, req: Request, response: Response, db=Depends(get_database)):
     """Authenticate user and return access/refresh tokens."""
     try:
-        # Get Redis client for account lockout service
-        from app.db.redis import get_redis
-        from app.services.account_lockout_service import get_lockout_service
+        # Get Redis client for account lockout service (optional - gracefully degrades if unavailable)
+        redis_client = None
+        lockout_service = None
+        try:
+            from app.db.redis import get_redis
+            from app.services.account_lockout_service import get_lockout_service
 
-        redis_client = await get_redis()
-        lockout_service = get_lockout_service(redis_client)
+            redis_client = await get_redis()
+            lockout_service = get_lockout_service(redis_client)
+        except Exception as e:
+            logger.warning(f"Redis unavailable for lockout service: {e}")
+
         user_ip = req.client.host if req.client else None
 
-        # Check if account is locked
-        is_locked, unlock_time = await lockout_service.is_account_locked(request.email)
-        if is_locked:
-            minutes_remaining = (unlock_time - datetime.utcnow()).total_seconds() / 60
-            logger.warning(
-                f"Login BLOCKED: Account locked - {redact_email(request.email)} "
-                f"({minutes_remaining:.1f} minutes remaining)"
-            )
-            raise HTTPException(
-                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-                detail=f"Account temporarily locked due to multiple failed login attempts. "
-                       f"Please try again in {int(minutes_remaining)} minutes."
-            )
+        # Check if account is locked (skip if Redis unavailable)
+        if lockout_service:
+            is_locked, unlock_time = await lockout_service.is_account_locked(request.email)
+            if is_locked:
+                minutes_remaining = (unlock_time - datetime.utcnow()).total_seconds() / 60
+                logger.warning(
+                    f"Login BLOCKED: Account locked - {redact_email(request.email)} "
+                    f"({minutes_remaining:.1f} minutes remaining)"
+                )
+                raise HTTPException(
+                    status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                    detail=f"Account temporarily locked due to multiple failed login attempts. "
+                           f"Please try again in {int(minutes_remaining)} minutes."
+                )
 
         # T&S: Verify CAPTCHA to prevent brute force attacks
         from app.services.captcha_service import get_captcha_service
@@ -226,7 +233,11 @@ async def login_user(request: LoginRequest, req: Request, response: Response, db
                 f"(errors: {captcha_result.error_codes})"
             )
             # Record failed attempt (CAPTCHA failure counts toward lockout)
-            await lockout_service.record_failed_attempt(request.email, user_ip)
+            if lockout_service:
+                try:
+                    await lockout_service.record_failed_attempt(request.email, user_ip)
+                except Exception as e:
+                    logger.warning(f"Failed to record lockout attempt: {e}")
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail=captcha_service.get_user_friendly_error_message(captcha_result)
@@ -241,7 +252,11 @@ async def login_user(request: LoginRequest, req: Request, response: Response, db
         if not user_doc:
             logger.warning(f"User not found: {redact_email(request.email)}")
             # Record failed attempt (user not found)
-            await lockout_service.record_failed_attempt(request.email, user_ip)
+            if lockout_service:
+                try:
+                    await lockout_service.record_failed_attempt(request.email, user_ip)
+                except Exception as e:
+                    logger.warning(f"Failed to record lockout attempt: {e}")
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 detail=AUTH_STRINGS["INVALID_CREDENTIALS"]
@@ -265,7 +280,12 @@ async def login_user(request: LoginRequest, req: Request, response: Response, db
         if not password_valid:
             logger.warning(f"Invalid password for user: {redact_user_id(user_id)}")
             # Record failed attempt (wrong password)
-            lockout_result = await lockout_service.record_failed_attempt(request.email, user_ip)
+            lockout_result = {}
+            if lockout_service:
+                try:
+                    lockout_result = await lockout_service.record_failed_attempt(request.email, user_ip)
+                except Exception as e:
+                    logger.warning(f"Failed to record lockout attempt: {e}")
 
             # If account is now locked, include that in the error message
             if lockout_result.get("locked"):
@@ -298,8 +318,12 @@ async def login_user(request: LoginRequest, req: Request, response: Response, db
 
         logger.info(f"Login successful for user: {redact_user_id(user_id)}")
 
-        # Clear failed attempts on successful login
-        await lockout_service.clear_failed_attempts(request.email)
+        # Clear failed attempts on successful login (skip if Redis unavailable)
+        if lockout_service:
+            try:
+                await lockout_service.clear_failed_attempts(request.email)
+            except Exception as e:
+                logger.warning(f"Failed to clear lockout attempts: {e}")
 
         # Create tokens
         user_id_for_token = str(user.id) if user.id else str(user_doc.get("_id"))
@@ -307,15 +331,17 @@ async def login_user(request: LoginRequest, req: Request, response: Response, db
         access_token = create_access_token(data={"sub": user_id_for_token})
         refresh_token = create_refresh_token(data={"sub": user_id_for_token})
 
-        # Create session for tracking
-        from app.services.session_manager import get_session_manager
+        # Create session for tracking (optional - fails gracefully if Redis unavailable)
+        try:
+            from app.db.redis import get_redis
+            from app.services.session_manager import get_session_manager
 
-        # Decode refresh token to get JWT ID for session tracking
-        refresh_payload = decode_token(refresh_token)
-        session_id = refresh_payload.get("jti") if refresh_payload else None
+            # Decode refresh token to get JWT ID for session tracking
+            refresh_payload = decode_token(refresh_token)
+            session_id = refresh_payload.get("jti") if refresh_payload else None
 
-        if session_id:
-            try:
+            if session_id:
+                redis_client = await get_redis()
                 session_manager = get_session_manager(redis_client)
 
                 # Parse user agent for device info
@@ -336,11 +362,9 @@ async def login_user(request: LoginRequest, req: Request, response: Response, db
                     device_info=device_info
                 )
                 logger.info(f"Created session {session_id} for user {redact_user_id(user_id_for_token)}")
-            except Exception as e:
-                # Log error but don't fail login if session creation fails
-                logger.error(f"Failed to create session: {e}")
-
-        # Set refresh token as HttpOnly cookie
+        except Exception as e:
+            # Log error but don't fail login if session creation fails
+            logger.error(f"Failed to create session: {e}")        # Set refresh token as HttpOnly cookie
         logger.info("Setting refresh token cookie")
         response.set_cookie(
             key="refresh_token",
