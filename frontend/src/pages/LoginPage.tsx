@@ -172,7 +172,8 @@ export function LoginPage() {
             <div className="text-sm">
               <Link
                 to="/forgot-password"
-                className="font-medium text-blue-600 hover:text-blue-500 transition-colors duration-200 min-h-[44px] min-w-[44px] flex items-center"
+                className="link-touch font-medium text-blue-600 hover:text-blue-500"
+                aria-label="Reset your password"
               >
                 Forgot your password?
               </Link>
@@ -221,7 +222,8 @@ export function LoginPage() {
             Don't have an account?{' '}
             <Link
               to="/register"
-              className="font-medium text-blue-600 hover:text-blue-500 transition-colors duration-200"
+              className="link-touch font-medium text-blue-600 hover:text-blue-500"
+              aria-label="Create a new account"
             >
               Create one now
             </Link>

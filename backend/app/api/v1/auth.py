@@ -51,22 +51,22 @@ from app.core.rate_limit import limiter, get_rate_limit
 
 @router.post("/register", response_model=RegisterResponse, status_code=status.HTTP_201_CREATED)
 @limiter.limit(get_rate_limit("auth_register"))
-async def register_user(request: RegisterRequest, req: Request, db=Depends(get_database)):
+async def register_user(request: Request, body: RegisterRequest, db=Depends(get_database)):
     """Register a new user account."""
     try:
         # T&S: Verify CAPTCHA to prevent bot signups
         from app.services.captcha_service import get_captcha_service
 
         captcha_service = get_captcha_service()
-        user_ip = req.client.host if req.client else None
+        user_ip = request.client.host if request.client else None
         captcha_result = await captcha_service.verify_captcha(
-            token=request.captcha_token or "",
+            token=body.captcha_token or "",
             user_ip=user_ip
         )
 
         if not captcha_result.success:
             logger.warning(
-                f"Registration BLOCKED: CAPTCHA verification failed - {request.email} "
+                f"Registration BLOCKED: CAPTCHA verification failed - {body.email} "
                 f"(errors: {captcha_result.error_codes})"
             )
             raise HTTPException(
@@ -82,10 +82,10 @@ async def register_user(request: RegisterRequest, req: Request, db=Depends(get_d
 
         password_service = get_password_service()
         try:
-            password_service.validate_password(request.password, user_email=request.email)
+            password_service.validate_password(body.password, user_email=body.email)
         except PasswordValidationError as e:
             logger.warning(
-                f"Registration BLOCKED: Weak password - {request.email} "
+                f"Registration BLOCKED: Weak password - {body.email} "
                 f"(issues: {', '.join(e.issues)})"
             )
             raise HTTPException(
@@ -98,7 +98,7 @@ async def register_user(request: RegisterRequest, req: Request, db=Depends(get_d
 
         # Check if user already exists
         users_collection = db.users
-        existing_user = await users_collection.find_one({"email": request.email})
+        existing_user = await users_collection.find_one({"email": body.email})
 
         if existing_user:
             raise HTTPException(
@@ -110,11 +110,11 @@ async def register_user(request: RegisterRequest, req: Request, db=Depends(get_d
         from app.services.email_validation_service import get_email_validation_service
 
         email_validator = get_email_validation_service()
-        validation_result = email_validator.check_email(request.email, ip_address=user_ip)
+        validation_result = email_validator.check_email(body.email, ip_address=user_ip)
 
         if validation_result.should_block:
             logger.warning(
-                f"Registration BLOCKED: Disposable email detected - {request.email} "
+                f"Registration BLOCKED: Disposable email detected - {body.email} "
                 f"(domain: {validation_result.domain})"
             )
             raise HTTPException(
@@ -131,10 +131,10 @@ async def register_user(request: RegisterRequest, req: Request, db=Depends(get_d
 
         # Create new user
         new_user = UserInDB(
-            email=request.email,
-            hashed_password=hash_password(request.password),
-            first_name=request.first_name,
-            last_name=request.last_name,
+            email=body.email,
+            hashed_password=hash_password(body.password),
+            first_name=body.first_name,
+            last_name=body.last_name,
             is_verified=test_mode,  # Auto-verify in test mode
             verification_token=verification_token,
             verification_token_expires=verification_expires,
@@ -186,7 +186,7 @@ async def register_user(request: RegisterRequest, req: Request, db=Depends(get_d
 
 @router.post("/login", response_model=TokenResponse)
 @limiter.limit(get_rate_limit("auth_login"))
-async def login_user(request: LoginRequest, req: Request, response: Response, db=Depends(get_database)):
+async def login_user(request: Request, body: LoginRequest, response: Response, db=Depends(get_database)):
     """Authenticate user and return access/refresh tokens."""
     try:
         # Get Redis client for account lockout service (optional - gracefully degrades if unavailable)
@@ -201,15 +201,15 @@ async def login_user(request: LoginRequest, req: Request, response: Response, db
         except Exception as e:
             logger.warning(f"Redis unavailable for lockout service: {e}")
 
-        user_ip = req.client.host if req.client else None
+        user_ip = request.client.host if request.client else None
 
         # Check if account is locked (skip if Redis unavailable)
         if lockout_service:
-            is_locked, unlock_time = await lockout_service.is_account_locked(request.email)
+            is_locked, unlock_time = await lockout_service.is_account_locked(body.email)
             if is_locked:
                 minutes_remaining = (unlock_time - datetime.utcnow()).total_seconds() / 60
                 logger.warning(
-                    f"Login BLOCKED: Account locked - {redact_email(request.email)} "
+                    f"Login BLOCKED: Account locked - {redact_email(body.email)} "
                     f"({minutes_remaining:.1f} minutes remaining)"
                 )
                 raise HTTPException(
@@ -223,19 +223,19 @@ async def login_user(request: LoginRequest, req: Request, response: Response, db
 
         captcha_service = get_captcha_service()
         captcha_result = await captcha_service.verify_captcha(
-            token=request.captcha_token or "",
+            token=body.captcha_token or "",
             user_ip=user_ip
         )
 
         if not captcha_result.success:
             logger.warning(
-                f"Login BLOCKED: CAPTCHA verification failed - {request.email} "
+                f"Login BLOCKED: CAPTCHA verification failed - {body.email} "
                 f"(errors: {captcha_result.error_codes})"
             )
             # Record failed attempt (CAPTCHA failure counts toward lockout)
             if lockout_service:
                 try:
-                    await lockout_service.record_failed_attempt(request.email, user_ip)
+                    await lockout_service.record_failed_attempt(body.email, user_ip)
                 except Exception as e:
                     logger.warning(f"Failed to record lockout attempt: {e}")
             raise HTTPException(
@@ -243,18 +243,18 @@ async def login_user(request: LoginRequest, req: Request, response: Response, db
                 detail=captcha_service.get_user_friendly_error_message(captcha_result)
             )
 
-        logger.info(f"Login attempt for email: {redact_email(request.email)}")
+        logger.info(f"Login attempt for email: {redact_email(body.email)}")
 
         # Find user by email
         users_collection = db.users
-        user_doc = await users_collection.find_one({"email": request.email})
+        user_doc = await users_collection.find_one({"email": body.email})
 
         if not user_doc:
-            logger.warning(f"User not found: {redact_email(request.email)}")
+            logger.warning(f"User not found: {redact_email(body.email)}")
             # Record failed attempt (user not found)
             if lockout_service:
                 try:
-                    await lockout_service.record_failed_attempt(request.email, user_ip)
+                    await lockout_service.record_failed_attempt(body.email, user_ip)
                 except Exception as e:
                     logger.warning(f"Failed to record lockout attempt: {e}")
             raise HTTPException(
@@ -274,7 +274,7 @@ async def login_user(request: LoginRequest, req: Request, response: Response, db
 
         # Verify password
         logger.info(f"Verifying password for {redact_user_id(user_id)}")
-        password_valid = verify_password(request.password, user.hashed_password)
+        password_valid = verify_password(body.password, user.hashed_password)
         logger.info(f"Password verification result: {password_valid}")
 
         if not password_valid:
@@ -283,7 +283,7 @@ async def login_user(request: LoginRequest, req: Request, response: Response, db
             lockout_result = {}
             if lockout_service:
                 try:
-                    lockout_result = await lockout_service.record_failed_attempt(request.email, user_ip)
+                    lockout_result = await lockout_service.record_failed_attempt(body.email, user_ip)
                 except Exception as e:
                     logger.warning(f"Failed to record lockout attempt: {e}")
 
@@ -345,7 +345,7 @@ async def login_user(request: LoginRequest, req: Request, response: Response, db
                 session_manager = get_session_manager(redis_client)
 
                 # Parse user agent for device info
-                user_agent = req.headers.get("user-agent", "Unknown")
+                user_agent = request.headers.get("user-agent", "Unknown")
                 device_info = "Unknown Device"
                 if "Mobile" in user_agent:
                     device_info = "Mobile"
@@ -601,14 +601,14 @@ async def get_csrf_token(request: Request, response: Response, csrf_protect: Csr
 
 @router.post("/verify-email", response_model=VerifyEmailResponse)
 @limiter.limit(get_rate_limit("auth_verify"))
-async def verify_email(request: VerifyEmailRequest, req: Request, db=Depends(get_database)):
+async def verify_email(request: Request, body: VerifyEmailRequest, db=Depends(get_database)):
     """Verify user's email address using verification token."""
     try:
         users_collection = db.users
 
         # Find user by verification token
         user_doc = await users_collection.find_one({
-            "verification_token": request.token
+            "verification_token": body.token
         })
 
         if not user_doc:
@@ -660,13 +660,13 @@ async def verify_email(request: VerifyEmailRequest, req: Request, db=Depends(get
 
 @router.post("/resend-verification", response_model=ResendVerificationResponse)
 @limiter.limit(get_rate_limit("auth_resend"))
-async def resend_verification(request: ResendVerificationRequest, req: Request, db=Depends(get_database)):
+async def resend_verification(request: Request, body: ResendVerificationRequest, db=Depends(get_database)):
     """Resend email verification to user."""
     try:
         users_collection = db.users
 
         # Find user by email
-        user_doc = await users_collection.find_one({"email": request.email})
+        user_doc = await users_collection.find_one({"email": body.email})
 
         if not user_doc:
             raise HTTPException(

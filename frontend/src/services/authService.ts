@@ -161,17 +161,26 @@ class AuthService {
         const error = await response.json();
         console.log('[AuthService] Registration failed with error:', error);
 
+        // Extract error message - handle both string and object detail
+        let errorMessage = 'Registration failed';
+        if (typeof error.detail === 'string') {
+          errorMessage = error.detail;
+        } else if (typeof error.detail === 'object' && error.detail !== null) {
+          // Handle structured error detail (e.g., password validation errors)
+          errorMessage = error.detail.message || JSON.stringify(error.detail);
+        }
+
         auditLogger.logAuthEvent(
           'register',
           `Registration failed for user: ${data.email}`,
           {
             email: data.email,
-            failureReason: error.detail || 'Registration failed',
+            failureReason: errorMessage,
           },
           'warn'
         );
 
-        throw new Error(error.detail || 'Registration failed');
+        throw new Error(errorMessage);
       }
 
       auditLogger.logAuthEvent(

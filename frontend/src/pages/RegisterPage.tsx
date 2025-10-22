@@ -17,8 +17,51 @@ export function RegisterPage() {
   const [oauthLoading, setOAuthLoading] = useState(false);
   const [error, setError] = useState('');
   const [passwordsMatch, setPasswordsMatch] = useState(true);
+
+  // Validation states
+  const [emailValid, setEmailValid] = useState(true);
+  const [firstNameValid, setFirstNameValid] = useState(true);
+  const [lastNameValid, setLastNameValid] = useState(true);
+
   const navigate = useNavigate();
   const { login, loginWithOAuth } = useAuth();
+
+  // Validation helpers
+  const validateEmail = (value: string): boolean => {
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    return emailRegex.test(value);
+  };
+
+  const validateName = (value: string): boolean => {
+    return value.trim().length >= 2 && value.trim().length <= 50;
+  };
+
+  const getPasswordStrength = () => {
+    if (!password) return { score: 0, label: '', color: '' };
+
+    let score = 0;
+    const checks = {
+      length: password.length >= 12,
+      hasUpper: /[A-Z]/.test(password),
+      hasLower: /[a-z]/.test(password),
+      hasNumber: /\d/.test(password),
+      hasSpecial: /[!@#$%^&*()_+\-=[\]{};':"\\|,.<>/?]/.test(password),
+      noEmail: !email || !password.toLowerCase().includes(email.split('@')[0].toLowerCase())
+    };
+
+    if (checks.length) score++;
+    if (checks.hasUpper) score++;
+    if (checks.hasLower) score++;
+    if (checks.hasNumber) score++;
+    if (checks.hasSpecial) score++;
+    if (checks.noEmail) score++;
+
+    if (score <= 2) return { score, label: 'Weak', color: 'text-red-600', checks };
+    if (score <= 4) return { score, label: 'Medium', color: 'text-yellow-600', checks };
+    return { score, label: 'Strong', color: 'text-green-600', checks };
+  };
+
+  const passwordStrength = getPasswordStrength();
 
   useEffect(() => {
     // Set page title
@@ -39,12 +82,59 @@ export function RegisterPage() {
     }
   }, [password, confirmPassword]);
 
+  // Validate email on change
+  useEffect(() => {
+    if (email) {
+      setEmailValid(validateEmail(email));
+    } else {
+      setEmailValid(true); // Don't show error when empty
+    }
+  }, [email]);
+
+  // Validate names on change
+  useEffect(() => {
+    if (firstName) {
+      setFirstNameValid(validateName(firstName));
+    } else {
+      setFirstNameValid(true);
+    }
+  }, [firstName]);
+
+  useEffect(() => {
+    if (lastName) {
+      setLastNameValid(validateName(lastName));
+    } else {
+      setLastNameValid(true);
+    }
+  }, [lastName]);
+
   const handleSubmit = async (e: FormEvent) => {
     console.log('[RegisterPage] handleSubmit called');
     e.preventDefault();
     setError('');
 
     console.log('[RegisterPage] Form data:', { email, firstName, lastName, passwordLength: password.length });
+
+    // Validate first name
+    if (!validateName(firstName)) {
+      setError('First name must be between 2 and 50 characters');
+      setFirstNameValid(false);
+      return;
+    }
+
+    // Validate last name
+    if (!validateName(lastName)) {
+      setError('Last name must be between 2 and 50 characters');
+      setLastNameValid(false);
+      return;
+    }
+
+    // Validate email format
+    if (!validateEmail(email)) {
+      setError('Please enter a valid email address');
+      setEmailValid(false);
+      return;
+    }
 
     // Validate passwords match
     if (password !== confirmPassword) {
@@ -53,10 +143,16 @@ export function RegisterPage() {
       return;
     }
 
-    // Validate password strength
-    if (password.length < 8) {
+    // Validate password strength (match backend requirements)
+    if (password.length < 12) {
       console.log('[RegisterPage] Validation failed: password too short');
-      setError('Password must be at least 8 characters long');
+      setError('Password must be at least 12 characters long');
+      return;
+    }
+
+    // Check if password contains email
+    if (email && password.toLowerCase().includes(email.split('@')[0].toLowerCase())) {
+      setError('Password cannot contain parts of your email address');
       return;
     }
 
@@ -87,18 +183,54 @@ export function RegisterPage() {
       toast.success('Welcome to Serelo! Your account has been created.');
       navigate('/dashboard');
     } catch (err) {
-      // Properly extract error message
+      // Properly extract error message from various error types
       console.error('[RegisterPage] Error caught:', err);
+      console.error('[RegisterPage] Error stringified:', String(err));
+      console.error('[RegisterPage] Error instanceof Error:', err instanceof Error);
+      console.error('[RegisterPage] Error typeof:', typeof err);
+
+      let errorMessage = 'Registration failed. Please try again.';
+
       if (err instanceof Error) {
-        setError(err.message);
-      } else if (typeof err === 'object' && err !== null && 'message' in err) {
-        setError(String((err as { message: unknown }).message));
+        errorMessage = err.message;
+        console.error('[RegisterPage] Using Error.message:', errorMessage);
       } else if (typeof err === 'string') {
-        setError(err);
-      } else {
-        setError('Registration failed. Please try again.');
+        errorMessage = err;
+        console.error('[RegisterPage] Using string error:', errorMessage);
+      } else if (typeof err === 'object' && err !== null) {
+        // Handle Axios errors and other object-based errors
+        const errObj = err as Record<string, unknown>;
+        const response = errObj.response as Record<string, unknown> | undefined;
+        const responseData = response?.data as Record<string, unknown> | undefined;
+
+        console.error('[RegisterPage] Checking object error. Keys:', Object.keys(errObj));
+        console.error('[RegisterPage] errObj.message:', errObj.message);
+        console.error('[RegisterPage] errObj.detail:', errObj.detail);
+        console.error('[RegisterPage] response:', response);
+        console.error('[RegisterPage] responseData:', responseData);
+
+        if (responseData?.detail) {
+          errorMessage = typeof responseData.detail === 'string'
+            ? responseData.detail
+            : (responseData.detail as Record<string, unknown>).message as string || JSON.stringify(responseData.detail);
+        } else if (responseData?.message) {
+          errorMessage = typeof responseData.message === 'string' ? responseData.message : JSON.stringify(responseData.message);
+        } else if (errObj.message) {
+          errorMessage = typeof errObj.message === 'string' ? errObj.message : JSON.stringify(errObj.message);
+        } else if (errObj.detail) {
+          errorMessage = typeof errObj.detail === 'string' ? errObj.detail : JSON.stringify(errObj.detail);
+        } else {
+          // Last resort - stringify the whole error object
+          errorMessage = JSON.stringify(err);
+        }
       }
-      console.error('[Register] Error:', err);
+
+      console.error('[RegisterPage] Final error message:', errorMessage);
+      console.error('[RegisterPage] Final error message type:', typeof errorMessage);
+
+      // Safety check: ensure we never set error to an object
+      const safeErrorMessage = typeof errorMessage === 'string' ? errorMessage : JSON.stringify(errorMessage);
+      setError(safeErrorMessage);
     } finally {
       console.log('[RegisterPage] Setting loading=false');
       setLoading(false);
@@ -135,7 +267,7 @@ export function RegisterPage() {
         <OAuthDivider />
 
         <form onSubmit={handleSubmit} className="space-y-4" data-testid="register-form">
-          <div>
+                    <div>
             <label htmlFor="firstName" className="block text-sm font-medium text-gray-700 mb-1">
               First Name
             </label>
@@ -145,11 +277,17 @@ export function RegisterPage() {
               type="text"
               value={firstName}
               onChange={(e) => setFirstName(e.target.value)}
-              className="input"
+              className={`input ${!firstNameValid ? 'border-red-300 focus:ring-red-500 focus:border-red-500' : ''}`}
               placeholder="Enter your first name"
               required
+              minLength={2}
+              maxLength={50}
               disabled={loading}
+              aria-invalid={!firstNameValid}
             />
+            {!firstNameValid && firstName && (
+              <p className="mt-1 text-xs text-red-600">First name must be between 2 and 50 characters</p>
+            )}
           </div>
 
           <div>
@@ -162,11 +300,17 @@ export function RegisterPage() {
               type="text"
               value={lastName}
               onChange={(e) => setLastName(e.target.value)}
-              className="input"
+              className={`input ${!lastNameValid ? 'border-red-300 focus:ring-red-500 focus:border-red-500' : ''}`}
               placeholder="Enter your last name"
               required
+              minLength={2}
+              maxLength={50}
               disabled={loading}
+              aria-invalid={!lastNameValid}
             />
+            {!lastNameValid && lastName && (
+              <p className="mt-1 text-xs text-red-600">Last name must be between 2 and 50 characters</p>
+            )}
           </div>
 
           <div>
@@ -179,19 +323,22 @@ export function RegisterPage() {
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="input"
+              className={`input ${!emailValid ? 'border-red-300 focus:ring-red-500 focus:border-red-500' : ''}`}
               placeholder="Enter your email"
               required
               disabled={loading}
               aria-labelledby="email-label"
-              aria-invalid={error ? 'true' : 'false'}
-              aria-describedby={error ? 'register-error' : undefined}
+              aria-invalid={!emailValid}
+              aria-describedby="email-requirements"
             />
+            {!emailValid && email && (
+              <p id="email-requirements" className="mt-1 text-xs text-red-600">Please enter a valid email address</p>
+            )}
           </div>
 
           <div>
             <label htmlFor="password" id="password-label" className="block text-sm font-medium text-gray-700 mb-1">
-              Password
+              Password {password && <span className={`text-xs ${passwordStrength.color}`}>({passwordStrength.label})</span>}
             </label>
             <input
               id="password"
@@ -200,14 +347,85 @@ export function RegisterPage() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               className="input"
-              placeholder="Enter your password (min 8 characters)"
+              placeholder="Create a strong password"
               required
-              minLength={8}
+              minLength={12}
               disabled={loading}
               aria-labelledby="password-label"
               aria-invalid={error || !passwordsMatch ? 'true' : 'false'}
-              aria-describedby={error ? 'register-error' : undefined}
+              aria-describedby="password-requirements"
             />
+            <div id="password-requirements" className="mt-2 text-xs">
+              <p className="font-medium mb-1 text-gray-700">Password requirements:</p>
+              <ul className="list-disc list-inside space-y-0.5">
+                <li
+                  className={
+                    password.length === 0
+                      ? 'text-gray-600'
+                      : passwordStrength.checks?.length
+                        ? 'text-green-600'
+                        : 'text-red-600'
+                  }
+                >
+                  At least 12 characters long
+                </li>
+                <li
+                  className={
+                    password.length === 0
+                      ? 'text-gray-600'
+                      : passwordStrength.checks?.noEmail
+                        ? 'text-green-600'
+                        : 'text-red-600'
+                  }
+                >
+                  No parts of your email address
+                </li>
+                <li
+                  className={
+                    password.length === 0
+                      ? 'text-gray-600'
+                      : passwordStrength.checks?.hasUpper
+                        ? 'text-green-600'
+                        : 'text-orange-600'
+                  }
+                >
+                  Contains uppercase letters (recommended)
+                </li>
+                <li
+                  className={
+                    password.length === 0
+                      ? 'text-gray-600'
+                      : passwordStrength.checks?.hasLower
+                        ? 'text-green-600'
+                        : 'text-orange-600'
+                  }
+                >
+                  Contains lowercase letters (recommended)
+                </li>
+                <li
+                  className={
+                    password.length === 0
+                      ? 'text-gray-600'
+                      : passwordStrength.checks?.hasNumber
+                        ? 'text-green-600'
+                        : 'text-orange-600'
+                  }
+                >
+                  Contains numbers (recommended)
+                </li>
+                <li
+                  className={
+                    password.length === 0
+                      ? 'text-gray-600'
+                      : passwordStrength.checks?.hasSpecial
+                        ? 'text-green-600'
+                        : 'text-orange-600'
+                  }
+                >
+                  Contains special characters (recommended)
+                </li>
+              </ul>
+            </div>
           </div>
 
           <div>
@@ -251,7 +469,7 @@ export function RegisterPage() {
                     Registration Error
                   </h3>
                   <div className="mt-1 text-sm text-red-700">
-                    {error}
+                    {typeof error === 'string' ? error : JSON.stringify(error)}
                   </div>
                 </div>
               </div>
@@ -269,7 +487,11 @@ export function RegisterPage() {
 
         <p className="mt-4 text-center text-sm text-gray-600">
           Already have an account?{' '}
-          <Link to="/login" className="text-blue-600 hover:text-blue-700 font-medium">
+          <Link
+            to="/login"
+            className="link-touch text-blue-600 hover:text-blue-700 font-medium"
+            aria-label="Login to your account"
+          >
             Login
           </Link>
         </p>

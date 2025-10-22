@@ -201,7 +201,7 @@ export function DashboardPage() {
 
   return (
     <Layout showBreadcrumbs={false}>
-      <div className="space-y-8">
+      <div className="space-y-8" data-testid="dashboard-content">
         {/* Welcome Header */}
         <div className="mb-8">
           <h1 className="text-3xl font-bold text-gray-900">
