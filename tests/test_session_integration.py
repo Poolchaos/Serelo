@@ -65,7 +65,7 @@ class TestSessionIntegration:
 
         assert response.status_code == 200
         data = response.json()
-        
+
         # Verify access token has jti
         access_token = data["access_token"]
         access_payload = decode_token(access_token)
@@ -86,7 +86,7 @@ class TestSessionIntegration:
         """Test that logout endpoint is called and completes successfully."""
         # Logout should succeed even if session destruction is skipped (no Redis in test env)
         response = await authenticated_client.post("/api/v1/auth/logout")
-        
+
         assert response.status_code == 200
         data = response.json()
         assert data["message"] == "Successfully logged out. Refresh token cookie has been cleared."
@@ -95,22 +95,22 @@ class TestSessionIntegration:
         """Test logging out a specific session endpoint."""
         # Note: In test environment without Redis, this will return empty list
         # In production with Redis, this would show actual sessions
-        
+
         # Try to get sessions list
         response = await authenticated_client.get("/api/v1/users/me/sessions")
         assert response.status_code == 200
         data = response.json()
-        
+
         # Response should be a dict with "sessions" and "total" keys
         assert isinstance(data, dict)
         assert "sessions" in data
         assert "total" in data
         assert isinstance(data["sessions"], list)
-        
+
         # In test env (no Redis), we expect empty list
         assert data["total"] == 0
         assert len(data["sessions"]) == 0
-        
+
         # Test logout of a specific (potentially non-existent) session
         # Should handle gracefully even if session doesn't exist
         response = await authenticated_client.delete("/api/v1/users/me/sessions/fake-session-id")
@@ -170,7 +170,7 @@ class TestSessionIntegration:
             assert response.status_code == 200
             data = response.json()
             tokens.append(data["access_token"])
-            
+
             # Verify each token has unique jti
             payload = decode_token(data["access_token"])
             assert "jti" in payload

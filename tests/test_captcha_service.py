@@ -236,10 +236,11 @@ class TestBotDetection:
                 user_ip="198.51.100.1"
             )
 
-            assert result.success is True  # Technical success
+            # Low score means verification failed - not a technical success
+            assert result.success is False
             assert result.score == 0.3
             assert result.is_bot_likely() is True
-            assert "automated" in result.score_reason or []
+            assert "score-too-low" in result.error_codes
 
     @pytest.mark.asyncio
     async def test_verify_captcha_threshold_score(self, captcha_service):
