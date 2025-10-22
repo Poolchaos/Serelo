@@ -220,7 +220,7 @@ async def test_change_password_success(authenticated_client, test_db):
         "/api/v1/users/me/password",
         json={
             "currentPassword": "SecurePass123!",
-            "newPassword": "NewPass123"
+            "newPassword": "NewSecurePass123!"
         }
     )
 

@@ -484,9 +484,9 @@ async def test_list_project_posts(authenticated_client, test_project, parsed_sou
             if "postId" in data:
                 post_ids.append(data["postId"])
 
-    # List posts
+    # List posts - include draft status to see newly created posts without content
     response = await authenticated_client.get(
-        f"/api/v1/posts/projects/{test_project['id']}/posts?page=1&pageSize=10"
+        f"/api/v1/posts/projects/{test_project['id']}/posts?page=1&pageSize=10&status=draft"
     )
 
     assert response.status_code == 200
