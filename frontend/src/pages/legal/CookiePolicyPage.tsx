@@ -1,272 +1,322 @@
 /**
- * Cookie Policy Page
- * Detailed explanation of cookie usage for compliance
+ * Cookie Policy Page - Comprehensive & Compliant
  */
 import { useEffect } from 'react';
+import { Link } from 'react-router-dom';
+import { siteConfig } from '../../config/site';
 
 export function CookiePolicyPage() {
   useEffect(() => {
-    document.title = 'Cookie Policy - Serelo';
+    document.title = `Cookie Policy - ${siteConfig.productName}`;
   }, []);
 
   return (
-    <div className="min-h-screen bg-gray-50 py-12">
-      <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="bg-white shadow-sm rounded-lg p-8">
-          <div className="max-w-3xl mx-auto">
-            <h1 className="text-3xl font-bold text-gray-900 mb-8">Cookie Policy</h1>
+    <div className="min-h-screen bg-gradient-to-br from-gray-50 to-blue-50">
+      {/* Header */}
+      <div className="bg-white border-b border-gray-200 shadow-sm">
+        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex justify-between items-center">
+          <button
+            onClick={() => window.close()}
+            className="inline-flex items-center text-sm text-gray-600 hover:text-gray-900 transition-colors"
+          >
+            <svg className="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+            </svg>
+            Close
+          </button>
+          <Link to="/" className="text-sm text-blue-600 hover:text-blue-700 font-medium">
+            ← Back to Serelo
+          </Link>
+        </div>
+      </div>
 
-            <div className="prose prose-lg max-w-none">
-              <p className="text-gray-600 mb-6">
-                <strong>Last updated:</strong> October 11, 2025
-              </p>
+      {/* Content */}
+      <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+        <div className="bg-white shadow-lg rounded-lg overflow-hidden">
+          {/* Title */}
+          <div className="bg-gradient-to-r from-blue-600 to-indigo-600 px-8 py-8">
+            <h1 className="text-4xl font-bold text-white mb-2">Cookie Policy</h1>
+            <p className="text-blue-100 text-sm">Last updated: October 22, 2025 | GDPR & POPIA Compliant</p>
+          </div>
 
-              <section className="mb-8">
-                <h2 className="text-xl font-semibold text-gray-900 mb-4">1. What Are Cookies?</h2>
-                <p className="text-gray-700 leading-relaxed mb-4">
-                  Cookies are small text files that are placed on your device when you visit our website.
-                  They help us provide you with a better experience by remembering your preferences and
-                  understanding how you use our Service.
+          {/* Sections */}
+          <div className="px-8 py-10 space-y-10">
+            {/* Section 1 */}
+            <section className="pb-10 border-b border-gray-200">
+              <h2 className="text-2xl font-bold text-gray-900 mb-4 pb-2 border-b-2 border-blue-600 inline-block">
+                1. What Are Cookies?
+              </h2>
+              <div className="mt-6 space-y-4 text-gray-700">
+                <p>
+                  Cookies are small text files stored on your device when you visit our website.
+                  They help us provide a better, faster, and safer experience.
                 </p>
-                <p className="text-gray-700 leading-relaxed">
-                  This Cookie Policy explains what cookies we use, why we use them, and how you can
-                  control them when using Serelo.
+                <p>
+                  This policy explains which specific cookies we use, why we use them, and how you can control them.
                 </p>
-              </section>
+              </div>
+            </section>
 
-              <section className="mb-8">
-                <h2 className="text-xl font-semibold text-gray-900 mb-4">2. Types of Cookies We Use</h2>
-
-                <div className="space-y-6">
-                  <div className="border-l-4 border-blue-500 pl-4">
-                    <h3 className="text-lg font-medium text-gray-900 mb-2">Essential Cookies</h3>
-                    <p className="text-gray-700 leading-relaxed mb-2">
-                      These cookies are necessary for the website to function properly and cannot be disabled.
-                    </p>
-                    <ul className="list-disc list-inside text-gray-700 space-y-1">
-                      <li><strong>Authentication cookies:</strong> Keep you logged in during your session</li>
-                      <li><strong>Security cookies:</strong> Protect against cross-site request forgery (CSRF)</li>
-                      <li><strong>Session cookies:</strong> Maintain your session state and preferences</li>
-                    </ul>
-                  </div>
-
-                  <div className="border-l-4 border-green-500 pl-4">
-                    <h3 className="text-lg font-medium text-gray-900 mb-2">Functional Cookies</h3>
-                    <p className="text-gray-700 leading-relaxed mb-2">
-                      These cookies enable enhanced functionality and personalization.
-                    </p>
-                    <ul className="list-disc list-inside text-gray-700 space-y-1">
-                      <li><strong>Preference cookies:</strong> Remember your settings and choices</li>
-                      <li><strong>UI state cookies:</strong> Maintain interface states between visits</li>
-                      <li><strong>Feature cookies:</strong> Enable specific features you've requested</li>
-                    </ul>
-                  </div>
-
-                  <div className="border-l-4 border-yellow-500 pl-4">
-                    <h3 className="text-lg font-medium text-gray-900 mb-2">Analytics Cookies</h3>
-                    <p className="text-gray-700 leading-relaxed mb-2">
-                      These cookies help us understand how visitors interact with our website.
-                    </p>
-                    <ul className="list-disc list-inside text-gray-700 space-y-1">
-                      <li><strong>Usage analytics:</strong> Track page visits and user flows</li>
-                      <li><strong>Performance metrics:</strong> Monitor site speed and errors</li>
-                      <li><strong>Feature usage:</strong> Understand which features are most valuable</li>
-                    </ul>
-                  </div>
-
-                  <div className="border-l-4 border-purple-500 pl-4">
-                    <h3 className="text-lg font-medium text-gray-900 mb-2">Third-Party Cookies</h3>
-                    <p className="text-gray-700 leading-relaxed mb-2">
-                      Some cookies are set by third-party services we use.
-                    </p>
-                    <ul className="list-disc list-inside text-gray-700 space-y-1">
-                      <li><strong>Paystack:</strong> Secure payment processing</li>
-                      <li><strong>Email services:</strong> Track email delivery and engagement</li>
-                      <li><strong>Support tools:</strong> Provide customer support features</li>
-                    </ul>
-                  </div>
+            {/* Section 2 */}
+            <section className="pb-10 border-b border-gray-200">
+              <h2 className="text-2xl font-bold text-gray-900 mb-4 pb-2 border-b-2 border-blue-600 inline-block">
+                2. Types of Cookies We Use
+              </h2>
+              <div className="mt-6 space-y-4 text-gray-700">
+                <div className="bg-green-50 border-l-4 border-green-600 p-4 rounded">
+                  <p className="font-semibold text-green-900 mb-2">Essential Cookies (Required)</p>
+                  <p className="text-green-800 mb-2">These cookies are necessary for the Service to function. They cannot be disabled.</p>
+                  <ul className="space-y-1 text-green-800 list-disc list-inside">
+                    <li><strong>Authentication:</strong> Keep you logged in securely (e.g., <code className="bg-green-100 px-1 rounded text-xs">access_token</code>, <code className="bg-green-100 px-1 rounded text-xs">refresh_token</code>)</li>
+                    <li><strong>CSRF Protection:</strong> Prevent cross-site attacks (e.g., <code className="bg-green-100 px-1 rounded text-xs">csrf_token</code>)</li>
+                    <li><strong>Session Management:</strong> Maintain your active session (e.g., <code className="bg-green-100 px-1 rounded text-xs">session_id</code>)</li>
+                  </ul>
                 </div>
-              </section>
 
-              <section className="mb-8">
-                <h2 className="text-xl font-semibold text-gray-900 mb-4">3. Detailed Cookie List</h2>
+                <div className="bg-blue-50 border-l-4 border-blue-600 p-4 rounded">
+                  <p className="font-semibold text-blue-900 mb-2">Functional Cookies (Optional)</p>
+                  <p className="text-blue-800 mb-2">These cookies enhance your experience by remembering your preferences.</p>
+                  <ul className="space-y-1 text-blue-800 list-disc list-inside">
+                    <li><strong>Preferences:</strong> Remember your settings (e.g., <code className="bg-blue-100 px-1 rounded text-xs">theme_preference</code>)</li>
+                    <li><strong>Cookie Consent:</strong> Remember your choices (e.g., <code className="bg-blue-100 px-1 rounded text-xs">cookie_consent</code>)</li>
+                  </ul>
+                </div>
 
-                <div className="overflow-x-auto">
-                  <table className="min-w-full divide-y divide-gray-200">
+                <div className="bg-purple-50 border-l-4 border-purple-600 p-4 rounded">
+                  <p className="font-semibold text-purple-900 mb-2">Analytics & Performance Cookies (Optional)</p>
+                  <p className="text-purple-800 mb-2">Help us understand how visitors interact with our Service by collecting information anonymously.</p>
+                  <ul className="space-y-1 text-purple-800 list-disc list-inside">
+                    <li><strong>Services:</strong> Google Analytics, Plausible Analytics</li>
+                    <li><strong>Purpose:</strong> Measure traffic, analyze behavior, improve features</li>
+                  </ul>
+                </div>
+              </div>
+            </section>
+
+            {/* Section 3: Consent */}
+            <section className="pb-10 border-b border-gray-200">
+              <h2 className="text-2xl font-bold text-gray-900 mb-4 pb-2 border-b-2 border-blue-600 inline-block">
+                3. Cookie Consent
+              </h2>
+              <div className="mt-6 space-y-4 text-gray-700">
+                <p>
+                  When you first visit Serelo, we display a cookie consent banner.
+                  You can accept or decline optional cookies at any time.
+                </p>
+                <p>
+                  <strong>Essential cookies are required</strong> for the Service to function and cannot be disabled.
+                  Functional and Analytics cookies are optional and require your consent.
+                </p>
+              </div>
+            </section>
+
+            {/* Section 4: Managing */}
+            <section className="pb-10 border-b border-gray-200">
+              <h2 className="text-2xl font-bold text-gray-900 mb-4 pb-2 border-b-2 border-blue-600 inline-block">
+                4. Managing Cookies
+              </h2>
+              <div className="mt-6 space-y-4 text-gray-700">
+                <p>You can manage your cookie preferences in several ways:</p>
+
+                <div className="bg-gradient-to-r from-blue-50 to-indigo-50 p-6 rounded-lg border border-blue-200">
+                  <p className="font-semibold text-blue-900 mb-3">Cookie Preferences:</p>
+                  <button
+                    onClick={() => {
+                      const event = new CustomEvent('openCookieConsent');
+                      window.dispatchEvent(event);
+                    }}
+                    className="bg-blue-600 hover:bg-blue-700 text-white font-medium py-2 px-6 rounded-lg transition-colors"
+                  >
+                    Manage Your Cookie Preferences
+                  </button>
+                  <p className="text-sm text-blue-700 mt-2">Click to review and update your cookie consent choices</p>
+                </div>
+
+                <div className="bg-yellow-50 border-l-4 border-yellow-600 p-4 rounded">
+                  <p className="text-yellow-800">
+                    <strong>⚠️ Important:</strong> If you disable all cookies, you will not be able to log in or use most features of Serelo.
+                  </p>
+                </div>
+              </div>
+            </section>
+
+            {/* Section 5: Detailed List - PART 1 */}
+            <section className="pb-10 border-b border-gray-200">
+              <h2 className="text-2xl font-bold text-gray-900 mb-4 pb-2 border-b-2 border-blue-600 inline-block">
+                5. Cookies We Set
+              </h2>
+              <div className="mt-6 space-y-4 text-gray-700">
+                <p>Below is a comprehensive list of all cookies set by Serelo:</p>
+
+                <div className="overflow-x-auto -mx-2">
+                  <table className="min-w-full divide-y divide-gray-200 border border-gray-200">
                     <thead className="bg-gray-50">
                       <tr>
-                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                          Cookie Name
-                        </th>
-                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                          Purpose
-                        </th>
-                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                          Duration
-                        </th>
-                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                          Type
-                        </th>
+                        <th className="px-3 py-2 text-left text-xs font-semibold text-gray-700 uppercase">Cookie</th>
+                        <th className="px-3 py-2 text-left text-xs font-semibold text-gray-700 uppercase">Provider</th>
+                        <th className="px-3 py-2 text-left text-xs font-semibold text-gray-700 uppercase">Purpose</th>
+                        <th className="px-3 py-2 text-left text-xs font-semibold text-gray-700 uppercase">Type</th>
+                        <th className="px-3 py-2 text-left text-xs font-semibold text-gray-700 uppercase">Expiry</th>
                       </tr>
                     </thead>
-                    <tbody className="bg-white divide-y divide-gray-200">
+                    <tbody className="bg-white divide-y divide-gray-200 text-sm">
                       <tr>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
-                          refresh_token
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                          Maintains user authentication
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                          30 days
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                          Essential
-                        </td>
+                        <td className="px-3 py-2 font-mono text-xs">access_token</td>
+                        <td className="px-3 py-2">Serelo</td>
+                        <td className="px-3 py-2">Authenticated session (HttpOnly, Secure)</td>
+                        <td className="px-3 py-2"><span className="px-2 py-0.5 bg-green-100 text-green-800 rounded text-xs">Essential</span></td>
+                        <td className="px-3 py-2">15 min</td>
                       </tr>
                       <tr>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
-                          csrf_token
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                          Prevents cross-site request forgery
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                          Session
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                          Essential
-                        </td>
+                        <td className="px-3 py-2 font-mono text-xs">refresh_token</td>
+                        <td className="px-3 py-2">Serelo</td>
+                        <td className="px-3 py-2">Refresh login session</td>
+                        <td className="px-3 py-2"><span className="px-2 py-0.5 bg-green-100 text-green-800 rounded text-xs">Essential</span></td>
+                        <td className="px-3 py-2">30 days</td>
                       </tr>
                       <tr>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
-                          session_id
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                          Tracks user session state
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                          Session
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                          Essential
-                        </td>
+                        <td className="px-3 py-2 font-mono text-xs">csrf_token</td>
+                        <td className="px-3 py-2">Serelo</td>
+                        <td className="px-3 py-2">CSRF protection</td>
+                        <td className="px-3 py-2"><span className="px-2 py-0.5 bg-green-100 text-green-800 rounded text-xs">Essential</span></td>
+                        <td className="px-3 py-2">Session</td>
                       </tr>
                       <tr>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
-                          user_preferences
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                          Stores user interface preferences
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                          1 year
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                          Functional
-                        </td>
+                        <td className="px-3 py-2 font-mono text-xs">session_id</td>
+                        <td className="px-3 py-2">Serelo</td>
+                        <td className="px-3 py-2">Track active session</td>
+                        <td className="px-3 py-2"><span className="px-2 py-0.5 bg-green-100 text-green-800 rounded text-xs">Essential</span></td>
+                        <td className="px-3 py-2">Session</td>
                       </tr>
                       <tr>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
-                          analytics_session
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                          Tracks usage patterns
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                          30 minutes
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                          Analytics
-                        </td>
+                        <td className="px-3 py-2 font-mono text-xs">cookie_consent</td>
+                        <td className="px-3 py-2">Serelo</td>
+                        <td className="px-3 py-2">Remember consent preferences</td>
+                        <td className="px-3 py-2"><span className="px-2 py-0.5 bg-blue-100 text-blue-800 rounded text-xs">Functional</span></td>
+                        <td className="px-3 py-2">1 year</td>
+                      </tr>
+                      <tr>
+                        <td className="px-3 py-2 font-mono text-xs">theme_preference</td>
+                        <td className="px-3 py-2">Serelo</td>
+                        <td className="px-3 py-2">UI theme choice (light/dark)</td>
+                        <td className="px-3 py-2"><span className="px-2 py-0.5 bg-blue-100 text-blue-800 rounded text-xs">Functional</span></td>
+                        <td className="px-3 py-2">1 year</td>
+                      </tr>
+                      <tr>
+                        <td className="px-3 py-2 font-mono text-xs">_ga, _gid</td>
+                        <td className="px-3 py-2">Google</td>
+                        <td className="px-3 py-2">Analyze website traffic</td>
+                        <td className="px-3 py-2"><span className="px-2 py-0.5 bg-purple-100 text-purple-800 rounded text-xs">Analytics</span></td>
+                        <td className="px-3 py-2">2 years</td>
+                      </tr>
+                      <tr>
+                        <td className="px-3 py-2 font-mono text-xs">plausible_user</td>
+                        <td className="px-3 py-2">Plausible</td>
+                        <td className="px-3 py-2">Privacy-friendly analytics</td>
+                        <td className="px-3 py-2"><span className="px-2 py-0.5 bg-purple-100 text-purple-800 rounded text-xs">Analytics</span></td>
+                        <td className="px-3 py-2">1 year</td>
                       </tr>
                     </tbody>
                   </table>
                 </div>
-              </section>
+              </div>
+            </section>
 
-              <section className="mb-8">
-                <h2 className="text-xl font-semibold text-gray-900 mb-4">4. How to Control Cookies</h2>
+            {/* Section 6: Third-Party */}
+            <section className="pb-10 border-b border-gray-200">
+              <h2 className="text-2xl font-bold text-gray-900 mb-4 pb-2 border-b-2 border-blue-600 inline-block">
+                6. Third-Party Cookies
+              </h2>
+              <div className="mt-6 space-y-4 text-gray-700">
+                <p>
+                  Some features use third-party services, which may set their own cookies.
+                  <strong> We do not control the use of these cookies.</strong>
+                </p>
 
-                <div className="space-y-6">
-                  <div>
-                    <h3 className="text-lg font-medium text-gray-900 mb-3">Browser Settings</h3>
-                    <p className="text-gray-700 leading-relaxed mb-4">
-                      You can control cookies through your browser settings. Here's how to manage cookies
-                      in popular browsers:
+                <div className="space-y-3">
+                  <div className="bg-gray-50 p-4 rounded border border-gray-200">
+                    <p className="font-semibold text-gray-900 mb-1">Payment Processing:</p>
+                    <p className="text-sm mb-2">
+                      <strong>Paystack</strong> may set cookies to process payments securely and prevent fraud.
                     </p>
-                    <ul className="list-disc list-inside text-gray-700 space-y-2">
-                      <li><strong>Chrome:</strong> Settings → Privacy and security → Cookies and other site data</li>
-                      <li><strong>Firefox:</strong> Settings → Privacy & Security → Cookies and Site Data</li>
-                      <li><strong>Safari:</strong> Preferences → Privacy → Manage Website Data</li>
-                      <li><strong>Edge:</strong> Settings → Cookies and site permissions → Cookies and site data</li>
-                    </ul>
+                    <a
+                      href="https://paystack.com/terms/privacy-policy"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-blue-600 hover:underline text-sm"
+                    >
+                      Paystack's Privacy Policy →
+                    </a>
                   </div>
 
-                  <div>
-                    <h3 className="text-lg font-medium text-gray-900 mb-3">Cookie Consent</h3>
-                    <p className="text-gray-700 leading-relaxed mb-4">
-                      When you first visit our website, you'll see a cookie consent banner. You can:
+                  <div className="bg-gray-50 p-4 rounded border border-gray-200">
+                    <p className="font-semibold text-gray-900 mb-1">Analytics:</p>
+                    <p className="text-sm mb-2">
+                      <strong>Google Analytics</strong> and <strong>Plausible Analytics</strong> help us analyze usage.
                     </p>
-                    <ul className="list-disc list-inside text-gray-700 space-y-2">
-                      <li>Accept all cookies for the full experience</li>
-                      <li>Accept only essential cookies for basic functionality</li>
-                      <li>Customize your preferences for different cookie types</li>
-                      <li>Change your preferences at any time in your account settings</li>
-                    </ul>
+                    <div className="flex gap-3 text-sm">
+                      <a href="https://policies.google.com/technologies/cookies" target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline">
+                        Google →
+                      </a>
+                      <a href="https://plausible.io/data-policy" target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline">
+                        Plausible →
+                      </a>
+                    </div>
                   </div>
 
-                  <div>
-                    <h3 className="text-lg font-medium text-gray-900 mb-3">Impact of Disabling Cookies</h3>
-                    <p className="text-gray-700 leading-relaxed mb-4">
-                      If you disable cookies, some features may not work properly:
+                  <div className="bg-gray-50 p-4 rounded border border-gray-200">
+                    <p className="font-semibold text-gray-900 mb-1">OAuth Authentication:</p>
+                    <p className="text-sm mb-2">
+                      <strong>Google</strong> and <strong>GitHub</strong> may set cookies when you sign in.
                     </p>
-                    <ul className="list-disc list-inside text-gray-700 space-y-2">
-                      <li>You may need to log in each time you visit</li>
-                      <li>Your preferences won't be remembered</li>
-                      <li>Some features may not function correctly</li>
-                      <li>We won't be able to provide personalized experiences</li>
-                    </ul>
+                    <div className="flex gap-3 text-sm">
+                      <a href="https://policies.google.com/technologies/cookies" target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline">
+                        Google →
+                      </a>
+                      <a href="https://docs.github.com/en/site-policy/privacy-policies/github-privacy-statement#cookies" target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline">
+                        GitHub →
+                      </a>
+                    </div>
                   </div>
                 </div>
-              </section>
+              </div>
+            </section>
 
-              <section className="mb-8">
-                <h2 className="text-xl font-semibold text-gray-900 mb-4">5. Third-Party Cookie Policies</h2>
-                <p className="text-gray-700 leading-relaxed mb-4">
-                  Some cookies are set by third-party services. Please review their cookie policies:
-                </p>
-                <ul className="list-disc list-inside text-gray-700 space-y-2">
-                  <li><strong>Paystack:</strong> <a href="https://paystack.com/privacy" className="text-blue-600 hover:underline">https://paystack.com/privacy</a></li>
-                  <li><strong>OpenAI:</strong> <a href="https://openai.com/privacy" className="text-blue-600 hover:underline">https://openai.com/privacy</a></li>
-                </ul>
-              </section>
-
-              <section className="mb-8">
-                <h2 className="text-xl font-semibold text-gray-900 mb-4">6. Updates to This Policy</h2>
-                <p className="text-gray-700 leading-relaxed mb-4">
-                  We may update this Cookie Policy from time to time to reflect changes in technology,
-                  legal requirements, or our practices.
-                </p>
-                <p className="text-gray-700 leading-relaxed">
-                  We will notify you of significant changes through our website or via email.
-                  The "Last updated" date at the top of this policy indicates when it was last revised.
-                </p>
-              </section>
-
-              <section className="mb-8">
-                <h2 className="text-xl font-semibold text-gray-900 mb-4">7. Contact Us</h2>
-                <p className="text-gray-700 leading-relaxed mb-4">
-                  If you have questions about our use of cookies, please contact us:
-                </p>
-                <div className="bg-gray-50 p-4 rounded-lg">
-                  <p className="text-gray-700">
-                    <strong>Email:</strong> privacy@serelo.com<br/>
-                    <strong>Subject:</strong> Cookie Policy Inquiry<br/>
-                    <strong>Address:</strong> [Company Address], South Africa
+            {/* Section 7: Contact */}
+            <section className="pb-0">
+              <h2 className="text-2xl font-bold text-gray-900 mb-4 pb-2 border-b-2 border-blue-600 inline-block">
+                7. Questions?
+              </h2>
+              <div className="mt-6 space-y-4 text-gray-700">
+                <p>If you have questions about our use of cookies, please contact us:</p>
+                <div className="bg-gradient-to-r from-blue-50 to-indigo-50 p-6 rounded-lg border border-blue-200">
+                  <p className="text-gray-800">
+                    <strong className="text-blue-900">Company:</strong> {siteConfig.companyLegalName}<br/>
+                    <strong className="text-blue-900">Email:</strong> {siteConfig.emails.privacy}<br/>
+                    <strong className="text-blue-900">Address:</strong> {siteConfig.address.full}
                   </p>
                 </div>
-              </section>
+              </div>
+            </section>
+          </div>
+
+          {/* Footer */}
+          <div className="bg-gray-50 border-t border-gray-200 px-8 py-6">
+            <div className="flex flex-wrap gap-6 justify-center text-sm">
+              <Link to="/legal/terms" className="text-gray-600 hover:text-blue-600 font-medium">
+                Terms of Service
+              </Link>
+              <span className="text-gray-300">•</span>
+              <Link to="/legal/privacy" className="text-gray-600 hover:text-blue-600 font-medium">
+                Privacy Policy
+              </Link>
+              <span className="text-gray-300">•</span>
+              <Link to="/legal/cookies" className="text-blue-600 hover:text-blue-700 font-medium">
+                Cookie Policy
+              </Link>
+            </div>
+            <div className="mt-4 text-center text-xs text-gray-500">
+              <p>Made in South Africa 🇿🇦 | © {new Date().getFullYear()} {siteConfig.companyLegalName}</p>
             </div>
           </div>
         </div>

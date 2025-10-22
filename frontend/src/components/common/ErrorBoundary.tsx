@@ -3,6 +3,7 @@
  * Catches and handles React errors gracefully
  */
 import { Component, ErrorInfo, ReactNode } from 'react';
+import { siteConfig } from '../../config/site';
 
 interface ErrorBoundaryState {
   hasError: boolean;
@@ -179,7 +180,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
               <p className="text-sm text-gray-500">
                 If the problem persists, please{' '}
                 <a
-                  href="mailto:support@serelo.com"
+                  href={`mailto:${siteConfig.emails.support}`}
                   className="text-blue-600 hover:text-blue-700 underline"
                 >
                   contact support

@@ -5,6 +5,7 @@
 import { useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Layout } from '../components/layout/Layout';
+import { siteConfig } from '../config/site';
 
 export function BillingCancelledPage() {
   const navigate = useNavigate();
@@ -56,8 +57,8 @@ export function BillingCancelledPage() {
           </ul>
           <p className="text-sm text-blue-700 mt-3">
             Need help? Contact us at{' '}
-            <a href="mailto:support@serelo.com" className="underline font-medium">
-              support@serelo.com
+            <a href={`mailto:${siteConfig.emails.support}`} className="underline font-medium">
+              {siteConfig.emails.support}
             </a>
           </p>
         </div>

@@ -964,10 +964,10 @@ route:
 receivers:
   - name: 'team-email'
     email_configs:
-      - to: 'alerts@serelo.com'
-        from: 'alertmanager@serelo.com'
+      - to: 'alerts@artemisinnovations.co.za'
+        from: 'alertmanager@artemisinnovations.co.za'
         smarthost: 'smtp.gmail.com:587'
-        auth_username: 'alertmanager@serelo.com'
+        auth_username: 'alertmanager@artemisinnovations.co.za'
         auth_password: '${SMTP_PASSWORD}'
         headers:
           Subject: '[{{ .Status | toUpper }}{{ if eq .Status "firing" }}:{{ .Alerts.Firing | len }}{{ end }}] {{ .GroupLabels.alertname }}'

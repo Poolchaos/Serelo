@@ -2,6 +2,7 @@
  * Application Footer
  * Contains legal links, company information, and compliance elements
  */
+import { siteConfig } from '../../config/site';
 
 interface FooterProps {
   className?: string;
@@ -26,15 +27,17 @@ export function Footer({ className = '' }: FooterProps) {
             </p>
           </div>
 
-          {/* Legal Links */}
+          {/* Legal & Security */}
           <div>
             <h4 className="text-sm font-semibold text-gray-900 tracking-wider uppercase mb-4">
-              Legal
+              Legal & Security
             </h4>
             <ul className="space-y-2">
               <li>
                 <a
                   href="/legal/terms"
+                  target="_blank"
+                  rel="noopener noreferrer"
                   className="text-gray-600 hover:text-gray-900 text-sm transition-colors"
                 >
                   Terms of Service
@@ -43,6 +46,8 @@ export function Footer({ className = '' }: FooterProps) {
               <li>
                 <a
                   href="/legal/privacy"
+                  target="_blank"
+                  rel="noopener noreferrer"
                   className="text-gray-600 hover:text-gray-900 text-sm transition-colors"
                 >
                   Privacy Policy
@@ -50,15 +55,7 @@ export function Footer({ className = '' }: FooterProps) {
               </li>
               <li>
                 <a
-                  href="/legal/cookies"
-                  className="text-gray-600 hover:text-gray-900 text-sm transition-colors"
-                >
-                  Cookie Policy
-                </a>
-              </li>
-              <li>
-                <a
-                  href="/.well-known/security.txt"
+                  href="/security"
                   className="text-gray-600 hover:text-gray-900 text-sm transition-colors"
                 >
                   Security
@@ -67,10 +64,10 @@ export function Footer({ className = '' }: FooterProps) {
             </ul>
           </div>
 
-          {/* Support & Contact */}
+          {/* Support & Company */}
           <div>
             <h4 className="text-sm font-semibold text-gray-900 tracking-wider uppercase mb-4">
-              Support
+              Support & Company
             </h4>
             <ul className="space-y-2">
               <li>
@@ -91,18 +88,18 @@ export function Footer({ className = '' }: FooterProps) {
               </li>
               <li>
                 <a
-                  href="/billing"
+                  href="/careers"
                   className="text-gray-600 hover:text-gray-900 text-sm transition-colors"
                 >
-                  Billing
+                  Careers
                 </a>
               </li>
               <li>
                 <a
-                  href="/api/docs"
+                  href="/billing"
                   className="text-gray-600 hover:text-gray-900 text-sm transition-colors"
                 >
-                  API Documentation
+                  Billing
                 </a>
               </li>
             </ul>
@@ -112,7 +109,7 @@ export function Footer({ className = '' }: FooterProps) {
         <div className="mt-8 pt-8 border-t border-gray-200">
           <div className="flex flex-col md:flex-row justify-between items-center">
             <p className="text-gray-500 text-sm">
-              © {currentYear} Serelo. All rights reserved.
+              © {currentYear} {siteConfig.companyLegalName}. All rights reserved.
             </p>
 
             <div className="mt-4 md:mt-0 flex items-center space-x-6">

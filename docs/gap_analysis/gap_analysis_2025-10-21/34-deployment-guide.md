@@ -471,7 +471,7 @@ curl -I https://app.serelo.artemisinnovations.co.za//
   # Test login endpoint
   curl -X POST https://api.serelo.com/api/v1/auth/login \
     -H "Content-Type: application/json" \
-    -d '{"email":"test@serelo.com","password":"test123"}'
+    -d '{"email":"test@artemisinnovations.co.za","password":"test123"}'
   ```
 
 - [ ] Post generation works

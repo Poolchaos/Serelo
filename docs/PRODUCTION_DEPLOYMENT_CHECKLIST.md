@@ -139,15 +139,15 @@
    alerts:
      - name: "Bulk Generation High Error Rate"
        condition: "error_rate > 5%"
-       notify: ["team-alerts@serelo.com"]
+       notify: ["team-alerts@artemisinnovations.co.za"]
 
      - name: "System Capacity Critical"
        condition: "pending_jobs > 1800"
-       notify: ["oncall-engineer@serelo.com"]
+       notify: ["oncall-engineer@artemisinnovations.co.za"]
 
      - name: "Redis Connection Failure"
        condition: "redis_health = 'unhealthy'"
-       notify: ["infrastructure-team@serelo.com"]
+       notify: ["infrastructure-team@artemisinnovations.co.za"]
    ```
 
 ## 📊 Post-Deployment Validation

@@ -214,11 +214,11 @@ Create: `docs/legal/legal_info_checklist.md`
 
 ## Contact Information
 
-- [ ] **General Support Email:** support@serelo.com
+- [ ] **General Support Email:** support@artemisinnovations.co.za
   - Purpose: Customer inquiries
   - Response time SLA: 24 hours
 
-- [ ] **Legal Email:** legal@serelo.com
+- [ ] **Legal Email:** legal@artemisinnovations.co.za
   - Purpose: Legal notices, GDPR requests
   - Must be monitored daily
 
@@ -397,9 +397,9 @@ South Africa''',
     r'\[Postal Address\]': 'P.O. Box 12345, Sandton, 2196, South Africa',
 
     # Contact
-    r'\[Support Email\]': 'support@serelo.com',
-    r'\[Legal Email\]': 'legal@serelo.com',
-    r'\[Contact Email\]': 'contact@serelo.com',
+    r'\[Support Email\]': 'support@artemisinnovations.co.za',
+    r'\[Legal Email\]': 'legal@artemisinnovations.co.za',
+    r'\[Contact Email\]': 'contact@artemisinnovations.co.za',
     r'\[Phone Number\]': '+27 11 123 4567',
     r'\[Business Hours\]': 'Monday-Friday, 9:00 AM - 5:00 PM SAST',
 
@@ -643,7 +643,7 @@ async def notify_tos_update(
         <p>By continuing to use Serelo after {effective_date.strftime('%B %d, %Y')},
         you agree to be bound by the updated Terms of Service.</p>
 
-        <p>If you have any questions, please contact us at legal@serelo.com.</p>
+        <p>If you have any questions, please contact us at legal@artemisinnovations.co.za.</p>
 
         <p>Thank you for using Serelo!</p>
 
@@ -722,7 +722,7 @@ python backend/scripts/scan_tos_placeholders.py
 $tosFile = "frontend/public/terms-of-service.html"
 $requiredInfo = @(
     "Serelo \(Pty\) Ltd",
-    "support@serelo.com",
+    "support@artemisinnovations.co.za",
     "South African Law",
     "R99 per month"
 )

@@ -442,7 +442,7 @@ Document:
 4. **Contact Point:**
    ```
    Data Protection Contact: [NAME]
-   Email: privacy@serelo.com
+   Email: privacy@artemisinnovations.co.za
    Phone: [PHONE]
    ```
 
@@ -520,7 +520,7 @@ Under GDPR/POPIA, you have the right to:
 - Lodge a complaint with the supervisory authority
 
 Contact Us:
-If you have questions, contact us at security@serelo.com or [PHONE].
+If you have questions, contact us at security@artemisinnovations.co.za or [PHONE].
 
 We sincerely apologize for this incident and are committed to protecting
 your data.

@@ -328,12 +328,12 @@ export function getOrganizationSchema(): Organization {
       {
         "@type": "ContactPoint",
         "contactType": "customer support",
-        "email": "support@serelo.com"
+        "email": "support@artemisinnovations.co.za"
       },
       {
         "@type": "ContactPoint",
         "contactType": "sales",
-        "email": "sales@serelo.com"
+        "email": "sales@artemisinnovations.co.za"
       }
     ],
     "address": {

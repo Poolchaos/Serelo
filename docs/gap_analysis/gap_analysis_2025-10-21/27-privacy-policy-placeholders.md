@@ -41,9 +41,9 @@ Privacy Policy
 Artemis Innovations (Pty) Ltd ("we", "us", "our") operates the Serelo platform...
 
 Contact Us:
-Email: privacy@serelo.com
+Email: privacy@artemisinnovations.co.za
 Address: 123 Business Street, Cape Town, 8001, South Africa
-Data Protection Officer: Jane Smith at dpo@serelo.com
+Data Protection Officer: Jane Smith at dpo@artemisinnovations.co.za
 ```
 
 ---
@@ -64,11 +64,11 @@ Data Protection Officer: Jane Smith at dpo@serelo.com
 
 | Field | Value | Purpose |
 |-------|-------|---------|
-| **General Email** | contact@serelo.com | General inquiries |
-| **Privacy Email** | privacy@serelo.com | GDPR/POPIA requests |
-| **Support Email** | support@serelo.com | Technical support |
+| **General Email** | contact@artemisinnovations.co.za | General inquiries |
+| **Privacy Email** | privacy@artemisinnovations.co.za | GDPR/POPIA requests |
+| **Support Email** | support@artemisinnovations.co.za | Technical support |
 | **DPO Name** | [To be appointed] | GDPR requirement |
-| **DPO Email** | dpo@serelo.com | Data protection queries |
+| **DPO Email** | dpo@artemisinnovations.co.za | Data protection queries |
 
 ### Legal Representatives
 
@@ -105,9 +105,9 @@ Create: `docs/legal/PRIVACY_POLICY_INFORMATION.md`
 
 ## Contact Information
 
-- [ ] **General Inquiries Email:** contact@serelo.com
-- [ ] **Privacy/DPO Email:** privacy@serelo.com
-- [ ] **Support Email:** support@serelo.com
+- [ ] **General Inquiries Email:** contact@artemisinnovations.co.za
+- [ ] **Privacy/DPO Email:** privacy@artemisinnovations.co.za
+- [ ] **Support Email:** support@artemisinnovations.co.za
 - [ ] **Phone Number (Optional):** _______________________
 
 ## GDPR/POPIA Officers
@@ -119,7 +119,7 @@ Create: `docs/legal/PRIVACY_POLICY_INFORMATION.md`
 
 - [ ] **Data Protection Officer (Optional):**
   - Name: _______________________
-  - Email: dpo@serelo.com
+  - Email: dpo@artemisinnovations.co.za
   - Phone: _______________________
 
 - [ ] **EU Representative (If targeting EU market):**
@@ -162,10 +162,10 @@ Create: `docs/legal/PRIVACY_POLICY_INFORMATION.md`
 ```powershell
 # If using Google Workspace or Office 365
 # Create email aliases in admin console:
-# - privacy@serelo.com
-# - dpo@serelo.com
-# - contact@serelo.com
-# - support@serelo.com
+# - privacy@artemisinnovations.co.za
+# - dpo@artemisinnovations.co.za
+# - contact@artemisinnovations.co.za
+# - support@artemisinnovations.co.za
 
 # All can forward to same inbox initially
 # Separate later as team grows
@@ -186,18 +186,18 @@ COMPANY_REGISTRATION_NUMBER="2024/123456/07"
 COMPANY_ADDRESS="123 Business Street, Cape Town, 8001, South Africa"
 
 # Contact Information
-CONTACT_EMAIL="contact@serelo.com"
-PRIVACY_EMAIL="privacy@serelo.com"
-SUPPORT_EMAIL="support@serelo.com"
+CONTACT_EMAIL="contact@artemisinnovations.co.za"
+PRIVACY_EMAIL="privacy@artemisinnovations.co.za"
+SUPPORT_EMAIL="support@artemisinnovations.co.za"
 
 # POPIA Information Officer (Required for South Africa)
 INFORMATION_OFFICER_NAME="John Doe"
-INFORMATION_OFFICER_EMAIL="privacy@serelo.com"
+INFORMATION_OFFICER_EMAIL="privacy@artemisinnovations.co.za"
 INFORMATION_OFFICER_PHONE="+27 21 123 4567"
 
 # Data Protection Officer (Optional but recommended)
 DPO_NAME="Jane Smith"
-DPO_EMAIL="dpo@serelo.com"
+DPO_EMAIL="dpo@artemisinnovations.co.za"
 DPO_PHONE="+27 21 123 4567"
 
 # EU Representative (Only if targeting EU market)
@@ -220,18 +220,18 @@ class Settings(BaseSettings):
     COMPANY_ADDRESS: str = "123 Business Street, Cape Town, 8001, South Africa"
 
     # Contact information
-    CONTACT_EMAIL: str = "contact@serelo.com"
-    PRIVACY_EMAIL: str = "privacy@serelo.com"
-    SUPPORT_EMAIL: str = "support@serelo.com"
+    CONTACT_EMAIL: str = "contact@artemisinnovations.co.za"
+    PRIVACY_EMAIL: str = "privacy@artemisinnovations.co.za"
+    SUPPORT_EMAIL: str = "support@artemisinnovations.co.za"
 
     # POPIA Information Officer
     INFORMATION_OFFICER_NAME: str = "John Doe"
-    INFORMATION_OFFICER_EMAIL: str = "privacy@serelo.com"
+    INFORMATION_OFFICER_EMAIL: str = "privacy@artemisinnovations.co.za"
     INFORMATION_OFFICER_PHONE: str = "+27 21 123 4567"
 
     # Data Protection Officer
     DPO_NAME: Optional[str] = None
-    DPO_EMAIL: Optional[str] = "dpo@serelo.com"
+    DPO_EMAIL: Optional[str] = "dpo@artemisinnovations.co.za"
     DPO_PHONE: Optional[str] = None
 
     # EU Representative (if applicable)

@@ -6,6 +6,7 @@ import { useEffect, useState, useCallback, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Layout } from '../components/layout/Layout';
 import { toast } from 'react-hot-toast';
+import { siteConfig } from '../config/site';
 
 export function BillingSuccessPage() {
   const [searchParams] = useSearchParams();
@@ -120,7 +121,7 @@ export function BillingSuccessPage() {
                   Back to Billing
                 </button>
                 <a
-                  href="mailto:support@serelo.com"
+                  href={`mailto:${siteConfig.emails.support}`}
                   className="px-6 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-md font-medium transition-colors"
                 >
                   Contact Support
@@ -135,8 +136,8 @@ export function BillingSuccessPage() {
           <h3 className="text-sm font-semibold text-blue-900 mb-2">Need Help?</h3>
           <p className="text-sm text-blue-700">
             If you have any questions about your payment or subscription, please contact us at{' '}
-            <a href="mailto:support@serelo.com" className="underline">
-              support@serelo.com
+            <a href={`mailto:${siteConfig.emails.support}`} className="underline">
+              {siteConfig.emails.support}
             </a>
           </p>
         </div>
