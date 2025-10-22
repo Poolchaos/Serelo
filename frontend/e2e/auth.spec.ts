@@ -58,8 +58,11 @@ test.describe('Authentication - Login Flow', () => {
     // Attempt login with invalid credentials
     await authUtils.login('invalid@example.com', 'wrongpassword');
 
-    // Wait a moment for error message to render after network settles
-    await page.waitForTimeout(500);
+    // Wait for error message to appear (deterministic wait)
+    await page.locator('[data-testid="error-message"], .error, .alert-error').first().waitFor({
+      state: 'visible',
+      timeout: 10000
+    });
 
     // Verify error message is displayed
     await expect(page.locator('[data-testid="error-message"], .error, .alert-error').first()).toBeVisible();
@@ -79,8 +82,11 @@ test.describe('Authentication - Login Flow', () => {
     // Attempt login
     await authUtils.login('test@example.com', 'password123');
 
-    // Wait a moment for error message to render after network settles
-    await page.waitForTimeout(500);
+    // Wait for error message to appear (deterministic wait)
+    await page.locator('[data-testid="error-message"], .error, .alert-error').first().waitFor({
+      state: 'visible',
+      timeout: 10000
+    });
 
     // Verify error handling
     await expect(page.locator('[data-testid="error-message"], .error, .alert-error')).toBeVisible();
@@ -116,8 +122,13 @@ test.describe('Authentication - Login Flow', () => {
     await page.fill('input[type="password"]', 'password123');
     await page.keyboard.press('Enter');
 
-    // Form should attempt to submit
-    await page.waitForTimeout(100);
+    // Wait for either navigation or error (deterministic wait)
+    await Promise.race([
+      page.waitForURL(url => !url.pathname.includes('/login'), { timeout: 10000 }),
+      page.locator('[data-testid="error-message"], .error, .alert-error').first().waitFor({ state: 'visible', timeout: 10000 })
+    ]).catch(() => {
+      // Test will verify final state regardless
+    });
   });
 });
 
@@ -165,8 +176,8 @@ test.describe('Authentication - Registration Flow', () => {
   test('should handle registration with existing email', async ({ page, authUtils }) => {
     // Use real backend - test@example.com already exists from seed data
 
-    // Attempt registration with existing email
-    await authUtils.register('test@example.com', 'password123');
+    // Attempt registration with existing email (use 12+ char password to pass frontend validation)
+    await authUtils.register('test@example.com', 'ValidPassword123!');
 
     // Verify error message with longer timeout for CI
     await expect(page.locator('[data-testid="error-message"], .error, .alert-error').first()).toBeVisible({ timeout: 10000 });

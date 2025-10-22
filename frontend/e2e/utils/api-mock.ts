@@ -1,4 +1,65 @@
 import { Page, Request } from '@playwright/test';
+import {
+  createTestProject,
+  createTestSources,
+  createTestPost,
+  createGeneratePostResponse,
+  createJobStatus,
+} from './test-data';
+import type { Project } from '../../src/services/projectService';
+import type { Source } from '../../src/services/sourceService';
+import type { Post, JobStatus } from '../../src/services/postService';
+
+/**
+ * Social account types for mocking
+ */
+interface SocialAccount {
+  id: string;
+  platform: string;
+  account_name: string;  // snake_case to match backend
+  account_id: string;
+  account_type: string;
+  profile_image_url?: string;
+  status: string;
+  connected_at: string;
+  last_verified_at?: string;
+  posts_published?: number;
+  last_published_at?: string;
+  token_expires_at?: string;
+  scopes?: string[];
+  error_message?: string;
+}
+
+// QuotaInfo is used in the accounts list response
+interface _QuotaInfo {
+  connected_accounts: number;
+  max_connected_accounts: number | 'unlimited';
+  can_connect_more: boolean;
+}
+
+interface QuotaStatus {
+  plan: string;
+  current_usage: {
+    connected_accounts: number;
+    posts_scheduled_this_month: number;
+    posts_published_this_month: number;
+    ai_images_generated_this_month: number;
+  };
+  limits: {
+    max_connected_accounts: number | 'unlimited';
+    max_posts_per_month: number | 'unlimited';
+    max_ai_images_per_month: number | 'unlimited';
+  };
+  within_limits: {
+    accounts: boolean;
+    posts: boolean;
+    images: boolean;
+  };
+  quota_period: {
+    start: string;
+    end: string;
+  };
+}
 
 /**
  * API mocking utilities for E2E tests
@@ -117,7 +178,7 @@ export class ApiMockUtils {
    * Mock password reset request
    */
   async mockPasswordResetRequest() {
-    await this.page.route('**/api/v1/auth/password-reset-request', async (route) => {
+    await this.page.route('**/api/v1/auth/password-reset/request', async (route) => {
       await route.fulfill({
         status: 200,
         contentType: 'application/json',
@@ -229,6 +290,294 @@ export class ApiMockUtils {
     });
 
     return requests;
+  }
+
+  // ==================== POST GENERATION MOCKS ====================
+
+  /**
+   * Mock projects list endpoint
+   */
+  async mockProjectsList(projects: Project[] = [createTestProject()]) {
+    await this.page.route('**/api/v1/projects', async (route, request) => {
+      if (request.method() === 'GET') {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ projects }),
+        });
+      } else {
+        // Let other methods (POST) continue
+        await route.continue();
+      }
+    });
+  }
+
+  /**
+   * Mock create project endpoint
+   */
+  async mockCreateProject(project: Project = createTestProject()) {
+    await this.page.route('**/api/v1/projects', async (route, request) => {
+      if (request.method() === 'POST') {
+        await route.fulfill({
+          status: 201,
+          contentType: 'application/json',
+          body: JSON.stringify(project),
+        });
+      } else {
+        // Let other methods (GET) continue
+        await route.continue();
+      }
+    });
+  }
+
+  /**
+   * Mock get single project endpoint
+   */
+  async mockGetProject(project: Project = createTestProject()) {
+    await this.page.route(`**/api/v1/projects/${project.id}`, async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(project),
+      });
+    });
+  }
+
+  /**
+   * Mock sources list endpoint
+   */
+  async mockSourcesList(projectId: string, sources: Source[] = createTestSources(3)) {
+    await this.page.route(`**/api/v1/sources/projects/${projectId}/sources`, async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ sources }),
+      });
+    });
+  }
+
+  /**
+   * Mock post generation endpoint
+   */
+  async mockPostGeneration(success = true) {
+    await this.page.route('**/api/v1/posts/generate', async (route) => {
+      if (success) {
+        const response = createGeneratePostResponse();
+        await route.fulfill({
+          status: 202,
+          contentType: 'application/json',
+          body: JSON.stringify(response),
+        });
+      } else {
+        await route.fulfill({
+          status: 400,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            detail: {
+              code: 'GENERATION_FAILED',
+              message: 'Failed to generate post',
+            },
+          }),
+        });
+      }
+    });
+  }
+
+  /**
+   * Mock job status endpoint - simulates async job completion
+   */
+  async mockJobStatus(
+    jobId: string,
+    status: JobStatus['status'] = 'completed',
+    post: Post = createTestPost()
+  ) {
+    await this.page.route(`**/api/v1/jobs/${jobId}`, async (route) => {
+      const jobStatus = createJobStatus(status, {
+        id: jobId,
+        result: status === 'completed' ? post : undefined,
+      });
+
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(jobStatus),
+      });
+    });
+  }
+
+  /**
+   * Mock get post endpoint
+   */
+  async mockGetPost(post: Post = createTestPost()) {
+    await this.page.route(`**/api/v1/posts/${post.id}`, async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(post),
+      });
+    });
+  }
+
+  /**
+   * Mock posts list endpoint
+   */
+  async mockPostsList(projectId: string, posts: Post[] = []) {
+    await this.page.route(`**/api/v1/posts/projects/${projectId}/posts`, async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ posts }),
+      });
+    });
+  }
+
+  /**
+   * Mock complete post generation flow
+   * Sets up all necessary mocks for a successful post generation journey
+   */
+  async mockPostGenerationFlow(options: {
+    project?: Project;
+    sources?: Source[];
+    post?: Post;
+  } = {}) {
+    const project = options.project || createTestProject();
+    const sources = options.sources || createTestSources(3);
+    const post = options.post || createTestPost();
+
+    // Mock all required endpoints
+    await this.mockProjectsList([project]);
+    await this.mockGetProject(project);
+    await this.mockSourcesList(project.id, sources);
+    await this.mockPostsList(project.id, []); // Start with empty posts list
+    await this.mockPostGeneration(true);
+    await this.mockJobStatus(createGeneratePostResponse().jobId, 'completed', post);
+    await this.mockGetPost(post);
+  }
+
+  /**
+   * Mock social accounts list endpoint
+   */
+  async mockSocialAccountsList(accounts: SocialAccount[] = []) {
+    await this.page.route('**/api/v1/social/accounts**', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          accounts,
+          quota: {
+            connected_accounts: accounts.length,
+            max_connected_accounts: 2,
+            can_connect_more: accounts.length < 2,
+          },
+        }),
+      });
+    });
+  }
+
+  /**
+   * Mock social accounts list error
+   */
+  async mockSocialAccountsListError(statusCode: number, message: string) {
+    await this.page.route('**/api/v1/social/accounts**', async (route) => {
+      await route.fulfill({
+        status: statusCode,
+        contentType: 'application/json',
+        body: JSON.stringify({ detail: message }),
+      });
+    });
+  }
+
+  /**
+   * Mock quota status endpoint
+   */
+  async mockQuotaStatus(quota: QuotaStatus) {
+    await this.page.route('**/api/v1/social/quota', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(quota),
+      });
+    });
+  }
+
+  /**
+   * Mock OAuth initiate endpoint
+   */
+  async mockOAuthInitiate(platform: 'facebook' | 'linkedin', response: { authorization_url: string }) {
+    await this.page.route(`**/api/v1/social/auth/${platform}/initiate`, async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(response),
+      });
+    });
+  }
+
+  /**
+   * Mock OAuth initiate error
+   */
+  async mockOAuthInitiateError(platform: 'facebook' | 'linkedin', statusCode: number, message: string) {
+    await this.page.route(`**/api/v1/social/auth/${platform}/initiate`, async (route) => {
+      await route.fulfill({
+        status: statusCode,
+        contentType: 'application/json',
+        body: JSON.stringify({ detail: message }),
+      });
+    });
+  }
+
+  /**
+   * Mock disconnect account endpoint
+   */
+  async mockDisconnectAccount(accountId: string, response: { success: boolean; message: string }) {
+    await this.page.route(`**/api/v1/social/accounts/${accountId}`, async (route) => {
+      if (route.request().method() === 'DELETE') {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify(response),
+        });
+      } else {
+        await route.continue();
+      }
+    });
+  }
+
+  /**
+   * Mock disconnect account error
+   */
+  async mockDisconnectAccountError(accountId: string, statusCode: number, message: string) {
+    await this.page.route(`**/api/v1/social/accounts/${accountId}`, async (route) => {
+      if (route.request().method() === 'DELETE') {
+        await route.fulfill({
+          status: statusCode,
+          contentType: 'application/json',
+          body: JSON.stringify({ detail: message }),
+        });
+      } else {
+        await route.continue();
+      }
+    });
+  }
+
+  /**
+   * Mock verify account endpoint
+   */
+  async mockVerifyAccount(
+    accountId: string,
+    response: { success: boolean; message: string; verified_at: string }
+  ) {
+    await this.page.route(`**/api/v1/social/accounts/${accountId}/verify`, async (route) => {
+      if (route.request().method() === 'POST') {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify(response),
+        });
+      } else {
+        await route.continue();
+      }
+    });
   }
 
   /**
