@@ -21,17 +21,46 @@ from app.schemas.billing import (
     PaymentWebhookData
 )
 from app.services.paystack_service import paystack_service
+from app.services.currency_service import currency_service
 
 router = APIRouter(prefix="/billing", tags=["billing"])
 
 
 @router.get("/plans", response_model=List[PlanDetails])
-async def get_plans():
-    """Get all available subscription plans with ZAR pricing."""
+async def get_plans(request: Request):
+    """
+    Get all available subscription plans with localized pricing.
+
+    Automatically detects user's currency based on IP address and converts
+    prices accordingly. Supports ZAR, USD, EUR, GBP, NGN.
+    """
+    # Detect user's currency from IP
+    client_ip = request.client.host if request.client else "127.0.0.1"
+    user_currency = await currency_service.detect_currency_from_ip(client_ip)
+
     plans = []
     for plan_type, plan_info in PLAN_DEFINITIONS.items():
         post_limit = plan_info["post_limit"]
         max_users = plan_info.get("max_users", 1)
+        base_price = plan_info["price"]
+        base_currency = plan_info.get("currency", "USD")
+
+        # Convert price to user's currency
+        if user_currency != base_currency:
+            try:
+                converted_price = await currency_service.convert_price(
+                    base_price,
+                    base_currency,
+                    user_currency
+                )
+            except Exception as e:
+                # Fallback to base price if conversion fails
+                import logging
+                logging.error(f"Currency conversion failed for {plan_type}: {e}")
+                converted_price = base_price
+                user_currency = base_currency
+        else:
+            converted_price = base_price
 
         # Human-readable displays
         post_limit_display = "Unlimited posts" if post_limit == -1 else f"{post_limit} posts per month"
@@ -40,8 +69,8 @@ async def get_plans():
         plans.append(PlanDetails(
             plan_type=plan_type,
             name=plan_info["name"],
-            price=plan_info["price"],
-            currency=plan_info.get("currency", "ZAR"),
+            price=converted_price,
+            currency=user_currency,
             post_limit=post_limit,
             post_limit_display=post_limit_display,
             max_users=max_users,
@@ -429,18 +458,185 @@ async def paystack_webhook(
 
 
 async def _handle_payment_success(payment_data: dict):
-    """Handle successful payment webhook."""
-    # Implementation for handling payment success
-    pass
+    """
+    Handle successful payment webhook.
+
+    Activates user subscription after successful payment.
+    """
+    import logging
+    logger = logging.getLogger(__name__)
+
+    try:
+        db = await get_database()
+        transactions_collection = db.payment_transactions
+        subscriptions_collection = db.subscriptions
+
+        # Extract payment details
+        reference = payment_data.get("reference")
+        amount = payment_data.get("amount", 0) / 100  # Convert from cents/kobo
+        customer_email = payment_data.get("customer", {}).get("email")
+        customer_code = payment_data.get("customer", {}).get("customer_code")
+
+        logger.info(f"Processing payment success for reference: {reference}")
+
+        # Find transaction
+        transaction_doc = await transactions_collection.find_one({"reference": reference})
+        if not transaction_doc:
+            logger.error(f"Transaction not found for reference: {reference}")
+            return
+
+        transaction = PaymentTransaction(**transaction_doc)
+
+        # Check if already processed
+        if transaction.status == PaymentStatus.SUCCESS:
+            logger.info(f"Payment already processed for reference: {reference}")
+            return
+
+        # Update transaction status
+        await transactions_collection.update_one(
+            {"_id": transaction.id},
+            {
+                "$set": {
+                    "status": PaymentStatus.SUCCESS,
+                    "paid_at": datetime.utcnow(),
+                    "paystack_transaction_id": payment_data.get("id"),
+                    "gateway_response": payment_data.get("gateway_response"),
+                    "payment_method": payment_data.get("channel"),
+                    "paystack_customer_code": customer_code,
+                    "webhook_data": payment_data,
+                    "updated_at": datetime.utcnow()
+                }
+            }
+        )
+
+        # Get user ID and plan type from transaction
+        user_id = transaction.user_id
+        plan_type = transaction.plan_type
+        plan_info = PLAN_DEFINITIONS[plan_type]
+
+        # Cancel any existing active subscriptions (upgrade/downgrade)
+        await subscriptions_collection.update_many(
+            {"user_id": user_id, "status": SubscriptionStatus.ACTIVE},
+            {
+                "$set": {
+                    "status": SubscriptionStatus.CANCELLED,
+                    "cancelled_at": datetime.utcnow(),
+                    "cancellation_reason": "Upgraded to new plan",
+                    "updated_at": datetime.utcnow()
+                }
+            }
+        )
+
+        # Create new subscription
+        now = datetime.utcnow()
+        billing_cycle_start = now
+        billing_cycle_end = now + timedelta(days=30)
+
+        subscription = Subscription(
+            user_id=user_id,
+            plan_type=plan_type,
+            status=SubscriptionStatus.ACTIVE,
+            posts_used=0,
+            posts_limit=plan_info["post_limit"],
+            billing_cycle_start=billing_cycle_start,
+            billing_cycle_end=billing_cycle_end,
+            amount=float(plan_info["price"]),
+            currency=transaction.currency,
+            next_billing_date=billing_cycle_end,
+            paystack_customer_code=customer_code,
+            paystack_plan_code=plan_info.get("paystack_plan_code")
+        )
+
+        await subscriptions_collection.insert_one(subscription.dict())
+
+        logger.info(f"✅ Subscription activated for user {user_id}: {plan_type} ({transaction.currency} {amount})")
+
+        # TODO: Send confirmation email to user
+
+    except Exception as e:
+        logger.error(f"Error handling payment success: {e}", exc_info=True)
 
 
 async def _handle_subscription_created(subscription_data: dict):
-    """Handle subscription creation webhook."""
-    # Implementation for handling subscription creation
-    pass
+    """
+    Handle subscription creation webhook (for recurring subscriptions).
+
+    This is called when Paystack creates a recurring subscription.
+    """
+    import logging
+    logger = logging.getLogger(__name__)
+
+    try:
+        subscription_code = subscription_data.get("subscription_code")
+        customer_code = subscription_data.get("customer", {}).get("customer_code")
+        plan_code = subscription_data.get("plan", {}).get("plan_code")
+        amount = subscription_data.get("amount", 0) / 100
+
+        logger.info(f"Subscription created: {subscription_code} for customer {customer_code}")
+
+        # Find user by customer code
+        db = await get_database()
+        subscriptions_collection = db.subscriptions
+
+        # Update subscription with Paystack subscription code
+        result = await subscriptions_collection.update_one(
+            {
+                "paystack_customer_code": customer_code,
+                "paystack_plan_code": plan_code,
+                "status": SubscriptionStatus.ACTIVE
+            },
+            {
+                "$set": {
+                    "paystack_subscription_code": subscription_code,
+                    "updated_at": datetime.utcnow()
+                }
+            }
+        )
+
+        if result.modified_count > 0:
+            logger.info(f"✅ Updated subscription with Paystack code: {subscription_code}")
+        else:
+            logger.warning(f"No matching subscription found for customer {customer_code} and plan {plan_code}")
+
+    except Exception as e:
+        logger.error(f"Error handling subscription creation: {e}", exc_info=True)
 
 
 async def _handle_subscription_cancelled(subscription_data: dict):
-    """Handle subscription cancellation webhook."""
-    # Implementation for handling subscription cancellation
-    pass
+    """
+    Handle subscription cancellation webhook.
+
+    Called when a subscription is cancelled on Paystack side.
+    """
+    import logging
+    logger = logging.getLogger(__name__)
+
+    try:
+        subscription_code = subscription_data.get("subscription_code")
+
+        logger.info(f"Processing subscription cancellation: {subscription_code}")
+
+        db = await get_database()
+        subscriptions_collection = db.subscriptions
+
+        # Find and cancel subscription
+        result = await subscriptions_collection.update_one(
+            {"paystack_subscription_code": subscription_code},
+            {
+                "$set": {
+                    "status": SubscriptionStatus.CANCELLED,
+                    "cancelled_at": datetime.utcnow(),
+                    "cancellation_reason": "Cancelled via Paystack",
+                    "updated_at": datetime.utcnow()
+                }
+            }
+        )
+
+        if result.modified_count > 0:
+            logger.info(f"✅ Subscription cancelled: {subscription_code}")
+            # TODO: Send cancellation confirmation email
+        else:
+            logger.warning(f"Subscription not found for code: {subscription_code}")
+
+    except Exception as e:
+        logger.error(f"Error handling subscription cancellation: {e}", exc_info=True)
