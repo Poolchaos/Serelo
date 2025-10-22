@@ -106,7 +106,7 @@ export function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-50 to-indigo-100 px-4">
+    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-50 to-indigo-100 px-4 pb-20">
       <div className="card max-w-md w-full shadow-lg border-0">
         <div className="text-center mb-8">
           <h1 className="text-3xl font-bold text-gray-900 mb-2">Welcome Back</h1>
@@ -237,6 +237,25 @@ export function LoginPage() {
               Secured with enterprise-grade encryption
             </p>
             <p>🔒 HttpOnly cookies + CSRF protection</p>
+          </div>
+        </div>
+      </div>
+
+      {/* Legal Footer */}
+      <div className="fixed bottom-0 left-0 right-0 bg-white/80 backdrop-blur-sm border-t border-gray-200 py-3">
+        <div className="max-w-7xl mx-auto px-4 text-center">
+          <div className="flex flex-wrap justify-center gap-4 text-xs text-gray-600">
+            <a href="/legal/terms" target="_blank" rel="noopener noreferrer" className="hover:text-blue-600 underline">
+              Terms of Service
+            </a>
+            <span className="text-gray-400">•</span>
+            <a href="/legal/privacy" target="_blank" rel="noopener noreferrer" className="hover:text-blue-600 underline">
+              Privacy Policy
+            </a>
+            <span className="text-gray-400">•</span>
+            <a href="/legal/cookies" target="_blank" rel="noopener noreferrer" className="hover:text-blue-600 underline">
+              Cookie Policy
+            </a>
           </div>
         </div>
       </div>

@@ -239,7 +239,7 @@ class AuditLogService:
             {
                 "captcha_score": 0.3,
                 "error_codes": ["timeout-or-duplicate"],
-                "hostname": "serelo.com",
+                "hostname": "artemisinnovations.co.za",
                 "monitor_only": False
             }
         """

@@ -246,7 +246,7 @@ Replace generic section with specific details:
     For questions about international data transfers, contact our Data Protection Officer:
   </p>
   <ul>
-    <li><strong>Email:</strong> dpo@serelo.com</li>
+    <li><strong>Email:</strong> dpo@artemisinnovations.co.za</li>
     <li><strong>Subject Line:</strong> "International Data Transfer Inquiry"</li>
   </ul>
 </section>
@@ -426,8 +426,8 @@ Show notice on first AI generation:
 
 ## Contacts
 
-- **Data Protection Officer:** dpo@serelo.com
-- **Legal Counsel:** legal@serelo.com
+- **Data Protection Officer:** dpo@artemisinnovations.co.za
+- **Legal Counsel:** legal@artemisinnovations.co.za
 - **EU Supervisory Authority:** [User's local DPA - provide link to EDPB member list]
 ```
 

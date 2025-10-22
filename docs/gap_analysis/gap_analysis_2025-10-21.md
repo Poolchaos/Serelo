@@ -491,7 +491,7 @@ Privacy Policy contains placeholder text requiring real company information.
 **Evidence:**
 - `frontend/src/pages/legal/PrivacyPolicyPage.tsx` L27: `"[Company Name]"` placeholder
 - L247: `"[Company Address], South Africa"` placeholder
-- L244-245: `privacy@serelo.com` and `support@serelo.com` - need verification these are monitored
+- L244-245: `privacy@artemisinnovations.co.za` and `support@artemisinnovations.co.za` - need verification these are monitored
 
 **Impact:**
 - GDPR Art. 13 requires identity and contact details of controller
@@ -505,8 +505,8 @@ Privacy Policy contains placeholder text requiring real company information.
    - Company registration number
    - Data Protection Officer contact (if appointed)
 2. Verify email addresses are monitored:
-   - Set up `privacy@serelo.com` mailbox
-   - Set up `dpo@serelo.com` (if DPO appointed)
+   - Set up `privacy@artemisinnovations.co.za` mailbox
+   - Set up `dpo@artemisinnovations.co.za` (if DPO appointed)
    - Document SLA for privacy inquiry responses (e.g., 48 hours)
 3. Add "Last Updated" date dynamically from git commit or manual update
 

@@ -1,0 +1,20 @@
+-----BEGIN PGP PUBLIC KEY BLOCK-----
+Comment: PGP Public Key for security@artemisinnovations.co.za
+Comment: For security vulnerability reports and encrypted communications
+Comment:
+Comment: This is a placeholder. Actual PGP key to be generated.
+Comment: Contact security@artemisinnovations.co.za for the current public key.
+
+[PGP PUBLIC KEY PLACEHOLDER]
+
+To obtain our current PGP public key for secure communications:
+- Email: security@artemisinnovations.co.za
+- Subject: "Request for PGP Public Key"
+
+We will respond with our current public key.
+
+For security vulnerability reports, you may also send unencrypted
+reports to security@artemisinnovations.co.za. We will respond
+with our public key if encrypted communication is required.
+
+-----END PGP PUBLIC KEY BLOCK-----

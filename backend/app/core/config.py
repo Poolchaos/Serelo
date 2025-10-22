@@ -48,7 +48,7 @@ class Settings(BaseSettings):
     SMTP_PORT: int = 587
     SMTP_USERNAME: str = ""
     SMTP_PASSWORD: str = ""
-    EMAIL_FROM: str = "noreply@serelo.com"
+    EMAIL_FROM: str = "noreply@artemisinnovations.co.za"
     EMAIL_FROM_NAME: str = "Serelo"
 
     # Frontend Configuration

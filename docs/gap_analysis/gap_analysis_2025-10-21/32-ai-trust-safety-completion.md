@@ -252,7 +252,7 @@
    violate our Acceptable Use Policy or these Terms of Service.
    Termination may be immediate for severe violations (e.g., illegal
    content, repeated abuse). You may appeal termination decisions by
-   contacting support@serelo.com.
+   contacting support@artemisinnovations.co.za.
    ```
 
 **Deliverables:**
@@ -535,7 +535,7 @@
            async with httpx.AsyncClient() as client:
                await client.post(settings.SLACK_WEBHOOK_URL, json=payload)
 
-       # Option 2: Email to support@serelo.com
+       # Option 2: Email to support@artemisinnovations.co.za
        # (Use existing email service)
    ```
 
@@ -606,7 +606,7 @@
    **Warning Email:**
    - Cite specific AUP section violated
    - Explain consequences for repeat violations
-   - Provide link to appeal: support@serelo.com
+   - Provide link to appeal: support@artemisinnovations.co.za
 
    **Content Removal:**
    - Delete post from database
@@ -628,7 +628,7 @@
 
    ### 5. Appeals Process
 
-   Users may appeal decisions by emailing support@serelo.com.
+   Users may appeal decisions by emailing support@artemisinnovations.co.za.
 
    Appeals are reviewed by:
    - Product Lead (for policy interpretation)
@@ -692,7 +692,7 @@ Create email templates for enforcement actions:
    **Next Steps:**
    - Please review our Acceptable Use Policy: {{aup_url}}
    - Ensure future content complies with our guidelines
-   - Contact support@serelo.com if you believe this is an error
+   - Contact support@artemisinnovations.co.za if you believe this is an error
 
    **Important:** Repeated violations may result in account suspension
    or termination.
@@ -722,7 +722,7 @@ Create email templates for enforcement actions:
 
    **Appeals:**
    If you believe this suspension was issued in error, you may appeal
-   by emailing support@serelo.com within 7 days.
+   by emailing support@artemisinnovations.co.za within 7 days.
 
    **After Suspension:**
    Your account will be automatically reactivated on {{end_date}}.
@@ -749,7 +749,7 @@ Create email templates for enforcement actions:
 
    **Appeals:**
    You may appeal this decision within 30 days by contacting
-   support@serelo.com. All appeals are final.
+   support@artemisinnovations.co.za. All appeals are final.
 
    The Serelo Team
    ```
