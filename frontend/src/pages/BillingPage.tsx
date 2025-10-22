@@ -24,6 +24,7 @@ interface ApiPlan {
   plan_type: string;
   name: string;
   price: string;
+  currency: string;
   post_limit: number;
   post_limit_display: string;
   max_users: number;
@@ -53,7 +54,7 @@ export function BillingPage() {
         id: plan.plan_type,
         name: plan.name,
         price: parseFloat(plan.price),
-        currency: 'ZAR',
+        currency: plan.currency, // Use currency from API
         posts_limit: plan.post_limit,
         posts_limit_display: plan.post_limit_display,
         max_users_display: plan.max_users_display,
@@ -111,7 +112,18 @@ export function BillingPage() {
   };
 
   const formatCurrency = (amount: number, currency: string = 'ZAR') => {
-    return new Intl.NumberFormat('en-ZA', {
+    // Map currency to appropriate locale
+    const localeMap: Record<string, string> = {
+      'USD': 'en-US',
+      'ZAR': 'en-ZA',
+      'EUR': 'en-GB',
+      'GBP': 'en-GB',
+      'NGN': 'en-NG',
+    };
+
+    const locale = localeMap[currency] || 'en-US';
+
+    return new Intl.NumberFormat(locale, {
       style: 'currency',
       currency: currency,
       minimumFractionDigits: 0,
