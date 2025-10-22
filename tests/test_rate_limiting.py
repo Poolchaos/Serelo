@@ -36,9 +36,9 @@ class TestRateLimitingConfiguration:
         assert limiter.enabled is False, "Rate limiter should be disabled during tests"
 
     def test_limiter_has_correct_key_function(self):
-        """Verify that rate limiter uses IP-based rate limiting."""
-        from slowapi.util import get_remote_address
-        assert limiter._key_func == get_remote_address, "Rate limiter should use get_remote_address"
+        """Verify that rate limiter uses custom identifier function for rate limiting."""
+        from app.core.rate_limit import get_identifier_for_rate_limit
+        assert limiter._key_func == get_identifier_for_rate_limit, "Rate limiter should use get_identifier_for_rate_limit"
 
     @pytest.mark.asyncio
     async def test_auth_endpoints_decorated(self, test_db):
