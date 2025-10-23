@@ -2,7 +2,7 @@
  * Cookie Policy Page - Comprehensive & Compliant
  */
 import { useEffect } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { siteConfig } from '../../config/site';
 
 export function CookiePolicyPage() {
@@ -10,13 +10,32 @@ export function CookiePolicyPage() {
     document.title = `Cookie Policy - ${siteConfig.productName}`;
   }, []);
 
+  const navigate = useNavigate();
+
   return (
     <div className="min-h-screen bg-gradient-to-br from-gray-50 to-blue-50">
+      {/* Skip to content for accessibility */}
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 bg-white text-blue-700 px-3 py-2 rounded shadow"
+      >
+        Skip to content
+      </a>
       {/* Header */}
       <div className="bg-white border-b border-gray-200 shadow-sm">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex justify-between items-center">
           <button
-            onClick={() => window.close()}
+            onClick={() => {
+              try {
+                if (window.history.length > 1) {
+                  navigate(-1);
+                } else {
+                  navigate('/');
+                }
+              } catch (e) {
+                navigate('/');
+              }
+            }}
             className="inline-flex items-center text-sm text-gray-600 hover:text-gray-900 transition-colors"
           >
             <svg className="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -31,7 +50,7 @@ export function CookiePolicyPage() {
       </div>
 
       {/* Content */}
-      <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+      <div id="main-content" role="main" className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
         <div className="bg-white shadow-lg rounded-lg overflow-hidden">
           {/* Title */}
           <div className="bg-gradient-to-r from-blue-600 to-indigo-600 px-8 py-8">
@@ -67,7 +86,7 @@ export function CookiePolicyPage() {
                   <p className="font-semibold text-green-900 mb-2">Essential Cookies (Required)</p>
                   <p className="text-green-800 mb-2">These cookies are necessary for the Service to function. They cannot be disabled.</p>
                   <ul className="space-y-1 text-green-800 list-disc list-inside">
-                    <li><strong>Authentication:</strong> Keep you logged in securely (e.g., <code className="bg-green-100 px-1 rounded text-xs">access_token</code>, <code className="bg-green-100 px-1 rounded text-xs">refresh_token</code>)</li>
+                    <li><strong>Authentication:</strong> Keep you logged in securely (e.g., <code className="bg-green-100 px-1 rounded text-xs">refresh_token</code>; access token stored in memory, not a cookie)</li>
                     <li><strong>CSRF Protection:</strong> Prevent cross-site attacks (e.g., <code className="bg-green-100 px-1 rounded text-xs">csrf_token</code>)</li>
                     <li><strong>Session Management:</strong> Maintain your active session (e.g., <code className="bg-green-100 px-1 rounded text-xs">session_id</code>)</li>
                   </ul>
@@ -86,7 +105,7 @@ export function CookiePolicyPage() {
                   <p className="font-semibold text-purple-900 mb-2">Analytics & Performance Cookies (Optional)</p>
                   <p className="text-purple-800 mb-2">Help us understand how visitors interact with our Service by collecting information anonymously.</p>
                   <ul className="space-y-1 text-purple-800 list-disc list-inside">
-                    <li><strong>Services:</strong> Google Analytics, Plausible Analytics</li>
+                    <li><strong>Services:</strong> Plausible Analytics (cookieless)</li>
                     <li><strong>Purpose:</strong> Measure traffic, analyze behavior, improve features</li>
                   </ul>
                 </div>
@@ -104,8 +123,9 @@ export function CookiePolicyPage() {
                   You can accept or decline optional cookies at any time.
                 </p>
                 <p>
-                  <strong>Essential cookies are required</strong> for the Service to function and cannot be disabled.
-                  Functional and Analytics cookies are optional and require your consent.
+                  <strong>Default‑deny:</strong> Non‑essential cookies are <strong>disabled by default</strong> until you provide consent.
+                  <strong> Essential cookies</strong> are required for the Service to function and cannot be disabled.
+                  <strong> Functional</strong> and <strong>Analytics</strong> cookies are optional and require your consent.
                 </p>
               </div>
             </section>
@@ -122,8 +142,11 @@ export function CookiePolicyPage() {
                   <p className="font-semibold text-blue-900 mb-3">Cookie Preferences:</p>
                   <button
                     onClick={() => {
-                      const event = new CustomEvent('openCookieConsent');
-                      window.dispatchEvent(event);
+                      try {
+                        window.dispatchEvent(new CustomEvent('open-cookie-settings'));
+                      } catch (e) {
+                        // no-op
+                      }
                     }}
                     className="bg-blue-600 hover:bg-blue-700 text-white font-medium py-2 px-6 rounded-lg transition-colors"
                   >
@@ -146,7 +169,7 @@ export function CookiePolicyPage() {
                 5. Cookies We Set
               </h2>
               <div className="mt-6 space-y-4 text-gray-700">
-                <p>Below is a comprehensive list of all cookies set by Serelo:</p>
+                <p>Below is a comprehensive list of cookies set by Serelo and certain third parties when applicable:</p>
 
                 <div className="overflow-x-auto -mx-2">
                   <table className="min-w-full divide-y divide-gray-200 border border-gray-200">
@@ -161,16 +184,9 @@ export function CookiePolicyPage() {
                     </thead>
                     <tbody className="bg-white divide-y divide-gray-200 text-sm">
                       <tr>
-                        <td className="px-3 py-2 font-mono text-xs">access_token</td>
-                        <td className="px-3 py-2">Serelo</td>
-                        <td className="px-3 py-2">Authenticated session (HttpOnly, Secure)</td>
-                        <td className="px-3 py-2"><span className="px-2 py-0.5 bg-green-100 text-green-800 rounded text-xs">Essential</span></td>
-                        <td className="px-3 py-2">15 min</td>
-                      </tr>
-                      <tr>
                         <td className="px-3 py-2 font-mono text-xs">refresh_token</td>
                         <td className="px-3 py-2">Serelo</td>
-                        <td className="px-3 py-2">Refresh login session</td>
+                        <td className="px-3 py-2">Refresh login session (HttpOnly, Secure, SameSite=Strict; rotated)</td>
                         <td className="px-3 py-2"><span className="px-2 py-0.5 bg-green-100 text-green-800 rounded text-xs">Essential</span></td>
                         <td className="px-3 py-2">30 days</td>
                       </tr>
@@ -203,21 +219,18 @@ export function CookiePolicyPage() {
                         <td className="px-3 py-2">1 year</td>
                       </tr>
                       <tr>
-                        <td className="px-3 py-2 font-mono text-xs">_ga, _gid</td>
-                        <td className="px-3 py-2">Google</td>
-                        <td className="px-3 py-2">Analyze website traffic</td>
-                        <td className="px-3 py-2"><span className="px-2 py-0.5 bg-purple-100 text-purple-800 rounded text-xs">Analytics</span></td>
-                        <td className="px-3 py-2">2 years</td>
-                      </tr>
-                      <tr>
-                        <td className="px-3 py-2 font-mono text-xs">plausible_user</td>
-                        <td className="px-3 py-2">Plausible</td>
-                        <td className="px-3 py-2">Privacy-friendly analytics</td>
-                        <td className="px-3 py-2"><span className="px-2 py-0.5 bg-purple-100 text-purple-800 rounded text-xs">Analytics</span></td>
-                        <td className="px-3 py-2">1 year</td>
+                        <td className="px-3 py-2 font-mono text-xs">sentry_session</td>
+                        <td className="px-3 py-2">Sentry</td>
+                        <td className="px-3 py-2">Error monitoring/session correlation (set during app usage)</td>
+                        <td className="px-3 py-2"><span className="px-2 py-0.5 bg-blue-100 text-blue-800 rounded text-xs">Functional</span></td>
+                        <td className="px-3 py-2">Session</td>
                       </tr>
                     </tbody>
                   </table>
+                </div>
+                <div className="mt-4 text-sm text-gray-600">
+                  <p><strong>Plausible Analytics:</strong> configured in cookieless mode; no cookies set on your device.</p>
+                  <p><strong>Google Analytics:</strong> not used at launch. If added in future, we will implement Consent Mode v2.</p>
                 </div>
               </div>
             </section>
@@ -252,12 +265,9 @@ export function CookiePolicyPage() {
                   <div className="bg-gray-50 p-4 rounded border border-gray-200">
                     <p className="font-semibold text-gray-900 mb-1">Analytics:</p>
                     <p className="text-sm mb-2">
-                      <strong>Google Analytics</strong> and <strong>Plausible Analytics</strong> help us analyze usage.
+                      <strong>Plausible Analytics</strong> (cookieless) helps us analyze usage without storing cookies on your device.
                     </p>
                     <div className="flex gap-3 text-sm">
-                      <a href="https://policies.google.com/technologies/cookies" target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline">
-                        Google →
-                      </a>
                       <a href="https://plausible.io/data-policy" target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline">
                         Plausible →
                       </a>
@@ -282,10 +292,23 @@ export function CookiePolicyPage() {
               </div>
             </section>
 
-            {/* Section 7: Contact */}
+            {/* Section 7: Global Privacy Control (GPC) */}
+            <section className="pb-10 border-b border-gray-200">
+              <h2 className="text-2xl font-bold text-gray-900 mb-4 pb-2 border-b-2 border-blue-600 inline-block">
+                7. Global Privacy Control (GPC)
+              </h2>
+              <div className="mt-6 space-y-4 text-gray-700">
+                <p>
+                  We do not currently respond to Global Privacy Control (GPC) signals automatically. We prioritize privacy by disabling all non‑essential
+                  cookies by default until you provide consent. You can change your preferences at any time via the persistent “Cookie Settings” control in the footer.
+                </p>
+              </div>
+            </section>
+
+            {/* Section 8: Contact */}
             <section className="pb-0">
               <h2 className="text-2xl font-bold text-gray-900 mb-4 pb-2 border-b-2 border-blue-600 inline-block">
-                7. Questions?
+                8. Questions?
               </h2>
               <div className="mt-6 space-y-4 text-gray-700">
                 <p>If you have questions about our use of cookies, please contact us:</p>

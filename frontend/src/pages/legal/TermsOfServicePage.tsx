@@ -12,6 +12,13 @@ export function TermsOfServicePage() {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-gray-50 to-blue-50">
+      {/* Skip to content for accessibility */}
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 bg-white text-blue-700 px-3 py-2 rounded shadow"
+      >
+        Skip to content
+      </a>
       {/* Header with Close Button */}
       <div className="bg-white border-b border-gray-200 shadow-sm">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex justify-between items-center">
@@ -31,18 +38,67 @@ export function TermsOfServicePage() {
       </div>
 
       {/* Content */}
-      <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+      <div id="main-content" role="main" className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
         <div className="bg-white shadow-lg rounded-lg overflow-hidden">
           {/* Title */}
           <div className="bg-gradient-to-r from-blue-600 to-indigo-600 px-8 py-8">
             <h1 className="text-4xl font-bold text-white mb-2">Terms of Service</h1>
-            <p className="text-blue-100 text-sm">Last updated: October 22, 2025</p>
+            <p className="text-blue-100 text-sm">Last updated: October 23, 2025</p>
+            <p className="text-blue-100 text-xs mt-1">
+              These Terms are a living document and may be updated as our operations evolve and after legal review. When material changes occur,
+              we will notify you via in‑app notice and/or email and update the date above.
+            </p>
           </div>
+          <div className="px-8 py-10 space-y-10">
+            {/* Related Policies + Table of Contents */}
+            <section className="pb-8 border-b border-gray-200">
+              <div className="bg-blue-50 border border-blue-200 p-4 rounded">
+                <p className="text-sm text-blue-900">
+                  This document should be read in conjunction with our{' '}
+                  <Link to="/legal/privacy" className="underline hover:text-blue-700">Privacy Policy</Link>{' '}
+                  and{' '}
+                  <Link to="/legal/cookies" className="underline hover:text-blue-700">Cookie Policy</Link>.
+                </p>
+              </div>
+
+              <div className="mt-6">
+                <h2 className="text-xl font-semibold text-gray-900 mb-3">Table of Contents</h2>
+                <ol className="list-decimal list-inside text-gray-700 space-y-1">
+                  <li><a className="text-blue-700 hover:underline" href="#definitions">0. Key Definitions</a></li>
+                  <li><a className="text-blue-700 hover:underline" href="#acceptance">1. Acceptance of Terms</a></li>
+                  <li><a className="text-blue-700 hover:underline" href="#service-accounts">2. The Service & User Accounts</a></li>
+                  <li><a className="text-blue-700 hover:underline" href="#user-content-ip">3. User Content & Intellectual Property</a></li>
+                  <li><a className="text-blue-700 hover:underline" href="#acceptable-use">4. Acceptable Use Policy</a></li>
+                  <li><a className="text-blue-700 hover:underline" href="#payments">5. Payments, Subscriptions, and Renewals</a></li>
+                  <li><a className="text-blue-700 hover:underline" href="#service-changes">5A. Service Changes & Availability</a></li>
+                  <li><a className="text-blue-700 hover:underline" href="#termination">6. Termination</a></li>
+                  <li><a className="text-blue-700 hover:underline" href="#disclaimers">7. Disclaimers & Limitation of Liability</a></li>
+                  <li><a className="text-blue-700 hover:underline" href="#indemnification">7A. Indemnification</a></li>
+                  <li><a className="text-blue-700 hover:underline" href="#governing-law">8. Governing Law & Dispute Resolution</a></li>
+                  <li><a className="text-blue-700 hover:underline" href="#changes">9. Changes to These Terms</a></li>
+                  <li><a className="text-blue-700 hover:underline" href="#third-party-services">9A. Third‑Party Services</a></li>
+                  <li><a className="text-blue-700 hover:underline" href="#force-majeure">9B. Force Majeure</a></li>
+                  <li><a className="text-blue-700 hover:underline" href="#miscellaneous">9C. Miscellaneous</a></li>
+                  <li><a className="text-blue-700 hover:underline" href="#contact">10. Contact Information</a></li>
+                </ol>
+              </div>
+            </section>
 
           {/* Sections */}
-          <div className="px-8 py-10 space-y-10">
+            <section className="pb-10 border-b border-gray-200" id="definitions">
+              <h2 className="text-2xl font-bold text-gray-900 mb-4 pb-2 border-b-2 border-blue-600 inline-block">
+                0. Key Definitions
+              </h2>
+              <div className="mt-6 space-y-2 text-gray-700">
+                <p><strong>“Service”</strong> means the {siteConfig.productName} web application, APIs, and related services.</p>
+                <p><strong>“Input Content”</strong> means content, data, and materials you upload or provide to the Service.</p>
+                <p><strong>“Generated Content”</strong> means content produced by the Service for you based on your inputs.</p>
+                <p><strong>“You”</strong> or <strong>“Customer”</strong> means the individual or entity using the Service.</p>
+              </div>
+            </section>
+
             {/* Section 1: Acceptance */}
-            <section className="pb-10 border-b border-gray-200">
+            <section className="pb-10 border-b border-gray-200" id="acceptance">
               <h2 className="text-2xl font-bold text-gray-900 mb-4 pb-2 border-b-2 border-blue-600 inline-block">
                 1. Acceptance of Terms
               </h2>
@@ -61,7 +117,7 @@ export function TermsOfServicePage() {
             </section>
 
             {/* Section 2: Service & Accounts */}
-            <section className="pb-10 border-b border-gray-200">
+            <section className="pb-10 border-b border-gray-200" id="service-accounts">
               <h2 className="text-2xl font-bold text-gray-900 mb-4 pb-2 border-b-2 border-blue-600 inline-block">
                 2. The Service & User Accounts
               </h2>
@@ -89,11 +145,18 @@ export function TermsOfServicePage() {
                     of any unauthorized use of your account.
                   </p>
                 </div>
+                <div>
+                  <p className="font-semibold text-gray-900">2.4. Organizational Use</p>
+                  <p className="mt-1">
+                    If you are using the Service on behalf of an organization, you represent that you have the authority to bind that
+                    organization to these Terms, and “you” includes that organization.
+                  </p>
+                </div>
               </div>
             </section>
 
             {/* Section 3: User Content & IP */}
-            <section className="pb-10 border-b border-gray-200">
+            <section className="pb-10 border-b border-gray-200" id="user-content-ip">
               <h2 className="text-2xl font-bold text-gray-900 mb-4 pb-2 border-b-2 border-blue-600 inline-block">
                 3. User Content & Intellectual Property
               </h2>
@@ -119,11 +182,18 @@ export function TermsOfServicePage() {
                     modify, and process your Input Content and Generated Content <strong>solely for the purpose of providing and improving the Service</strong>.
                   </p>
                 </div>
+                <div>
+                  <p className="font-semibold text-gray-900">3.4. Company IP and Feedback</p>
+                  <p className="mt-1">
+                    We and our licensors own all rights, title, and interest in and to the Service, software, and brand assets. If you submit
+                    feedback or suggestions, you grant us a perpetual, irrevocable, worldwide, royalty-free license to use them without restriction.
+                  </p>
+                </div>
               </div>
             </section>
 
             {/* Section 4: Acceptable Use */}
-            <section className="pb-10 border-b border-gray-200">
+            <section className="pb-10 border-b border-gray-200" id="acceptable-use">
               <h2 className="text-2xl font-bold text-gray-900 mb-4 pb-2 border-b-2 border-red-600 inline-block">
                 4. Acceptable Use Policy
               </h2>
@@ -147,11 +217,18 @@ export function TermsOfServicePage() {
                     We reserve the right to investigate violations, suspend or terminate accounts, and remove content that violates these Terms.
                   </p>
                 </div>
+                <div>
+                  <p className="font-semibold text-gray-900">4.3. Platform Policies</p>
+                  <p className="mt-1">
+                    When publishing to third-party platforms (e.g., social networks), you must comply with their applicable terms and policies.
+                    You are solely responsible for the content you publish and for maintaining required permissions and accounts.
+                  </p>
+                </div>
               </div>
             </section>
 
             {/* Section 5: Payments & Subscriptions */}
-            <section className="pb-10 border-b border-gray-200">
+            <section className="pb-10 border-b border-gray-200" id="payments">
               <h2 className="text-2xl font-bold text-gray-900 mb-4 pb-2 border-b-2 border-blue-600 inline-block">
                 5. Payments, Subscriptions, and Renewals
               </h2>
@@ -193,11 +270,26 @@ export function TermsOfServicePage() {
                     Payments are non-refundable, and we do not provide refunds or credits for partially used subscription periods.
                   </p>
                 </div>
+                <div>
+                  <p className="font-semibold text-gray-900">5.5. Upgrades, Downgrades, and Cancellations</p>
+                  <p className="mt-1">Plan changes take effect immediately; charges are prorated where applicable. Cancellation takes effect at period end.</p>
+                </div>
+              </div>
+            </section>
+
+            {/* Section 5A: Service Changes & Availability */}
+            <section className="pb-10 border-b border-gray-200" id="service-changes">
+              <h2 className="text-2xl font-bold text-gray-900 mb-4 pb-2 border-b-2 border-blue-600 inline-block">
+                5A. Service Changes & Availability
+              </h2>
+              <div className="mt-6 space-y-4 text-gray-700">
+                <p>Features may change, be added, or removed over time. We may temporarily suspend the Service for maintenance or emergencies.</p>
+                <p>We will make reasonable efforts to notify you of material changes that adversely affect your use.</p>
               </div>
             </section>
 
             {/* Section 6: Termination */}
-            <section className="pb-10 border-b border-gray-200">
+            <section className="pb-10 border-b border-gray-200" id="termination">
               <h2 className="text-2xl font-bold text-gray-900 mb-4 pb-2 border-b-2 border-blue-600 inline-block">
                 6. Termination
               </h2>
@@ -220,7 +312,7 @@ export function TermsOfServicePage() {
             </section>
 
             {/* Section 7: Disclaimers */}
-            <section className="pb-10 border-b border-gray-200">
+            <section className="pb-10 border-b border-gray-200" id="disclaimers">
               <h2 className="text-2xl font-bold text-gray-900 mb-4 pb-2 border-b-2 border-blue-600 inline-block">
                 7. Disclaimers & Limitation of Liability
               </h2>
@@ -242,15 +334,29 @@ export function TermsOfServicePage() {
                 <div>
                   <p className="font-semibold text-gray-900">7.3. Limitation of Liability</p>
                   <p className="mt-1">
-                    To the maximum extent permitted by law, our company's liability for any damages arising from the use of the Service
-                    is limited to the amount you paid for the Service in the 12 months preceding the claim.
+                    To the maximum extent permitted by law, our liability for any damages arising from or related to the Service is limited to
+                    the amount you paid for the Service in the twelve (12) months preceding the claim. In no event are we liable for indirect,
+                    incidental, special, exemplary, punitive, or consequential damages, or loss of profits, revenues, data, or goodwill.
                   </p>
                 </div>
               </div>
             </section>
 
+            {/* Section 7A: Indemnification */}
+            <section className="pb-10 border-b border-gray-200" id="indemnification">
+              <h2 className="text-2xl font-bold text-gray-900 mb-4 pb-2 border-b-2 border-blue-600 inline-block">
+                7A. Indemnification
+              </h2>
+              <div className="mt-6 space-y-4 text-gray-700">
+                <p>
+                  You agree to indemnify and hold {siteConfig.companyLegalName} harmless from any claims, liabilities, damages, and expenses
+                  (including reasonable attorneys’ fees) arising out of or related to your use of the Service, your content, or your violation of these Terms.
+                </p>
+              </div>
+            </section>
+
             {/* Section 8: Governing Law */}
-            <section className="pb-10 border-b border-gray-200">
+            <section className="pb-10 border-b border-gray-200" id="governing-law">
               <h2 className="text-2xl font-bold text-gray-900 mb-4 pb-2 border-b-2 border-blue-600 inline-block">
                 8. Governing Law & Dispute Resolution
               </h2>
@@ -260,7 +366,7 @@ export function TermsOfServicePage() {
                 </p>
                 <p>
                   Any disputes arising from these Terms or your use of the Service shall be resolved in the competent courts
-                  of South Africa, specifically in Pretoria, Gauteng.
+                  of the Republic of South Africa, Gauteng.
                 </p>
                 <p>
                   We encourage resolving disputes through good faith discussions before pursuing legal action.
@@ -269,7 +375,7 @@ export function TermsOfServicePage() {
             </section>
 
             {/* Section 9: Changes to Terms */}
-            <section className="pb-10 border-b border-gray-200">
+            <section className="pb-10 border-b border-gray-200" id="changes">
               <h2 className="text-2xl font-bold text-gray-900 mb-4 pb-2 border-b-2 border-blue-600 inline-block">
                 9. Changes to These Terms
               </h2>
@@ -284,8 +390,48 @@ export function TermsOfServicePage() {
               </div>
             </section>
 
+            {/* Section 9A: Third-Party Services */}
+            <section className="pb-10 border-b border-gray-200" id="third-party-services">
+              <h2 className="text-2xl font-bold text-gray-900 mb-4 pb-2 border-b-2 border-blue-600 inline-block">
+                9A. Third‑Party Services
+              </h2>
+              <div className="mt-6 space-y-4 text-gray-700">
+                <p>
+                  The Service integrates with third‑party services (e.g., payment processors, authentication providers, social networks).
+                  Your use of those services is governed by their terms and privacy policies. We are not responsible for third‑party services.
+                </p>
+              </div>
+            </section>
+
+            {/* Section 9B: Force Majeure */}
+            <section className="pb-10 border-b border-gray-200" id="force-majeure">
+              <h2 className="text-2xl font-bold text-gray-900 mb-4 pb-2 border-b-2 border-blue-600 inline-block">
+                9B. Force Majeure
+              </h2>
+              <div className="mt-6 space-y-4 text-gray-700">
+                <p>
+                  We are not liable for any delay or failure to perform resulting from causes beyond our reasonable control, including but not limited to
+                  acts of God, internet failures, outages of third‑party providers, government actions, or labor disputes.
+                </p>
+              </div>
+            </section>
+
+            {/* Section 9C: Miscellaneous */}
+            <section className="pb-10 border-b border-gray-200" id="miscellaneous">
+              <h2 className="text-2xl font-bold text-gray-900 mb-4 pb-2 border-b-2 border-blue-600 inline-block">
+                9C. Miscellaneous
+              </h2>
+              <div className="mt-6 space-y-2 text-gray-700">
+                <p><strong>Severability:</strong> If any provision is unenforceable, the remainder remains in effect.</p>
+                <p><strong>Assignment:</strong> You may not assign these Terms without our consent; we may assign them as part of a merger, acquisition, or sale of assets.</p>
+                <p><strong>Waiver:</strong> A waiver of any term is not a waiver of any other term.</p>
+                <p><strong>Entire Agreement:</strong> These Terms, together with our Privacy and Cookie Policies, constitute the entire agreement between you and us regarding the Service.</p>
+                <p><strong>Survival:</strong> Sections that by their nature should survive termination will survive, including ownership, disclaimers, indemnification, and limitations of liability.</p>
+              </div>
+            </section>
+
             {/* Section 10: Contact */}
-            <section className="pb-0">
+            <section className="pb-0" id="contact">
               <h2 className="text-2xl font-bold text-gray-900 mb-4 pb-2 border-b-2 border-blue-600 inline-block">
                 10. Contact Information
               </h2>
@@ -316,6 +462,29 @@ export function TermsOfServicePage() {
               <Link to="/legal/cookies" className="text-gray-600 hover:text-blue-600 font-medium">
                 Cookie Policy
               </Link>
+              <span className="text-gray-300">•</span>
+              <a
+                href="https://artemisinnovations.co.za/legal/paia-manual"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-gray-600 hover:text-blue-600 font-medium"
+              >
+                PAIA Manual
+              </a>
+              <span className="text-gray-300">•</span>
+              <button
+                type="button"
+                onClick={() => {
+                  try {
+                    window.dispatchEvent(new CustomEvent('open-cookie-settings'));
+                  } catch (e) {
+                    // no-op
+                  }
+                }}
+                className="text-gray-600 hover:text-blue-600 font-medium underline-offset-2 hover:underline focus:outline-none focus:ring-2 focus:ring-blue-400 rounded px-1"
+              >
+                Cookie Settings
+              </button>
             </div>
             <div className="mt-4 text-center text-xs text-gray-500">
               <p>Made in South Africa 🇿🇦 | © {new Date().getFullYear()} {siteConfig.companyLegalName}</p>
