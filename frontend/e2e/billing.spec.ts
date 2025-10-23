@@ -31,12 +31,9 @@ test.describe('Billing and Subscriptions - Core Functionality', () => {
     test('should display plan cards with pricing', async ({ page }) => {
       await page.goto('/billing');
 
-      // Wait for plans to load
-      await page.waitForLoadState('networkidle');
-
-      // Verify plan names are displayed (use more specific selectors)
+      // Wait for specific plan content instead of networkidle (more reliable)
       const planTitles = page.locator('h3.text-2xl.font-bold');
-      await expect(planTitles.first()).toBeVisible();
+      await expect(planTitles.first()).toBeVisible({ timeout: 30000 });
 
       // Verify pricing format (ZAR currency)
       const pricingElements = page.locator('text=/R\\s*\\d/i');

@@ -12,6 +12,13 @@ export function PrivacyPolicyPage() {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-gray-50 to-blue-50">
+      {/* Skip to content for accessibility */}
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 bg-white text-blue-700 px-3 py-2 rounded shadow"
+      >
+        Skip to content
+      </a>
       {/* Header */}
       <div className="bg-white border-b border-gray-200 shadow-sm">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex justify-between items-center">
@@ -31,12 +38,16 @@ export function PrivacyPolicyPage() {
       </div>
 
       {/* Content */}
-      <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+      <div id="main-content" role="main" className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
         <div className="bg-white shadow-lg rounded-lg overflow-hidden">
           {/* Title */}
           <div className="bg-gradient-to-r from-blue-600 to-indigo-600 px-8 py-8">
             <h1 className="text-4xl font-bold text-white mb-2">Privacy Policy</h1>
             <p className="text-blue-100 text-sm">Last updated: October 22, 2025 | POPIA & GDPR Compliant</p>
+            <p className="text-blue-100 text-xs mt-1">
+              Disclaimer: This Privacy Policy is a living document. We will update it as our operations evolve and after review by qualified
+              legal counsel. When material changes occur, we will notify users via in-app notice and/or email and update the date above.
+            </p>
           </div>
 
           {/* Introduction */}
@@ -81,6 +92,27 @@ export function PrivacyPolicyPage() {
               </div>
             </section>
 
+            {/* Section 1A: Data Categories, Sources, and Recipients */}
+            <section className="pb-10 border-b border-gray-200">
+              <h2 className="text-2xl font-bold text-gray-900 mb-4 pb-2 border-b-2 border-blue-600 inline-block">
+                1A. Data Categories, Sources, and Recipients
+              </h2>
+              <div className="mt-6 space-y-4 text-gray-700">
+                <p className="text-gray-700">We collect the following categories of personal data:</p>
+                <ul className="list-disc list-inside space-y-1">
+                  <li><strong>Account Data:</strong> name, email.</li>
+                  <li><strong>Authentication Data:</strong> hashed password.</li>
+                  <li><strong>Social Connection Data:</strong> provider name and provider user ID obtained from OAuth providers.</li>
+                  <li><strong>Payment Metadata:</strong> subscription status, plan, non-sensitive customer ID from Paystack.</li>
+                  <li><strong>User-Generated Content:</strong> prompts, uploaded files, and generated outputs.</li>
+                  <li><strong>Technical Data:</strong> IP address, user-agent, device information.</li>
+                  <li><strong>Usage Data:</strong> feature usage logs and interactions.</li>
+                </ul>
+                <p className="mt-2">Sources: directly from you; from OAuth providers; from our payment processor (metadata); and through your use of the Service.</p>
+                <p className="mt-2">Recipients: our trusted sub-processors listed in Section 4 and hosting providers necessary to operate the Service.</p>
+              </div>
+            </section>
+
             {/* Section 2: Legal Basis (NEW) */}
             <section className="pb-10 border-b border-gray-200">
               <h2 className="text-2xl font-bold text-gray-900 mb-4 pb-2 border-b-2 border-blue-600 inline-block">
@@ -109,6 +141,19 @@ export function PrivacyPolicyPage() {
                     For activities like sending marketing communications, we will rely on your explicit consent,
                     which you can withdraw at any time.
                   </p>
+                </div>
+                <div className="mt-4">
+                  <p className="font-semibold text-gray-900">Purpose–Basis Mapping:</p>
+                  <ul className="list-disc list-inside space-y-1 mt-1">
+                    <li>Account creation & management — <strong>Performance of a contract</strong> (required)</li>
+                    <li>Payment processing — <strong>Performance of a contract</strong> (required for paid plans)</li>
+                    <li>Service analytics to improve the product — <strong>Legitimate interests</strong> (we minimize and aggregate where possible)</li>
+                    <li>Marketing communications — <strong>Consent</strong> (optional; withdraw any time)</li>
+                    <li>Transactional emails (e.g., password reset) — <strong>Performance of a contract</strong></li>
+                    <li>Security & fraud prevention — <strong>Legitimate interests</strong> (required)</li>
+                    <li>AI content generation — <strong>Performance of a contract</strong> (required)</li>
+                  </ul>
+                  <p className="mt-2">You may withdraw consent at any time without affecting processing based on consent before its withdrawal.</p>
                 </div>
               </div>
             </section>
@@ -139,32 +184,44 @@ export function PrivacyPolicyPage() {
                   <p className="font-semibold text-yellow-900 mb-2">We share data with trusted partners:</p>
                   <ul className="space-y-2 text-yellow-800">
                     <li>
-                      <strong>Paystack:</strong> Payment processing (PCI-DSS compliant). We share billing information
-                      to process payments securely.
+                      <strong>Paystack (Paystack (Pty) Ltd) — ZA/EU:</strong> Payment processing (PCI-DSS compliant). We share billing metadata
+                      to process payments securely; card details are handled by Paystack.
                     </li>
                     <li>
-                      <strong>OpenAI:</strong> We send your Input Content (prompts) to OpenAI to generate your requested content.
-                      We have a Data Processing Agreement (DPA) in place with OpenAI to ensure your data is handled securely.
+                      <strong>OpenAI (OpenAI, L.L.C.) — US:</strong> We send your Input Content (prompts and selected file text) for content generation under a DPA.
+                      Training is disabled under our agreement.
                     </li>
                     <li>
                       <strong>OAuth Providers:</strong> Google, GitHub authentication. We receive basic profile information
                       to create your account.
                     </li>
                     <li>
-                      <strong>Cloud Providers:</strong> Hosting and database services to store your data securely.
+                      <strong>Cloud Providers (e.g., AWS EMEA SARL):</strong> Hosting and database services in EU/ZA to store your data securely.
+                    </li>
+                    <li>
+                      <strong>Resend (Resend Inc.) — US:</strong> Transactional email delivery.
+                    </li>
+                    <li>
+                      <strong>Analytics (e.g., Plausible Insights OÜ) — EU:</strong> Privacy‑friendly analytics.
+                    </li>
+                    <li>
+                      <strong>Error monitoring (e.g., Functional Software, Inc. (Sentry)) — US:</strong> Application error monitoring.
                     </li>
                   </ul>
                 </div>
 
                 <div className="bg-blue-50 border-l-4 border-blue-600 p-4 rounded">
                   <p className="font-semibold text-blue-900 mb-2">International Data Transfers:</p>
-                  <p className="text-blue-800">
-                    As our Service uses global cloud providers and sub-processors (such as OpenAI based in the US),
-                    your data may be transferred and processed in countries outside of South Africa and the European
-                    Economic Area (EEA). We ensure such transfers are lawful and that your data is protected by implementing
-                    appropriate safeguards, such as <strong>Standard Contractual Clauses (SCCs)</strong> and
-                    <strong> Data Processing Agreements (DPAs)</strong> with our partners.
-                  </p>
+                  <div className="text-blue-800 space-y-2">
+                    <p>
+                      Transfers outside the EEA/UK are protected using EU <strong>Standard Contractual Clauses (SCCs)</strong> and, where applicable,
+                      the UK International Data Transfer Addendum. We also conduct transfer impact assessments (TIAs).
+                    </p>
+                    <p>
+                      Data locations by type: Core application data — EU (Ireland) or ZA (Cape Town) primary region; AI prompts/outputs — processed in the US by OpenAI;
+                      Transactional email — processed in the US by Resend; Analytics — processed in the EU (if Plausible is used).
+                    </p>
+                  </div>
                 </div>
               </div>
             </section>
@@ -185,17 +242,44 @@ export function PrivacyPolicyPage() {
                     <li><strong>HttpOnly Cookies:</strong> Session tokens are protected from XSS attacks</li>
                     <li><strong>CSRF Protection:</strong> All state-changing requests are protected against cross-site attacks</li>
                   </ul>
+                  <p className="mt-3 text-gray-700">
+                    <strong>Breach Notification:</strong> If a personal data breach is likely to result in a risk to individuals, we will notify the relevant
+                    supervisory authority without undue delay (and, where feasible, within 72 hours) and, where required, notify affected individuals without undue delay.
+                  </p>
                 </div>
 
                 <div>
                   <p className="font-semibold text-gray-900">5.2. Data Retention</p>
-                  <p className="mt-1">
-                    We retain your personal data for as long as your account is active or as needed to provide you with the Service.
-                    If you delete your account, we will take steps to delete your personal information from our active systems within
-                    <strong> 30 days</strong> and from our backups within <strong>90 days</strong>, unless we are required by law
-                    to retain it for longer (e.g., billing records for tax compliance are retained for 7 years).
-                  </p>
+                  <div className="mt-1 space-y-2">
+                    <p>
+                      We retain your personal data only for as long as necessary for the purposes outlined in this Policy. Typical retention by category:
+                    </p>
+                    <ul className="list-disc list-inside space-y-1">
+                      <li>Account Data — for the lifetime of your account; deleted within <strong>30 days</strong> of account deletion.</li>
+                      <li>Server logs (incl. IP) — deleted or anonymized within <strong>90 days</strong>.</li>
+                      <li>OAuth tokens — retained until you disconnect the provider or the token is revoked.</li>
+                      <li>User‑Generated Content — for the lifetime of your account; deleted within <strong>30 days</strong> of account deletion.</li>
+                      <li>Payment records — retained for <strong>5–7 years</strong> to comply with financial laws.</li>
+                      <li>Support tickets — retained for <strong>2 years</strong> after closure.</li>
+                      <li>Analytics — aggregated/anonymized retained indefinitely; user‑identifiable analytics deleted upon account deletion.</li>
+                    </ul>
+                  </div>
                 </div>
+              </div>
+            </section>
+
+            {/* Section 5A: AI Processing Transparency */}
+            <section className="pb-10 border-b border-gray-200">
+              <h2 className="text-2xl font-bold text-gray-900 mb-4 pb-2 border-b-2 border-blue-600 inline-block">
+                5A. AI Processing Transparency
+              </h2>
+              <div className="mt-6 space-y-4 text-gray-700">
+                <p>
+                  We send your prompt text and the text from files you choose to process to OpenAI to generate content for you. We do not send your
+                  account details. <strong>Training is disabled</strong> under our agreement with OpenAI, and OpenAI retains data for up to 30 days
+                  for abuse monitoring, after which it is deleted unless legally required. We do not perform human review, except where content is
+                  flagged for potential Acceptable Use concerns.
+                </p>
               </div>
             </section>
 
@@ -222,6 +306,30 @@ export function PrivacyPolicyPage() {
                     We will respond to all requests in accordance with applicable data protection laws.
                   </p>
                 </div>
+
+                <div className="bg-gray-50 border-l-4 border-gray-400 p-4 rounded mt-2">
+                  <p className="text-gray-700">
+                    In the EU/UK, you may also <strong>object</strong> to processing based on our legitimate interests and
+                    <strong> withdraw consent</strong> at any time without affecting the lawfulness of processing before withdrawal.
+                    You have the right to <strong>lodge a complaint</strong> with your local data protection authority.
+                  </p>
+                </div>
+              </div>
+            </section>
+
+            {/* Section 6A: Your Rights — California (CPRA) */}
+            <section className="pb-10 border-b border-gray-200">
+              <h2 className="text-2xl font-bold text-gray-900 mb-4 pb-2 border-b-2 border-blue-600 inline-block">
+                6A. Your Rights — California (CPRA)
+              </h2>
+              <div className="mt-6 space-y-4 text-gray-700">
+                <p>
+                  We do not sell or share personal information as defined by the CPRA. California residents have the right to know, delete, and
+                  correct their personal information; to opt‑out of sale/share; to limit use and disclosure of sensitive personal information; and
+                  to be free from discrimination. Submit requests at <strong>{siteConfig.emails.privacy}</strong> from the email associated with your
+                  account. We may verify identity via email verification. Authorized agents may submit requests with appropriate authorization. We
+                  respond within 45 days (extendable by 45 days when reasonably necessary).
+                </p>
               </div>
             </section>
 
@@ -237,8 +345,9 @@ export function PrivacyPolicyPage() {
                   verification of parental consent, we will take steps to remove that information from our servers.
                 </p>
                 <p>
-                  If you believe we might have any information from or about a child under 18, please contact us immediately
-                  at <strong>{siteConfig.emails.privacy}</strong>.
+                  For US users, we do not knowingly collect data from children under 13 (COPPA). For users aged 13–16 in California,
+                  we do not sell or share personal information. If you believe we might have any information from or about a child under
+                  18, please contact us immediately at <strong>{siteConfig.emails.privacy}</strong>.
                 </p>
               </div>
             </section>
@@ -254,9 +363,42 @@ export function PrivacyPolicyPage() {
                   <p className="text-gray-800">
                     <strong className="text-blue-900">Company:</strong> {siteConfig.companyLegalName}<br/>
                     <strong className="text-blue-900">Email:</strong> {siteConfig.emails.privacy}<br/>
-                    <strong className="text-blue-900">Address:</strong> {siteConfig.address.full}
+                    <strong className="text-blue-900">Address:</strong> {siteConfig.address.full}<br/>
+                    <strong className="text-blue-900">POPIA Information Officer:</strong> Phillip-Juan van der Berg (Director)<br/>
+                    <strong className="text-blue-900">DPO:</strong> No DPO appointed<br/>
+                    <strong className="text-blue-900">PAIA Manual:</strong> <a
+                      href="https://artemisinnovations.co.za/legal/paia-manual"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-blue-700 underline hover:text-blue-800"
+                    >
+                      https://artemisinnovations.co.za/legal/paia-manual
+                    </a><br/>
+                    <strong className="text-blue-900">PAIA Request Form (Form 2):</strong> <a
+                      href="https://inforegulator.org.za/wp-content/uploads/2020/07/InfoRegSA-PAIA-Form02-Reg7.pdf"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-blue-700 underline hover:text-blue-800"
+                    >
+                      Official PDF
+                    </a><br/>
+                    <strong className="text-blue-900">EU/UK Representatives:</strong> Not yet appointed; this policy will be updated upon appointment
                   </p>
                 </div>
+              </div>
+            </section>
+
+            {/* Section 9: Changes to This Policy */}
+            <section className="pb-0">
+              <h2 className="text-2xl font-bold text-gray-900 mb-4 pb-2 border-b-2 border-blue-600 inline-block">
+                9. Changes to This Policy
+              </h2>
+              <div className="mt-6 space-y-4 text-gray-700">
+                <p>
+                  We may update this Privacy Policy from time to time. If we make material changes, we will notify you through the Service and/or
+                  email and update the “Last updated” date above. Your continued use after changes become effective constitutes acceptance of the
+                  updated Policy.
+                </p>
               </div>
             </section>
           </div>
@@ -275,6 +417,30 @@ export function PrivacyPolicyPage() {
               <Link to="/legal/cookies" className="text-gray-600 hover:text-blue-600 font-medium">
                 Cookie Policy
               </Link>
+              <span className="text-gray-300">•</span>
+              <a
+                href="https://artemisinnovations.co.za/legal/paia-manual"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-gray-600 hover:text-blue-600 font-medium"
+              >
+                PAIA Manual
+              </a>
+              <span className="text-gray-300">•</span>
+              <button
+                type="button"
+                onClick={() => {
+                  try {
+                    // Emit a custom event that your consent banner can listen for
+                    window.dispatchEvent(new CustomEvent('open-cookie-settings'));
+                  } catch (e) {
+                    // no-op
+                  }
+                }}
+                className="text-gray-600 hover:text-blue-600 font-medium underline-offset-2 hover:underline focus:outline-none focus:ring-2 focus:ring-blue-400 rounded px-1"
+              >
+                Cookie Settings
+              </button>
             </div>
             <div className="mt-4 text-center text-xs text-gray-500">
               <p>Made in South Africa 🇿🇦 | © {new Date().getFullYear()} {siteConfig.companyLegalName}</p>

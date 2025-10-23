@@ -55,6 +55,39 @@ export function Footer({ className = '' }: FooterProps) {
               </li>
               <li>
                 <a
+                  href="/legal/cookies"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-gray-600 hover:text-gray-900 text-sm transition-colors"
+                >
+                  Cookie Policy
+                </a>
+              </li>
+              <li>
+                <button
+                  type="button"
+                  onClick={() => {
+                    try {
+                      window.dispatchEvent(new CustomEvent('open-cookie-settings'));
+                    } catch (e) {
+                      // no-op
+                    }
+                  }}
+                  className="text-gray-600 hover:text-gray-900 text-sm transition-colors underline-offset-2 hover:underline"
+                >
+                  Cookie Settings
+                </button>
+              </li>
+              <li>
+                <a
+                  href="/legal/paia-manual"
+                  className="text-gray-600 hover:text-gray-900 text-sm transition-colors"
+                >
+                  PAIA Manual
+                </a>
+              </li>
+              <li>
+                <a
                   href="/security"
                   className="text-gray-600 hover:text-gray-900 text-sm transition-colors"
                 >

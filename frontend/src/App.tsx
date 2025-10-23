@@ -19,6 +19,7 @@ import { OAuthCallbackPage } from './pages/OAuthCallbackPage';
 import { TermsOfServicePage } from './pages/legal/TermsOfServicePage';
 import { PrivacyPolicyPage } from './pages/legal/PrivacyPolicyPage';
 import { CookiePolicyPage } from './pages/legal/CookiePolicyPage';
+import { PaiaManualPage } from './pages/legal/PaiaManualPage';
 import { HelpPage } from './pages/HelpPage';
 import { ContactPage } from './pages/ContactPage';
 import { CareersPage } from './pages/CareersPage';
@@ -33,6 +34,7 @@ import { AuthProvider } from './contexts/AuthContext';
 import { securityHeadersService } from './services/securityService';
 import { useAccessibility } from './hooks/useAccessibility';
 import { useAuth } from './hooks/useAuth';
+import { ConsentProvider, CookieBanner, CookieSettingsModal } from './components/cookie/ConsentContext';
 
 // New project tab components
 import { ProjectLayout } from './pages/projects/ProjectLayout';
@@ -73,8 +75,9 @@ function App() {
   return (
     <ErrorBoundary>
       <AuthProvider>
-        <div id="app-root">
-          <BrowserRouter>
+        <ConsentProvider>
+          <div id="app-root">
+            <BrowserRouter>
             <ScrollToTop />
             <div id="main-content" role="main">
               <Toaster
@@ -144,6 +147,10 @@ function App() {
               <Route
                 path="/legal/cookies"
                 element={<CookiePolicyPage />}
+              />
+              <Route
+                path="/legal/paia-manual"
+                element={<PaiaManualPage />}
               />
 
               {/* Informational Pages - Public Routes */}
@@ -291,8 +298,11 @@ function App() {
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
           </div>
+          <CookieBanner />
+          <CookieSettingsModal />
         </BrowserRouter>
       </div>
+    </ConsentProvider>
     </AuthProvider>
     </ErrorBoundary>
   );
