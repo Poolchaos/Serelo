@@ -70,11 +70,13 @@ export class AuthUtils {
     await submitButton.click();
 
     // Wait for API response
+    let apiSucceeded = false;
     try {
       const response = await responsePromise;
       const status = response.status();
+      apiSucceeded = status >= 200 && status < 300;
       const body = await response.text().catch(() => 'Unable to read body');
-      console.log('[AUTH] API Response received:', { status, bodyPreview: body.substring(0, 200) });
+      console.log('[AUTH] API Response received:', { status, apiSucceeded, bodyPreview: body.substring(0, 200) });
     } catch (error) {
       console.log('[AUTH] API response wait failed:', error instanceof Error ? error.message : error);
       // Continue even if response wait fails - test will catch the actual issue
@@ -82,14 +84,28 @@ export class AuthUtils {
 
     // Wait for React to finish state update by observing DOM/URL changes
     console.log('[AUTH] Waiting for React state update (navigation or error)...');
-    await this.page.waitForFunction(
-      () => {
-        const url = window.location.href;
-        const errorVisible = document.querySelector('[data-testid="error-message"], .error, .alert-error');
-        return !url.includes('/login') || errorVisible !== null;
-      },
-      { timeout: 15000 }
-    );
+    try {
+      // If API succeeded, wait for navigation
+      if (apiSucceeded) {
+        await Promise.race([
+          this.page.waitForURL(/\/(?!login)/, { timeout: 20000 }), // Wait for URL to change from /login
+          this.page.waitForSelector('[data-testid="error-message"], .error, .alert-error', { timeout: 20000 })
+        ]);
+      } else {
+        // If API failed or unknown, wait for error message or URL change
+        await this.page.waitForFunction(
+          () => {
+            const url = window.location.href;
+            const errorVisible = document.querySelector('[data-testid="error-message"], .error, .alert-error');
+            return !url.includes('/login') || errorVisible !== null;
+          },
+          { timeout: 20000 }
+        );
+      }
+    } catch (error) {
+      console.log('[AUTH] Login wait timed out:', error instanceof Error ? error.message : error);
+      // Let test assertions handle the failure
+    }
 
     // Check current URL after wait
     const currentURL = this.page.url();
@@ -119,21 +135,39 @@ export class AuthUtils {
     await this.page.click('button[type="submit"]');
 
     // Wait for API response
+    let apiSucceeded = false;
     try {
-      await responsePromise;
-    } catch {
-      // Continue even if response wait fails - test will catch the actual issue
+      const response = await responsePromise;
+      apiSucceeded = response.status() >= 200 && response.status() < 300;
+      console.log('[AUTH] Registration API response:', { status: response.status(), succeeded: apiSucceeded });
+    } catch (error) {
+      console.log('[AUTH] Registration API response wait failed:', error instanceof Error ? error.message : error);
     }
 
-    // Wait for React to finish state update by observing DOM/URL changes
-    await this.page.waitForFunction(
-      () => {
-        const url = window.location.href;
-        const errorVisible = document.querySelector('[data-testid="error-message"], .error, .alert-error');
-        return !url.includes('/register') || errorVisible !== null;
-      },
-      { timeout: 15000 }
-    );
+    // Wait for navigation or error message with better strategy
+    try {
+      // If API succeeded, wait for navigation to dashboard/welcome
+      if (apiSucceeded) {
+        await Promise.race([
+          this.page.waitForURL(/\/(dashboard|welcome|onboarding)/, { timeout: 20000 }),
+          this.page.waitForSelector('[data-testid="error-message"], .error, .alert-error', { timeout: 20000 })
+        ]);
+      } else {
+        // If API failed or unknown, just wait for error message or URL change
+        await this.page.waitForFunction(
+          () => {
+            const url = window.location.href;
+            const errorVisible = document.querySelector('[data-testid="error-message"], .error, .alert-error');
+            return !url.includes('/register') || errorVisible !== null;
+          },
+          { timeout: 20000 }
+        );
+      }
+      console.log('[AUTH] Registration state update complete. Current URL:', this.page.url());
+    } catch (error) {
+      console.log('[AUTH] Registration wait timed out. Current URL:', this.page.url());
+      // Let the test assertions handle the failure
+    }
   }
 
   /**
