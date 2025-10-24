@@ -38,6 +38,14 @@ export interface UserProfile {
   total_sources: number;
   total_posts: number;
   storage_used_mb: number;
+  status?: 'active' | 'pending_deletion' | 'deleted' | 'suspended';
+  deletionRequestedAt?: string;  // camelCase to match backend
+  deletionScheduledAt?: string;  // camelCase to match backend
+  deletionReason?: string;        // camelCase to match backend
+  // Aliases for backward compatibility
+  deletion_requested_at?: string;
+  deletion_scheduled_at?: string;
+  deletion_reason?: string;
 }
 
 export interface UpdateProfileRequest {
@@ -122,6 +130,25 @@ class UserService {
       }
       throw error;
     }
+  }
+
+  /**
+   * Request account deletion (30-day grace period)
+   */
+  async requestDeletion(reason?: string): Promise<{ message: string; scheduled_for: string }> {
+    const response = await apiClient.post<{ message: string; scheduled_for: string }>(
+      `/users/me/request-deletion`,
+      { reason }
+    );
+    return response.data;
+  }
+
+  /**
+   * Cancel pending account deletion
+   */
+  async cancelDeletion(): Promise<{ message: string }> {
+    const response = await apiClient.post<{ message: string }>(`/users/me/cancel-deletion`);
+    return response.data;
   }
 }
 

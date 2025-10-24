@@ -25,7 +25,8 @@ import {
   CheckCircle,
   Clock,
   CheckSquare,
-  Square
+  Square,
+  Link2
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { Post, postService } from '../../services/postService';
@@ -198,7 +199,8 @@ export function PostsList({ posts, onPostsChange, onExportCSV, onExportZIP }: Po
         title={hasWarnings ? warnings.join('; ') : undefined}
       >
         {hasWarnings && <AlertCircle className="w-3 h-3" />}
-        🔗 {internalLinksInserted > 0 && `${internalLinksInserted} internal`}
+        <Link2 className="w-3 h-3" />
+        {internalLinksInserted > 0 && `${internalLinksInserted} internal`}
         {internalLinksInserted > 0 && externalLinksInserted > 0 && ', '}
         {externalLinksInserted > 0 && `${externalLinksInserted} external`}
       </span>

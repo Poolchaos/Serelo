@@ -112,7 +112,7 @@ export function ContactPage() {
                   <div>
                     <h3 className="font-semibold text-gray-900 mb-1">Office Address</h3>
                     <p className="text-gray-600">{siteConfig.address.full}</p>
-                    <p className="text-sm text-gray-500 mt-1">🇿🇦 South Africa</p>
+                    <p className="text-sm text-gray-500 mt-1">South Africa</p>
                   </div>
                 </div>
               </div>

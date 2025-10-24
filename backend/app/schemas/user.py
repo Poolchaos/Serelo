@@ -19,6 +19,12 @@ class UserProfileResponse(BaseModel):
     total_posts: int = Field(default=0, alias="totalPosts")
     storage_used_mb: float = Field(default=0.0, alias="storageUsedMb")
 
+    # Account deletion fields (GDPR compliance)
+    status: Optional[str] = None
+    deletion_requested_at: Optional[datetime] = Field(default=None, alias="deletionRequestedAt")
+    deletion_scheduled_at: Optional[datetime] = Field(default=None, alias="deletionScheduledAt")
+    deletion_reason: Optional[str] = Field(default=None, alias="deletionReason")
+
     class Config:
         populate_by_name = True
         json_schema_extra = {

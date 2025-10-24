@@ -23,7 +23,7 @@ export function Footer({ className = '' }: FooterProps) {
               SEO-optimized content with verifiable accuracy.
             </p>
             <p className="text-sm text-gray-500">
-              Made in South Africa 🇿🇦
+              Made in South Africa
             </p>
           </div>
 

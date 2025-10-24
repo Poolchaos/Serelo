@@ -5,7 +5,7 @@
  */
 
 import { useState, FormEvent, useRef } from 'react';
-import { X, Upload, FileText, AlertCircle, CheckCircle, Loader2 } from 'lucide-react';
+import { X, Upload, FileText, AlertCircle, CheckCircle, Loader2, SkipForward, XCircle } from 'lucide-react';
 
 interface CSVImportModalProps {
   isOpen: boolean;
@@ -205,12 +205,21 @@ source_page,target_url,anchor_texts,priority
                   <div className="flex-1">
                     <h4 className="text-sm font-semibold text-green-900 mb-2">Import Complete</h4>
                     <div className="text-sm text-green-800 space-y-1">
-                      <p>✅ Successfully imported: <strong>{result.success}</strong> links</p>
+                      <p className="flex items-center gap-2">
+                        <CheckCircle className="w-4 h-4" />
+                        <span>Successfully imported: <strong>{result.success}</strong> links</span>
+                      </p>
                       {result.skipped > 0 && (
-                        <p>⏭️ Skipped (duplicates): <strong>{result.skipped}</strong> links</p>
+                        <p className="flex items-center gap-2">
+                          <SkipForward className="w-4 h-4" />
+                          <span>Skipped (duplicates): <strong>{result.skipped}</strong> links</span>
+                        </p>
                       )}
                       {result.failed > 0 && (
-                        <p className="text-red-700">❌ Failed: <strong>{result.failed}</strong> links</p>
+                        <p className="text-red-700 flex items-center gap-2">
+                          <XCircle className="w-4 h-4" />
+                          <span>Failed: <strong>{result.failed}</strong> links</span>
+                        </p>
                       )}
                     </div>
                   </div>

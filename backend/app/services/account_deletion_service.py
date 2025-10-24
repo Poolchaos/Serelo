@@ -147,15 +147,17 @@ class AccountDeletionService:
         Execute permanent account deletion (GDPR Right to Erasure).
 
         Deletes/pseudonymizes all user data across collections:
-        - Users: Delete user record
-        - Projects: Delete all projects (cascades to sources/posts)
-        - Subscriptions: Cancel and delete
+        - Posts: Delete all generated posts (cascaded from projects)
+        - Sources: Delete files from S3/MinIO + MongoDB records (cascaded from projects)
+        - Projects: Delete all projects
         - Usage Records: Delete quota data
         - Connected Accounts: Revoke OAuth tokens, delete records
         - Scheduled Posts: Cancel scheduled content
         - Jobs: Delete generation history
+        - Subscriptions: Cancel (7-year retention for ZA tax law)
         - Payment Transactions: Pseudonymize (7-year retention)
         - Audit Logs: Pseudonymize (90-day retention)
+        - Users: Delete user record
 
         Args:
             user_id: User ID to permanently delete
@@ -174,30 +176,62 @@ class AccountDeletionService:
         }
 
         try:
-            # 1. Delete projects (cascades to sources/posts via application logic)
+            # 1. Get all user's projects for cascade deletion
+            projects = await self.db.projects.find({"userId": user_oid}).to_list(None)
+            project_ids = [p["_id"] for p in projects]
+            logger.info(f"Found {len(project_ids)} projects for user {redact_user_id(user_id)}")
+
+            # 2. Delete posts (belong to projects)
+            if project_ids:
+                posts_result = await self.db.posts.delete_many({"projectId": {"$in": project_ids}})
+                deletion_summary["collections_affected"]["posts"] = posts_result.deleted_count
+                logger.info(f"Deleted {posts_result.deleted_count} posts")
+
+            # 3. Delete sources from S3/MinIO and MongoDB
+            if project_ids:
+                sources = await self.db.sources.find({"projectId": {"$in": project_ids}}).to_list(None)
+                logger.info(f"Found {len(sources)} sources to delete")
+
+                # Delete source files from S3/MinIO
+                for source in sources:
+                    s3_key = source.get("s3Key")
+                    if s3_key:
+                        try:
+                            from app.services.minio_service import minio_service
+                            await minio_service.delete_file(s3_key)
+                            logger.debug(f"Deleted S3 file: {s3_key}")
+                        except Exception as e:
+                            logger.warning(f"Failed to delete S3 file {s3_key}: {e}")
+
+                # Delete source records from MongoDB
+                sources_result = await self.db.sources.delete_many({"projectId": {"$in": project_ids}})
+                deletion_summary["collections_affected"]["sources"] = sources_result.deleted_count
+                logger.info(f"Deleted {sources_result.deleted_count} source records")
+
+            # 4. Delete projects
             projects_result = await self.db.projects.delete_many({"userId": user_oid})
             deletion_summary["collections_affected"]["projects"] = projects_result.deleted_count
-            logger.info(f"Deleted {projects_result.deleted_count} projects for user {redact_user_id(user_id)}")
+            logger.info(f"Deleted {projects_result.deleted_count} projects")
 
-            # 2. Delete usage records
+            # 5. Delete usage records
             usage_result = await self.db.usage_records.delete_many({"userId": user_oid})
             deletion_summary["collections_affected"]["usage_records"] = usage_result.deleted_count
 
-            # 3. Revoke OAuth tokens and delete connected accounts
+            # 6. Revoke OAuth tokens and delete connected accounts
             connected_accounts = await self.db.connected_accounts.find({"userId": user_oid}).to_list(None)
             await self._revoke_social_tokens(connected_accounts)
             accounts_result = await self.db.connected_accounts.delete_many({"userId": user_oid})
             deletion_summary["collections_affected"]["connected_accounts"] = accounts_result.deleted_count
 
-            # 4. Cancel scheduled posts
+            # 7. Cancel scheduled posts
             scheduled_result = await self.db.scheduled_posts.delete_many({"userId": user_oid})
             deletion_summary["collections_affected"]["scheduled_posts"] = scheduled_result.deleted_count
 
-            # 5. Delete generation jobs
+            # 8. Delete generation jobs
             jobs_result = await self.db.jobs.delete_many({"userId": user_oid})
             deletion_summary["collections_affected"]["jobs"] = jobs_result.deleted_count
 
-            # 6. Cancel subscriptions (keep for 7 years per ZA law)
+            # 9. Cancel subscriptions (keep for 7 years per ZA law)
             subscriptions_result = await self.db.subscriptions.update_many(
                 {"userId": user_oid},
                 {
@@ -210,7 +244,7 @@ class AccountDeletionService:
             )
             deletion_summary["collections_affected"]["subscriptions_cancelled"] = subscriptions_result.modified_count
 
-            # 7. Pseudonymize payment transactions (7-year retention for tax compliance)
+            # 10. Pseudonymize payment transactions (7-year retention for tax compliance)
             deleted_user_id = f"DELETED_{user_id}"
             payment_result = await self.db.payment_transactions.update_many(
                 {"userId": user_oid},
@@ -228,7 +262,7 @@ class AccountDeletionService:
             )
             deletion_summary["collections_affected"]["payments_pseudonymized"] = payment_result.modified_count
 
-            # 8. Pseudonymize audit logs (90-day retention for compliance)
+            # 11. Pseudonymize audit logs (90-day retention for compliance)
             audit_result = await self.db.audit_logs.update_many(
                 {"userId": user_id},  # Audit logs store userId as string
                 {
@@ -245,7 +279,7 @@ class AccountDeletionService:
             )
             deletion_summary["collections_affected"]["audit_logs_pseudonymized"] = audit_result.modified_count
 
-            # 9. Delete user record (FINAL STEP)
+            # 12. Delete user record (FINAL STEP)
             user_result = await self.db.users.delete_one({"_id": user_oid})
             deletion_summary["collections_affected"]["users"] = user_result.deleted_count
 
