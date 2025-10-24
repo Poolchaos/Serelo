@@ -29,44 +29,133 @@ from app.services.currency_service import currency_service
 from app.services.email_service import EmailService
 from app.services.cancellation_enforcement_service import get_cancellation_enforcement_service
 
+logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/billing", tags=["billing"])
 
 
+@router.get("/exchange-rates")
+async def get_exchange_rates(
+    base_currency: str = "ZAR",
+    target_currencies: Optional[str] = None
+):
+    """
+    Get current exchange rates for currency conversion.
+
+    Rates are cached for 1 hour to minimize API calls.
+    Base currency is ZAR since all Paystack plans are in ZAR.
+
+    Query Parameters:
+        base_currency: Base currency code (default: ZAR)
+        target_currencies: Comma-separated list of target currencies (e.g., "USD,EUR,GBP")
+                          If not provided, returns all supported currencies
+
+    Returns:
+        Dictionary of exchange rates with timestamp
+
+    Example Response:
+        {
+            "base_currency": "ZAR",
+            "rates": {
+                "USD": 0.054,
+                "EUR": 0.050,
+                "GBP": 0.043
+            },
+            "timestamp": "2025-10-24T10:30:00Z"
+        }
+    """
+    try:
+        # Parse target currencies
+        targets = ["USD", "EUR", "GBP", "NGN"]  # Default supported currencies
+        if target_currencies:
+            targets = [c.strip().upper() for c in target_currencies.split(",")]
+
+        # Fetch rates
+        rates = {}
+        for target in targets:
+            if target != base_currency:
+                try:
+                    rate = await currency_service.get_exchange_rate(base_currency, target)
+                    rates[target] = float(rate)
+                except Exception as e:
+                    logger.warning(f"Failed to get rate for {base_currency} -> {target}: {e}")
+
+        return {
+            "base_currency": base_currency,
+            "rates": rates,
+            "timestamp": datetime.utcnow().isoformat() + "Z"
+        }
+
+    except Exception as e:
+        logger.error(f"Error fetching exchange rates: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to fetch exchange rates"
+        )
+
+
 @router.get("/plans", response_model=List[PlanDetails])
-async def get_plans(request: Request):
+async def get_plans(
+    request: Request,
+    currency: Optional[str] = None
+):
     """
     Get all available subscription plans with localized pricing.
 
-    Automatically detects user's currency based on IP address and converts
-    prices accordingly. Supports ZAR, USD, EUR, GBP, NGN.
+    Automatically detects user's currency based on IP address and returns
+    appropriate prices. Supports ZAR (South Africa) and USD (default/international).
+
+    Prices are converted in real-time using current exchange rates.
+    Base prices are stored in ZAR (Paystack requirement), converted to USD for display.
+
+    Query Parameters:
+        currency: Optional currency override (ZAR or USD)
     """
-    # Detect user's currency from IP
-    client_ip = request.client.host if request.client else "127.0.0.1"
-    user_currency = await currency_service.detect_currency_from_ip(client_ip)
+    # Allow manual currency override via query parameter
+    if currency and currency.upper() in ["ZAR", "USD", "EUR", "GBP", "NGN"]:
+        user_currency = currency.upper()
+    else:
+        # Detect user's currency from IP
+        # In Docker/production, check forwarded headers first
+        client_ip = (
+            request.headers.get("X-Forwarded-For", "").split(",")[0].strip() or
+            request.headers.get("X-Real-IP", "") or
+            (request.client.host if request.client else "127.0.0.1")
+        )
+
+        logger.info(f"Detecting currency for client IP: {client_ip}")
+        user_currency = await currency_service.detect_currency_from_ip(client_ip)
+
+        logger.info(f"Currency detection result for IP {client_ip}: {user_currency}")
+
+        # Default to ZAR for South African users, USD for international
+        if user_currency not in ["ZAR", "USD", "EUR", "GBP", "NGN"]:
+            user_currency = "USD"
+
+    logger.info(f"Processing plans request with currency: {user_currency}")
 
     plans = []
     for plan_type, plan_info in PLAN_DEFINITIONS.items():
         post_limit = plan_info["post_limit"]
         max_users = plan_info.get("max_users", 1)
-        base_price = plan_info["price"]
-        base_currency = plan_info.get("currency", "USD")
 
-        # Convert price to user's currency
-        if user_currency != base_currency:
-            try:
-                converted_price = await currency_service.convert_price(
-                    base_price,
-                    base_currency,
-                    user_currency
-                )
-            except Exception as e:
-                # Fallback to base price if conversion fails
-                import logging
-                logging.error(f"Currency conversion failed for {plan_type}: {e}")
-                converted_price = base_price
-                user_currency = base_currency
+        # Base price is always in ZAR (Paystack requirement)
+        base_price_zar = plan_info["price"]
+
+        logger.info(f"Plan {plan_type}: base_price_zar = {base_price_zar}, target_currency = {user_currency}")
+
+        # Convert to user's currency if needed
+        if user_currency == "ZAR":
+            price = base_price_zar
+            logger.info(f"Plan {plan_type}: using ZAR base price = {price}")
         else:
-            converted_price = base_price
+            # Real-time conversion from ZAR to target currency
+            logger.info(f"Plan {plan_type}: attempting conversion from ZAR to {user_currency}")
+            price = await currency_service.convert_price(
+                base_price_zar,
+                "ZAR",
+                user_currency
+            )
+            logger.info(f"Plan {plan_type}: converted price = {price} {user_currency}")
 
         # Human-readable displays
         post_limit_display = "Unlimited posts" if post_limit == -1 else f"{post_limit} posts per month"
@@ -75,7 +164,7 @@ async def get_plans(request: Request):
         plans.append(PlanDetails(
             plan_type=plan_type,
             name=plan_info["name"],
-            price=converted_price,
+            price=price,
             currency=user_currency,
             post_limit=post_limit,
             post_limit_display=post_limit_display,
@@ -128,6 +217,21 @@ async def get_subscription(
 
     subscription = Subscription(**subscription_doc)
 
+    # Check if subscription should be expired (cancel_at_period_end && past billing_cycle_end)
+    now = datetime.utcnow()
+    if subscription.cancel_at_period_end and subscription.billing_cycle_end and now > subscription.billing_cycle_end:
+        # Update to CANCELLED status
+        await subscriptions_collection.update_one(
+            {"_id": subscription.id},
+            {
+                "$set": {
+                    "status": SubscriptionStatus.CANCELLED,
+                    "updated_at": now
+                }
+            }
+        )
+        subscription.status = SubscriptionStatus.CANCELLED
+
     return SubscriptionInfo(
         plan_type=subscription.plan_type,
         status=subscription.status,
@@ -138,7 +242,9 @@ async def get_subscription(
         paystack_customer_code=subscription.paystack_customer_code,
         paystack_subscription_code=subscription.paystack_subscription_code,
         next_billing_date=subscription.next_billing_date,
-        amount=subscription.amount
+        amount=subscription.amount,
+        cancel_at_period_end=subscription.cancel_at_period_end,
+        downgrade_to=subscription.downgrade_to
     )
 
 
@@ -167,12 +273,59 @@ async def create_checkout(
     current_user: dict = Depends(get_current_user),
     db = Depends(get_database)
 ):
-    """Create a Paystack checkout session for subscription."""
+    """
+    Create a Paystack checkout session for subscription.
+
+    Security measures:
+    - Prevents resubscribing during active billing cycle
+    - Blocks users with cancel_at_period_end from resubscribing until cycle ends
+    - Prevents payment gaming/fraud
+    """
     if request.plan_type == PlanType.FREE:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Cannot create checkout for free plan"
         )
+
+    subscriptions_collection = db.subscriptions
+
+    # CRITICAL SECURITY CHECK: Prevent resubscription during active cycle
+    # Find any active subscription or one marked for cancellation
+    existing_subscription = await subscriptions_collection.find_one({
+        "user_id": PyObjectId(current_user["_id"]),
+        "status": SubscriptionStatus.ACTIVE,
+        "$or": [
+            {"cancel_at_period_end": False},  # Active subscription
+            {"cancel_at_period_end": True}    # Subscription marked for cancellation
+        ]
+    })
+
+    if existing_subscription:
+        subscription = Subscription(**existing_subscription)
+
+        # Check if user is trying to game the system
+        if subscription.cancel_at_period_end:
+            # User cancelled but still has access - prevent resubscription
+            if subscription.billing_cycle_end and datetime.utcnow() < subscription.billing_cycle_end:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail=(
+                        f"You already have an active subscription that runs until "
+                        f"{subscription.billing_cycle_end.strftime('%B %d, %Y')}. "
+                        f"You cannot subscribe to a new plan until your current billing period ends. "
+                        f"This prevents duplicate charges."
+                    )
+                )
+        else:
+            # User has fully active subscription - prevent duplicate purchase
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=(
+                    f"You already have an active {subscription.plan_type.upper()} subscription. "
+                    f"To change your plan, please cancel your current subscription first and wait "
+                    f"for your billing cycle to end on {subscription.billing_cycle_end.strftime('%B %d, %Y') if subscription.billing_cycle_end else 'cycle end'}."
+                )
+            )
 
     plan_info = PLAN_DEFINITIONS[request.plan_type]
 
@@ -204,7 +357,8 @@ async def create_checkout(
         return CreateCheckoutResponse(
             checkout_url=transaction_data["authorization_url"],
             reference=transaction_data["reference"],
-            amount=int(float(plan_info["price"]) * 100)  # Convert to kobo
+            amount=int(float(plan_info["price"]) * 100),  # Convert to kobo
+            currency=currency
         )
 
     except Exception as e:
@@ -274,12 +428,55 @@ async def verify_payment(
 
         plan_info = PLAN_DEFINITIONS[transaction.plan_type]
 
-        # Get current posts_used from existing subscription before cancelling
+        # Get current posts_used from existing subscription
         existing_subscription = await subscriptions_collection.find_one({
             "user_id": PyObjectId(current_user["_id"]),
             "status": SubscriptionStatus.ACTIVE
         })
 
+        # Detect if this is an upgrade or downgrade
+        is_downgrade = False
+        is_upgrade = False
+
+        if existing_subscription:
+            current_plan_type = existing_subscription.get("plan_type")
+            new_plan_type = transaction.plan_type
+
+            # Define plan hierarchy: FREE < STARTER < PRO
+            plan_hierarchy = {PlanType.FREE: 0, PlanType.STARTER: 1, PlanType.PRO: 2}
+
+            if plan_hierarchy.get(new_plan_type, 0) < plan_hierarchy.get(current_plan_type, 0):
+                is_downgrade = True
+            elif plan_hierarchy.get(new_plan_type, 0) > plan_hierarchy.get(current_plan_type, 0):
+                is_upgrade = True
+
+        # Handle DOWNGRADE: Set downgrade_to, keep current subscription active
+        if is_downgrade and existing_subscription:
+            await subscriptions_collection.update_one(
+                {"_id": existing_subscription["_id"]},
+                {
+                    "$set": {
+                        "downgrade_to": transaction.plan_type,
+                        "updated_at": now
+                    }
+                }
+            )
+
+            # Return early - don't create new subscription yet
+            return {
+                "message": f"Downgrade to {plan_info['name']} scheduled for end of current billing period",
+                "status": "success",
+                "downgrade_scheduled": True,
+                "effective_date": existing_subscription.get("billing_cycle_end"),
+                "subscription": {
+                    "plan_type": existing_subscription.get("plan_type"),
+                    "posts_limit": existing_subscription.get("posts_limit"),
+                    "billing_cycle_end": existing_subscription.get("billing_cycle_end"),
+                    "downgrade_to": transaction.plan_type
+                }
+            }
+
+        # Handle UPGRADE or NEW subscription: Immediate activation
         # Calculate posts to carry over, excluding the free plan's 10 posts
         if existing_subscription:
             current_posts_used = existing_subscription.get("posts_used", 0)
@@ -292,7 +489,7 @@ async def verify_payment(
         else:
             current_posts_used = 0
 
-        # Cancel any existing active subscriptions
+        # Cancel any existing active subscriptions (for upgrades)
         await subscriptions_collection.update_many(
             {
                 "user_id": PyObjectId(current_user["_id"]),
@@ -302,6 +499,7 @@ async def verify_payment(
                 "$set": {
                     "status": SubscriptionStatus.CANCELLED,
                     "cancelled_at": now,
+                    "cancellation_reason": "Upgraded to new plan" if is_upgrade else "New subscription",
                     "updated_at": now
                 }
             }
@@ -374,7 +572,13 @@ async def cancel_subscription(
     current_user: dict = Depends(get_current_user),
     db = Depends(get_database)
 ):
-    """Cancel current subscription with detailed impact information."""
+    """
+    Cancel current subscription with grace period until billing cycle ends.
+
+    The subscription will remain ACTIVE until the current billing period ends,
+    allowing users to continue using premium features they've already paid for.
+    Auto-renewal will be disabled on Paystack.
+    """
     subscriptions_collection = db.subscriptions
 
     # Find active subscription
@@ -391,6 +595,15 @@ async def cancel_subscription(
 
     subscription = Subscription(**subscription_doc)
 
+    # Check if already marked for cancellation
+    if subscription.cancel_at_period_end:
+        return {
+            "message": "Subscription already scheduled for cancellation",
+            "cancellation_date": subscription.cancelled_at,
+            "access_until": subscription.billing_cycle_end,
+            "status": "already_cancelled"
+        }
+
     # Get cancellation enforcement service
     email_service = EmailService()
     enforcement_service = get_cancellation_enforcement_service(db, email_service)
@@ -401,13 +614,14 @@ async def cancel_subscription(
         cutoff_date=subscription.billing_cycle_end
     )
 
-    # Cancel subscription
+    # Mark subscription for cancellation at period end (don't cancel immediately)
     now = datetime.utcnow()
     await subscriptions_collection.update_one(
         {"_id": subscription.id},
         {
             "$set": {
-                "status": SubscriptionStatus.CANCELLED,
+                "cancel_at_period_end": True,  # Mark for cancellation
+                "status": SubscriptionStatus.ACTIVE,  # Keep ACTIVE until period ends
                 "cancelled_at": now,
                 "cancellation_reason": request.reason,
                 "updated_at": now
@@ -415,32 +629,32 @@ async def cancel_subscription(
         }
     )
 
-    # If there's a Paystack subscription, cancel it
+    # Disable auto-renewal on Paystack (but don't cancel the subscription)
     if subscription.paystack_subscription_code:
         try:
+            # Paystack's disable endpoint stops future charges but keeps current period active
             await paystack_service.cancel_subscription(
                 subscription.paystack_subscription_code,
-                ""  # Token not needed for cancellation
+                ""  # Token parameter (not used by Paystack disable endpoint)
             )
+            logger.info(f"Disabled auto-renewal for Paystack subscription: {subscription.paystack_subscription_code}")
         except Exception as e:
             # Log error but don't fail the cancellation
-            print(f"Failed to cancel Paystack subscription: {e}")
-
-    # NOTE: Actual enforcement (post cancellation, account disconnection)
-    # happens at billing_cycle_end via scheduled task
-    # This allows user to continue using features until their paid period ends
+            logger.error(f"Failed to disable Paystack subscription auto-renewal: {e}")
 
     return {
-        "message": "Subscription cancelled successfully",
+        "message": "Subscription scheduled for cancellation at period end",
         "cancellation_date": now,
         "access_until": subscription.billing_cycle_end,
+        "cancel_at_period_end": True,
         "impact": {
             "scheduled_posts_count": impact["scheduled_posts_count"],
             "connected_accounts_count": len(impact["connected_accounts"]),
             "features_lost": impact["features_lost"],
             "downgrade_date": subscription.billing_cycle_end,
-            "warning": f"Access to premium features will continue until {subscription.billing_cycle_end.strftime('%B %d, %Y')}. "
-                      f"After this date, {impact['scheduled_posts_count']} scheduled posts will be cancelled and "
+            "warning": f"Your subscription will remain active until {subscription.billing_cycle_end.strftime('%B %d, %Y')}. "
+                      f"After this date, you'll be downgraded to Free plan. "
+                      f"{impact['scheduled_posts_count']} scheduled posts will be cancelled and "
                       f"{len(impact['connected_accounts'])} social accounts will be disconnected."
         }
     }
@@ -474,8 +688,11 @@ async def paystack_webhook(
     event_type = event_data.get("event")
 
     if event_type == "charge.success":
-        # Handle successful payment
+        # Handle successful payment (initial purchase or renewal)
         await _handle_payment_success(event_data["data"])
+    elif event_type == "invoice.payment_failed":
+        # Handle failed renewal payment
+        await _handle_payment_failed(event_data["data"])
     elif event_type == "subscription.create":
         # Handle subscription creation
         await _handle_subscription_created(event_data["data"])
@@ -490,7 +707,9 @@ async def _handle_payment_success(payment_data: dict):
     """
     Handle successful payment webhook.
 
-    Activates user subscription after successful payment.
+    Handles both:
+    1. Initial subscription purchase (new transaction)
+    2. Subscription renewal (existing subscription)
     """
     import logging
     logger = logging.getLogger(__name__)
@@ -505,9 +724,66 @@ async def _handle_payment_success(payment_data: dict):
         amount = payment_data.get("amount", 0) / 100  # Convert from cents/kobo
         customer_email = payment_data.get("customer", {}).get("email")
         customer_code = payment_data.get("customer", {}).get("customer_code")
+        subscription_code = payment_data.get("metadata", {}).get("subscription_code") or payment_data.get("plan", {}).get("subscription_code")
 
-        logger.info(f"Processing payment success for reference: {reference}")
+        logger.info(f"Processing payment success for reference: {reference}, subscription_code: {subscription_code}")
 
+        # Check if this is a renewal (subscription already exists with this subscription_code)
+        if subscription_code:
+            existing_subscription = await subscriptions_collection.find_one({
+                "paystack_subscription_code": subscription_code,
+                "status": SubscriptionStatus.ACTIVE
+            })
+
+            if existing_subscription:
+                # This is a RENEWAL - reset usage and extend billing cycle
+                logger.info(f"Processing subscription renewal for: {subscription_code}")
+
+                now = datetime.utcnow()
+                billing_cycle_start = now
+                billing_cycle_end = now + timedelta(days=30)
+
+                await subscriptions_collection.update_one(
+                    {"_id": existing_subscription["_id"]},
+                    {
+                        "$set": {
+                            "posts_used": 0,  # Reset monthly usage
+                            "billing_cycle_start": billing_cycle_start,
+                            "billing_cycle_end": billing_cycle_end,
+                            "next_billing_date": billing_cycle_end,
+                            "cancel_at_period_end": False,  # Clear cancellation flag on successful renewal
+                            "updated_at": now
+                        }
+                    }
+                )
+
+                logger.info(f"✅ Subscription renewed for: {subscription_code}. Usage reset, cycle extended to {billing_cycle_end}")
+
+                # Create transaction record for the renewal
+                renewal_transaction = PaymentTransaction(
+                    user_id=existing_subscription["user_id"],
+                    subscription_id=existing_subscription["_id"],
+                    reference=reference,
+                    amount=amount,
+                    currency=existing_subscription.get("currency", "ZAR"),
+                    status=PaymentStatus.SUCCESS,
+                    plan_type=existing_subscription["plan_type"],
+                    paystack_reference=reference,
+                    paystack_transaction_id=payment_data.get("id"),
+                    paystack_customer_code=customer_code,
+                    payment_method=payment_data.get("channel"),
+                    gateway_response=payment_data.get("gateway_response"),
+                    paid_at=now,
+                    webhook_data=payment_data
+                )
+
+                await transactions_collection.insert_one(renewal_transaction.dict())
+                logger.info(f"✅ Renewal transaction created for reference: {reference}")
+
+                # TODO: Send renewal confirmation email
+                return
+
+        # If not a renewal, handle as new subscription purchase
         # Find transaction
         transaction_doc = await transactions_collection.find_one({"reference": reference})
         if not transaction_doc:
@@ -586,6 +862,49 @@ async def _handle_payment_success(payment_data: dict):
         logger.error(f"Error handling payment success: {e}", exc_info=True)
 
 
+async def _handle_payment_failed(payment_data: dict):
+    """
+    Handle failed payment webhook (e.g., failed renewal).
+
+    When a renewal payment fails, the subscription should be cancelled.
+    """
+    import logging
+    logger = logging.getLogger(__name__)
+
+    try:
+        db = await get_database()
+        subscriptions_collection = db.subscriptions
+
+        reference = payment_data.get("reference")
+        customer_code = payment_data.get("customer", {}).get("customer_code")
+        subscription_code = payment_data.get("metadata", {}).get("subscription_code")
+
+        logger.warning(f"Processing failed payment for reference: {reference}, subscription: {subscription_code}")
+
+        # If this is a subscription renewal failure, mark subscription as cancelled
+        if subscription_code:
+            result = await subscriptions_collection.update_one(
+                {"paystack_subscription_code": subscription_code},
+                {
+                    "$set": {
+                        "status": SubscriptionStatus.CANCELLED,
+                        "cancelled_at": datetime.utcnow(),
+                        "cancellation_reason": "Payment failed",
+                        "updated_at": datetime.utcnow()
+                    }
+                }
+            )
+
+            if result.modified_count > 0:
+                logger.info(f"✅ Subscription cancelled due to payment failure: {subscription_code}")
+                # TODO: Send payment failure email to user
+            else:
+                logger.warning(f"No subscription found to cancel for: {subscription_code}")
+
+    except Exception as e:
+        logger.error(f"Error handling payment failure: {e}", exc_info=True)
+
+
 async def _handle_subscription_created(subscription_data: dict):
     """
     Handle subscription creation webhook (for recurring subscriptions).
@@ -635,11 +954,8 @@ async def _handle_subscription_cancelled(subscription_data: dict):
     """
     Handle subscription cancellation webhook.
 
-    Called when a subscription is cancelled on Paystack side.
-    Now includes comprehensive cancellation enforcement:
-    - Scheduled post cancellation
-    - Social account disconnection
-    - Email confirmation
+    Called when a subscription is disabled on Paystack side (auto-renewal turned off).
+    We mark it with cancel_at_period_end=True so it stays active until billing cycle ends.
     """
     import logging
     logger = logging.getLogger(__name__)
@@ -647,7 +963,7 @@ async def _handle_subscription_cancelled(subscription_data: dict):
     try:
         subscription_code = subscription_data.get("subscription_code")
 
-        logger.info(f"Processing subscription cancellation: {subscription_code}")
+        logger.info(f"Processing subscription disable/cancellation: {subscription_code}")
 
         db = await get_database()
         subscriptions_collection = db.subscriptions
@@ -661,39 +977,28 @@ async def _handle_subscription_cancelled(subscription_data: dict):
             logger.warning(f"Subscription not found for code: {subscription_code}")
             return
 
-        user_id = str(subscription_doc["user_id"])
-        subscription_id = str(subscription_doc["_id"])
-        billing_cycle_end = subscription_doc.get("billing_cycle_end")
-
-        # Update subscription status to CANCELLED
+        # Mark for cancellation at period end (don't cancel immediately)
         result = await subscriptions_collection.update_one(
             {"paystack_subscription_code": subscription_code},
             {
                 "$set": {
-                    "status": SubscriptionStatus.CANCELLED,
+                    "cancel_at_period_end": True,  # Mark for cancellation at period end
+                    "status": SubscriptionStatus.ACTIVE,  # Keep active until period ends
                     "cancelled_at": datetime.utcnow(),
-                    "cancellation_reason": "Cancelled via Paystack",
+                    "cancellation_reason": "Cancelled via Paystack webhook",
                     "updated_at": datetime.utcnow()
                 }
             }
         )
 
         if result.modified_count > 0:
-            logger.info(f"✅ Subscription status updated to CANCELLED: {subscription_code}")
-
-            # NOTE: We don't enforce cancellation immediately at webhook time
-            # The enforcement (cancelling posts, disconnecting accounts) happens at billing_cycle_end
-            # This gives users access until their paid period ends
-
-            # The actual enforcement will be handled by the scheduled task
-            # that runs daily and checks for expired subscriptions
-
+            billing_cycle_end = subscription_doc.get("billing_cycle_end")
             logger.info(
-                f"Subscription {subscription_code} marked as cancelled. "
-                f"Enforcement will occur at billing_cycle_end: {billing_cycle_end}"
+                f"✅ Subscription marked for cancellation at period end: {subscription_code}. "
+                f"Will expire at: {billing_cycle_end}"
             )
         else:
-            logger.warning(f"Failed to update subscription status for: {subscription_code}")
+            logger.warning(f"Failed to update subscription for: {subscription_code}")
 
     except Exception as e:
         logger.error(f"Error handling subscription cancellation: {e}", exc_info=True)

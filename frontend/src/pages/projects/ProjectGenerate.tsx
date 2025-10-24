@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useOutletContext, useParams, useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
-import { Sparkles, Loader2, Lightbulb } from 'lucide-react';
+import { Sparkles, Loader2, Lightbulb, Lock } from 'lucide-react';
 import { postService, Post } from '../../services/postService';
 import { jobService } from '../../services/jobService';
 import { linkService } from '../../services/linkService';
@@ -11,6 +11,7 @@ import { GenerationBlockingModal } from '../../components/generation/GenerationB
 import { LinkingConfigForm } from '../../components/generation/LinkingConfigForm';
 import { PostGenerationSuccessModal } from '../../components/generation/PostGenerationSuccessModal';
 import { ProjectContextType } from './ProjectLayout';
+import { getVoiceOptions, VoicePreset } from '../../config/voices';
 
 /**
  * Validates user input for topic and custom instructions
@@ -88,7 +89,7 @@ export function ProjectGenerate() {
   const [customInstructions, setCustomInstructions] = useState('');
   const [includeImagePlaceholder, setIncludeImagePlaceholder] = useState(false);
   const [linkAttachment, setLinkAttachment] = useState('');
-  const [voice, setVoice] = useState<'Professional' | 'Casual' | 'Witty' | 'Technical'>('Professional');
+  const [voice, setVoice] = useState<string>(VoicePreset.PROFESSIONAL);
   const [targetLength, setTargetLength] = useState<'snippet' | 'feature' | 'deep-dive' | 'pillar'>('feature');
   const [linkingConfig, setLinkingConfig] = useState({
     enableInternalLinking: true,
@@ -371,15 +372,46 @@ export function ProjectGenerate() {
           <select
             id="voice"
             value={voice}
-            onChange={(e) => setVoice(e.target.value as typeof voice)}
+            onChange={(e) => {
+              const selectedVoice = e.target.value;
+              const userPlan = (subscription?.plan_type?.toUpperCase() || 'FREE') as 'FREE' | 'STARTER' | 'PRO';
+              const voiceOptions = getVoiceOptions(userPlan);
+              const option = voiceOptions.find(v => v.value === selectedVoice);
+
+              if (option?.locked) {
+                toast.error(`${option.label} voice requires ${option.planRequired} plan or higher. Upgrade to unlock.`);
+                return;
+              }
+
+              setVoice(selectedVoice);
+            }}
             className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
             disabled={generating}
           >
-            <option value="Professional">Professional - Clear, authoritative, formal</option>
-            <option value="Casual">Casual - Friendly, conversational, relaxed</option>
-            <option value="Witty">Witty - Clever, engaging, humorous</option>
-            <option value="Technical">Technical - Precise, detailed, expert-level</option>
+            {(() => {
+              const userPlan = (subscription?.plan_type?.toUpperCase() || 'FREE') as 'FREE' | 'STARTER' | 'PRO';
+              return getVoiceOptions(userPlan).map((option) => (
+                <option
+                  key={option.value}
+                  value={option.value}
+                  disabled={option.locked}
+                >
+                  {option.locked && '[LOCKED] '}
+                  {option.label} - {option.description}
+                </option>
+              ));
+            })()}
           </select>
+          {(() => {
+            const userPlan = (subscription?.plan_type?.toUpperCase() || 'FREE') as 'FREE' | 'STARTER' | 'PRO';
+            const hasLockedVoices = getVoiceOptions(userPlan).some(v => v.locked);
+            return hasLockedVoices && (
+              <p className="text-xs text-gray-500 mt-1 flex items-center gap-1">
+                <Lock className="w-3 h-3" />
+                Some voices require Starter plan or higher. <a href="/settings/billing" className="text-blue-600 hover:underline">Upgrade now</a>
+              </p>
+            );
+          })()}
         </div>
 
         {/* Target Length */}

@@ -321,6 +321,112 @@ class EmailService:
 
         return await self._send_email(to_email, subject, text_body, html_body)
 
+    async def send_downgrade_confirmation_email(
+        self,
+        to_email: str,
+        user_name: str,
+        old_plan: str,
+        new_plan: str,
+        downgrade_date: datetime,
+        cancelled_posts_count: int,
+        disconnected_accounts_count: int
+    ) -> bool:
+        """Send confirmation email after plan downgrade (e.g., Pro to Starter).
+
+        Args:
+            to_email: Recipient email address
+            user_name: User's name
+            old_plan: Previous plan name
+            new_plan: New plan name
+            downgrade_date: Date when the downgrade was enforced
+            cancelled_posts_count: Number of scheduled posts that were cancelled
+            disconnected_accounts_count: Number of social accounts disconnected
+
+        Returns:
+            True if email sent successfully, False otherwise
+        """
+        subject = f"Your Serelo Subscription Has Been Downgraded to {new_plan.title()}"
+
+        html_body = f"""
+        <!DOCTYPE html>
+        <html>
+        <head>
+            <meta charset="utf-8">
+            <title>Plan Downgraded</title>
+        </head>
+        <body style="font-family: Arial, sans-serif; line-height: 1.6; color: #333;">
+            <div style="max-width: 600px; margin: 0 auto; padding: 20px;">
+                <h1 style="color: #f59e0b;">Plan Downgraded to {new_plan.title()}</h1>
+
+                <p>Hello {user_name},</p>
+
+                <p>Your Serelo subscription has been downgraded from <strong>{old_plan.title()}</strong> to <strong>{new_plan.title()}</strong> as of {downgrade_date.strftime('%B %d, %Y')}.</p>
+
+                <div style="background-color: #fef3c7; border-left: 4px solid #f59e0b; padding: 15px; margin: 20px 0;">
+                    <h3 style="margin-top: 0; color: #f59e0b;">What Changed:</h3>
+                    <ul style="margin: 10px 0;">
+                        <li><strong>{cancelled_posts_count}</strong> scheduled posts were cancelled (beyond your billing period)</li>
+                        <li><strong>{disconnected_accounts_count}</strong> social media accounts were disconnected (exceeded plan limit)</li>
+                        <li>Your account features are now limited to the {new_plan.title()} plan</li>
+                    </ul>
+                </div>
+
+                <h3>{new_plan.title()} Plan Features:</h3>
+                <ul style="margin: 10px 0; padding-left: 20px;">
+                    {"<li>200 posts per month</li><li>Up to 5 connected social accounts</li>" if new_plan.lower() == "starter" else "<li>50 posts per month</li><li>Up to 3 connected social accounts</li>"}
+                    <li>AI-powered content generation</li>
+                    <li>Schedule and publish posts</li>
+                </ul>
+
+                <div style="background-color: #eff6ff; border-left: 4px solid #2563eb; padding: 15px; margin: 20px 0;">
+                    <h3 style="margin-top: 0; color: #2563eb;">Want to Upgrade Again?</h3>
+                    <p style="margin-bottom: 15px;">You can upgrade back to your previous plan anytime to regain access to:</p>
+                    <ul style="margin: 10px 0;">
+                        <li>Higher post limits</li>
+                        <li>More connected social accounts</li>
+                        <li>Advanced AI features</li>
+                        <li>Bulk generation with CSV uploads</li>
+                        <li>Priority support</li>
+                    </ul>
+                    <a href="{self.frontend_url}/billing" style="display: inline-block; background-color: #2563eb; color: white; padding: 12px 24px; text-decoration: none; border-radius: 5px; margin-top: 10px;">Upgrade Your Plan</a>
+                </div>
+
+                <p style="margin-top: 30px; color: #666; font-size: 14px;">
+                    If you have any questions, please don't hesitate to contact our support team.
+                </p>
+
+                <p style="color: #666; font-size: 14px;">
+                    Best regards,<br>
+                    The Serelo Team
+                </p>
+            </div>
+        </body>
+        </html>
+        """
+
+        text_body = f"""
+        Plan Downgraded to {new_plan.title()}
+
+        Hello {user_name},
+
+        Your Serelo subscription has been downgraded from {old_plan.title()} to {new_plan.title()} as of {downgrade_date.strftime('%B %d, %Y')}.
+
+        What Changed:
+        - {cancelled_posts_count} scheduled posts were cancelled
+        - {disconnected_accounts_count} social media accounts were disconnected
+        - Your account features are now limited to the {new_plan.title()} plan
+
+        Want to Upgrade Again?
+        You can upgrade back to your previous plan anytime at: {self.frontend_url}/billing
+
+        If you have any questions, please contact our support team.
+
+        Best regards,
+        The Serelo Team
+        """
+
+        return await self._send_email(to_email, subject, text_body, html_body)
+
 
     async def send_downgrade_warning_email(
         self,

@@ -1,6 +1,8 @@
 import React, { useState, useCallback, useRef } from 'react';
-import { Upload, Download, FileText, CheckCircle, Clock, XCircle, Loader2 } from 'lucide-react';
+import { Upload, Download, FileText, CheckCircle, Clock, XCircle, Loader2, Lock } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { getVoiceOptions, VoicePreset } from '../config/voices';
+import { useUserPlan } from '../hooks/useUserPlan';
 
 // Types for bulk generation
 interface BulkJobResponse {
@@ -44,8 +46,11 @@ export function BulkGenerationComponent({ projectId, onJobCreated }: BulkGenerat
   const [progress, setProgress] = useState<BulkJobProgress | null>(null);
   const [sseSource, setSseSource] = useState<EventSource | null>(null);
 
+  // User plan for voice gating
+  const { subscription } = useUserPlan();
+
   // Form defaults
-  const [defaultVoice, setDefaultVoice] = useState<'Professional' | 'Casual' | 'Witty' | 'Technical'>('Professional');
+  const [defaultVoice, setDefaultVoice] = useState<string>(VoicePreset.PROFESSIONAL);
   const [defaultTargetLength, setDefaultTargetLength] = useState<'snippet' | 'feature' | 'deep-dive' | 'pillar'>('feature');
 
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -348,14 +353,45 @@ export function BulkGenerationComponent({ projectId, onJobCreated }: BulkGenerat
                 </label>
                 <select
                   value={defaultVoice}
-                  onChange={(e) => setDefaultVoice(e.target.value as 'Professional' | 'Casual' | 'Witty' | 'Technical')}
+                  onChange={(e) => {
+                    const selectedVoice = e.target.value;
+                    const userPlan = (subscription?.plan_type?.toUpperCase() || 'FREE') as 'FREE' | 'STARTER' | 'PRO';
+                    const voiceOptions = getVoiceOptions(userPlan);
+                    const option = voiceOptions.find(v => v.value === selectedVoice);
+
+                    if (option?.locked) {
+                      toast.error(`${option.label} voice requires ${option.planRequired} plan or higher. Upgrade to unlock.`);
+                      return;
+                    }
+
+                    setDefaultVoice(selectedVoice);
+                  }}
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                 >
-                  <option value="Professional">Professional</option>
-                  <option value="Casual">Casual</option>
-                  <option value="Witty">Witty</option>
-                  <option value="Technical">Technical</option>
+                  {(() => {
+                    const userPlan = (subscription?.plan_type?.toUpperCase() || 'FREE') as 'FREE' | 'STARTER' | 'PRO';
+                    return getVoiceOptions(userPlan).map((option) => (
+                      <option
+                        key={option.value}
+                        value={option.value}
+                        disabled={option.locked}
+                      >
+                        {option.locked && '🔒 '}
+                        {option.icon} {option.label}
+                      </option>
+                    ));
+                  })()}
                 </select>
+                {(() => {
+                  const userPlan = (subscription?.plan_type?.toUpperCase() || 'FREE') as 'FREE' | 'STARTER' | 'PRO';
+                  const hasLockedVoices = getVoiceOptions(userPlan).some(v => v.locked);
+                  return hasLockedVoices && (
+                    <p className="text-xs text-gray-500 mt-1 flex items-center gap-1">
+                      <Lock className="w-3 h-3" />
+                      Some voices require Starter plan. <a href="/settings/billing" className="text-blue-600 hover:underline">Upgrade</a>
+                    </p>
+                  );
+                })()}
               </div>
 
               <div>

@@ -19,6 +19,7 @@ import asyncio
 from typing import AsyncGenerator, Generator
 
 import pytest
+import pytest_asyncio
 from httpx import AsyncClient
 from motor.motor_asyncio import AsyncIOMotorClient
 
@@ -43,7 +44,15 @@ async def close_db_at_session_end():
         pass
 
 
-@pytest.fixture(scope="function")
+@pytest_asyncio.fixture(scope="function", autouse=True)
+async def cleanup_between_tests():
+    """Ensure proper async cleanup between tests to prevent event loop issues."""
+    yield
+    # Increased delay to ensure all async resources (Motor, Redis, etc.) are fully cleaned up
+    await asyncio.sleep(0.2)  # 200ms delay for complete cleanup
+
+
+@pytest_asyncio.fixture(scope="function")
 async def test_db():
     """Set up test database and clean up after each test."""
     # Connect to test database
@@ -58,22 +67,35 @@ async def test_db():
     await db.projects.delete_many({})
     await db.sources.delete_many({})
     await db.jobs.delete_many({})
-    await db.posts.delete_many({})  # Release 0.5: Clean up posts collection
-    await db.templates.delete_many({})  # Content Templates: Clean up templates collection
+    await db.posts.delete_many({})
+    await db.templates.delete_many({})
+    await db.subscriptions.delete_many({})
+    await db.payment_transactions.delete_many({})
+    await db.audit_logs.delete_many({})
+    await db.connected_accounts.delete_many({})
+    await db.scheduled_posts.delete_many({})
+    await db.usage_records.delete_many({})
 
     # Note: We don't close the connection here because other fixtures
     # may still need it. Connection will be closed at session end.
 
 
-@pytest.fixture
+@pytest_asyncio.fixture
 async def db(test_db):
     """Alias for test_db fixture for backward compatibility."""
     return test_db
 
 
-@pytest.fixture
+@pytest_asyncio.fixture
 async def client(test_db) -> AsyncGenerator:
     """Create async HTTP client for testing."""
+    async with AsyncClient(app=app, base_url="http://test") as ac:
+        yield ac
+
+
+@pytest_asyncio.fixture
+async def async_client(test_db) -> AsyncGenerator:
+    """Alias for client fixture for backward compatibility."""
     async with AsyncClient(app=app, base_url="http://test") as ac:
         yield ac
 
@@ -89,7 +111,7 @@ def test_user_data():
     }
 
 
-@pytest.fixture
+@pytest_asyncio.fixture
 async def test_user(client: AsyncClient, test_user_data: dict):
     """Create a test user in the database and return user data."""
     # Register the user
@@ -97,39 +119,55 @@ async def test_user(client: AsyncClient, test_user_data: dict):
     return test_user_data
 
 
-@pytest.fixture
+@pytest_asyncio.fixture(scope="function")
 async def authenticated_client(test_db) -> AsyncGenerator:
-    """Create an authenticated HTTP client for testing."""
+    """Create an authenticated HTTP client for testing.
+
+    Uses a unique email per test to avoid conflicts and ensures
+    proper async cleanup to prevent event loop issues.
+    """
+    import uuid
+
+    unique_email = f"test-{uuid.uuid4().hex[:8]}@example.com"
+
+    # Use async context manager properly
     async with AsyncClient(app=app, base_url="http://test") as ac:
         # Register user
-        await ac.post(
+        register_response = await ac.post(
             "/api/v1/auth/register",
             json={
-                "email": "test@example.com",
+                "email": unique_email,
                 "password": "SecurePass123!",
                 "first_name": "Test",
                 "last_name": "User",
             },
         )
 
+        # Ensure registration succeeded
+        if register_response.status_code != 201:
+            raise Exception(f"Registration failed: {register_response.status_code} - {register_response.text}")
+
         # Login to get token
         login_response = await ac.post(
             "/api/v1/auth/login",
             json={
-                "email": "test@example.com",
+                "email": unique_email,
                 "password": "SecurePass123!",
             },
         )
+
+        # Ensure login succeeded
+        if login_response.status_code != 200:
+            raise Exception(f"Login failed: {login_response.status_code} - {login_response.text}")
 
         token = login_response.json()["access_token"]
         ac.headers.update({"Authorization": f"Bearer {token}"})
 
         yield ac
+        # Context manager handles cleanup automatically
 
-        await ac.aclose()
 
-
-@pytest.fixture
+@pytest_asyncio.fixture
 async def test_user_with_id(authenticated_client, db):
     """Get the test user from database with _id (must be used after authenticated_client)."""
     user = await db.users.find_one({"email": "test@example.com"})

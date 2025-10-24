@@ -227,6 +227,22 @@ These elements are REQUIRED for this section. Include them naturally in your con
 Follow these instructions precisely while maintaining the structure and requirements above.
 """
 
+    # Voice-specific section drafting guidance
+    voice_section_guidance = {
+        "Professional": "Maintain formal tone throughout. Use third-person. Include data/statistics. Structure: claim → evidence → implication.",
+        "Casual": "Write like talking to a friend. Use 'you' frequently. Include relatable examples. Ask rhetorical questions. Keep paragraphs short (2-3 sentences).",
+        "Witty": "Start with a clever hook or wordplay. Include 1-2 pop culture references or puns. Balance humor with substance. Don't force jokes—be naturally playful.",
+        "Technical": "Include code snippets or technical examples. Use precise terminology. Add 'Note:' or 'Important:' callouts for key technical points. Assume expert-level audience.",
+        "Gen Z": "Short sentences (under 15 words). Use current slang naturally ('no cap', 'lowkey', 'it's giving'). Avoid capitalization for casual feel. High energy. Use sentence fragments if natural.",
+        "Academic": "Begin with topic sentence. Include evidence with citations (Author, Year). Use hedging language ('suggests', 'indicates', 'may'). Conclude with scholarly implications. Complex sentence structure.",
+        "Corporate": "Lead with key insight/takeaway. Use bullet points for metrics or action items. Reference business outcomes/ROI. Include strategic implications. Data-driven language.",
+        "Storytelling": "Use narrative elements: character, conflict, resolution. Include sensory details. Show don't tell. Create emotional connection. Use dialogue or quotes where appropriate.",
+        "Humorous": "Open with comedic observation. Use satire or irony. Self-deprecating humor okay. Balance comedy with information—reader should learn AND laugh. Avoid offensive topics.",
+        "Inspirational": "Start with empowering statement. Challenge reader to envision possibilities. Use aspirational language. Include powerful quotes. End with call to action or encouragement.",
+        "Conversational": "Write like chatting over coffee. Use questions to engage reader. Simple vocabulary (6-8th grade level). Short paragraphs. Warm, encouraging tone. Use transitions like 'So,', 'Here's the thing...'."
+    }
+    voice_guidance = voice_section_guidance.get(voice, voice_section_guidance["Professional"])
+
     # Add anti-repetition and brevity constraints
     brevity_section = f"""
 **BREVITY & CLARITY RULES**:
@@ -236,6 +252,9 @@ Follow these instructions precisely while maintaining the structure and requirem
 - Get straight to the point - no throat-clearing
 - FORBIDDEN vendor names: {", ".join(FRAMEWORK_CONSTRAINTS["forbidden_elements"]["vendor_names"])}
 - FORBIDDEN buzzwords: {", ".join(FRAMEWORK_CONSTRAINTS["forbidden_elements"]["buzzwords"])}
+
+**VOICE-SPECIFIC GUIDANCE FOR "{voice}"**:
+{voice_guidance}
 """
 
     prompt = f"""Draft content for the following section heading:
@@ -255,11 +274,7 @@ Follow these instructions precisely while maintaining the structure and requirem
 **Instructions**:
 1. Write focused, non-redundant content for THIS section only
 {sources_instruction}
-3. Match the specified voice preset:
-   - Professional: Formal, authoritative, third-person
-   - Casual: Conversational, friendly, second-person
-   - Witty: Playful, clever, light humor
-   - Technical: Precise, detailed, code examples
+3. Match the specified voice preset - see "VOICE-SPECIFIC GUIDANCE" above
 4. STRICT WORD LIMIT: Stay within the word budget specified above
 5. Use Markdown formatting (bold, italics, lists, code blocks)
 6. Include the heading as a Markdown header (## for H2, ### for H3)

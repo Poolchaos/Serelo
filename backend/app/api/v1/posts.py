@@ -138,11 +138,21 @@ async def create_post_generation(
             )
 
     # Validate voice preset
-    allowed_voices = ["Professional", "Casual", "Witty", "Technical"]
-    if gen_request.voice not in allowed_voices:
+    from app.core.voices import is_valid_voice, requires_upgrade, get_available_voices
+
+    if not is_valid_voice(gen_request.voice):
+        allowed = ["Professional", "Casual", "Witty", "Technical", "Gen Z", "Academic", "Corporate", "Storytelling", "Humorous", "Inspirational", "Conversational"]
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Invalid voice. Allowed: {', '.join(allowed_voices)}"
+            detail=f"Invalid voice. Allowed: {', '.join(allowed)}"
+        )
+
+    # Check plan gating for voice
+    user_plan = current_user.get("plan", "free")
+    if requires_upgrade(gen_request.voice, user_plan):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=f"Voice '{gen_request.voice}' requires a Starter or Pro plan. Upgrade to unlock."
         )
 
     # Validate sources (now optional for brief-first workflow)
@@ -1240,7 +1250,8 @@ async def create_bulk_generation(
         )
 
     # Parse and validate CSV
-    allowed_voices = ["Professional", "Casual", "Witty", "Technical"]
+    from app.core.voices import get_all_voices
+    allowed_voices = get_all_voices()
     try:
         parsed_posts, validation_errors = parse_bulk_csv(csv_content, allowed_voices)
     except CSVValidationError as e:
@@ -1365,6 +1376,26 @@ async def create_bulk_generation(
 
         # Use post-specific voice or default
         voice = post_item.voice or default_voice
+
+        # Validate voice and check plan gating
+        from app.core.voices import is_valid_voice, requires_upgrade
+        if not is_valid_voice(voice):
+            posts_status.append(BulkPostStatus(
+                rowIndex=row_index,
+                topic=post_item.topic,
+                status="failed",
+                errorMessage=f"Invalid voice: {voice}"
+            ))
+            continue
+
+        if requires_upgrade(voice, user_plan):
+            posts_status.append(BulkPostStatus(
+                rowIndex=row_index,
+                topic=post_item.topic,
+                status="failed",
+                errorMessage=f"Voice '{voice}' requires a Starter or Pro plan"
+            ))
+            continue
 
         # Create individual post generation job
         individual_job = {

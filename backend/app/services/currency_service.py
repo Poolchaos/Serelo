@@ -62,13 +62,12 @@ class CurrencyService:
 
     def __init__(self):
         """Initialize currency service."""
-        self.db = None
+        pass
 
     def _get_db(self):
-        """Get database connection (lazy initialization)."""
-        if self.db is None:
-            self.db = get_database()
-        return self.db
+        """Get database connection."""
+        from app.db.mongodb import get_database
+        return get_database()
 
     async def detect_currency_from_ip(self, ip_address: str) -> str:
         """
@@ -79,17 +78,18 @@ class CurrencyService:
 
         Returns:
             Currency code (e.g., "ZAR", "USD")
-            Defaults to USD if detection fails
+            Defaults to ZAR for localhost (development), USD for failed detection
         """
         # Handle None or empty IP
         if not ip_address:
-            logger.debug("Empty IP address, defaulting to USD")
-            return "USD"
+            logger.debug("Empty IP address, defaulting to ZAR for development")
+            return "ZAR"
 
-        # Skip detection for localhost/private IPs
-        if ip_address in ["127.0.0.1", "localhost", "::1"] or ip_address.startswith("192.168."):
-            logger.debug(f"Localhost IP {ip_address}, defaulting to USD")
-            return "USD"
+        # For localhost/private IPs in development, default to ZAR
+        # (In production with proper reverse proxy, you'll get real IPs)
+        if ip_address in ["127.0.0.1", "localhost", "::1"] or ip_address.startswith("192.168.") or ip_address.startswith("172."):
+            logger.debug(f"Localhost/private IP {ip_address}, defaulting to ZAR for development")
+            return "ZAR"
 
         try:
             async with httpx.AsyncClient(timeout=3.0) as client:
@@ -117,7 +117,7 @@ class CurrencyService:
 
         except Exception as e:
             logger.error(f"Currency detection failed for IP {ip_address}: {e}")
-            return "USD"  # Fallback to USD
+            return "USD"  # Fallback to USD for production errors
 
     async def get_exchange_rate(
         self,

@@ -27,7 +27,7 @@ export interface Post {
   status: string;
   metaDescription?: string;
   keywords?: string[];
-  voice: 'Professional' | 'Casual' | 'Witty' | 'Technical';
+  voice: string;  // Updated to support all 11 voice presets
   linkMetadata?: LinkMetadata;  // Optional: Linking metadata from generation
   createdAt: string;
   updatedAt: string;
@@ -44,7 +44,7 @@ export interface GeneratePostRequest {
   projectId: string;
   topic: string;  // Required: Main text brief
   sourceIds?: string[];  // Optional: Grounding sources
-  voice: 'Professional' | 'Casual' | 'Witty' | 'Technical';
+  voice: string;  // Updated to support all 11 voice presets
   customInstructions?: string;  // Optional: Additional guidance
   targetLength?: 'snippet' | 'feature' | 'deep-dive' | 'pillar';  // Optional: Target word count range
   linkingConfig?: LinkingConfig;  // Optional: Automatic linking configuration
