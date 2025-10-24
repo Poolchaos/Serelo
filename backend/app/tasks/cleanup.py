@@ -1,3 +1,9 @@
+# Copyright (c) 2024-2025 ARTEMIS INNOVATIONS (PTY) LTD
+# All Rights Reserved
+#
+# This software is the confidential and proprietary information of
+# ARTEMIS INNOVATIONS (PTY) LTD.
+
 """Background cleanup tasks for system maintenance."""
 import logging
 from datetime import datetime, timedelta

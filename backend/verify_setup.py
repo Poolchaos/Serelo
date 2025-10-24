@@ -1,3 +1,9 @@
+# Copyright (c) 2024-2025 ARTEMIS INNOVATIONS (PTY) LTD
+# All Rights Reserved
+#
+# This software is the confidential and proprietary information of
+# ARTEMIS INNOVATIONS (PTY) LTD.
+
 """Quick verification script to test core functionality without Docker."""
 from app.core.security import hash_password, verify_password, create_access_token, decode_token
 

@@ -1,3 +1,11 @@
+/**
+ * Copyright (c) 2024-2025 ARTEMIS INNOVATIONS (PTY) LTD
+ * All Rights Reserved
+ *
+ * This software is the confidential and proprietary information of
+ * ARTEMIS INNOVATIONS (PTY) LTD.
+ */
+
 import React, { useState, useEffect, useMemo } from 'react';
 import { auditLogger, LogEvent, LogFilter, LogMetrics, LogLevel, EventCategory } from '../services/auditLogger';
 import { AccessibleButton, AccessibleSelect, AccessibleInput } from './accessibility';

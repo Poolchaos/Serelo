@@ -1,4 +1,12 @@
 /**
+ * Copyright (c) 2024-2025 ARTEMIS INNOVATIONS (PTY) LTD
+ * All Rights Reserved
+ *
+ * This software is the confidential and proprietary information of
+ * ARTEMIS INNOVATIONS (PTY) LTD.
+ */
+
+/**
  * Main application header with user context and plan information
  * Displays usage limits, upgrade prompts, and navigation
  */

@@ -1,3 +1,9 @@
+# Copyright (c) 2024-2025 ARTEMIS INNOVATIONS (PTY) LTD
+# All Rights Reserved
+#
+# This software is the confidential and proprietary information of
+# ARTEMIS INNOVATIONS (PTY) LTD.
+
 """OAuth 2.0 user authentication service with PKCE support.
 
 This service handles OAuth authentication for USER LOGIN (Google, GitHub, Microsoft),

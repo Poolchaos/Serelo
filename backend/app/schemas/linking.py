@@ -1,3 +1,9 @@
+# Copyright (c) 2024-2025 ARTEMIS INNOVATIONS (PTY) LTD
+# All Rights Reserved
+#
+# This software is the confidential and proprietary information of
+# ARTEMIS INNOVATIONS (PTY) LTD.
+
 """Linking configuration and metadata schemas."""
 from typing import List, Optional, Dict, Any
 from pydantic import BaseModel, Field, field_validator
