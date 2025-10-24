@@ -102,6 +102,22 @@ THE 5 STAGES ARE THE ENTIRE BODY. NOTHING ELSE.
     # Use framework config override if available
     effective_config = {**config, **framework_config_override}
 
+    # Voice-specific outline guidance
+    voice_outline_guidance = {
+        "Professional": "Structure: Problem → Analysis → Solution. Use formal headings. Include executive summary section.",
+        "Casual": "Structure: Hook → Story → Insights. Use conversational, question-based headings where appropriate.",
+        "Witty": "Structure: Creative hook → Clever breakdowns. Use playful headings with wordplay or pop culture references.",
+        "Technical": "Structure: Overview → Deep Dive → Implementation. Use precise, technical headings. Include architecture/setup sections.",
+        "Gen Z": "Structure: Hook → Quick insights → Action steps. Headings should be short, punchy, use current language.",
+        "Academic": "Structure: Thesis → Literature Review → Analysis → Conclusion. Headings should follow scholarly conventions.",
+        "Corporate": "Structure: Executive Summary → Strategic Analysis → ROI/Impact. Headings should emphasize business outcomes.",
+        "Storytelling": "Structure: Setup → Conflict → Resolution. Headings should follow narrative progression, create suspense.",
+        "Humorous": "Structure: Setup → Comedic insights → Punchline. Headings can be funny but still informative.",
+        "Inspirational": "Structure: Current State → Vision → Path Forward. Headings should be empowering and aspirational.",
+        "Conversational": "Structure: Friendly intro → Helpful walkthrough → Encouraging close. Headings like friendly questions or observations."
+    }
+    voice_guidance = voice_outline_guidance.get(voice, voice_outline_guidance["Professional"])
+
     # Format source materials for context
     if sources and len(sources) > 0:
         sources_text = "\n\n".join([
@@ -121,7 +137,7 @@ THE 5 STAGES ARE THE ENTIRE BODY. NOTHING ELSE.
 3. Each H2 section must cover a DISTINCT aspect (no repetition or overlap)
 4. Focus on ONE clear angle - avoid trying to cover everything about the topic
 5. Ensure outline flows logically and covers key points from sources
-6. Adapt tone/style to match the specified voice preset
+6. **Voice-Specific Structure for "{voice}" voice**: {voice_guidance}
 
 **IMPORTANT**: If source materials are insufficient (too short, irrelevant to topic, lacking depth), respond ONLY with:
 ```
@@ -141,7 +157,7 @@ THE 5 STAGES ARE THE ENTIRE BODY. NOTHING ELSE.
 3. Each H2 section must cover a DISTINCT aspect (no repetition or overlap)
 4. Focus on ONE clear angle - avoid trying to cover everything about the topic
 5. Ensure outline flows logically and provides valuable insights
-6. Adapt tone/style to match the specified voice preset"""
+6. **Voice-Specific Structure for "{voice}" voice**: {voice_guidance}"""
 
     prompt = f"""You are a structured-output generator. Your ONLY job is to return valid JSON.
 

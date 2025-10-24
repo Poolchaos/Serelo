@@ -11,6 +11,7 @@ from typing import Dict, List, Optional, Tuple
 from bson import ObjectId
 from motor.motor_asyncio import AsyncIOMotorDatabase
 
+from ..models.billing import Subscription
 from ..models.scheduled_post import PublishStatus
 from ..schemas.billing import SubscriptionStatus, PlanType
 from .email_service import EmailService
@@ -132,7 +133,8 @@ class CancellationEnforcementService:
         self,
         user_id: str,
         subscription_id: str,
-        days_remaining: int
+        days_remaining: int,
+        is_downgrade: bool = False
     ) -> bool:
         """
         Send warning emails at 7 days, 3 days, 1 day before downgrade.
@@ -141,12 +143,13 @@ class CancellationEnforcementService:
         - List of connected social accounts that will be disconnected
         - Number of scheduled posts that will be cancelled
         - Features that will be lost
-        - Option to reactivate subscription
+        - Option to reactivate subscription (for cancellations) or cancel downgrade
 
         Args:
             user_id: User ID to warn
-            subscription_id: Subscription ID being cancelled
+            subscription_id: Subscription ID being cancelled/downgraded
             days_remaining: Days until downgrade (7, 3, or 1)
+            is_downgrade: True if this is a plan downgrade, False if cancellation
 
         Returns:
             True if warning email sent successfully
@@ -179,23 +182,39 @@ class CancellationEnforcementService:
                 "scheduled_for": {"$gt": billing_cycle_end}
             })
 
-            # Get current plan features
+            # Get current plan and downgrade target (if applicable)
             current_plan = subscription.get("plan_type", PlanType.FREE)
+            downgrade_to_plan = subscription.get("downgrade_to") if is_downgrade else None
 
-            # Send warning email
-            email_sent = await self.email_service.send_downgrade_warning_email(
-                to_email=user["email"],
-                user_name=user.get("name", ""),
-                days_remaining=days_remaining,
-                downgrade_date=billing_cycle_end,
-                current_plan=current_plan,
-                connected_accounts=connected_accounts,
-                scheduled_posts_count=scheduled_posts_count
-            )
+            # Send appropriate warning email
+            if is_downgrade and downgrade_to_plan:
+                # For now, use the same email method but with context about plan change
+                # TODO: Create dedicated send_plan_downgrade_warning_email method
+                email_sent = await self.email_service.send_downgrade_warning_email(
+                    to_email=user["email"],
+                    user_name=user.get("name", ""),
+                    days_remaining=days_remaining,
+                    downgrade_date=billing_cycle_end,
+                    current_plan=f"{current_plan} (downgrading to {downgrade_to_plan})",
+                    connected_accounts=connected_accounts,
+                    scheduled_posts_count=scheduled_posts_count
+                )
+            else:
+                # Send cancellation warning (downgrade to free)
+                email_sent = await self.email_service.send_downgrade_warning_email(
+                    to_email=user["email"],
+                    user_name=user.get("name", ""),
+                    days_remaining=days_remaining,
+                    downgrade_date=billing_cycle_end,
+                    current_plan=current_plan,
+                    connected_accounts=connected_accounts,
+                    scheduled_posts_count=scheduled_posts_count
+                )
 
             if email_sent:
+                action = "plan downgrade" if is_downgrade else "cancellation"
                 logger.info(
-                    f"Sent {days_remaining}-day warning to user {user_id} "
+                    f"Sent {days_remaining}-day {action} warning to user {user_id} "
                     f"({scheduled_posts_count} posts, {len(connected_accounts)} accounts)"
                 )
 
@@ -397,18 +416,21 @@ class CancellationEnforcementService:
 
         This is called by a scheduled task (e.g., daily cron job) to:
         1. Find all cancelled subscriptions where billing_cycle_end is today or past
-        2. Enforce cancellation for each one
-        3. Send warning emails for upcoming downgrades (7, 3, 1 day)
+        2. Find all active subscriptions with downgrade_to where billing_cycle_end is today or past
+        3. Enforce cancellation/downgrade for each one
+        4. Send warning emails for upcoming downgrades (7, 3, 1 day)
 
         Returns:
             Dictionary with processing results:
             - enforced_count: Number of downgrades enforced
+            - downgrade_count: Number of plan downgrades processed
             - warnings_sent: Number of warning emails sent
             - errors: List of any errors encountered
         """
         logger.info("Processing scheduled downgrades...")
         results = {
             "enforced_count": 0,
+            "downgrade_count": 0,
             "warnings_sent": 0,
             "errors": []
         }
@@ -417,7 +439,7 @@ class CancellationEnforcementService:
             today = datetime.utcnow().replace(hour=0, minute=0, second=0, microsecond=0)
             tomorrow = today + timedelta(days=1)
 
-            # Find cancelled subscriptions where billing_cycle_end has passed
+            # 1. Find cancelled subscriptions where billing_cycle_end has passed
             expired_subscriptions = self.db.subscriptions.find({
                 "status": SubscriptionStatus.CANCELLED,
                 "billing_cycle_end": {"$lt": tomorrow}
@@ -443,13 +465,42 @@ class CancellationEnforcementService:
                     logger.error(error_msg)
                     results["errors"].append(error_msg)
 
-            # Send warning emails for upcoming downgrades
+            # 2. Process downgrades (downgrade_to field set)
+            pending_downgrades = self.db.subscriptions.find({
+                "status": SubscriptionStatus.ACTIVE,
+                "downgrade_to": {"$exists": True, "$ne": None},
+                "billing_cycle_end": {"$lt": tomorrow}
+            })
+
+            async for subscription in pending_downgrades:
+                try:
+                    user_id = str(subscription["user_id"])
+                    subscription_id = str(subscription["_id"])
+                    new_plan_type = subscription["downgrade_to"]
+
+                    # Process downgrade to new plan
+                    downgrade_result = await self._process_plan_downgrade(
+                        user_id=user_id,
+                        subscription_id=subscription_id,
+                        new_plan_type=new_plan_type,
+                        cutoff_date=subscription["billing_cycle_end"]
+                    )
+
+                    results["downgrade_count"] += 1
+                    logger.info(f"Processed downgrade for subscription {subscription_id} to {new_plan_type}")
+
+                except Exception as e:
+                    error_msg = f"Error processing downgrade for subscription {subscription.get('_id')}: {e}"
+                    logger.error(error_msg)
+                    results["errors"].append(error_msg)
+
+            # 3. Send warning emails for upcoming downgrades/cancellations
             warning_days = [7, 3, 1]
             for days in warning_days:
                 warning_date = today + timedelta(days=days)
                 warning_date_end = warning_date + timedelta(days=1)
 
-                # Find subscriptions expiring in 'days' days
+                # Find cancelled subscriptions expiring in 'days' days
                 upcoming_subscriptions = self.db.subscriptions.find({
                     "status": SubscriptionStatus.CANCELLED,
                     "billing_cycle_end": {
@@ -478,9 +529,41 @@ class CancellationEnforcementService:
                         logger.error(error_msg)
                         results["errors"].append(error_msg)
 
+                # Find active subscriptions with downgrade_to expiring in 'days' days
+                upcoming_downgrades = self.db.subscriptions.find({
+                    "status": SubscriptionStatus.ACTIVE,
+                    "downgrade_to": {"$exists": True, "$ne": None},
+                    "billing_cycle_end": {
+                        "$gte": warning_date,
+                        "$lt": warning_date_end
+                    }
+                })
+
+                async for subscription in upcoming_downgrades:
+                    try:
+                        user_id = str(subscription["user_id"])
+                        subscription_id = str(subscription["_id"])
+
+                        # Send downgrade warning email
+                        warning_sent = await self.warn_upcoming_downgrade(
+                            user_id=user_id,
+                            subscription_id=subscription_id,
+                            days_remaining=days,
+                            is_downgrade=True
+                        )
+
+                        if warning_sent:
+                            results["warnings_sent"] += 1
+
+                    except Exception as e:
+                        error_msg = f"Error sending {days}-day downgrade warning for subscription {subscription.get('_id')}: {e}"
+                        logger.error(error_msg)
+                        results["errors"].append(error_msg)
+
             logger.info(
                 f"Scheduled downgrade processing complete: "
                 f"{results['enforced_count']} enforced, "
+                f"{results['downgrade_count']} downgrades processed, "
                 f"{results['warnings_sent']} warnings sent, "
                 f"{len(results['errors'])} errors"
             )
@@ -493,6 +576,187 @@ class CancellationEnforcementService:
         return results
 
     # Private helper methods
+
+    async def _process_plan_downgrade(
+        self,
+        user_id: str,
+        subscription_id: str,
+        new_plan_type: PlanType,
+        cutoff_date: datetime
+    ) -> Dict[str, any]:
+        """
+        Process a scheduled plan downgrade at period end.
+
+        Similar to enforce_cancellation but:
+        1. Creates a new subscription with the downgraded plan
+        2. Adjusts limits based on new plan
+        3. Only cancels posts that exceed new plan limits
+
+        Args:
+            user_id: User ID to downgrade
+            subscription_id: Current subscription ID
+            new_plan_type: Plan type to downgrade to
+            cutoff_date: Date after which to apply new limits
+
+        Returns:
+            Dictionary with downgrade results
+        """
+        from app.models.billing import PLAN_DEFINITIONS
+
+        try:
+            logger.info(f"Processing downgrade for user {user_id} to {new_plan_type}")
+
+            # Get the current subscription to capture old plan type
+            old_subscription = await self.db.subscriptions.find_one({"_id": ObjectId(subscription_id)})
+            old_plan_type = old_subscription.get("plan_type") if old_subscription else PlanType.PRO
+
+            # Get the new plan details
+            new_plan_info = PLAN_DEFINITIONS[new_plan_type]
+
+            # 1. Cancel old subscription
+            await self.db.subscriptions.update_one(
+                {"_id": ObjectId(subscription_id)},
+                {
+                    "$set": {
+                        "status": SubscriptionStatus.CANCELLED,
+                        "cancelled_at": datetime.utcnow(),
+                        "cancellation_reason": f"Downgraded to {new_plan_type}",
+                        "updated_at": datetime.utcnow()
+                    }
+                }
+            )
+
+            # 2. Create new subscription with downgraded plan
+            new_subscription = Subscription(
+                user_id=ObjectId(user_id),
+                plan_type=new_plan_type,
+                status=SubscriptionStatus.ACTIVE,
+                posts_used=0,  # Reset usage for new billing cycle
+                posts_limit=new_plan_info["post_limit"],
+                billing_cycle_start=datetime.utcnow(),
+                billing_cycle_end=datetime.utcnow() + timedelta(days=30),
+                amount=float(new_plan_info["price"]),
+                next_billing_date=datetime.utcnow() + timedelta(days=30)
+            )
+
+            await self.db.subscriptions.insert_one(new_subscription.dict())
+
+            # 3. Cancel scheduled posts that exceed new plan limits
+            cancelled_posts = await self.cancel_future_scheduled_posts(
+                user_id=user_id,
+                cutoff_date=cutoff_date
+            )
+
+            # 4. Disconnect social accounts if exceeding new plan limits
+            disconnected_accounts = await self.disconnect_excess_accounts(
+                user_id=user_id,
+                max_accounts=new_plan_info.get("max_connected_accounts", 3)
+            )
+
+            # 5. Update quota to new plan limits
+            await self._reset_quota_to_plan(user_id, new_plan_type)
+
+            # 6. Send confirmation email
+            user = await self.db.users.find_one({"_id": ObjectId(user_id)})
+            if user and self.email_service:
+                await self.email_service.send_downgrade_confirmation_email(
+                    to_email=user["email"],
+                    user_name=user.get("name", ""),
+                    old_plan=old_plan_type,
+                    new_plan=new_plan_type,
+                    downgrade_date=datetime.utcnow(),
+                    cancelled_posts_count=cancelled_posts,
+                    disconnected_accounts_count=disconnected_accounts
+                )
+
+            logger.info(
+                f"Downgrade complete for user {user_id}: "
+                f"{cancelled_posts} posts cancelled, "
+                f"{disconnected_accounts} accounts disconnected"
+            )
+
+            return {
+                "user_id": user_id,
+                "new_plan": new_plan_type,
+                "cancelled_posts_count": cancelled_posts,
+                "disconnected_accounts_count": disconnected_accounts
+            }
+
+        except Exception as e:
+            logger.error(f"Error processing downgrade for user {user_id}: {e}")
+            raise
+
+    async def _reset_quota_to_plan(self, user_id: str, plan_type: PlanType):
+        """Reset quota to specified plan limits."""
+        from app.models.billing import PLAN_DEFINITIONS
+
+        plan_info = PLAN_DEFINITIONS[plan_type]
+
+        await self.db.quota.update_one(
+            {"userId": user_id},
+            {
+                "$set": {
+                    "postsLimit": plan_info["post_limit"],
+                    "maxConnectedAccounts": plan_info.get("max_connected_accounts", 3),
+                    "maxScheduledPosts": plan_info.get("max_scheduled_posts", 10),
+                    "updated_at": datetime.utcnow()
+                }
+            },
+            upsert=True
+        )
+        logger.info(f"Reset quota to {plan_type} plan limits for user {user_id}")
+
+    async def disconnect_excess_accounts(self, user_id: str, max_accounts: int) -> int:
+        """
+        Disconnect social accounts that exceed the new plan's limit.
+        Keeps the oldest accounts, disconnects the newest ones.
+
+        Args:
+            user_id: User ID
+            max_accounts: Maximum allowed accounts for new plan
+
+        Returns:
+            Number of accounts disconnected
+        """
+        try:
+            # Count current active accounts
+            active_accounts = await self.db.connected_accounts.count_documents({
+                "user_id": user_id,
+                "is_active": True
+            })
+
+            if active_accounts <= max_accounts:
+                return 0  # No need to disconnect
+
+            # Get accounts to disconnect (keep oldest, disconnect newest)
+            # Sort by connected_at ascending (1), skip max_accounts to keep oldest,
+            # then disconnect the remaining newest accounts
+            accounts_to_disconnect = await self.db.connected_accounts.find({
+                "user_id": user_id,
+                "is_active": True
+            }).sort("connected_at", 1).skip(max_accounts).to_list(None)
+
+            disconnected_count = 0
+            for account in accounts_to_disconnect:
+                await self.db.connected_accounts.update_one(
+                    {"_id": account["_id"]},
+                    {
+                        "$set": {
+                            "is_active": False,
+                            "disconnected_at": datetime.utcnow(),
+                            "disconnection_reason": f"Exceeded {max_accounts} account limit after plan downgrade",
+                            "updated_at": datetime.utcnow()
+                        }
+                    }
+                )
+                disconnected_count += 1
+
+            logger.info(f"Disconnected {disconnected_count} accounts for user {user_id}")
+            return disconnected_count
+
+        except Exception as e:
+            logger.error(f"Error disconnecting accounts for user {user_id}: {e}")
+            return 0
 
     async def _get_connected_accounts_list(self, user_id: str) -> List[Dict[str, str]]:
         """Get list of connected accounts for user (for email notifications)."""

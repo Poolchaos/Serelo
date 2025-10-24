@@ -52,7 +52,7 @@ services:
     volumes:
       - ./backend/app:/app/app
       - ./backend/scripts:/app/scripts
-      - ./tests:/app/tests
+      - ./backend/tests:/app/tests
       - ./backend/seed_test_data.py:/app/seed_test_data.py
     depends_on:
       - mongodb

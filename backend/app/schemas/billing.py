@@ -78,6 +78,8 @@ class SubscriptionInfo(BaseModel):
     paystack_subscription_code: Optional[str] = None
     next_billing_date: Optional[datetime] = None
     amount: Optional[Decimal] = None
+    cancel_at_period_end: bool = False  # If True, subscription will cancel at period end
+    downgrade_to: Optional[PlanType] = None  # If set, subscription will downgrade to this plan at period end
 
 
 class UsageInfo(BaseModel):

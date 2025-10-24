@@ -73,8 +73,23 @@ export function BillingPage() {
   const loadPlans = async () => {
     try {
       setIsLoadingPlans(true);
-      console.log('[BillingPage] Loading plans from /api/v1/billing/plans');
-      const response = await httpClient.get<ApiPlan[]>('/api/v1/billing/plans');
+
+      // Check if user has explicitly set a currency preference
+      const savedCurrency = localStorage.getItem('user_currency_preference');
+
+      // Build URL - only pass currency if user explicitly set it
+      // Otherwise, let backend detect from IP address
+      let url = '/api/v1/billing/plans';
+      if (savedCurrency) {
+        url += `?currency=${savedCurrency}`;
+        console.log('[BillingPage] Using saved currency preference:', savedCurrency);
+      } else {
+        console.log('[BillingPage] No saved preference, backend will auto-detect currency from IP');
+      }
+
+      console.log('[BillingPage] Loading plans from:', url);
+
+      const response = await httpClient.get<ApiPlan[]>(url);
       console.log('[BillingPage] Plans response:', response);
 
       // Map plan_type to id for frontend consistency
@@ -157,8 +172,20 @@ export function BillingPage() {
 
       if (response.data) {
         toast.success('Subscription cancelled successfully');
-        // Refetch user plan to update UI
+
+        // Close modal immediately
+        setIsCancelModalOpen(false);
+
+        // Force complete refresh of plan data
         await refetch();
+
+        // Also refresh plans list to show updated current plan
+        await loadPlans();
+
+        // Small delay then reload page to ensure all state is fresh
+        setTimeout(() => {
+          window.location.reload();
+        }, 1000);
       }
     } catch (error: unknown) {
       console.error('Error cancelling subscription:', error);
@@ -235,21 +262,29 @@ export function BillingPage() {
         {/* Current Plan Status */}
         {subscription && (
           <div className={`rounded-lg border p-4 sm:p-6 ${
-            subscription.status === 'cancelled'
+            subscription.status === 'cancelled' || subscription.cancel_at_period_end || subscription.downgrade_to
               ? 'bg-yellow-50 border-yellow-200'
               : 'bg-blue-50 border-blue-200'
           }`}>
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
               <div className="flex-1">
                 <h3 className={`text-base sm:text-lg font-semibold ${
-                  subscription.status === 'cancelled' ? 'text-yellow-900' : 'text-blue-900'
+                  subscription.status === 'cancelled' || subscription.cancel_at_period_end || subscription.downgrade_to ? 'text-yellow-900' : 'text-blue-900'
                 }`}>
                   Current Plan: {subscription.plan_type.charAt(0).toUpperCase() + subscription.plan_type.slice(1)}
+                  {subscription.downgrade_to && subscription.status === 'active' && (
+                    <span className="ml-2 text-sm font-normal">
+                      (Downgrades to {subscription.downgrade_to.charAt(0).toUpperCase() + subscription.downgrade_to.slice(1)} at period end)
+                    </span>
+                  )}
+                  {subscription.cancel_at_period_end && subscription.status === 'active' && !subscription.downgrade_to && (
+                    <span className="ml-2 text-sm font-normal">(Cancels at period end)</span>
+                  )}
                   {subscription.status === 'cancelled' && (
                     <span className="ml-2 text-sm font-normal">(Cancelled)</span>
                   )}
                 </h3>
-                <p className={`text-sm ${subscription.status === 'cancelled' ? 'text-yellow-700' : 'text-blue-700'}`}>
+                <p className={`text-sm ${subscription.status === 'cancelled' || subscription.cancel_at_period_end || subscription.downgrade_to ? 'text-yellow-700' : 'text-blue-700'}`}>
                   {usage && (
                     <>
                       {usage.posts_used}/{usage.posts_limit} posts used this month
@@ -257,7 +292,26 @@ export function BillingPage() {
                     </>
                   )}
                 </p>
-                {subscription.status === 'cancelled' && subscription.next_billing_date && (
+                {subscription.downgrade_to && subscription.billing_cycle_end && (
+                  <p className="text-sm text-yellow-700 mt-2">
+                    <strong>Scheduled Downgrade:</strong> Your plan will change to <strong>{subscription.downgrade_to.charAt(0).toUpperCase() + subscription.downgrade_to.slice(1)}</strong> on{' '}
+                    {new Date(subscription.billing_cycle_end).toLocaleDateString('en-ZA', {
+                      year: 'numeric',
+                      month: 'long',
+                      day: 'numeric',
+                    })}. You'll keep your current {subscription.plan_type.charAt(0).toUpperCase() + subscription.plan_type.slice(1)} features until then.
+                  </p>
+                )}
+                {subscription.cancel_at_period_end && subscription.billing_cycle_end && !subscription.downgrade_to && (
+                  <p className="text-sm text-yellow-700 mt-2">
+                    Your subscription will remain active until: {new Date(subscription.billing_cycle_end).toLocaleDateString('en-ZA', {
+                      year: 'numeric',
+                      month: 'long',
+                      day: 'numeric',
+                    })}
+                  </p>
+                )}
+                {subscription.status === 'cancelled' && subscription.next_billing_date && !subscription.cancel_at_period_end && !subscription.downgrade_to && (
                   <p className="text-sm text-yellow-700 mt-2">
                     Access until: {new Date(subscription.next_billing_date).toLocaleDateString('en-ZA', {
                       year: 'numeric',
@@ -269,10 +323,22 @@ export function BillingPage() {
               </div>
               {subscription.plan_type !== 'free' && subscription.next_billing_date && (
                 <div className="text-sm sm:text-right">
-                  {subscription.status === 'cancelled' ? (
+                  {subscription.status === 'cancelled' || subscription.cancel_at_period_end || subscription.downgrade_to ? (
                     <div className="text-yellow-700">
-                      <p className="font-medium">Subscription Cancelled</p>
-                      <p className="text-xs mt-1">You can resubscribe anytime</p>
+                      <p className="font-medium">
+                        {subscription.downgrade_to
+                          ? 'Downgrade Scheduled'
+                          : subscription.cancel_at_period_end
+                          ? 'Subscription Ending Soon'
+                          : 'Subscription Cancelled'}
+                      </p>
+                      <p className="text-xs mt-1">
+                        {subscription.downgrade_to
+                          ? `Changing to ${subscription.downgrade_to.charAt(0).toUpperCase() + subscription.downgrade_to.slice(1)} plan at period end`
+                          : subscription.cancel_at_period_end
+                          ? 'Auto-renewal disabled. Access continues until period end.'
+                          : 'You can resubscribe anytime'}
+                      </p>
                     </div>
                   ) : (
                     <>
@@ -445,6 +511,19 @@ export function BillingPage() {
                   >
                     Free Plan
                   </button>
+                ) : subscription?.cancel_at_period_end && subscription?.status === 'active' ? (
+                  // User has cancelled but still in grace period - prevent resubscription
+                  <div className="space-y-2">
+                    <button
+                      disabled
+                      className="w-full bg-yellow-100 text-yellow-700 py-3 px-4 rounded-md font-medium cursor-not-allowed"
+                    >
+                      Available After Current Period Ends
+                    </button>
+                    <p className="text-xs text-center text-gray-600">
+                      You can subscribe after {subscription.billing_cycle_end ? new Date(subscription.billing_cycle_end).toLocaleDateString('en-ZA', { month: 'short', day: 'numeric' }) : 'your current period ends'}
+                    </p>
+                  </div>
                 ) : (
                   <button
                     onClick={() => handleUpgrade(plan.id)}

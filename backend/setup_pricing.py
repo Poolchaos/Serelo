@@ -1,0 +1,245 @@
+"""
+Multi-Currency Pricing Setup Script
+
+This script sets up proper pricing for multiple currencies.
+Run this to create/update subscription plans with correct pricing.
+
+Usage:
+    python setup_pricing.py --currency USD
+    python setup_pricing.py --currency ZAR
+    python setup_pricing.py --all
+"""
+
+import asyncio
+import argparse
+from decimal import Decimal
+from app.core.database import get_db
+from app.models.subscription import SubscriptionPlan
+from sqlalchemy import select, update
+
+# Pricing data by currency
+PRICING_DATA = {
+    "USD": {
+        "free": {"price": Decimal("0.00"), "name": "Free"},
+        "starter": {"price": Decimal("19.00"), "name": "Starter"},
+        "pro": {"price": Decimal("49.00"), "name": "Pro"},
+        "business": {"price": Decimal("99.00"), "name": "Business"},
+        "enterprise": {"price": Decimal("199.00"), "name": "Enterprise"},
+    },
+    "ZAR": {
+        "free": {"price": Decimal("0.00"), "name": "Free"},
+        "starter": {"price": Decimal("399.00"), "name": "Starter"},
+        "pro": {"price": Decimal("999.00"), "name": "Pro"},
+        "business": {"price": Decimal("1999.00"), "name": "Business"},
+        "enterprise": {"price": Decimal("3999.00"), "name": "Enterprise"},
+    },
+    "EUR": {
+        "free": {"price": Decimal("0.00"), "name": "Free"},
+        "starter": {"price": Decimal("17.00"), "name": "Starter"},
+        "pro": {"price": Decimal("44.00"), "name": "Pro"},
+        "business": {"price": Decimal("89.00"), "name": "Business"},
+        "enterprise": {"price": Decimal("179.00"), "name": "Enterprise"},
+    },
+    "GBP": {
+        "free": {"price": Decimal("0.00"), "name": "Free"},
+        "starter": {"price": Decimal("15.00"), "name": "Starter"},
+        "pro": {"price": Decimal("39.00"), "name": "Pro"},
+        "business": {"price": Decimal("79.00"), "name": "Business"},
+        "enterprise": {"price": Decimal("159.00"), "name": "Enterprise"},
+    },
+}
+
+# Plan metadata (currency-independent)
+PLAN_METADATA = {
+    "free": {
+        "post_limit": 10,
+        "max_users": 1,
+        "features": [
+            "10 posts per month",
+            "Basic AI content generation",
+            "1 brand voice",
+            "Community support"
+        ],
+        "is_popular": False
+    },
+    "starter": {
+        "post_limit": 50,
+        "max_users": 1,
+        "features": [
+            "50 posts per month",
+            "AI social post generation",
+            "1 brand voice",
+            "Basic analytics",
+            "20+ content templates",
+            "Email support",
+            "Save 60% vs hiring writers"
+        ],
+        "is_popular": True
+    },
+    "pro": {
+        "post_limit": 150,
+        "max_users": 1,
+        "features": [
+            "150 posts per month",
+            "Advanced AI content generation",
+            "3 brand voices",
+            "Priority support",
+            "Advanced analytics dashboard",
+            "Social media scheduling",
+            "Chrome extension",
+            "API access",
+            "46% cheaper than competitors"
+        ],
+        "is_popular": False
+    },
+    "business": {
+        "post_limit": 500,
+        "max_users": 5,
+        "features": [
+            "500 posts per month",
+            "Up to 5 team members",
+            "Unlimited brand voices",
+            "Team collaboration tools",
+            "Advanced approval workflows",
+            "Dedicated account manager",
+            "White-label options",
+            "Full API access",
+            "Priority phone + email support",
+            "Cost-effective per team member"
+        ],
+        "is_popular": False
+    },
+    "enterprise": {
+        "post_limit": -1,  # Unlimited
+        "max_users": -1,   # Unlimited
+        "features": [
+            "Unlimited posts",
+            "Unlimited team members",
+            "Unlimited brand voices",
+            "SSO/SAML authentication",
+            "Custom AI model training",
+            "Advanced security & compliance",
+            "Dedicated Customer Success Manager",
+            "Custom integrations & API",
+            "99.9% uptime SLA",
+            "4-hour response time guarantee"
+        ],
+        "is_popular": False
+    }
+}
+
+
+async def update_pricing(currency: str):
+    """Update pricing for a specific currency"""
+    if currency not in PRICING_DATA:
+        print(f"Error: Currency {currency} not supported")
+        return
+
+    print(f"\nUpdating pricing for {currency}...")
+    async for db in get_db():
+        try:
+            for plan_type, pricing in PRICING_DATA[currency].items():
+                metadata = PLAN_METADATA[plan_type]
+
+                # Check if plan exists
+                result = await db.execute(
+                    select(SubscriptionPlan).where(
+                        SubscriptionPlan.plan_type == plan_type
+                    )
+                )
+                plan = result.scalar_one_or_none()
+
+                if plan:
+                    # Update existing plan
+                    await db.execute(
+                        update(SubscriptionPlan)
+                        .where(SubscriptionPlan.plan_type == plan_type)
+                        .values(
+                            price=pricing["price"],
+                            currency=currency,
+                            name=pricing["name"],
+                            **metadata
+                        )
+                    )
+                    print(f"✓ Updated {plan_type}: {pricing['name']} - {currency} {pricing['price']}")
+                else:
+                    # Create new plan
+                    plan = SubscriptionPlan(
+                        plan_type=plan_type,
+                        name=pricing["name"],
+                        price=pricing["price"],
+                        currency=currency,
+                        **metadata
+                    )
+                    db.add(plan)
+                    print(f"✓ Created {plan_type}: {pricing['name']} - {currency} {pricing['price']}")
+
+            await db.commit()
+            print(f"\n✓ Successfully updated all plans for {currency}")
+
+        except Exception as e:
+            await db.rollback()
+            print(f"✗ Error updating pricing: {e}")
+            raise
+
+
+async def show_current_pricing():
+    """Display current pricing from database"""
+    print("\nCurrent Pricing in Database:")
+    print("-" * 80)
+    print(f"{'Plan Type':<15} {'Name':<15} {'Price':<12} {'Currency':<10} {'Post Limit':<12}")
+    print("-" * 80)
+
+    async for db in get_db():
+        result = await db.execute(
+            select(SubscriptionPlan).order_by(SubscriptionPlan.price)
+        )
+        plans = result.scalars().all()
+
+        for plan in plans:
+            post_limit_display = "Unlimited" if plan.post_limit == -1 else str(plan.post_limit)
+            print(f"{plan.plan_type:<15} {plan.name:<15} {plan.price:<12.2f} {plan.currency:<10} {post_limit_display:<12}")
+
+    print("-" * 80)
+
+
+async def main():
+    parser = argparse.ArgumentParser(description="Setup multi-currency pricing")
+    parser.add_argument(
+        "--currency",
+        choices=["USD", "ZAR", "EUR", "GBP"],
+        help="Currency to update"
+    )
+    parser.add_argument(
+        "--all",
+        action="store_true",
+        help="Update all currencies"
+    )
+    parser.add_argument(
+        "--show",
+        action="store_true",
+        help="Show current pricing"
+    )
+
+    args = parser.parse_args()
+
+    if args.show:
+        await show_current_pricing()
+        return
+
+    if args.all:
+        for currency in PRICING_DATA.keys():
+            await update_pricing(currency)
+    elif args.currency:
+        await update_pricing(args.currency)
+    else:
+        print("Error: Please specify --currency, --all, or --show")
+        parser.print_help()
+        return
+
+    # Show updated pricing
+    await show_current_pricing()
+
+
+if __name__ == "__main__":
+    asyncio.run(main())
