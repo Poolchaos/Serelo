@@ -24,6 +24,8 @@ export interface SubscriptionInfo {
   billing_cycle_end?: string;
   next_billing_date?: string;
   amount?: number;
+  cancel_at_period_end?: boolean;  // If true, subscription will cancel at period end
+  downgrade_to?: 'free' | 'starter' | 'pro';  // If set, subscription will downgrade to this plan at period end
 }
 
 export interface UsageInfo {
@@ -58,7 +60,18 @@ export function useUserPlan(): UserPlanData {
 
   const fetchPlans = useCallback(async () => {
     try {
-      const response = await httpClient.get<PlanInfo[]>(`${API_BASE}/billing/plans`);
+      // Check if user has explicitly set a currency preference
+      const savedCurrency = localStorage.getItem('user_currency_preference');
+
+      // Build URL - only pass currency if user explicitly set it
+      // Otherwise, let backend detect from IP address
+      let url = `${API_BASE}/billing/plans`;
+      if (savedCurrency) {
+        url += `?currency=${savedCurrency}`;
+      }
+      // If no saved preference, backend will auto-detect from IP
+
+      const response = await httpClient.get<PlanInfo[]>(url);
       setPlans(response.data);
     } catch (err) {
       console.error('Error fetching plans:', err);
@@ -119,14 +132,19 @@ export function useUserPlan(): UserPlanData {
   const getUsageWarningMessage = useCallback((): string | null => {
     if (!usage) return null;
 
-    const { usage_percentage, posts_remaining } = usage;
+    const { usage_percentage, posts_remaining, posts_used, posts_limit } = usage;
+
+    // If user has exceeded limit (after downgrade/cancellation)
+    if (posts_used > posts_limit) {
+      return `You have exceeded your monthly limit (${posts_used}/${posts_limit} posts used). Please wait for your billing cycle to reset or upgrade your plan.`;
+    }
 
     if (posts_remaining === 0) {
       return 'You have reached your monthly post limit. Please upgrade your plan to continue.';
     }
 
     if (usage_percentage >= 90) {
-      return `You have used ${usage_percentage.toFixed(0)}% of your monthly posts. Consider upgrading to avoid interruption.`;
+      return `You have used ${Math.min(usage_percentage, 100).toFixed(0)}% of your monthly posts. Consider upgrading to avoid interruption.`;
     }
 
     if (usage_percentage >= 75) {

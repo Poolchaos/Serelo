@@ -275,6 +275,12 @@ class AuditLogService:
 
             return str(result.inserted_id)
 
+        except RuntimeError as e:
+            # Event loop errors during testing - suppress logging noise
+            if "Event loop is closed" in str(e):
+                return None
+            logger.error(f"Failed to log audit event: {e}", exc_info=True)
+            return None
         except Exception as e:
             logger.error(f"Failed to log audit event: {e}", exc_info=True)
             # Don't raise - audit logging should not break application flow

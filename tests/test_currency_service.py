@@ -53,10 +53,10 @@ class TestCurrencyDetection:
             assert currency == "ZAR"
 
     @pytest.mark.asyncio
-    async def test_localhost_returns_usd(self):
-        """Test that localhost IP returns USD as default."""
+    async def test_localhost_returns_zar(self):
+        """Test that localhost IP returns ZAR (handles Docker network IPs as South African default)."""
         currency = await currency_service.detect_currency_from_ip("127.0.0.1")
-        assert currency == "USD"
+        assert currency == "ZAR"
 
     @pytest.mark.asyncio
     async def test_invalid_ip_returns_usd(self):

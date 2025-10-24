@@ -55,11 +55,17 @@ class Subscription(BaseModel):
     currency: str = "ZAR"  # Currency code (ZAR, USD, etc.)
     next_billing_date: Optional[datetime] = None
 
+    # Cancellation handling
+    cancel_at_period_end: bool = False  # If True, subscription remains active until billing_cycle_end
+    cancelled_at: Optional[datetime] = None
+    cancellation_reason: Optional[str] = None
+
+    # Downgrade handling
+    downgrade_to: Optional[PlanType] = None  # If set, subscription will downgrade to this plan at billing_cycle_end
+
     # Metadata
     created_at: datetime = Field(default_factory=datetime.utcnow)
     updated_at: datetime = Field(default_factory=datetime.utcnow)
-    cancelled_at: Optional[datetime] = None
-    cancellation_reason: Optional[str] = None
 
     class Config:
         """Pydantic config."""
@@ -132,6 +138,7 @@ PLAN_DEFINITIONS = {
         "name": "Free",
         "price": Decimal("0.00"),
         "currency": "ZAR",
+        "price_usd": Decimal("0.00"),
         "post_limit": 10,
         "features": [
             "10 posts per month",
@@ -145,6 +152,7 @@ PLAN_DEFINITIONS = {
         "name": "Starter",
         "price": Decimal("399.00"),
         "currency": "ZAR",
+        "price_usd": Decimal("19.00"),
         "post_limit": 50,
         "features": [
             "50 posts per month",
@@ -156,12 +164,14 @@ PLAN_DEFINITIONS = {
             "Save 60% vs hiring writers"
         ],
         "paystack_plan_code": "PLN_wji3yk722495nu4",
+        "stripe_price_id": None,  # TODO: Add Stripe price ID when created
         "is_popular": True,
     },
     PlanType.PRO: {
         "name": "Pro",
         "price": Decimal("999.00"),
         "currency": "ZAR",
+        "price_usd": Decimal("49.00"),
         "post_limit": 150,
         "features": [
             "150 posts per month",
@@ -175,11 +185,13 @@ PLAN_DEFINITIONS = {
             "46% cheaper than competitors"
         ],
         "paystack_plan_code": "PLN_0204dphkwgu6umd",
+        "stripe_price_id": None,  # TODO: Add Stripe price ID when created
     },
     PlanType.BUSINESS: {
         "name": "Business",
         "price": Decimal("1999.00"),
         "currency": "ZAR",
+        "price_usd": Decimal("99.00"),
         "post_limit": 500,
         "max_users": 5,
         "features": [
@@ -192,14 +204,16 @@ PLAN_DEFINITIONS = {
             "White-label options",
             "Full API access",
             "Priority phone + email support",
-            "Only R400 per team member"
+            "Cost-effective per team member"
         ],
         "paystack_plan_code": "PLN_a5tis9hr0bio7ck",
+        "stripe_price_id": None,  # TODO: Add Stripe price ID when created
     },
     PlanType.ENTERPRISE: {
         "name": "Enterprise",
         "price": Decimal("3999.00"),
         "currency": "ZAR",
+        "price_usd": Decimal("199.00"),
         "post_limit": -1,  # Unlimited
         "max_users": -1,  # Unlimited
         "features": [
@@ -215,5 +229,6 @@ PLAN_DEFINITIONS = {
             "4-hour response time guarantee"
         ],
         "paystack_plan_code": "PLN_u2ybd8cj1itdwq5",
+        "stripe_price_id": None,  # TODO: Add Stripe price ID when created
     },
 }
