@@ -7,7 +7,7 @@
 
 import React from 'react';
 import { AccessibleCheckbox } from '../AccessibleForm';
-import { Link as LinkIcon, AlertCircle, ExternalLink, FileText } from 'lucide-react';
+import { Link as LinkIcon, AlertCircle, ExternalLink, FileText, Lightbulb, AlertTriangle } from 'lucide-react';
 
 export interface LinkingConfig {
   enableInternalLinking: boolean;
@@ -104,8 +104,9 @@ export const LinkingConfigForm: React.FC<LinkingConfigFormProps> = ({
                 </span>
               </li>
             </ul>
-            <p className="text-xs text-amber-700 mt-3">
-              💡 <strong>Tip:</strong> Each link in your library needs a full URL (not just a slug), a descriptive name, and anchor text variations for matching.
+            <p className="text-xs text-amber-700 mt-3 flex items-start gap-2">
+              <Lightbulb className="w-4 h-4 flex-shrink-0 mt-0.5" />
+              <span><strong>Tip:</strong> Each link in your library needs a full URL (not just a slug), a descriptive name, and anchor text variations for matching.</span>
             </p>
           </div>
         </div>
@@ -255,8 +256,9 @@ export const LinkingConfigForm: React.FC<LinkingConfigFormProps> = ({
       {/* Info Box */}
       {!config.enableInternalLinking && !config.enableExternalLinking && (
         <div className="p-3 bg-yellow-50 border border-yellow-200 rounded-lg">
-          <p className="text-sm text-yellow-800">
-            ⚠️ All linking is currently disabled. Enable at least one type to add links automatically.
+          <p className="text-sm text-yellow-800 flex items-start gap-2">
+            <AlertTriangle className="w-4 h-4 flex-shrink-0 mt-0.5" />
+            <span>All linking is currently disabled. Enable at least one type to add links automatically.</span>
           </p>
         </div>
       )}

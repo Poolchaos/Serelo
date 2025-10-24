@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Calendar as CalendarIcon, Clock, CheckCircle, AlertCircle, RefreshCw } from 'lucide-react';
+import { Calendar as CalendarIcon, Clock, CheckCircle, AlertCircle, RefreshCw, Check, X } from 'lucide-react';
 import { listScheduledPosts, ScheduledPost } from '../services/scheduledPostService';
 import { Layout } from '../components/layout/Layout';
 import { Skeleton } from '../components/common/Skeleton';
@@ -295,9 +295,15 @@ export function CalendarPage() {
                       }`}
                     >
                       {result.success ? (
-                        <span>✓ Published to {result.platform}</span>
+                        <span className="flex items-center gap-1">
+                          <Check className="w-3 h-3" />
+                          Published to {result.platform}
+                        </span>
                       ) : (
-                        <span>✗ Failed on {result.platform}: {result.error}</span>
+                        <span className="flex items-center gap-1">
+                          <X className="w-3 h-3" />
+                          Failed on {result.platform}: {result.error}
+                        </span>
                       )}
                     </div>
                   ))}

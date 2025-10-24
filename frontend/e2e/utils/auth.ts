@@ -43,6 +43,29 @@ export class AuthUtils {
   async login(email: string, password: string) {
     await this.navigateToLogin();
 
+    // Dismiss cookie banner if present (it can block form submission)
+    try {
+      const cookieBanner = this.page.locator('[data-testid="cookie-banner"]');
+      if (await cookieBanner.isVisible({ timeout: 2000 })) {
+        // Click "Accept All" or "Reject All" button to dismiss banner
+        const acceptButton = cookieBanner.locator('button:has-text("Accept All"), button:has-text("Accept all")');
+        const rejectButton = cookieBanner.locator('button:has-text("Reject All"), button:has-text("Reject all")');
+
+        if (await acceptButton.isVisible({ timeout: 1000 })) {
+          await acceptButton.click();
+        } else if (await rejectButton.isVisible({ timeout: 1000 })) {
+          await rejectButton.click();
+        }
+
+        // Wait for banner to disappear
+        await cookieBanner.waitFor({ state: 'hidden', timeout: 3000 });
+        console.log('[AUTH] Cookie banner dismissed');
+      }
+    } catch (error) {
+      // Cookie banner might not be present or already dismissed, continue
+      console.log('[AUTH] Cookie banner not found or already dismissed');
+    }
+
     // Fill login form
     await this.page.fill('input[type="email"]', email);
     await this.page.fill('input[type="password"]', password);
@@ -118,12 +141,40 @@ export class AuthUtils {
   async register(email: string, password: string, confirmPassword?: string) {
     await this.navigateToRegister();
 
+    // Dismiss cookie banner if present (it can block form submission)
+    try {
+      const cookieBanner = this.page.locator('[data-testid="cookie-banner"]');
+      if (await cookieBanner.isVisible({ timeout: 2000 })) {
+        // Click "Accept All" or "Reject All" button to dismiss banner
+        const acceptButton = cookieBanner.locator('button:has-text("Accept All"), button:has-text("Accept all")');
+        const rejectButton = cookieBanner.locator('button:has-text("Reject All"), button:has-text("Reject all")');
+
+        if (await acceptButton.isVisible({ timeout: 1000 })) {
+          await acceptButton.click();
+        } else if (await rejectButton.isVisible({ timeout: 1000 })) {
+          await rejectButton.click();
+        }
+
+        // Wait for banner to disappear
+        await cookieBanner.waitFor({ state: 'hidden', timeout: 3000 });
+        console.log('[AUTH] Cookie banner dismissed');
+      }
+    } catch (error) {
+      // Cookie banner might not be present or already dismissed, continue
+      console.log('[AUTH] Cookie banner not found or already dismissed');
+    }
+
     // Fill registration form
     await this.page.fill('input[name="firstName"]', 'Test');
     await this.page.fill('input[name="lastName"]', 'User');
     await this.page.fill('input[name="email"]', email);
     await this.page.fill('input[name="password"]', password);
     await this.page.fill('input[name="confirmPassword"]', confirmPassword || password);
+
+    // Check Terms of Service checkbox (required for registration)
+    const tosCheckbox = this.page.locator('input#accept-terms, input[name="accept-terms"]');
+    await tosCheckbox.check();
+    console.log('[AUTH] Terms of Service checkbox checked');
 
     // Wait for the registration API request to be initiated and completed
     const responsePromise = this.page.waitForResponse(

@@ -209,7 +209,7 @@ export function CareersPage() {
               </Link>
             </div>
             <div className="mt-4 text-center text-xs text-gray-500">
-              <p>Made in South Africa 🇿🇦 | © {new Date().getFullYear()} {siteConfig.companyLegalName}</p>
+              <p>Made in South Africa | © {new Date().getFullYear()} {siteConfig.companyLegalName}</p>
             </div>
           </div>
         </div>

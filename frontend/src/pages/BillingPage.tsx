@@ -9,6 +9,9 @@ import { httpClient } from '../services/httpClient';
 import { toast } from 'react-hot-toast';
 import { CancelSubscriptionModal } from '../components/billing/CancelSubscriptionModal';
 import { Skeleton } from '../components/common/Skeleton';
+import { userService } from '../services/userService';
+import { AlertTriangle, ArrowRight } from 'lucide-react';
+import { Link } from 'react-router-dom';
 
 interface PlanTier {
   id: string;
@@ -41,6 +44,26 @@ export function BillingPage() {
   const [isLoadingPlans, setIsLoadingPlans] = useState(true);
   const [plans, setPlans] = useState<PlanTier[]>([]);
   const [isCancelModalOpen, setIsCancelModalOpen] = useState(false);
+  const [isPendingDeletion, setIsPendingDeletion] = useState(false);
+  const [deletionScheduledAt, setDeletionScheduledAt] = useState<string | null>(null);
+
+  useEffect(() => {
+    document.title = 'Billing - Serelo';
+    loadPlans();
+    checkDeletionStatus();
+  }, []);
+
+  const checkDeletionStatus = async () => {
+    try {
+      const profile = await userService.getProfile();
+      if (profile.status === 'pending_deletion') {
+        setIsPendingDeletion(true);
+        setDeletionScheduledAt(profile.deletionScheduledAt || profile.deletion_scheduled_at || null);
+      }
+    } catch (error) {
+      console.debug('Could not fetch user profile for deletion status');
+    }
+  };
 
   useEffect(() => {
     document.title = 'Billing - Serelo';
@@ -79,7 +102,15 @@ export function BillingPage() {
     } finally {
       setIsLoadingPlans(false);
     }
-  };  const handleUpgrade = async (planId: string) => {
+  };
+
+  const handleUpgrade = async (planId: string) => {
+    // Prevent upgrades if account is pending deletion
+    if (isPendingDeletion) {
+      toast.error('Cannot upgrade while account is scheduled for deletion. Please cancel the deletion request first.');
+      return;
+    }
+
     setIsLoading(true);
     try {
       const response = await fetch('/api/v1/billing/checkout', {
@@ -161,6 +192,38 @@ export function BillingPage() {
   return (
     <Layout>
       <div className="space-y-8">
+        {/* Account Deletion Warning Banner */}
+        {isPendingDeletion && deletionScheduledAt && (
+          <div className="bg-red-50 border-2 border-red-500 rounded-lg p-6">
+            <div className="flex items-start">
+              <AlertTriangle className="h-6 w-6 text-red-600 mr-3 mt-0.5 flex-shrink-0" />
+              <div className="flex-1">
+                <h3 className="text-lg font-semibold text-red-900 mb-2">
+                  Account Deletion Scheduled
+                </h3>
+                <p className="text-red-800 mb-3">
+                  Your account is scheduled for permanent deletion on{' '}
+                  <strong>
+                    {new Date(deletionScheduledAt).toLocaleDateString('en-US', {
+                      year: 'numeric',
+                      month: 'long',
+                      day: 'numeric',
+                    })}
+                  </strong>
+                  . Billing changes and upgrades are not available while your account is pending deletion.
+                </p>
+                <Link
+                  to="/profile"
+                  className="inline-flex items-center px-4 py-2 bg-red-600 text-white font-semibold rounded-lg hover:bg-red-700 transition-colors"
+                >
+                  Cancel Deletion Request
+                  <ArrowRight className="h-4 w-4 ml-2" />
+                </Link>
+              </div>
+            </div>
+          </div>
+        )}
+
         {/* Header */}
         <div className="text-center">
           <h1 className="text-3xl font-bold text-gray-900">Billing & Plans</h1>

@@ -5,6 +5,7 @@
 import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { siteConfig } from '../../config/site';
+import { Mail, Lock } from 'lucide-react';
 
 export function SecurityPolicyPage() {
   useEffect(() => {
@@ -106,13 +107,19 @@ export function SecurityPolicyPage() {
                   <h3 className="font-semibold text-blue-900 mb-3">Reporting Details:</h3>
                   <div className="space-y-3 text-sm">
                     <div>
-                      <p className="font-medium text-gray-900 mb-1">📧 Email:</p>
+                      <p className="font-medium text-gray-900 mb-1 flex items-center gap-2">
+                        <Mail className="w-4 h-4" />
+                        <span>Email:</span>
+                      </p>
                       <a href={`mailto:${siteConfig.emails.security}`} className="text-blue-600 hover:text-blue-700 underline font-mono">
                         {siteConfig.emails.security}
                       </a>
                     </div>
                     <div>
-                      <p className="font-medium text-gray-900 mb-1">🔐 PGP Encrypted (Optional but Recommended):</p>
+                      <p className="font-medium text-gray-900 mb-1 flex items-center gap-2">
+                        <Lock className="w-4 h-4" />
+                        <span>PGP Encrypted (Optional but Recommended):</span>
+                      </p>
                       <p className="text-gray-600">
                         For sensitive disclosures, please use our{' '}
                         <a href="/pgp-key.txt" target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:text-blue-700 underline">

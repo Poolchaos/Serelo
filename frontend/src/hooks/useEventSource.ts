@@ -85,7 +85,7 @@ export function useEventSource() {
 
     // Connection opened
     eventSource.onopen = () => {
-      console.log('[SSE] ✓ Connection established');
+      console.log('[SSE] Connection established');
       setConnected(true);
       setError(null);
     };
