@@ -15,6 +15,7 @@ import { ProfilePage } from './pages/ProfilePage';
 import { SocialAccountsPage } from './pages/SocialAccountsPage';
 import { CalendarPage } from './pages/calendar/CalendarPage';
 import PublishingProfilesPage from './pages/PublishingProfilesPage';
+import { TemplatesPage } from './pages/TemplatesPage';
 import { OAuthCallbackPage } from './pages/OAuthCallbackPage';
 import { TermsOfServicePage } from './pages/legal/TermsOfServicePage';
 import { PrivacyPolicyPage } from './pages/legal/PrivacyPolicyPage';
@@ -272,6 +273,14 @@ function App() {
                 element={
                   <ProtectedRoute>
                     <CalendarPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/templates"
+                element={
+                  <ProtectedRoute>
+                    <TemplatesPage />
                   </ProtectedRoute>
                 }
               />

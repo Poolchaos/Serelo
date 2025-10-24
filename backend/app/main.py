@@ -10,6 +10,7 @@ from fastapi_csrf_protect import CsrfProtect
 from fastapi_csrf_protect.exceptions import CsrfProtectError
 
 from app.api.v1 import auth, users, projects, sources, jobs, posts, events, admin_bulk, billing, links, social, incidents
+from app.routers import templates
 from app.core.config import settings
 from app.core.csrf import csrf_settings
 from app.core.rate_limit import limiter
@@ -17,7 +18,7 @@ from app.core.s3 import s3_client
 from app.db.mongodb import connect_to_mongo, close_mongo_connection, check_database_health
 from app.db.redis_client import check_redis_health, close_redis_connection
 from app.db.redis import connect_to_redis, close_redis_connection
-from app.db.init_indexes import ensure_incident_indexes
+from app.db.init_indexes import ensure_incident_indexes, ensure_template_indexes
 from app.middleware.security import SecurityHeadersMiddleware
 from app.middleware.request_size import RequestSizeLimitMiddleware
 from app.middleware.nosql_protection import NoSQLInjectionMiddleware
@@ -44,6 +45,7 @@ async def lifespan(app: FastAPI):
     print("🔧 Ensuring database indexes...")
     try:
         await ensure_incident_indexes()
+        await ensure_template_indexes()
         print("✅ Database indexes verified")
     except Exception as e:
         print(f"⚠️  Warning: Failed to create indexes: {e}")
@@ -160,6 +162,7 @@ app.include_router(billing.router, prefix="/api/v1")  # Billing and subscription
 app.include_router(links.router, prefix="/api/v1")  # Link library management (Release 0.6)
 app.include_router(social.router, prefix="/api/v1")  # Social media account management
 app.include_router(incidents.router, prefix="/api/v1")  # Security incident management and breach register
+app.include_router(templates.router, prefix="/api/v1")  # Content templates (custom templates for STARTER+)
 
 
 @app.get(

@@ -21,6 +21,7 @@ class PublishStatus(str, Enum):
     PARTIAL = "partial"          # Published to some accounts, failed on others
     FAILED = "failed"            # Failed to publish to any account
     CANCELLED = "cancelled"      # User cancelled the scheduled post
+    CANCELLED_BY_DOWNGRADE = "cancelled_by_downgrade"  # Cancelled due to subscription downgrade
 
 
 class ScheduledPost(BaseModel):

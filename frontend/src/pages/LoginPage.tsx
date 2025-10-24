@@ -1,5 +1,6 @@
 import { useState, FormEvent, useEffect, useRef } from 'react';
 import { useNavigate, useSearchParams, Link } from 'react-router-dom';
+import { Loader2 } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import { OAuthButtonGroup, OAuthDivider } from '../components/OAuthButton';
 import { OAuthProvider } from '../services/oauthService';
@@ -207,8 +208,8 @@ export function LoginPage() {
             disabled={loading}
           >
             {loading ? (
-              <div className="flex items-center justify-center">
-                <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-white mr-2"></div>
+              <div className="flex items-center justify-center gap-2">
+                <Loader2 className="w-5 h-5 animate-spin" />
                 Signing in...
               </div>
             ) : (

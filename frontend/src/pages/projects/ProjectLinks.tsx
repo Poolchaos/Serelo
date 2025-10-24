@@ -7,6 +7,7 @@ import { EditLinkModal } from '../../components/links/EditLinkModal';
 import { CSVImportModal } from '../../components/links/CSVImportModal';
 import { linkService, InternalLink } from '../../services/linkService';
 import { ProjectContextType } from './ProjectLayout';
+import { Skeleton } from '../../components/common/Skeleton';
 
 /**
  * ProjectLinks Component
@@ -255,9 +256,38 @@ export function ProjectLinks() {
 
       {/* Links Table */}
       {isLoading ? (
-        <div className="card p-12 text-center">
-          <div className="inline-block animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
-          <p className="mt-4 text-gray-600">Loading links...</p>
+        <div className="card">
+          <div className="p-6">
+            {/* Table header skeleton */}
+            <Skeleton className="h-6 w-48 mb-4" />
+
+            {/* Table skeleton */}
+            <div className="space-y-3">
+              {/* Table header row */}
+              <div className="flex gap-4 pb-3 border-b border-gray-200">
+                <Skeleton className="h-4 w-1/3" />
+                <Skeleton className="h-4 w-1/4" />
+                <Skeleton className="h-4 w-1/4" />
+                <Skeleton className="h-4 w-24" />
+              </div>
+
+              {/* Table rows */}
+              {Array.from({ length: 5 }).map((_, i) => (
+                <div key={i} className="flex gap-4 items-center py-3 border-b border-gray-100">
+                  <div className="flex-1 space-y-2">
+                    <Skeleton className="h-5 w-3/4" />
+                    <Skeleton className="h-4 w-full" />
+                  </div>
+                  <Skeleton className="h-4 w-32" />
+                  <Skeleton className="h-4 w-24" />
+                  <div className="flex gap-2">
+                    <Skeleton className="h-8 w-16" />
+                    <Skeleton className="h-8 w-16" />
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
         </div>
       ) : links.length === 0 ? (
         <div className="card p-12 text-center">

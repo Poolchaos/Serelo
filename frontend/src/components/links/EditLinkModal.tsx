@@ -5,7 +5,7 @@
  */
 
 import { useState, FormEvent, useEffect } from 'react';
-import { X, Plus, Trash2 } from 'lucide-react';
+import { X, Plus, Trash2, Loader2 } from 'lucide-react';
 
 interface InternalLink {
   _id: string;
@@ -264,10 +264,17 @@ export function EditLinkModal({ isOpen, link, onClose, onSubmit }: EditLinkModal
               </button>
               <button
                 type="submit"
-                className="btn btn-primary"
+                className="btn btn-primary flex items-center gap-2"
                 disabled={loading}
               >
-                {loading ? 'Saving...' : 'Save Changes'}
+                {loading ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    Saving...
+                  </>
+                ) : (
+                  'Save Changes'
+                )}
               </button>
             </div>
           </form>

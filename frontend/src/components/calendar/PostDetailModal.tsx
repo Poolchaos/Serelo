@@ -39,6 +39,8 @@ export function PostDetailModal({ post, onClose, onViewFullPost, onEdit, onDelet
         return 'text-red-700 bg-red-100';
       case 'cancelled':
         return 'text-gray-700 bg-gray-100';
+      case 'cancelled_by_downgrade':
+        return 'text-purple-700 bg-purple-100';
       default:
         return 'text-gray-700 bg-gray-100';
     }
@@ -52,9 +54,19 @@ export function PostDetailModal({ post, onClose, onViewFullPost, onEdit, onDelet
         return <Clock className="w-5 h-5" />;
       case 'failed':
       case 'cancelled':
+      case 'cancelled_by_downgrade':
         return <AlertCircle className="w-5 h-5" />;
       default:
         return <Clock className="w-5 h-5" />;
+    }
+  };
+
+  const getStatusLabel = (status: string) => {
+    switch (status) {
+      case 'cancelled_by_downgrade':
+        return 'Cancelled (Subscription Ended)';
+      default:
+        return status.charAt(0).toUpperCase() + status.slice(1);
     }
   };
 
@@ -99,7 +111,7 @@ export function PostDetailModal({ post, onClose, onViewFullPost, onEdit, onDelet
               <div className="flex items-center gap-2">
                 <span className={`inline-flex items-center gap-1 px-3 py-1 rounded-full text-sm font-medium ${getStatusColor(post.status)}`}>
                   {getStatusIcon(post.status)}
-                  {post.status.charAt(0).toUpperCase() + post.status.slice(1)}
+                  {getStatusLabel(post.status)}
                 </span>
               </div>
             </div>

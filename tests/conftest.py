@@ -12,6 +12,9 @@ os.environ["MONGODB_DB_NAME"] = "serelo_test_db"  # Use separate test database
 os.environ["OPENAI_API_KEY"] = "sk-test-mock-key-for-testing-only"  # Required for ModerationService
 os.environ["HCAPTCHA_SECRET_KEY"] = "0x0000000000000000000000000000000000000000"  # Test key from hCaptcha docs
 
+# Disable CAPTCHA verification in tests
+os.environ["TANDS_CAPTCHA_ENABLED"] = "false"
+
 import asyncio
 from typing import AsyncGenerator, Generator
 
@@ -56,6 +59,7 @@ async def test_db():
     await db.sources.delete_many({})
     await db.jobs.delete_many({})
     await db.posts.delete_many({})  # Release 0.5: Clean up posts collection
+    await db.templates.delete_many({})  # Content Templates: Clean up templates collection
 
     # Note: We don't close the connection here because other fixtures
     # may still need it. Connection will be closed at session end.

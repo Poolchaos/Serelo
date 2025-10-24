@@ -1,5 +1,6 @@
 import { Navigate } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
+import { Skeleton } from './common/Skeleton';
 
 interface ProtectedRouteProps {
   children: React.ReactNode;
@@ -13,9 +14,25 @@ export function ProtectedRoute({ children }: ProtectedRouteProps) {
   if (isLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-gray-50">
-        <div className="text-center">
-          <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
-          <p className="mt-2 text-sm text-gray-600">Loading...</p>
+        <div className="w-full max-w-md mx-auto px-4">
+          {/* Auth checking skeleton */}
+          <div className="bg-white rounded-lg shadow-md p-8 space-y-6">
+            {/* Logo area */}
+            <div className="flex justify-center mb-6">
+              <Skeleton className="h-12 w-12 rounded-full" />
+            </div>
+
+            {/* Title */}
+            <Skeleton className="h-8 w-48 mx-auto" />
+
+            {/* Message */}
+            <Skeleton className="h-4 w-32 mx-auto" />
+
+            {/* Progress indicator */}
+            <div className="flex justify-center pt-4">
+              <Skeleton className="h-2 w-full max-w-xs rounded-full" />
+            </div>
+          </div>
         </div>
       </div>
     );

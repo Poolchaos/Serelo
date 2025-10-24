@@ -7,6 +7,8 @@ import { Layout } from '../components/layout/Layout';
 import { useUserPlan } from '../hooks/useUserPlan';
 import { httpClient } from '../services/httpClient';
 import { toast } from 'react-hot-toast';
+import { CancelSubscriptionModal } from '../components/billing/CancelSubscriptionModal';
+import { Skeleton } from '../components/common/Skeleton';
 
 interface PlanTier {
   id: string;
@@ -34,9 +36,11 @@ interface ApiPlan {
 }
 
 export function BillingPage() {
-  const { usage, subscription } = useUserPlan();
+  const { usage, subscription, refetch } = useUserPlan();
   const [isLoading, setIsLoading] = useState(false);
+  const [isLoadingPlans, setIsLoadingPlans] = useState(true);
   const [plans, setPlans] = useState<PlanTier[]>([]);
+  const [isCancelModalOpen, setIsCancelModalOpen] = useState(false);
 
   useEffect(() => {
     document.title = 'Billing - Serelo';
@@ -45,6 +49,7 @@ export function BillingPage() {
 
   const loadPlans = async () => {
     try {
+      setIsLoadingPlans(true);
       console.log('[BillingPage] Loading plans from /api/v1/billing/plans');
       const response = await httpClient.get<ApiPlan[]>('/api/v1/billing/plans');
       console.log('[BillingPage] Plans response:', response);
@@ -71,6 +76,8 @@ export function BillingPage() {
         raw: error
       });
       toast.error('Failed to load pricing plans. Please refresh the page.');
+    } finally {
+      setIsLoadingPlans(false);
     }
   };  const handleUpgrade = async (planId: string) => {
     setIsLoading(true);
@@ -111,6 +118,27 @@ export function BillingPage() {
     }
   };
 
+  const handleCancelSubscription = async (reason?: string) => {
+    try {
+      const response = await httpClient.post('/api/v1/billing/cancel-subscription', {
+        reason,
+      });
+
+      if (response.data) {
+        toast.success('Subscription cancelled successfully');
+        // Refetch user plan to update UI
+        await refetch();
+      }
+    } catch (error: unknown) {
+      console.error('Error cancelling subscription:', error);
+      const errorMessage =
+        (error as { response?: { data?: { detail?: string } } })?.response?.data?.detail ||
+        'Failed to cancel subscription. Please try again.';
+      toast.error(errorMessage);
+      throw error; // Re-throw so modal can handle it
+    }
+  };
+
   const formatCurrency = (amount: number, currency: string = 'ZAR') => {
     // Map currency to appropriate locale
     const localeMap: Record<string, string> = {
@@ -143,13 +171,22 @@ export function BillingPage() {
 
         {/* Current Plan Status */}
         {subscription && (
-          <div className="bg-blue-50 border border-blue-200 rounded-lg p-6">
-            <div className="flex items-center justify-between">
-              <div>
-                <h3 className="text-lg font-semibold text-blue-900">
+          <div className={`rounded-lg border p-4 sm:p-6 ${
+            subscription.status === 'cancelled'
+              ? 'bg-yellow-50 border-yellow-200'
+              : 'bg-blue-50 border-blue-200'
+          }`}>
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+              <div className="flex-1">
+                <h3 className={`text-base sm:text-lg font-semibold ${
+                  subscription.status === 'cancelled' ? 'text-yellow-900' : 'text-blue-900'
+                }`}>
                   Current Plan: {subscription.plan_type.charAt(0).toUpperCase() + subscription.plan_type.slice(1)}
+                  {subscription.status === 'cancelled' && (
+                    <span className="ml-2 text-sm font-normal">(Cancelled)</span>
+                  )}
                 </h3>
-                <p className="text-blue-700">
+                <p className={`text-sm ${subscription.status === 'cancelled' ? 'text-yellow-700' : 'text-blue-700'}`}>
                   {usage && (
                     <>
                       {usage.posts_used}/{usage.posts_limit} posts used this month
@@ -157,11 +194,41 @@ export function BillingPage() {
                     </>
                   )}
                 </p>
+                {subscription.status === 'cancelled' && subscription.next_billing_date && (
+                  <p className="text-sm text-yellow-700 mt-2">
+                    Access until: {new Date(subscription.next_billing_date).toLocaleDateString('en-ZA', {
+                      year: 'numeric',
+                      month: 'long',
+                      day: 'numeric',
+                    })}
+                  </p>
+                )}
               </div>
               {subscription.plan_type !== 'free' && subscription.next_billing_date && (
-                <div className="text-sm text-blue-700">
-                  <p>Next billing: {new Date(subscription.next_billing_date).toLocaleDateString('en-ZA')}</p>
-                  <p>Status: {subscription.status}</p>
+                <div className="text-sm sm:text-right">
+                  {subscription.status === 'cancelled' ? (
+                    <div className="text-yellow-700">
+                      <p className="font-medium">Subscription Cancelled</p>
+                      <p className="text-xs mt-1">You can resubscribe anytime</p>
+                    </div>
+                  ) : (
+                    <>
+                      <p className="text-blue-700">
+                        Next billing: {new Date(subscription.next_billing_date).toLocaleDateString('en-ZA', {
+                          month: 'short',
+                          day: 'numeric',
+                          year: 'numeric'
+                        })}
+                      </p>
+                      <p className="text-blue-700">Status: {subscription.status}</p>
+                      <button
+                        onClick={() => setIsCancelModalOpen(true)}
+                        className="mt-2 text-sm text-red-600 hover:text-red-700 underline focus:outline-none focus:ring-2 focus:ring-red-500 focus:ring-offset-2 rounded py-2 px-1"
+                      >
+                        Cancel Subscription
+                      </button>
+                    </>
+                  )}
                 </div>
               )}
             </div>
@@ -217,15 +284,57 @@ export function BillingPage() {
 
         {/* Plans Grid */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-          {plans.map((plan) => (
-            <div
-              key={plan.id}
-              className={`relative bg-white rounded-lg border-2 p-8 ${
-                plan.popular
-                  ? 'border-blue-500 shadow-lg transform scale-105'
-                  : 'border-gray-200 shadow-sm'
-              }`}
-            >
+          {isLoadingPlans ? (
+            /* Skeleton loaders for plans */
+            Array.from({ length: 3 }).map((_, i) => (
+              <div key={i} className="relative bg-white rounded-lg border-2 border-gray-200 shadow-sm p-8">
+                {/* Popular badge skeleton (only for middle card) */}
+                {i === 1 && (
+                  <div className="absolute top-0 left-1/2 transform -translate-x-1/2 -translate-y-1/2">
+                    <Skeleton className="h-7 w-28 rounded-full" />
+                  </div>
+                )}
+
+                <div className="text-center">
+                  {/* Plan name */}
+                  <Skeleton className="h-8 w-32 mx-auto" />
+
+                  {/* Price */}
+                  <div className="mt-4 flex items-center justify-center gap-1">
+                    <Skeleton className="h-12 w-24" />
+                    <Skeleton className="h-6 w-16" />
+                  </div>
+
+                  {/* Posts limit */}
+                  <Skeleton className="h-4 w-40 mx-auto mt-2" />
+                </div>
+
+                {/* Features list */}
+                <div className="mt-8 space-y-4">
+                  {Array.from({ length: 5 }).map((_, j) => (
+                    <div key={j} className="flex items-start">
+                      <Skeleton className="h-5 w-5 rounded-full flex-shrink-0 mt-0.5" />
+                      <Skeleton className="h-5 flex-1 ml-3" />
+                    </div>
+                  ))}
+                </div>
+
+                {/* Button */}
+                <div className="mt-8">
+                  <Skeleton className="h-12 w-full rounded-md" />
+                </div>
+              </div>
+            ))
+          ) : (
+            plans.map((plan) => (
+              <div
+                key={plan.id}
+                className={`relative bg-white rounded-lg border-2 p-8 ${
+                  plan.popular
+                    ? 'border-blue-500 shadow-lg transform scale-105'
+                    : 'border-gray-200 shadow-sm'
+                }`}
+              >
               {plan.popular && (
                 <div className="absolute top-0 left-1/2 transform -translate-x-1/2 -translate-y-1/2">
                   <span className="bg-blue-500 text-white px-4 py-1 text-sm font-medium rounded-full">
@@ -288,7 +397,8 @@ export function BillingPage() {
                 )}
               </div>
             </div>
-          ))}
+            ))
+          )}
         </div>
 
         {/* Payment Info */}
@@ -316,6 +426,18 @@ export function BillingPage() {
           </div>
         </div>
       </div>
+
+      {/* Cancel Subscription Modal */}
+      <CancelSubscriptionModal
+        isOpen={isCancelModalOpen}
+        onClose={() => setIsCancelModalOpen(false)}
+        onConfirm={handleCancelSubscription}
+        nextBillingDate={subscription?.next_billing_date}
+        planName={subscription?.plan_type ?
+          subscription.plan_type.charAt(0).toUpperCase() + subscription.plan_type.slice(1)
+          : undefined
+        }
+      />
     </Layout>
   );
 }
