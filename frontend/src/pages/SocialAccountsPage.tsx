@@ -5,6 +5,7 @@
 
 import { useState, useEffect } from 'react';
 import { Layout } from '../components/layout/Layout';
+import { Skeleton } from '../components/common/Skeleton';
 import { DisconnectAccountModal } from '../components/DisconnectAccountModal';
 import { DestinationChooserModal } from '../components/social/DestinationChooserModal';
 import {
@@ -219,9 +220,60 @@ export function SocialAccountsPage() {
     return (
       <Layout>
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-          <div className="flex items-center justify-center h-64">
-            <Loader2 className="w-8 h-8 animate-spin text-blue-600" />
+          {/* Header Skeleton */}
+          <div className="mb-8">
+            <Skeleton className="h-9 w-80 mb-2" />
+            <Skeleton className="h-5 w-96" />
           </div>
+
+          {/* Quota Card Skeleton */}
+          <div className="bg-gradient-to-r from-blue-50 to-indigo-50 rounded-lg p-6 mb-8 border border-blue-100">
+            <div className="flex items-start justify-between">
+              <div className="flex-1">
+                <div className="flex items-center gap-2 mb-2">
+                  <Skeleton className="h-5 w-5 rounded" />
+                  <Skeleton className="h-6 w-32" />
+                </div>
+                <Skeleton className="h-4 w-64 mb-4" />
+                <div className="grid grid-cols-2 gap-4">
+                  <Skeleton className="h-16 w-full" />
+                  <Skeleton className="h-16 w-full" />
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Accounts Grid Skeleton */}
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
+            {Array.from({ length: 6 }).map((_, i) => (
+              <div key={i} className="bg-white rounded-lg border border-gray-200 p-6">
+                <div className="space-y-4">
+                  <div className="flex items-start justify-between">
+                    <div className="flex items-center gap-3">
+                      <Skeleton className="h-12 w-12 rounded-full" />
+                      <div>
+                        <Skeleton className="h-5 w-32 mb-2" />
+                        <Skeleton className="h-4 w-24" />
+                      </div>
+                    </div>
+                    <Skeleton className="h-8 w-8 rounded" />
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Skeleton className="h-4 w-4 rounded-full" />
+                    <Skeleton className="h-4 w-20" />
+                  </div>
+                  <Skeleton className="h-4 w-full" />
+                  <div className="flex gap-2 pt-4 border-t border-gray-100">
+                    <Skeleton className="h-9 flex-1" />
+                    <Skeleton className="h-9 flex-1" />
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* Add Account Button Skeleton */}
+          <Skeleton className="h-12 w-full" />
         </div>
       </Layout>
     );
@@ -236,11 +288,6 @@ export function SocialAccountsPage() {
           <p className="mt-2 text-gray-600">
             Connect your social media accounts to publish and schedule content directly from Serelo.
           </p>
-          <div className="mt-4 bg-blue-50 border border-blue-200 rounded-lg p-4">
-            <p className="text-sm text-blue-800">
-              <strong>Note:</strong> When you connect LinkedIn, you may see multiple accounts created - one for your personal profile and additional ones for any company pages you manage. Each destination counts as a separate account.
-            </p>
-          </div>
         </div>
 
         {/* Quota Card */}
@@ -310,18 +357,19 @@ export function SocialAccountsPage() {
               Connect Facebook Page
             </button>
 
-            <button
-              onClick={() => handleConnect('linkedin')}
-              disabled={isConnecting || (quota ? !quota.within_limits.accounts : false)}
-              className="flex items-center gap-3 px-6 py-3 bg-[#0A66C2] hover:bg-[#004182] disabled:bg-gray-300 disabled:cursor-not-allowed text-white font-medium rounded-lg transition-colors"
-            >
-              {isConnecting ? (
-                <Loader2 className="w-5 h-5 animate-spin" />
-              ) : (
+            <div className="relative group">
+              <button
+                disabled={true}
+                className="flex items-center gap-3 px-6 py-3 bg-gray-300 cursor-not-allowed text-gray-500 font-medium rounded-lg transition-colors"
+                title="LinkedIn integration pending platform review"
+              >
                 <Linkedin className="w-5 h-5" fill="currentColor" />
-              )}
-              Connect LinkedIn Profile
-            </button>
+                Connect LinkedIn Profile
+              </button>
+              <div className="absolute bottom-full left-0 mb-2 hidden group-hover:block w-64 p-3 bg-gray-900 text-white text-sm rounded-lg shadow-lg z-10">
+                <p className="font-semibold mb-1">Coming Soon</p>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -338,12 +386,12 @@ export function SocialAccountsPage() {
                   Connect your first social media account to start publishing content directly from Serelo.
                 </p>
                 <button
-                  onClick={() => handleConnect('linkedin')}
+                  onClick={() => handleConnect('facebook')}
                   disabled={isConnecting}
                   className="inline-flex items-center gap-2 px-6 py-3 bg-blue-600 hover:bg-blue-700 text-white font-medium rounded-lg transition-colors"
                 >
                   <Plus className="w-5 h-5" />
-                  Connect Account
+                  Connect Facebook
                 </button>
               </div>
             </div>

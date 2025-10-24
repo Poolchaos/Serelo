@@ -15,6 +15,14 @@ async def test_post(authenticated_client, test_project, test_db):
     users = await test_db.users.find().to_list(length=1)
     user_id = users[0]["_id"]
 
+    # Create active subscription for Pro plan (required for HTML export tests)
+    await test_db.subscriptions.insert_one({
+        "user_id": user_id,
+        "plan_type": "pro",
+        "status": "active",
+        "createdAt": datetime.utcnow()
+    })
+
     # Create post with comprehensive content
     post_doc = {
         "projectId": ObjectId(test_project["id"]),
@@ -299,6 +307,14 @@ async def test_export_project_posts_html_format(authenticated_client, test_proje
     # Get user_id
     users = await test_db.users.find().to_list(length=1)
     user_id = users[0]["_id"]
+
+    # Create active subscription for Pro plan (required for HTML export)
+    await test_db.subscriptions.insert_one({
+        "user_id": user_id,
+        "plan_type": "pro",
+        "status": "active",
+        "createdAt": datetime.utcnow()
+    })
 
     # Create post
     post_doc = {

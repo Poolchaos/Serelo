@@ -62,6 +62,7 @@ export function Header({ className = '' }: HeaderProps) {
   const navItems = [
     { path: '/dashboard', label: 'Dashboard' },
     { path: '/projects', label: 'Projects' },
+    { path: '/templates', label: 'Templates' },
     { path: '/calendar', label: 'Calendar' },
     { path: '/social-accounts', label: 'Social Accounts' },
     { path: '/billing', label: 'Billing' },
@@ -69,10 +70,10 @@ export function Header({ className = '' }: HeaderProps) {
 
   return (
     <header className={`bg-white border-b border-gray-200 shadow-sm ${className}`}>
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex justify-between items-center h-16">
           {/* Logo and Navigation */}
-          <div className="flex items-center">
+          <div className="flex items-center min-w-0 flex-1">
             <div className="flex-shrink-0">
               <Link to="/dashboard" className="flex flex-col">
                 <span className="text-base font-bold text-gray-900 leading-tight">{siteConfig.companyName}</span>
@@ -81,12 +82,12 @@ export function Header({ className = '' }: HeaderProps) {
             </div>
 
             {/* Desktop Navigation */}
-            <nav className="hidden md:ml-8 md:flex md:space-x-8">
+            <nav className="hidden lg:ml-6 xl:ml-8 lg:flex lg:space-x-1 xl:space-x-4">
               {navItems.map((item) => (
                 <Link
                   key={item.path}
                   to={item.path}
-                  className={`px-3 py-2 text-sm font-medium transition-colors ${
+                  className={`px-2 xl:px-3 py-2 text-sm font-medium transition-colors whitespace-nowrap ${
                     isActivePath(item.path)
                       ? 'text-blue-600 border-b-2 border-blue-600'
                       : 'text-gray-500 hover:text-gray-900'
@@ -98,7 +99,7 @@ export function Header({ className = '' }: HeaderProps) {
             </nav>
 
             {/* Mobile menu button */}
-            <div className="md:hidden ml-4">
+            <div className="lg:hidden ml-2">
               <button
                 onClick={() => setShowMobileMenu(!showMobileMenu)}
                 className="p-2 text-gray-600 hover:text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500 rounded-md"
@@ -121,7 +122,7 @@ export function Header({ className = '' }: HeaderProps) {
           </div>
 
           {/* Usage Display and User Menu */}
-          <div className="flex items-center space-x-4">
+          <div className="flex items-center space-x-2 sm:space-x-3 xl:space-x-4 flex-shrink-0">
             {/* Usage Indicator */}
             {usage && (
               <div className="hidden sm:flex items-center space-x-2">
@@ -151,20 +152,21 @@ export function Header({ className = '' }: HeaderProps) {
             {shouldPromptUpgrade && (
               <Link
                 to="/billing"
-                className="bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium px-3 py-1.5 rounded-md transition-colors duration-200"
+                className="hidden sm:block bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium px-3 py-1.5 rounded-md transition-colors duration-200 whitespace-nowrap"
               >
                 Upgrade
               </Link>
             )}
 
             {/* User Menu */}
-            <div className="relative">
+            <div className="relative flex-shrink-0">
               <button
                 data-testid="user-menu"
                 onClick={() => setShowUserMenu(!showUserMenu)}
                 className="flex items-center space-x-2 text-sm text-gray-700 hover:text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 rounded-md px-2 py-1"
               >
-                <div className="flex flex-col items-end">
+                {/* Hide user name on smaller screens */}
+                <div className="hidden xl:flex flex-col items-end">
                   <span className="font-medium">{user.first_name} {user.last_name}</span>
                   {subscription && (
                     <span className="text-xs text-gray-500 capitalize">

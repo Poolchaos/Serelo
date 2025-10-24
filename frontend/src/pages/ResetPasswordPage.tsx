@@ -1,5 +1,6 @@
 import { useState, FormEvent, useEffect } from 'react';
 import { useNavigate, useSearchParams, Link } from 'react-router-dom';
+import { Loader2 } from 'lucide-react';
 import { authService } from '../services/authService';
 
 export function ResetPasswordPage() {
@@ -165,7 +166,14 @@ export function ResetPasswordPage() {
             className="btn btn-primary w-full text-base font-medium transition-all duration-200 hover:shadow-lg disabled:opacity-50 disabled:cursor-not-allowed"
             disabled={loading}
           >
-            {loading ? 'Resetting Password...' : 'Reset Password'}
+            {loading ? (
+              <div className="flex items-center justify-center gap-2">
+                <Loader2 className="w-5 h-5 animate-spin" />
+                Resetting Password...
+              </div>
+            ) : (
+              'Reset Password'
+            )}
           </button>
         </form>
 

@@ -1,30 +1,127 @@
-import { useOutletContext, useParams, Navigate } from 'react-router-dom';
+import { useOutletContext, useParams, Navigate, Link } from 'react-router-dom';
 import { useUserPlan } from '../../hooks/useUserPlan';
 import { BulkGenerationComponent } from '../../components/BulkGenerationComponent';
 import { ProjectContextType } from './ProjectLayout';
-import { CreditCard, Zap } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { CreditCard, Zap, AlertTriangle } from 'lucide-react';
 
 /**
  * ProjectBulk Component
  *
  * Bulk CSV generation page (nested in ProjectLayout).
- * Requires Starter or Pro plan.
+ * Requires Starter or Pro plan AND active (non-cancelled) subscription.
  * Route: /projects/:id/bulk
  */
 export function ProjectBulk() {
   const { projectId } = useParams<{ projectId: string }>();
   useOutletContext<ProjectContextType>(); // Access shared project context
-  const { subscription, plans } = useUserPlan();
+  const { subscription } = useUserPlan();
 
   // Check if user has access to bulk generation
-  const hasAccess = subscription && (subscription.plan_type === 'starter' || subscription.plan_type === 'pro');
+  const hasPaidPlan = subscription && (subscription.plan_type === 'starter' || subscription.plan_type === 'pro');
+  const isCancelled = subscription?.status === 'cancelled';
+  const hasAccess = hasPaidPlan && !isCancelled;
   const currentPlan = subscription?.plan_type || 'free';
+
+  // Calculate days until downgrade for cancelled subscriptions
+  const calculateDaysUntilDowngrade = () => {
+    if (!subscription?.next_billing_date) return null;
+    const now = new Date();
+    const downgradeDate = new Date(subscription.next_billing_date);
+    const diffTime = downgradeDate.getTime() - now.getTime();
+    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+    return diffDays > 0 ? diffDays : 0;
+  };
+
+  const daysUntilDowngrade = isCancelled ? calculateDaysUntilDowngrade() : null;
+
+  // If cancelled subscription with paid plan, show warning
+  if (hasPaidPlan && isCancelled) {
+    return (
+      <div className="max-w-4xl mx-auto">
+        <div className="card border-2 border-yellow-300 bg-gradient-to-br from-yellow-50 to-orange-50">
+          {/* Warning Icon */}
+          <div className="text-center mb-6">
+            <div className="inline-flex items-center justify-center w-16 h-16 bg-yellow-100 rounded-full mb-4">
+              <AlertTriangle className="w-8 h-8 text-yellow-600" />
+            </div>
+            <h2 className="text-2xl font-bold text-gray-900 mb-2">
+              Subscription Ending - Bulk Generation Closing
+            </h2>
+            <p className="text-gray-600 max-w-2xl mx-auto">
+              Your subscription is cancelled. Bulk generation access will end when your subscription expires.
+            </p>
+          </div>
+
+          {/* Warning Notice */}
+          <div className="bg-yellow-100 border-2 border-yellow-400 rounded-lg p-5 mb-6">
+            <div className="flex items-start gap-3">
+              <AlertTriangle className="w-6 h-6 text-yellow-700 mt-0.5 flex-shrink-0" />
+              <div>
+                <h3 className="font-semibold text-yellow-900 mb-2 text-lg">
+                  Access Ends in {daysUntilDowngrade} {daysUntilDowngrade === 1 ? 'Day' : 'Days'}
+                </h3>
+                <p className="text-sm text-yellow-800 mb-3">
+                  Your subscription ends on{' '}
+                  <strong>
+                    {subscription.next_billing_date
+                      ? new Date(subscription.next_billing_date).toLocaleDateString('en-ZA', {
+                          year: 'numeric',
+                          month: 'long',
+                          day: 'numeric',
+                        })
+                      : 'N/A'}
+                  </strong>
+                  . After this date, you'll lose access to:
+                </p>
+                <ul className="text-sm text-yellow-800 space-y-1 ml-4">
+                  <li>• Bulk generation (CSV uploads)</li>
+                  <li>• Higher post limits (will revert to 50 posts/month)</li>
+                  <li>• Advanced AI features</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+
+          {/* Reactivation Benefits */}
+          <div className="mb-6">
+            <h3 className="font-semibold text-gray-900 mb-3">Reactivate to Keep:</h3>
+            <ul className="space-y-2">
+              <li className="flex items-start gap-2">
+                <span className="text-green-600 mt-1">✓</span>
+                <span className="text-gray-700">Unlimited bulk generation batches</span>
+              </li>
+              <li className="flex items-start gap-2">
+                <span className="text-green-600 mt-1">✓</span>
+                <span className="text-gray-700">Your current post limit ({subscription.posts_limit}/month)</span>
+              </li>
+              <li className="flex items-start gap-2">
+                <span className="text-green-600 mt-1">✓</span>
+                <span className="text-gray-700">All premium AI features</span>
+              </li>
+              <li className="flex items-start gap-2">
+                <span className="text-green-600 mt-1">✓</span>
+                <span className="text-gray-700">No interruption to your workflow</span>
+              </li>
+            </ul>
+          </div>
+
+          {/* CTA Buttons */}
+          <div className="flex gap-3 justify-center">
+            <Link to="/billing" className="btn btn-primary flex items-center gap-2">
+              <CreditCard className="w-4 h-4" />
+              Reactivate Subscription
+            </Link>
+            <Link to={`/projects/${projectId}`} className="btn btn-secondary">
+              Back to Overview
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   // If free plan, show upgrade prompt
   if (!hasAccess) {
-    const starterPlan = plans.find(p => p.plan_type === 'starter');
-    const proPlan = plans.find(p => p.plan_type === 'pro');
 
     return (
       <div className="max-w-4xl mx-auto">
@@ -84,45 +181,8 @@ export function ProjectBulk() {
             </ul>
           </div>
 
-          {/* Plan Options */}
-          <div className="grid md:grid-cols-2 gap-4 mb-6">
-            {starterPlan && (
-              <div className="border-2 border-purple-300 rounded-lg p-4 bg-white">
-                <div className="text-sm font-semibold text-purple-600 mb-1">{starterPlan.name}</div>
-                <div className="text-3xl font-bold text-gray-900 mb-2">
-                  R{starterPlan.price}
-                  <span className="text-sm font-normal text-gray-600">/month</span>
-                </div>
-                <ul className="text-sm text-gray-600 space-y-1 mb-4">
-                  <li>✓ {starterPlan.post_limit} posts/month</li>
-                  <li>✓ Bulk generation</li>
-                  <li>✓ All AI features</li>
-                </ul>
-              </div>
-            )}
+          {/* Plan Options - REMOVED: Redirect to billing instead */}
 
-            {proPlan && (
-              <div className="border-2 border-blue-500 rounded-lg p-4 bg-blue-50 relative">
-                {proPlan.is_popular && (
-                  <div className="absolute -top-3 left-1/2 transform -translate-x-1/2">
-                    <span className="bg-blue-600 text-white text-xs font-bold px-3 py-1 rounded-full">
-                      POPULAR
-                    </span>
-                  </div>
-                )}
-                <div className="text-sm font-semibold text-blue-600 mb-1">{proPlan.name}</div>
-                <div className="text-3xl font-bold text-gray-900 mb-2">
-                  R{proPlan.price}
-                  <span className="text-sm font-normal text-gray-600">/month</span>
-                </div>
-                <ul className="text-sm text-gray-600 space-y-1 mb-4">
-                  <li>✓ {proPlan.post_limit} posts/month</li>
-                  <li>✓ Unlimited bulk generation</li>
-                  <li>✓ Priority support</li>
-                </ul>
-              </div>
-            )}
-          </div>
 
           {/* CTA Buttons */}
           <div className="flex gap-3 justify-center">
@@ -131,7 +191,7 @@ export function ProjectBulk() {
               className="btn btn-primary flex items-center gap-2"
             >
               <Zap className="w-4 h-4" />
-              Upgrade Now
+              View Plans & Upgrade
             </Link>
             <Link
               to={`/projects/${projectId}`}

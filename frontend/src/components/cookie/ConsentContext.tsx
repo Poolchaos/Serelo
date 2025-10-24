@@ -32,7 +32,8 @@ const VERSION = 1;
 function writeCookie(name: string, value: string, days = 365) {
   try {
     const expires = new Date(Date.now() + days * 864e5).toUTCString();
-    document.cookie = `${name}=${encodeURIComponent(value)}; expires=${expires}; path=/; SameSite=Lax`;
+    // Don't encode the value - keep it readable
+    document.cookie = `${name}=${value}; expires=${expires}; path=/; SameSite=Lax`;
   } catch (e) {
     // ignore cookie write errors (privacy modes)
   }
@@ -80,7 +81,11 @@ declare global {
 }
 
 export function ConsentProvider({ children }: { children: React.ReactNode }) {
-  const [consent, setConsent] = useState<ConsentState | null>(() => readStorage());
+  // Read from storage synchronously before first render to avoid banner flash
+  const [consent, setConsent] = useState<ConsentState | null>(() => {
+    if (typeof window === 'undefined') return null;
+    return readStorage();
+  });
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
 
   // Default-deny at runtime if consent is null
@@ -170,6 +175,11 @@ export function ConsentProvider({ children }: { children: React.ReactNode }) {
       openSettings: () => setIsSettingsOpen(true),
     } as const;
     window.__sereloConsent = api;
+
+    // Clean up on unmount
+    return () => {
+      delete window.__sereloConsent;
+    };
   }, [consent, allow]);
 
   const value = useMemo<ConsentContextValue>(() => ({
@@ -255,7 +265,12 @@ export function CookieSettingsModal() {
 
   return (
     <div data-testid="cookie-settings-modal" role="dialog" aria-modal="true" aria-labelledby="cookie-settings-title" className="fixed inset-0 z-50">
-      <div className="absolute inset-0 bg-black/40" onClick={closeSettings} />
+      <div
+        data-testid="modal-backdrop"
+        className="absolute inset-0 bg-black/40"
+        onClick={closeSettings}
+        aria-label="Close modal"
+      />
       <div className="relative max-w-lg mx-auto mt-24 bg-white rounded-lg shadow-xl border">
         <div className="px-6 py-4 border-b">
           <h2 id="cookie-settings-title" className="text-xl font-semibold text-gray-900">Cookie Settings</h2>
@@ -264,11 +279,19 @@ export function CookieSettingsModal() {
         <div className="px-6 py-4 space-y-4">
           <div className="p-3 rounded border bg-gray-50">
             <div className="flex items-start gap-3">
-              <input type="checkbox" checked readOnly aria-readonly className="mt-1" />
-              <div>
+              <input
+                id="consent-essential"
+                type="checkbox"
+                checked
+                readOnly
+                aria-readonly
+                aria-label="Essential cookies (required)"
+                className="mt-1"
+              />
+              <label htmlFor="consent-essential" className="cursor-default">
                 <p className="font-medium text-gray-900">Essential (Required)</p>
                 <p className="text-sm text-gray-700">Required for core functionality like secure login and CSRF protection. Always on.</p>
-              </div>
+              </label>
             </div>
           </div>
           <div className="p-3 rounded border">

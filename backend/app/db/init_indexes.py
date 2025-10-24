@@ -5,6 +5,48 @@ from app.db.mongodb import get_database
 logger = logging.getLogger(__name__)
 
 
+async def ensure_template_indexes():
+    """
+    Ensure all required indexes exist for the templates collection.
+
+    This runs automatically on application startup to create indexes if they don't exist.
+    Safe to call multiple times - MongoDB will skip existing indexes.
+    """
+    try:
+        db = get_database()
+        templates = db.templates
+
+        # Index on userId for quick lookup of user's personal templates
+        await templates.create_index("userId", name="idx_user_id")
+
+        # Compound index on type and category for filtering system/personal templates by category
+        await templates.create_index(
+            [("type", 1), ("category", 1)],
+            name="idx_type_category"
+        )
+
+        # Index on tags for tag-based filtering
+        await templates.create_index("tags", name="idx_tags")
+
+        # Index on isDeleted for filtering out deleted templates
+        await templates.create_index("isDeleted", name="idx_is_deleted")
+
+        # Compound unique index on userId + name to prevent duplicate names per user
+        # Partial index only for non-deleted personal templates
+        await templates.create_index(
+            [("userId", 1), ("name", 1)],
+            unique=True,
+            partialFilterExpression={"isDeleted": False, "type": "personal"},
+            name="idx_unique_user_template_name"
+        )
+
+        logger.info("✅ Template indexes verified/created")
+
+    except Exception as e:
+        logger.error(f"❌ Error ensuring template indexes: {e}")
+        # Don't raise - we don't want to prevent app startup
+
+
 async def ensure_incident_indexes():
     """
     Ensure all required indexes exist for incident management collections.

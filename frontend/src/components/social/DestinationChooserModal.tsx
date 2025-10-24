@@ -9,6 +9,7 @@
 
 import { useState } from 'react';
 import { X, User, Building2, CheckCircle } from 'lucide-react';
+import { Skeleton } from '../common/Skeleton';
 
 export interface AvailableDestination {
   id: string;
@@ -105,8 +106,30 @@ export function DestinationChooserModal({
         {/* Content */}
         <div className="flex-1 overflow-y-auto p-6">
           {loading ? (
-            <div className="flex items-center justify-center py-12">
-              <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
+            <div className="space-y-4">
+              {/* Info message skeleton */}
+              <div className="space-y-2 mb-6">
+                <Skeleton className="h-4 w-full" />
+                <Skeleton className="h-4 w-3/4" />
+              </div>
+
+              {/* Destination options skeleton */}
+              {Array.from({ length: 3 }).map((_, i) => (
+                <div key={i} className="border border-gray-200 rounded-lg p-4 flex items-center gap-3">
+                  {/* Avatar */}
+                  <Skeleton className="h-12 w-12 rounded-full flex-shrink-0" />
+
+                  <div className="flex-1 space-y-2">
+                    {/* Name */}
+                    <Skeleton className="h-5 w-48" />
+                    {/* Type */}
+                    <Skeleton className="h-4 w-24" />
+                  </div>
+
+                  {/* Radio button */}
+                  <Skeleton className="h-5 w-5 rounded-full flex-shrink-0" />
+                </div>
+              ))}
             </div>
           ) : destinations.length === 0 ? (
             <div className="text-center py-12">

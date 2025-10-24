@@ -6,6 +6,7 @@ import { useState, useEffect } from 'react';
 import { useParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { Layout } from '../components/layout/Layout';
+import { Skeleton } from '../components/common/Skeleton';
 import { LinkLibraryTable } from '../components/links/LinkLibraryTable';
 import { AddLinkModal } from '../components/links/AddLinkModal';
 import { EditLinkModal } from '../components/links/EditLinkModal';
@@ -261,9 +262,46 @@ export function LinkLibraryPage() {
 
         {/* Links Table Placeholder */}
         {isLoading ? (
-          <div className="card p-12 text-center">
-            <div className="inline-block animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
-            <p className="mt-4 text-gray-600">Loading links...</p>
+          <div className="space-y-6">
+            {/* Stats Cards Skeleton */}
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+              {Array.from({ length: 4 }).map((_, i) => (
+                <div key={i} className="card p-6">
+                  <div className="flex items-center">
+                    <Skeleton className="h-8 w-8 rounded-lg" />
+                    <div className="ml-4 flex-1">
+                      <Skeleton className="h-4 w-20 mb-2" />
+                      <Skeleton className="h-8 w-12" />
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Table Skeleton */}
+            <div className="card overflow-hidden">
+              <div className="p-6 space-y-4">
+                {/* Table Header */}
+                <div className="flex gap-4 pb-4 border-b border-gray-200">
+                  <Skeleton className="h-5 w-32" />
+                  <Skeleton className="h-5 w-40 flex-1" />
+                  <Skeleton className="h-5 w-32" />
+                  <Skeleton className="h-5 w-24" />
+                  <Skeleton className="h-5 w-20" />
+                </div>
+
+                {/* Table Rows */}
+                {Array.from({ length: 5 }).map((_, i) => (
+                  <div key={i} className="flex gap-4 py-4 border-b border-gray-100">
+                    <Skeleton className="h-5 w-32" />
+                    <Skeleton className="h-5 flex-1" />
+                    <Skeleton className="h-5 w-32" />
+                    <Skeleton className="h-6 w-24 rounded-full" />
+                    <Skeleton className="h-8 w-20" />
+                  </div>
+                ))}
+              </div>
+            </div>
           </div>
         ) : links.length === 0 ? (
           <div className="card p-12 text-center">
