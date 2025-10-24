@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { Calendar as CalendarIcon, Clock, CheckCircle, AlertCircle, RefreshCw } from 'lucide-react';
 import { listScheduledPosts, ScheduledPost } from '../services/scheduledPostService';
 import { Layout } from '../components/layout/Layout';
+import { Skeleton } from '../components/common/Skeleton';
 import toast from 'react-hot-toast';
 
 /**
@@ -171,9 +172,43 @@ export function CalendarPage() {
 
       {/* Posts List */}
       {loading ? (
-        <div className="text-center py-12">
-          <RefreshCw className="w-8 h-8 text-gray-400 animate-spin mx-auto mb-4" />
-          <p className="text-gray-600">Loading scheduled posts...</p>
+        <div className="space-y-4">
+          {/* Status Filter Skeleton */}
+          <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-4">
+            <div className="flex flex-wrap gap-2">
+              {Array.from({ length: 5 }).map((_, i) => (
+                <Skeleton key={i} className="h-10 w-32" />
+              ))}
+            </div>
+          </div>
+
+          {/* Post Cards Skeleton */}
+          {Array.from({ length: 4 }).map((_, i) => (
+            <div key={i} className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
+              <div className="space-y-4">
+                <div className="flex items-start justify-between">
+                  <div className="flex items-start gap-3 flex-1">
+                    <Skeleton className="h-4 w-4 rounded-full mt-1" />
+                    <div className="flex-1">
+                      <Skeleton className="h-6 w-3/4 mb-2" />
+                      <Skeleton className="h-4 w-full mb-1" />
+                      <Skeleton className="h-4 w-5/6" />
+                    </div>
+                  </div>
+                  <Skeleton className="h-8 w-24 rounded-full" />
+                </div>
+                <div className="flex items-center gap-2">
+                  <Skeleton className="h-4 w-4 rounded-full" />
+                  <Skeleton className="h-4 w-40" />
+                </div>
+                <div className="flex gap-2 pt-4 border-t border-gray-100">
+                  {Array.from({ length: 3 }).map((_, j) => (
+                    <Skeleton key={j} className="h-8 w-16" />
+                  ))}
+                </div>
+              </div>
+            </div>
+          ))}
         </div>
       ) : filteredPosts.length === 0 ? (
         <div className="bg-gray-50 border-2 border-dashed border-gray-300 rounded-xl p-12 text-center">

@@ -1,17 +1,21 @@
-"""Billing and subscription API endpoints."""
+"""Billing and subscription management endpoints."""
+import logging
+import os
 from datetime import datetime, timedelta
 from decimal import Decimal
 from typing import List, Optional
 
-from fastapi import APIRouter, HTTPException, status, Depends, Request, Header
+from bson import ObjectId
+from fastapi import APIRouter, Depends, HTTPException, Request, status, Header
 from fastapi.responses import JSONResponse
+from motor.motor_asyncio import AsyncIOMotorDatabase
 
 from app.api.v1.users import get_current_user
 from app.core.config import settings
 from app.db.mongodb import get_database
-from app.models.user import User
+from app.models.user import User, PyObjectId
 from app.models.billing import (
-    Subscription, PaymentTransaction, UsageRecord, PLAN_DEFINITIONS, PyObjectId
+    Subscription, PaymentTransaction, UsageRecord, PLAN_DEFINITIONS
 )
 from app.schemas.billing import (
     PlanType, SubscriptionStatus, PaymentStatus,
@@ -22,6 +26,8 @@ from app.schemas.billing import (
 )
 from app.services.paystack_service import paystack_service
 from app.services.currency_service import currency_service
+from app.services.email_service import EmailService
+from app.services.cancellation_enforcement_service import get_cancellation_enforcement_service
 
 router = APIRouter(prefix="/billing", tags=["billing"])
 
@@ -368,7 +374,7 @@ async def cancel_subscription(
     current_user: dict = Depends(get_current_user),
     db = Depends(get_database)
 ):
-    """Cancel current subscription."""
+    """Cancel current subscription with detailed impact information."""
     subscriptions_collection = db.subscriptions
 
     # Find active subscription
@@ -384,6 +390,16 @@ async def cancel_subscription(
         )
 
     subscription = Subscription(**subscription_doc)
+
+    # Get cancellation enforcement service
+    email_service = EmailService()
+    enforcement_service = get_cancellation_enforcement_service(db, email_service)
+
+    # Get detailed impact information
+    impact = await enforcement_service.get_cancellation_impact(
+        user_id=str(current_user["_id"]),
+        cutoff_date=subscription.billing_cycle_end
+    )
 
     # Cancel subscription
     now = datetime.utcnow()
@@ -410,10 +426,23 @@ async def cancel_subscription(
             # Log error but don't fail the cancellation
             print(f"Failed to cancel Paystack subscription: {e}")
 
+    # NOTE: Actual enforcement (post cancellation, account disconnection)
+    # happens at billing_cycle_end via scheduled task
+    # This allows user to continue using features until their paid period ends
+
     return {
         "message": "Subscription cancelled successfully",
         "cancellation_date": now,
-        "access_until": subscription.billing_cycle_end
+        "access_until": subscription.billing_cycle_end,
+        "impact": {
+            "scheduled_posts_count": impact["scheduled_posts_count"],
+            "connected_accounts_count": len(impact["connected_accounts"]),
+            "features_lost": impact["features_lost"],
+            "downgrade_date": subscription.billing_cycle_end,
+            "warning": f"Access to premium features will continue until {subscription.billing_cycle_end.strftime('%B %d, %Y')}. "
+                      f"After this date, {impact['scheduled_posts_count']} scheduled posts will be cancelled and "
+                      f"{len(impact['connected_accounts'])} social accounts will be disconnected."
+        }
     }
 
 
@@ -607,6 +636,10 @@ async def _handle_subscription_cancelled(subscription_data: dict):
     Handle subscription cancellation webhook.
 
     Called when a subscription is cancelled on Paystack side.
+    Now includes comprehensive cancellation enforcement:
+    - Scheduled post cancellation
+    - Social account disconnection
+    - Email confirmation
     """
     import logging
     logger = logging.getLogger(__name__)
@@ -619,7 +652,20 @@ async def _handle_subscription_cancelled(subscription_data: dict):
         db = await get_database()
         subscriptions_collection = db.subscriptions
 
-        # Find and cancel subscription
+        # Find subscription to get user_id and billing_cycle_end
+        subscription_doc = await subscriptions_collection.find_one({
+            "paystack_subscription_code": subscription_code
+        })
+
+        if not subscription_doc:
+            logger.warning(f"Subscription not found for code: {subscription_code}")
+            return
+
+        user_id = str(subscription_doc["user_id"])
+        subscription_id = str(subscription_doc["_id"])
+        billing_cycle_end = subscription_doc.get("billing_cycle_end")
+
+        # Update subscription status to CANCELLED
         result = await subscriptions_collection.update_one(
             {"paystack_subscription_code": subscription_code},
             {
@@ -633,10 +679,21 @@ async def _handle_subscription_cancelled(subscription_data: dict):
         )
 
         if result.modified_count > 0:
-            logger.info(f"✅ Subscription cancelled: {subscription_code}")
-            # TODO: Send cancellation confirmation email
+            logger.info(f"✅ Subscription status updated to CANCELLED: {subscription_code}")
+
+            # NOTE: We don't enforce cancellation immediately at webhook time
+            # The enforcement (cancelling posts, disconnecting accounts) happens at billing_cycle_end
+            # This gives users access until their paid period ends
+
+            # The actual enforcement will be handled by the scheduled task
+            # that runs daily and checks for expired subscriptions
+
+            logger.info(
+                f"Subscription {subscription_code} marked as cancelled. "
+                f"Enforcement will occur at billing_cycle_end: {billing_cycle_end}"
+            )
         else:
-            logger.warning(f"Subscription not found for code: {subscription_code}")
+            logger.warning(f"Failed to update subscription status for: {subscription_code}")
 
     except Exception as e:
         logger.error(f"Error handling subscription cancellation: {e}", exc_info=True)

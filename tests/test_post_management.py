@@ -23,6 +23,14 @@ async def generated_post(authenticated_client, test_project, test_db):
     users = await test_db.users.find().to_list(length=1)
     user_id = users[0]["_id"]
 
+    # Create active subscription for Pro plan (required for regenerate tests)
+    await test_db.subscriptions.insert_one({
+        "user_id": user_id,
+        "plan_type": "pro",
+        "status": "active",
+        "createdAt": datetime.utcnow()
+    })
+
     post_doc = {
         "projectId": ObjectId(test_project["id"]),
         "userId": user_id,
@@ -371,6 +379,14 @@ async def test_regenerate_post_no_config(authenticated_client, test_project, tes
     users = await test_db.users.find().to_list(length=1)
     user_id = users[0]["_id"]
 
+    # Create active subscription for Pro plan (required for regenerate tests)
+    await test_db.subscriptions.insert_one({
+        "user_id": user_id,
+        "plan_type": "pro",
+        "status": "active",
+        "createdAt": datetime.utcnow()
+    })
+
     # Create manual post without generationConfig
     post_doc = {
         "projectId": ObjectId(test_project["id"]),
@@ -397,6 +413,18 @@ async def test_regenerate_post_no_config(authenticated_client, test_project, tes
 async def test_regenerate_post_ownership_validation(authenticated_client, test_project, test_db):
     """Test cannot regenerate another user's post."""
     from datetime import datetime
+
+    # Get user_id and create subscription
+    users = await test_db.users.find().to_list(length=1)
+    user_id = users[0]["_id"]
+
+    # Create active subscription for Pro plan (required for regenerate tests)
+    await test_db.subscriptions.insert_one({
+        "user_id": user_id,
+        "plan_type": "pro",
+        "status": "active",
+        "createdAt": datetime.utcnow()
+    })
 
     # Create post owned by different user
     other_user_id = ObjectId()

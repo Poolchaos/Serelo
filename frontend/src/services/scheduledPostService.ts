@@ -15,12 +15,13 @@ export interface ScheduledPost {
   accountIds: string[];
   accounts: ConnectedAccount[];
   scheduledFor: string; // ISO datetime
-  status: 'scheduled' | 'publishing' | 'published' | 'partial' | 'failed' | 'cancelled';
+  status: 'scheduled' | 'publishing' | 'published' | 'partial' | 'failed' | 'cancelled' | 'cancelled_by_downgrade';
   publishResults: PublishResult[];
   createdAt: string;
   updatedAt: string;
   publishedAt?: string;
   cancelledAt?: string;
+  cancellationReason?: string;
   errorMessage?: string;
 }
 

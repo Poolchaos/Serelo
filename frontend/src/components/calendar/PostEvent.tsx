@@ -22,19 +22,25 @@ export function PostEvent({ event }: EventProps) {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const isTimeView = (event as any).isAllDay === false;
 
-  // Status colors (for scheduled posts: scheduled, published, failed, cancelled)
+    // Status colors (for scheduled posts: scheduled, published, failed, cancelled, cancelled_by_downgrade)
   const getStatusColor = (status: string) => {
     switch (status) {
-      case 'published':
-        return 'bg-green-100 text-green-800 border-green-300';
       case 'scheduled':
-        return 'bg-blue-100 text-blue-800 border-blue-300';
+        return 'bg-blue-50 border-blue-200 text-blue-700';
+      case 'publishing':
+        return 'bg-yellow-50 border-yellow-200 text-yellow-700';
+      case 'published':
+        return 'bg-green-50 border-green-200 text-green-700';
+      case 'partial':
+        return 'bg-orange-50 border-orange-200 text-orange-700';
       case 'failed':
-        return 'bg-red-100 text-red-800 border-red-300';
+        return 'bg-red-50 border-red-200 text-red-700';
       case 'cancelled':
-        return 'bg-gray-100 text-gray-800 border-gray-300';
+        return 'bg-gray-50 border-gray-300 text-gray-600';
+      case 'cancelled_by_downgrade':
+        return 'bg-purple-50 border-purple-200 text-purple-700';
       default:
-        return 'bg-gray-100 text-gray-800 border-gray-300';
+        return 'bg-gray-50 border-gray-200 text-gray-600';
     }
   };
 

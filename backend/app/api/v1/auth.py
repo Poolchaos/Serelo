@@ -153,8 +153,8 @@ async def register_user(request: Request, body: RegisterRequest, db=Depends(get_
         # Send verification email
         try:
             await email_service.send_verification_email(
-                to_email=request.email,
-                user_name=f"{request.first_name} {request.last_name}",
+                to_email=body.email,
+                user_name=f"{body.first_name} {body.last_name}",
                 verification_token=verification_token
             )
         except Exception as e:

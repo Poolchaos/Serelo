@@ -5,7 +5,7 @@
  */
 
 import { useState, FormEvent, useRef } from 'react';
-import { X, Upload, FileText, AlertCircle, CheckCircle } from 'lucide-react';
+import { X, Upload, FileText, AlertCircle, CheckCircle, Loader2 } from 'lucide-react';
 
 interface CSVImportModalProps {
   isOpen: boolean;
@@ -243,12 +243,12 @@ source_page,target_url,anchor_texts,priority
               {!result && (
                 <button
                   type="submit"
-                  className="btn btn-primary"
+                  className="btn btn-primary flex items-center gap-2"
                   disabled={loading || !file}
                 >
                   {loading ? (
                     <>
-                      <span className="inline-block animate-spin mr-2">⏳</span>
+                      <Loader2 className="w-4 h-4 animate-spin" />
                       Importing...
                     </>
                   ) : (

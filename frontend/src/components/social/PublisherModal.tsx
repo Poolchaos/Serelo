@@ -21,6 +21,7 @@ import {
   ConnectedAccount,
   socialMediaService
 } from '../../services/socialMediaService';
+import { Skeleton } from '../common/Skeleton';
 
 interface PublisherModalProps {
   isOpen: boolean;
@@ -236,8 +237,40 @@ const PublisherModal: React.FC<PublisherModalProps> = ({
             <h3 className="text-lg font-semibold text-gray-900 mb-3">Where to Publish</h3>
 
             {loadingData ? (
-              <div className="flex items-center justify-center py-8">
-                <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
+              <div className="space-y-4 py-4">
+                {/* Publishing options skeleton */}
+                <div className="space-y-3">
+                  {/* Use Profile option */}
+                  <div className="border border-gray-200 rounded-lg p-4">
+                    <div className="flex items-center gap-3 mb-3">
+                      <Skeleton className="h-5 w-5 rounded-full" />
+                      <Skeleton className="h-5 w-40" />
+                    </div>
+                    <Skeleton className="h-10 w-full rounded-md" />
+                  </div>
+
+                  {/* Select Accounts option */}
+                  <div className="border border-gray-200 rounded-lg p-4">
+                    <div className="flex items-center gap-3 mb-3">
+                      <Skeleton className="h-5 w-5 rounded-full" />
+                      <Skeleton className="h-5 w-48" />
+                    </div>
+
+                    {/* Account list skeleton */}
+                    <div className="space-y-2 ml-8">
+                      {Array.from({ length: 3 }).map((_, i) => (
+                        <div key={i} className="flex items-center gap-3 p-2">
+                          <Skeleton className="h-4 w-4 rounded" />
+                          <Skeleton className="h-10 w-10 rounded-full" />
+                          <div className="flex-1 space-y-1">
+                            <Skeleton className="h-4 w-32" />
+                            <Skeleton className="h-3 w-24" />
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
               </div>
             ) : connectedAccounts.length === 0 ? (
               <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4">

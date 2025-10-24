@@ -581,6 +581,102 @@ export class ApiMockUtils {
   }
 
   /**
+   * Mock subscription info endpoint
+   */
+  async mockSubscriptionInfo(subscription: {
+    plan_type: string;
+    status: string;
+    posts_used: number;
+    posts_limit: number;
+    billing_cycle_start?: string;
+    billing_cycle_end?: string;
+    next_billing_date?: string;
+    amount?: number;
+  }) {
+    await this.page.route('**/api/v1/billing/subscription', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(subscription),
+      });
+    });
+  }
+
+  /**
+   * Mock usage info endpoint
+   */
+  async mockUsageInfo(usage: {
+    posts_used: number;
+    posts_limit: number;
+    posts_remaining: number;
+    usage_percentage: number;
+  }) {
+    await this.page.route('**/api/v1/billing/usage', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(usage),
+      });
+    });
+  }
+
+  /**
+   * Mock cancel subscription endpoint
+   */
+  async mockCancelSubscription(response: { message: string; cancellation_date: string; access_until: string }) {
+    await this.page.route('**/api/v1/billing/cancel-subscription', async (route) => {
+      if (route.request().method() === 'POST') {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify(response),
+        });
+      } else {
+        await route.continue();
+      }
+    });
+  }
+
+  /**
+   * Mock cancel subscription error
+   */
+  async mockCancelSubscriptionError(statusCode: number, message: string) {
+    await this.page.route('**/api/v1/billing/cancel-subscription', async (route) => {
+      if (route.request().method() === 'POST') {
+        await route.fulfill({
+          status: statusCode,
+          contentType: 'application/json',
+          body: JSON.stringify({ detail: message }),
+        });
+      } else {
+        await route.continue();
+      }
+    });
+  }
+
+  /**
+   * Mock cancel subscription with delay (for testing loading states)
+   */
+  async mockCancelSubscriptionSlow(
+    response: { message: string; cancellation_date: string; access_until: string },
+    delayMs: number
+  ) {
+    await this.page.route('**/api/v1/billing/cancel-subscription', async (route) => {
+      if (route.request().method() === 'POST') {
+        // Add artificial delay
+        await new Promise(resolve => setTimeout(resolve, delayMs));
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify(response),
+        });
+      } else {
+        await route.continue();
+      }
+    });
+  }
+
+  /**
    * Clear all mocked routes
    */
   async clearAllMocks() {
