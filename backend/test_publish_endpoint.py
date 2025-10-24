@@ -1,3 +1,9 @@
+# Copyright (c) 2024-2025 ARTEMIS INNOVATIONS (PTY) LTD
+# All Rights Reserved
+#
+# This software is the confidential and proprietary information of
+# ARTEMIS INNOVATIONS (PTY) LTD.
+
 """
 Quick validation test for the /social/publish endpoint logic.
 This tests the endpoint's request/response models and basic flow.

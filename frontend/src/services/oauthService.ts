@@ -1,4 +1,12 @@
 /**
+ * Copyright (c) 2024-2025 ARTEMIS INNOVATIONS (PTY) LTD
+ * All Rights Reserved
+ *
+ * This software is the confidential and proprietary information of
+ * ARTEMIS INNOVATIONS (PTY) LTD.
+ */
+
+/**
  * OAuth Service
  * Handles OAuth 2.0 authentication flows with Google and GitHub
  * Implements PKCE (Proof Key for Code Exchange) for enhanced security

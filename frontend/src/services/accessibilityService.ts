@@ -1,4 +1,12 @@
 /**
+ * Copyright (c) 2024-2025 ARTEMIS INNOVATIONS (PTY) LTD
+ * All Rights Reserved
+ *
+ * This software is the confidential and proprietary information of
+ * ARTEMIS INNOVATIONS (PTY) LTD.
+ */
+
+/**
  * Accessibility Service
  * Provides utilities for WCAG 2.1 AA compliance
  */

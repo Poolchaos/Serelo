@@ -1,3 +1,11 @@
+/**
+ * Copyright (c) 2024-2025 ARTEMIS INNOVATIONS (PTY) LTD
+ * All Rights Reserved
+ *
+ * This software is the confidential and proprietary information of
+ * ARTEMIS INNOVATIONS (PTY) LTD.
+ */
+
 import { Link, useLocation, useParams } from 'react-router-dom';
 import { LayoutDashboard, Sparkles, Table, Link2, FolderOpen, FileText } from 'lucide-react';
 
