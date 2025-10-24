@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
-import { Sparkles, Loader2, Table, Archive, ArrowLeft, Link2 } from 'lucide-react';
+import { Sparkles, Loader2, Table, Archive, ArrowLeft, Link2, Lightbulb } from 'lucide-react';
 import { projectService, Project } from '../services/projectService';
 import { sourceService, Source } from '../services/sourceService';
 import { postService, Post } from '../services/postService';
@@ -713,9 +713,10 @@ export function ProjectDetailPage() {
             {/* Source Selection Hint */}
             {sources.length > 0 && (
               <div className="mb-4 p-4 bg-blue-100 border border-blue-200 rounded-lg">
-                <p className="text-sm text-blue-800">
-                  💡 <strong>Tip:</strong> Switch to the <button onClick={() => setActiveTab('sources')} className="underline font-semibold">Sources tab</button> to select files for grounding your content.
-                  {selectedSources.length > 0 && ` (${selectedSources.length} selected)`}
+                <p className="text-sm text-blue-800 flex items-start gap-2">
+                  <Lightbulb className="w-4 h-4 flex-shrink-0 mt-0.5" />
+                  <span><strong>Tip:</strong> Switch to the <button onClick={() => setActiveTab('sources')} className="underline font-semibold">Sources tab</button> to select files for grounding your content.
+                  {selectedSources.length > 0 && ` (${selectedSources.length} selected)`}</span>
                 </p>
               </div>
             )}
@@ -756,8 +757,9 @@ export function ProjectDetailPage() {
             </button>
 
             {selectedSources.length === 0 && !generating && (
-              <p className="text-sm text-gray-600 mt-3 text-center">
-                💡 <strong>Tip:</strong> For more accurate content, select source files in the Sources tab to ground your post with specific information.
+              <p className="text-sm text-gray-600 mt-3 text-center flex items-center justify-center gap-2">
+                <Lightbulb className="w-4 h-4 flex-shrink-0" />
+                <span><strong>Tip:</strong> For more accurate content, select source files in the Sources tab to ground your post with specific information.</span>
               </p>
             )}
 
@@ -984,8 +986,9 @@ export function ProjectDetailPage() {
             </div>
 
             {selectedSources.length === 0 && !generating && (
-              <p className="text-sm text-gray-600 mt-3 text-center">
-                💡 <strong>Tip:</strong> For more accurate content, select source files below to ground your post with specific information.
+              <p className="text-sm text-gray-600 mt-3 text-center flex items-center justify-center gap-2">
+                <Lightbulb className="w-4 h-4 flex-shrink-0" />
+                <span><strong>Tip:</strong> For more accurate content, select source files below to ground your post with specific information.</span>
               </p>
             )}
           </div>

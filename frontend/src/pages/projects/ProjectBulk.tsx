@@ -2,7 +2,7 @@ import { useOutletContext, useParams, Navigate, Link } from 'react-router-dom';
 import { useUserPlan } from '../../hooks/useUserPlan';
 import { BulkGenerationComponent } from '../../components/BulkGenerationComponent';
 import { ProjectContextType } from './ProjectLayout';
-import { CreditCard, Zap, AlertTriangle } from 'lucide-react';
+import { CreditCard, Zap, AlertTriangle, Loader2, CheckCircle } from 'lucide-react';
 
 /**
  * ProjectBulk Component
@@ -14,13 +14,29 @@ import { CreditCard, Zap, AlertTriangle } from 'lucide-react';
 export function ProjectBulk() {
   const { projectId } = useParams<{ projectId: string }>();
   useOutletContext<ProjectContextType>(); // Access shared project context
-  const { subscription } = useUserPlan();
+  const { subscription, isLoading } = useUserPlan();
 
   // Check if user has access to bulk generation
   const hasPaidPlan = subscription && (subscription.plan_type === 'starter' || subscription.plan_type === 'pro');
   const isCancelled = subscription?.status === 'cancelled';
   const hasAccess = hasPaidPlan && !isCancelled;
   const currentPlan = subscription?.plan_type || 'free';
+
+  // Show loading state while checking subscription
+  if (isLoading) {
+    return (
+      <div className="max-w-4xl mx-auto">
+        <div className="card">
+          <div className="flex items-center justify-center py-12">
+            <div className="text-center">
+              <Loader2 className="w-8 h-8 animate-spin text-blue-600 mx-auto mb-4" />
+              <p className="text-gray-600">Checking subscription...</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   // Calculate days until downgrade for cancelled subscriptions
   const calculateDaysUntilDowngrade = () => {
@@ -87,19 +103,19 @@ export function ProjectBulk() {
             <h3 className="font-semibold text-gray-900 mb-3">Reactivate to Keep:</h3>
             <ul className="space-y-2">
               <li className="flex items-start gap-2">
-                <span className="text-green-600 mt-1">✓</span>
+                <CheckCircle className="w-5 h-5 text-green-600 flex-shrink-0 mt-0.5" />
                 <span className="text-gray-700">Unlimited bulk generation batches</span>
               </li>
               <li className="flex items-start gap-2">
-                <span className="text-green-600 mt-1">✓</span>
+                <CheckCircle className="w-5 h-5 text-green-600 flex-shrink-0 mt-0.5" />
                 <span className="text-gray-700">Your current post limit ({subscription.posts_limit}/month)</span>
               </li>
               <li className="flex items-start gap-2">
-                <span className="text-green-600 mt-1">✓</span>
+                <CheckCircle className="w-5 h-5 text-green-600 flex-shrink-0 mt-0.5" />
                 <span className="text-gray-700">All premium AI features</span>
               </li>
               <li className="flex items-start gap-2">
-                <span className="text-green-600 mt-1">✓</span>
+                <CheckCircle className="w-5 h-5 text-green-600 flex-shrink-0 mt-0.5" />
                 <span className="text-gray-700">No interruption to your workflow</span>
               </li>
             </ul>
@@ -159,23 +175,23 @@ export function ProjectBulk() {
             <h3 className="font-semibold text-gray-900 mb-3">What you'll get:</h3>
             <ul className="space-y-2">
               <li className="flex items-start gap-2">
-                <span className="text-green-600 mt-1">✓</span>
+                <CheckCircle className="w-5 h-5 text-green-600 flex-shrink-0 mt-0.5" />
                 <span className="text-gray-700">Upload CSV files with multiple topics and settings</span>
               </li>
               <li className="flex items-start gap-2">
-                <span className="text-green-600 mt-1">✓</span>
+                <CheckCircle className="w-5 h-5 text-green-600 flex-shrink-0 mt-0.5" />
                 <span className="text-gray-700">Generate 10, 50, or 100+ posts in one batch</span>
               </li>
               <li className="flex items-start gap-2">
-                <span className="text-green-600 mt-1">✓</span>
+                <CheckCircle className="w-5 h-5 text-green-600 flex-shrink-0 mt-0.5" />
                 <span className="text-gray-700">Customize voice, length, and instructions per post</span>
               </li>
               <li className="flex items-start gap-2">
-                <span className="text-green-600 mt-1">✓</span>
+                <CheckCircle className="w-5 h-5 text-green-600 flex-shrink-0 mt-0.5" />
                 <span className="text-gray-700">Track progress with real-time batch monitoring</span>
               </li>
               <li className="flex items-start gap-2">
-                <span className="text-green-600 mt-1">✓</span>
+                <CheckCircle className="w-5 h-5 text-green-600 flex-shrink-0 mt-0.5" />
                 <span className="text-gray-700">Export results in bulk (CSV, ZIP)</span>
               </li>
             </ul>

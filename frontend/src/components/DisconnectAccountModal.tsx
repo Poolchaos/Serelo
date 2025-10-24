@@ -86,8 +86,9 @@ export function DisconnectAccountModal({
               <li>View analytics for this account</li>
               <li>Use this account in publishing profiles</li>
             </ul>
-            <p className="mt-3 text-amber-600 font-medium">
-              ⚠️ Any scheduled posts for this account will be cancelled.
+            <p className="mt-3 text-amber-600 font-medium flex items-center gap-2">
+              <AlertTriangle className="h-4 w-4 flex-shrink-0" />
+              <span>Any scheduled posts for this account will be cancelled.</span>
             </p>
           </div>
 

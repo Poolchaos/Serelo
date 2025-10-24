@@ -9,10 +9,10 @@ csrfService.fetchToken().catch((error) => {
   console.error('Failed to initialize CSRF token:', error)
 })
 
-// Load accessibility dev tools in development
+// Load accessibility development tools in development
 if (import.meta.env.DEV) {
   import('./services/a11yDevTools').then(() => {
-    console.log('♿ Accessibility development tools loaded');
+    console.log('Accessibility development tools loaded');
   });
 }
 

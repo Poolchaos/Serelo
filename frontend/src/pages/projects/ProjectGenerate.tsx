@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useOutletContext, useParams, useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
-import { Sparkles, Loader2 } from 'lucide-react';
+import { Sparkles, Loader2, Lightbulb } from 'lucide-react';
 import { postService, Post } from '../../services/postService';
 import { jobService } from '../../services/jobService';
 import { linkService } from '../../services/linkService';
@@ -351,12 +351,14 @@ export function ProjectGenerate() {
           </select>
           {channel === 'linkedin' && (
             <p className="text-xs text-blue-600 mt-2 flex items-center gap-1">
-              <span className="font-medium">💡 LinkedIn Tip:</span> Posts perform best at 1,000-1,500 characters. Consider shorter, punchier content with line breaks for readability.
+              <Lightbulb className="w-3 h-3 flex-shrink-0" />
+              <span className="font-medium">LinkedIn Tip:</span> Posts perform best at 1,000-1,500 characters. Consider shorter, punchier content with line breaks for readability.
             </p>
           )}
           {channel === 'facebook' && (
             <p className="text-xs text-blue-600 mt-2 flex items-center gap-1">
-              <span className="font-medium">💡 Facebook Tip:</span> Posts under 250 characters get higher engagement. Use visuals and ask questions to drive interaction.
+              <Lightbulb className="w-3 h-3 flex-shrink-0" />
+              <span className="font-medium">Facebook Tip:</span> Posts under 250 characters get higher engagement. Use visuals and ask questions to drive interaction.
             </p>
           )}
         </div>
@@ -579,8 +581,9 @@ export function ProjectGenerate() {
         </button>
 
         {selectedSources.length === 0 && !generating && sources.length > 0 && (
-          <p className="text-sm text-gray-600 mt-3 text-center">
-            💡 <strong>Tip:</strong> Select source files above to ground your post with specific information.
+          <p className="text-sm text-gray-600 mt-3 text-center flex items-center justify-center gap-2">
+            <Lightbulb className="w-4 h-4 flex-shrink-0" />
+            <span><strong>Tip:</strong> Select source files above to ground your post with specific information.</span>
           </p>
         )}
       </div>

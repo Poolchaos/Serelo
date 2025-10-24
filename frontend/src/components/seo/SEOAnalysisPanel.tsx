@@ -346,8 +346,8 @@ export function SEOAnalysisPanel({
                   </div>
                   <MetricRow label="Keyword Count" value={analysis.keywordCount} />
                   <MetricRow label="Keyword Density" value={`${analysis.keywordDensity.toFixed(2)}%`} />
-                  <MetricRow label="In Title" value={analysis.keywordInTitle ? '✓ Yes' : '✗ No'} />
-                  <MetricRow label="In First Paragraph" value={analysis.keywordInFirstParagraph ? '✓ Yes' : '✗ No'} />
+                  <MetricRow label="In Title" value={analysis.keywordInTitle ? 'Yes' : 'No'} />
+                  <MetricRow label="In First Paragraph" value={analysis.keywordInFirstParagraph ? 'Yes' : 'No'} />
                   <MetricRow label="In Headings" value={`${analysis.keywordInHeadings} times`} />
                 </>
               )}

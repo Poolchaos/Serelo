@@ -4,6 +4,7 @@
 import { useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { siteConfig } from '../../config/site';
+import { AlertTriangle } from 'lucide-react';
 
 export function CookiePolicyPage() {
   useEffect(() => {
@@ -156,8 +157,9 @@ export function CookiePolicyPage() {
                 </div>
 
                 <div className="bg-yellow-50 border-l-4 border-yellow-600 p-4 rounded">
-                  <p className="text-yellow-800">
-                    <strong>⚠️ Important:</strong> If you disable all cookies, you will not be able to log in or use most features of Serelo.
+                  <p className="text-yellow-800 flex items-start gap-2">
+                    <AlertTriangle className="w-5 h-5 flex-shrink-0 mt-0.5" />
+                    <span><strong>Important:</strong> If you disable all cookies, you will not be able to log in or use most features of Serelo.</span>
                   </p>
                 </div>
               </div>
@@ -339,7 +341,7 @@ export function CookiePolicyPage() {
               </Link>
             </div>
             <div className="mt-4 text-center text-xs text-gray-500">
-              <p>Made in South Africa 🇿🇦 | © {new Date().getFullYear()} {siteConfig.companyLegalName}</p>
+              <p>Made in South Africa | © {new Date().getFullYear()} {siteConfig.companyLegalName}</p>
             </div>
           </div>
         </div>

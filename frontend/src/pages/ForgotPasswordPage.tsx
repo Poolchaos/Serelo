@@ -1,6 +1,6 @@
 import { useState, FormEvent, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { Loader2 } from 'lucide-react';
+import { Loader2, Lock } from 'lucide-react';
 import { authService } from '../services/authService';
 
 export function ForgotPasswordPage() {
@@ -144,7 +144,10 @@ export function ForgotPasswordPage() {
 
         <div className="mt-8 pt-6 border-t border-gray-200">
           <div className="text-xs text-gray-500 text-center">
-            <p>🔒 Reset links expire after 1 hour for security</p>
+            <p className="flex items-center justify-center gap-2">
+              <Lock className="h-3 w-3" />
+              <span>Reset links expire after 1 hour for security</span>
+            </p>
           </div>
         </div>
       </div>

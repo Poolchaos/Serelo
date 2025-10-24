@@ -47,3 +47,32 @@ body {
 .success-text {
   @apply text-green-600 text-sm mt-1;
 }
+
+/* Mobile touch target accessibility (WCAG 2.5.5 - Level AAA) */
+@media (max-width: 768px) {
+  /* Ensure all interactive elements have minimum 44x44px touch targets on mobile */
+  a, button, input[type="checkbox"], input[type="radio"], select {
+    min-height: 44px;
+    min-width: 44px;
+    display: inline-flex;
+    align-items: center;
+    padding-top: 12px;
+    padding-bottom: 12px;
+  }
+
+  /* Inline links should have sufficient padding */
+  a:not(.btn):not([role="button"]) {
+    padding: 12px 4px;
+    margin: -12px -4px; /* Negative margin to maintain visual spacing */
+  }
+
+  /* Maintain text input full width */
+  input[type="text"],
+  input[type="email"],
+  input[type="password"],
+  input[type="number"],
+  textarea {
+    width: 100%;
+    display: flex;
+  }
+}

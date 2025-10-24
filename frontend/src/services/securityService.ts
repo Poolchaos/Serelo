@@ -47,7 +47,7 @@ class SecurityHeadersService {
         console.warn(`[Security] Missing header: ${header}`);
         console.log(`[Security] Recommended value: ${value}`);
       } else {
-        console.log(`[Security] ✓ ${header} is present`);
+        console.log(`[Security] ${header} is present`);
       }
     });
 

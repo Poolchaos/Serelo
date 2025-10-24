@@ -6,7 +6,7 @@ import { useState, useEffect } from 'react';
 import { Layout } from '../components/layout/Layout';
 import { userService, UserProfile } from '../services/userService';
 import toast from 'react-hot-toast';
-import { User, Lock, Bell, Copy } from 'lucide-react';
+import { User, Lock, Bell, Copy, Trash2, AlertTriangle } from 'lucide-react';
 import { SkeletonStatCard, SkeletonInput, SkeletonButton } from '../components/common/Skeleton';
 import { ConnectedAccounts } from '../components/ConnectedAccounts';
 
@@ -25,6 +25,12 @@ export function ProfilePage() {
     new_password: '',
     confirm_password: '',
   });
+
+  // Account deletion data
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [deleteConfirmText, setDeleteConfirmText] = useState('');
+  const [deletionReason, setDeletionReason] = useState<string>('');
+  const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
     document.title = 'Profile Settings - Serelo';
@@ -109,10 +115,50 @@ export function ProfilePage() {
     }
   };
 
+  const handleRequestDeletion = async () => {
+    setDeleting(true);
+    try {
+      const result = await userService.requestDeletion(deletionReason || undefined);
+      toast.success(result.message);
+      setShowDeleteModal(false);
+      setDeleteConfirmText('');
+      setDeletionReason('');
+      // Reload profile to show deletion status
+      await loadProfile();
+    } catch (error) {
+      console.error('Error requesting deletion:', error);
+      const message = error instanceof Error && 'response' in error
+        ? (error as { response?: { data?: { detail?: string } } }).response?.data?.detail || 'Failed to request account deletion'
+        : 'Failed to request account deletion';
+      toast.error(message);
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  const handleCancelDeletion = async () => {
+    setDeleting(true);
+    try {
+      const result = await userService.cancelDeletion();
+      toast.success(result.message);
+      // Reload profile to update status
+      await loadProfile();
+    } catch (error) {
+      console.error('Error canceling deletion:', error);
+      const message = error instanceof Error && 'response' in error
+        ? (error as { response?: { data?: { detail?: string } } }).response?.data?.detail || 'Failed to cancel account deletion'
+        : 'Failed to cancel account deletion';
+      toast.error(message);
+    } finally {
+      setDeleting(false);
+    }
+  };
+
   const tabs = [
     { id: 'profile', label: 'Profile Information', icon: User },
     { id: 'security', label: 'Security', icon: Lock },
     { id: 'notifications', label: 'Notifications', icon: Bell },
+    { id: 'account', label: 'Account', icon: Trash2 },
   ];
 
   if (loading) {
@@ -471,6 +517,169 @@ export function ProfilePage() {
                 </button>
                 <button type="button" className="btn btn-primary">
                   Save Preferences
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Account Tab */}
+        {activeTab === 'account' && (
+          <div className="card">
+            <h2 className="text-xl font-semibold mb-6">Account Management</h2>
+
+            {/* Deletion Status Banner */}
+            {profile?.status === 'pending_deletion' && (profile.deletionScheduledAt || profile.deletion_scheduled_at) && (
+              <div className="mb-6 p-4 bg-yellow-50 border border-yellow-200 rounded-lg">
+                <div className="flex items-start">
+                  <AlertTriangle className="h-5 w-5 text-yellow-600 mr-3 mt-0.5 flex-shrink-0" />
+                  <div className="flex-1">
+                    <h3 className="font-semibold text-yellow-800 mb-1">
+                      Account Deletion Scheduled
+                    </h3>
+                    <p className="text-sm text-yellow-700 mb-3">
+                      Your account is scheduled for permanent deletion on{' '}
+                      <strong>
+                        {new Date(profile.deletionScheduledAt || profile.deletion_scheduled_at!).toLocaleDateString('en-US', {
+                          year: 'numeric',
+                          month: 'long',
+                          day: 'numeric',
+                        })}
+                      </strong>
+                      . You can cancel this request at any time before that date.
+                    </p>
+                    {(profile.deletionReason || profile.deletion_reason) && (
+                      <p className="text-sm text-yellow-700 mb-3">
+                        Reason: <em>{profile.deletionReason || profile.deletion_reason}</em>
+                      </p>
+                    )}
+                    <button
+                      onClick={handleCancelDeletion}
+                      disabled={deleting}
+                      className="btn btn-secondary text-sm"
+                    >
+                      {deleting ? 'Canceling...' : 'Cancel Deletion Request'}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Delete Account Section */}
+            {profile?.status !== 'pending_deletion' && (
+              <div className="space-y-6">
+                <div className="p-6 bg-red-50 border border-red-200 rounded-lg">
+                  <div className="flex items-start">
+                    <AlertTriangle className="h-6 w-6 text-red-600 mr-3 mt-0.5 flex-shrink-0" />
+                    <div className="flex-1">
+                      <h3 className="text-lg font-semibold text-red-900 mb-2">
+                        Delete Your Account
+                      </h3>
+                      <p className="text-sm text-red-800 mb-4">
+                        Once you delete your account, there is no going back. Please be certain.
+                      </p>
+
+                      <div className="space-y-4">
+                        <div>
+                          <h4 className="font-medium text-red-900 mb-2">
+                            What happens when you delete your account:
+                          </h4>
+                          <ul className="list-disc list-inside text-sm text-red-800 space-y-1 ml-2">
+                            <li>All your projects and generated content will be permanently deleted</li>
+                            <li>Your uploaded sources and files will be removed</li>
+                            <li>Social media connections will be disconnected</li>
+                            <li>You will have 30 days to cancel this request</li>
+                            <li>After 30 days, deletion is permanent and cannot be undone</li>
+                          </ul>
+                        </div>
+
+                        <div>
+                          <label htmlFor="deletion-reason" className="block text-sm font-medium text-red-900 mb-2">
+                            Reason for leaving (optional)
+                          </label>
+                          <select
+                            id="deletion-reason"
+                            value={deletionReason}
+                            onChange={(e) => setDeletionReason(e.target.value)}
+                            className="input w-full max-w-md"
+                          >
+                            <option value="">Select a reason...</option>
+                            <option value="no_longer_needed">No longer needed</option>
+                            <option value="privacy_concerns">Privacy concerns</option>
+                            <option value="switching_provider">Switching to another provider</option>
+                            <option value="too_expensive">Too expensive</option>
+                            <option value="missing_features">Missing features</option>
+                            <option value="other">Other</option>
+                          </select>
+                        </div>
+
+                        <div className="pt-4">
+                          <button
+                            onClick={() => setShowDeleteModal(true)}
+                            className="btn bg-red-600 hover:bg-red-700 text-white"
+                          >
+                            <Trash2 className="h-4 w-4 mr-2" />
+                            Delete Account
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Delete Confirmation Modal */}
+        {showDeleteModal && (
+          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
+            <div className="bg-white rounded-lg max-w-md w-full p-6 shadow-xl">
+              <div className="flex items-start mb-4">
+                <AlertTriangle className="h-6 w-6 text-red-600 mr-3 mt-0.5 flex-shrink-0" />
+                <div>
+                  <h3 className="text-lg font-semibold text-gray-900 mb-2">
+                    Confirm Account Deletion
+                  </h3>
+                  <p className="text-sm text-gray-700 mb-4">
+                    This action will schedule your account for permanent deletion in 30 days.
+                    You can cancel this request at any time during the grace period.
+                  </p>
+                </div>
+              </div>
+
+              <div className="mb-4">
+                <label htmlFor="delete-confirm" className="block text-sm font-medium text-gray-700 mb-2">
+                  Type <strong className="text-red-600">DELETE</strong> to confirm
+                </label>
+                <input
+                  id="delete-confirm"
+                  type="text"
+                  value={deleteConfirmText}
+                  onChange={(e) => setDeleteConfirmText(e.target.value)}
+                  className="input w-full"
+                  placeholder="DELETE"
+                  autoComplete="off"
+                />
+              </div>
+
+              <div className="flex justify-end gap-3">
+                <button
+                  onClick={() => {
+                    setShowDeleteModal(false);
+                    setDeleteConfirmText('');
+                  }}
+                  className="btn btn-secondary"
+                  disabled={deleting}
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={handleRequestDeletion}
+                  disabled={deleteConfirmText !== 'DELETE' || deleting}
+                  className="btn bg-red-600 hover:bg-red-700 text-white disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  {deleting ? 'Processing...' : 'Delete My Account'}
                 </button>
               </div>
             </div>

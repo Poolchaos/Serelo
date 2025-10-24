@@ -146,6 +146,10 @@ async def get_me(
         total_sources=total_sources,
         total_posts=total_posts,
         storage_used_mb=storage_mb,
+        status=current_user.get("status", "active"),
+        deletion_requested_at=current_user.get("deletion_requested_at"),
+        deletion_scheduled_at=current_user.get("deletion_scheduled_at"),
+        deletion_reason=current_user.get("deletion_reason"),
     )
 
 

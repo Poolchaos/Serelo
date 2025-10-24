@@ -4,6 +4,7 @@ import { useAuth } from '../hooks/useAuth';
 import { useAccessibility } from '../hooks/useAccessibility';
 import { AccessibleButton } from './AccessibleButton';
 import { AccessibleSkipLink } from './AccessibleButton';
+import { Home, Folder, Sparkles, CreditCard, User, Info, CheckCircle, AlertTriangle, XCircle } from 'lucide-react';
 
 export interface AppLayoutProps {
   children: React.ReactNode;
@@ -46,11 +47,11 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
   };
 
   const navigationItems = [
-    { href: '/dashboard', label: 'Dashboard', icon: '🏠' },
-    { href: '/projects', label: 'Projects', icon: '📁' },
-    { href: '/generate', label: 'Generate', icon: '✨' },
-    { href: '/billing', label: 'Billing', icon: '💳' },
-    { href: '/profile', label: 'Profile', icon: '👤' },
+    { href: '/dashboard', label: 'Dashboard', icon: Home },
+    { href: '/projects', label: 'Projects', icon: Folder },
+    { href: '/generate', label: 'Generate', icon: Sparkles },
+    { href: '/billing', label: 'Billing', icon: CreditCard },
+    { href: '/profile', label: 'Profile', icon: User },
   ];
 
   const handleLogout = async () => {
@@ -141,7 +142,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
                       aria-current={isActive ? 'page' : undefined}
                     >
                       <span className="mr-3" aria-hidden="true">
-                        {item.icon}
+                        <item.icon className="h-5 w-5" />
                       </span>
                       {item.label}
                     </Link>
@@ -221,25 +222,25 @@ export const StatusMessage: React.FC<StatusMessageProps> = ({
       bgColor: 'bg-blue-50',
       textColor: 'text-blue-800',
       borderColor: 'border-blue-200',
-      icon: 'ℹ️',
+      icon: Info,
     },
     success: {
       bgColor: 'bg-green-50',
       textColor: 'text-green-800',
       borderColor: 'border-green-200',
-      icon: '✅',
+      icon: CheckCircle,
     },
     warning: {
       bgColor: 'bg-yellow-50',
       textColor: 'text-yellow-800',
       borderColor: 'border-yellow-200',
-      icon: '⚠️',
+      icon: AlertTriangle,
     },
     error: {
       bgColor: 'bg-red-50',
       textColor: 'text-red-800',
       borderColor: 'border-red-200',
-      icon: '❌',
+      icon: XCircle,
     },
   };
 
@@ -256,7 +257,7 @@ export const StatusMessage: React.FC<StatusMessageProps> = ({
       <div className="flex">
         <div className="flex-shrink-0">
           <span className="text-lg" aria-hidden="true">
-            {config.icon}
+            <config.icon className="h-5 w-5" />
           </span>
         </div>
         <div className="ml-3 flex-1">

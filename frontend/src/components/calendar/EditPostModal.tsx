@@ -24,12 +24,11 @@ export default function EditPostModal({ post, onClose, onSave }: EditPostModalPr
 
   // Initialize date/time from post.scheduledFor
   useEffect(() => {
-    console.log('📅 EditPostModal - Initializing with scheduledFor:', post.scheduledFor);
+    // Removed console.log
     const date = new Date(post.scheduledFor);
-    console.log('📅 Parsed Date object:', date);
-    console.log('📅 UTC String:', date.toUTCString());
-    console.log('📅 Local String:', date.toString());
-    console.log('📅 Hours (local):', date.getHours(), 'Minutes:', date.getMinutes());
+    // Removed console.log - UTC String
+    // Removed console.log - Local String
+    // Removed console.log - Hours/Minutes
 
     // Format in local timezone for display
     const year = date.getFullYear();
@@ -38,7 +37,7 @@ export default function EditPostModal({ post, onClose, onSave }: EditPostModalPr
     const hours = String(date.getHours()).padStart(2, '0');
     const minutes = String(date.getMinutes()).padStart(2, '0');
 
-    console.log('📅 Setting time to:', `${hours}:${minutes}`);
+    // Removed console.log
 
     setScheduledDate(`${year}-${month}-${day}`);
     setScheduledTime(`${hours}:${minutes}`);

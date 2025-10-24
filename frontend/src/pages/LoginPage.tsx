@@ -1,6 +1,6 @@
 import { useState, FormEvent, useEffect, useRef } from 'react';
 import { useNavigate, useSearchParams, Link } from 'react-router-dom';
-import { Loader2 } from 'lucide-react';
+import { Loader2, Lock, Mail } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import { OAuthButtonGroup, OAuthDivider } from '../components/OAuthButton';
 import { OAuthProvider } from '../services/oauthService';
@@ -29,7 +29,7 @@ export function LoginPage() {
     const message = searchParams.get('message');
     if (message === 'verification_required') {
       toast('Please verify your email before logging in.', {
-        icon: '📧',
+        icon: <Mail className="h-5 w-5" />,
         duration: 5000,
       });
     } else if (message === 'password_reset_success') {
@@ -237,7 +237,10 @@ export function LoginPage() {
               <span className="inline-block w-2 h-2 bg-green-500 rounded-full mr-2"></span>
               Secured with enterprise-grade encryption
             </p>
-            <p>🔒 HttpOnly cookies + CSRF protection</p>
+            <p className="flex items-center justify-center gap-2">
+              <Lock className="h-3 w-3" />
+              <span>HttpOnly cookies + CSRF protection</span>
+            </p>
           </div>
         </div>
       </div>
