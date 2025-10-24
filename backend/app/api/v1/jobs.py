@@ -1,3 +1,9 @@
+# Copyright (c) 2024-2025 ARTEMIS INNOVATIONS (PTY) LTD
+# All Rights Reserved
+#
+# This software is the confidential and proprietary information of
+# ARTEMIS INNOVATIONS (PTY) LTD.
+
 """Job status API endpoints for tracking async tasks."""
 from typing import List
 from datetime import datetime

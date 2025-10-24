@@ -1,3 +1,9 @@
+# Copyright (c) 2024-2025 ARTEMIS INNOVATIONS (PTY) LTD
+# All Rights Reserved
+#
+# This software is the confidential and proprietary information of
+# ARTEMIS INNOVATIONS (PTY) LTD.
+
 """Usage tracking service for billing and plan limits."""
 from datetime import datetime, timedelta
 from typing import Optional

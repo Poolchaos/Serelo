@@ -1,3 +1,11 @@
+/**
+ * Copyright (c) 2024-2025 ARTEMIS INNOVATIONS (PTY) LTD
+ * All Rights Reserved
+ *
+ * This software is the confidential and proprietary information of
+ * ARTEMIS INNOVATIONS (PTY) LTD.
+ */
+
 import React, { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useAccessibility, useFocusManagement } from '../hooks/useAccessibility';

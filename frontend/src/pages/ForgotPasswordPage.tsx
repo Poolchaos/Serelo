@@ -1,3 +1,11 @@
+/**
+ * Copyright (c) 2024-2025 ARTEMIS INNOVATIONS (PTY) LTD
+ * All Rights Reserved
+ *
+ * This software is the confidential and proprietary information of
+ * ARTEMIS INNOVATIONS (PTY) LTD.
+ */
+
 import { useState, FormEvent, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { Loader2, Lock } from 'lucide-react';

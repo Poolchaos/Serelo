@@ -1,4 +1,12 @@
 /**
+ * Copyright (c) 2024-2025 ARTEMIS INNOVATIONS (PTY) LTD
+ * All Rights Reserved
+ *
+ * This software is the confidential and proprietary information of
+ * ARTEMIS INNOVATIONS (PTY) LTD.
+ */
+
+/**
  * Post Service
  *
  * Handles all post generation and management API calls

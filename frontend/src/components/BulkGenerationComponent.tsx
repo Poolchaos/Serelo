@@ -1,3 +1,11 @@
+/**
+ * Copyright (c) 2024-2025 ARTEMIS INNOVATIONS (PTY) LTD
+ * All Rights Reserved
+ *
+ * This software is the confidential and proprietary information of
+ * ARTEMIS INNOVATIONS (PTY) LTD.
+ */
+
 import React, { useState, useCallback, useRef } from 'react';
 import { Upload, Download, FileText, CheckCircle, Clock, XCircle, Loader2, Lock } from 'lucide-react';
 import toast from 'react-hot-toast';
