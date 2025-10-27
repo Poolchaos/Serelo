@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Copyright (c) 2024-2025 ARTEMIS INNOVATIONS (PTY) LTD
  * All Rights Reserved
  *
@@ -8,14 +8,17 @@
 
 import { useState, FormEvent, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
+import { Loader2 } from 'lucide-react';
 import { authService } from '../services/authService';
 import { useAuth } from '../hooks/useAuth';
 import { OAuthButtonGroup, OAuthDivider } from '../components/OAuthButton';
 import { OAuthProvider } from '../services/oauthService';
 import { recaptchaService } from '../services/recaptchaService';
+import { AuthLayout, AuthFormField, PasswordStrengthMeter } from '../components/auth';
 import toast from 'react-hot-toast';
 
 export function RegisterPage() {
+  // === STATE ===
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -24,18 +27,19 @@ export function RegisterPage() {
   const [loading, setLoading] = useState(false);
   const [oauthLoading, setOAuthLoading] = useState(false);
   const [error, setError] = useState('');
-  const [passwordsMatch, setPasswordsMatch] = useState(true);
   const [acceptedTerms, setAcceptedTerms] = useState(false);
 
   // Validation states
-  const [emailValid, setEmailValid] = useState(true);
-  const [firstNameValid, setFirstNameValid] = useState(true);
-  const [lastNameValid, setLastNameValid] = useState(true);
+  const [emailError, setEmailError] = useState('');
+  const [firstNameError, setFirstNameError] = useState('');
+  const [lastNameError, setLastNameError] = useState('');
+  const [confirmPasswordError, setConfirmPasswordError] = useState('');
 
+  // === HOOKS ===
   const navigate = useNavigate();
   const { loginWithOAuth } = useAuth();
 
-  // Validation helpers
+  // === VALIDATION HELPERS ===
   const validateEmail = (value: string): boolean => {
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     return emailRegex.test(value);
@@ -45,35 +49,8 @@ export function RegisterPage() {
     return value.trim().length >= 2 && value.trim().length <= 50;
   };
 
-  const getPasswordStrength = () => {
-    if (!password) return { score: 0, label: '', color: '' };
-
-    let score = 0;
-    const checks = {
-      length: password.length >= 12,
-      hasUpper: /[A-Z]/.test(password),
-      hasLower: /[a-z]/.test(password),
-      hasNumber: /\d/.test(password),
-      hasSpecial: /[!@#$%^&*()_+\-=[\]{};':"\\|,.<>/?]/.test(password),
-      noEmail: !email || !password.toLowerCase().includes(email.split('@')[0].toLowerCase())
-    };
-
-    if (checks.length) score++;
-    if (checks.hasUpper) score++;
-    if (checks.hasLower) score++;
-    if (checks.hasNumber) score++;
-    if (checks.hasSpecial) score++;
-    if (checks.noEmail) score++;
-
-    if (score <= 2) return { score, label: 'Weak', color: 'text-red-600', checks };
-    if (score <= 4) return { score, label: 'Medium', color: 'text-yellow-600', checks };
-    return { score, label: 'Strong', color: 'text-green-600', checks };
-  };
-
-  const passwordStrength = getPasswordStrength();
-
+  // === EFFECTS ===
   useEffect(() => {
-    // Set page title
     document.title = 'Register - Serelo';
 
     // Preload reCAPTCHA v3
@@ -84,104 +61,90 @@ export function RegisterPage() {
     }
   }, []);
 
+  // Validate confirm password match
   useEffect(() => {
-    // Check if passwords match
-    if (confirmPassword) {
-      setPasswordsMatch(password === confirmPassword);
+    if (confirmPassword && password !== confirmPassword) {
+      setConfirmPasswordError('Passwords do not match');
+    } else {
+      setConfirmPasswordError('');
     }
   }, [password, confirmPassword]);
 
-  // Validate email on change
-  useEffect(() => {
-    if (email) {
-      setEmailValid(validateEmail(email));
+  // === HANDLERS ===
+  const handleEmailBlur = () => {
+    if (email && !validateEmail(email)) {
+      setEmailError('Please enter a valid email address');
     } else {
-      setEmailValid(true); // Don't show error when empty
+      setEmailError('');
     }
-  }, [email]);
+  };
 
-  // Validate names on change
-  useEffect(() => {
-    if (firstName) {
-      setFirstNameValid(validateName(firstName));
+  const handleFirstNameBlur = () => {
+    if (firstName && !validateName(firstName)) {
+      setFirstNameError('First name must be between 2 and 50 characters');
     } else {
-      setFirstNameValid(true);
+      setFirstNameError('');
     }
-  }, [firstName]);
+  };
 
-  useEffect(() => {
-    if (lastName) {
-      setLastNameValid(validateName(lastName));
+  const handleLastNameBlur = () => {
+    if (lastName && !validateName(lastName)) {
+      setLastNameError('Last name must be between 2 and 50 characters');
     } else {
-      setLastNameValid(true);
+      setLastNameError('');
     }
-  }, [lastName]);
+  };
 
   const handleSubmit = async (e: FormEvent) => {
-    console.log('[RegisterPage] handleSubmit called');
     e.preventDefault();
     setError('');
 
-    console.log('[RegisterPage] Form data:', { email, firstName, lastName, passwordLength: password.length });
+    // Validate all fields
+    let hasError = false;
 
-    // Validate first name
     if (!validateName(firstName)) {
-      setError('First name must be between 2 and 50 characters');
-      setFirstNameValid(false);
-      return;
+      setFirstNameError('First name must be between 2 and 50 characters');
+      hasError = true;
     }
 
-    // Validate last name
     if (!validateName(lastName)) {
-      setError('Last name must be between 2 and 50 characters');
-      setLastNameValid(false);
-      return;
+      setLastNameError('Last name must be between 2 and 50 characters');
+      hasError = true;
     }
 
-    // Validate email format
     if (!validateEmail(email)) {
-      setError('Please enter a valid email address');
-      setEmailValid(false);
-      return;
+      setEmailError('Please enter a valid email address');
+      hasError = true;
     }
 
-    // Validate passwords match
     if (password !== confirmPassword) {
-      console.log('[RegisterPage] Validation failed: passwords do not match');
-      setError('Passwords do not match');
-      return;
+      setConfirmPasswordError('Passwords do not match');
+      hasError = true;
     }
 
-    // Validate ToS acceptance
     if (!acceptedTerms) {
-      console.log('[RegisterPage] Validation failed: terms not accepted');
       setError('You must accept the Terms of Service and Privacy Policy to register');
-      return;
+      hasError = true;
     }
 
-    // Validate password strength (match backend requirements)
     if (password.length < 12) {
-      console.log('[RegisterPage] Validation failed: password too short');
       setError('Password must be at least 12 characters long');
-      return;
+      hasError = true;
     }
 
-    // Check if password contains email
     if (email && password.toLowerCase().includes(email.split('@')[0].toLowerCase())) {
       setError('Password cannot contain parts of your email address');
-      return;
+      hasError = true;
     }
 
-    console.log('[RegisterPage] Validation passed, setting loading=true');
+    if (hasError) return;
+
     setLoading(true);
 
     try {
-      // Get reCAPTCHA token (invisible, no user interaction)
-      console.log('[RegisterPage] Getting reCAPTCHA token...');
+      // Get reCAPTCHA token
       const captchaToken = await recaptchaService.getRegisterToken();
-      console.log('[RegisterPage] reCAPTCHA token received:', captchaToken ? 'token present' : 'empty token');
 
-      console.log('[RegisterPage] Calling authService.register...');
       await authService.register({
         email,
         password,
@@ -189,64 +152,42 @@ export function RegisterPage() {
         last_name: lastName,
         captcha_token: captchaToken
       });
-      console.log('[RegisterPage] Registration successful');
 
-      // Show verification message and redirect to login
       toast.success('Registration successful! Please check your email to verify your account before logging in.', {
         duration: 6000,
       });
       navigate('/login');
     } catch (err) {
-      // Properly extract error message from various error types
-      console.error('[RegisterPage] Error caught:', err);
-      console.error('[RegisterPage] Error stringified:', String(err));
-      console.error('[RegisterPage] Error instanceof Error:', err instanceof Error);
-      console.error('[RegisterPage] Error typeof:', typeof err);
-
+      // Extract error message
       let errorMessage = 'Registration failed. Please try again.';
 
       if (err instanceof Error) {
         errorMessage = err.message;
-        console.error('[RegisterPage] Using Error.message:', errorMessage);
       } else if (typeof err === 'string') {
         errorMessage = err;
-        console.error('[RegisterPage] Using string error:', errorMessage);
       } else if (typeof err === 'object' && err !== null) {
-        // Handle Axios errors and other object-based errors
         const errObj = err as Record<string, unknown>;
         const response = errObj.response as Record<string, unknown> | undefined;
         const responseData = response?.data as Record<string, unknown> | undefined;
 
-        console.error('[RegisterPage] Checking object error. Keys:', Object.keys(errObj));
-        console.error('[RegisterPage] errObj.message:', errObj.message);
-        console.error('[RegisterPage] errObj.detail:', errObj.detail);
-        console.error('[RegisterPage] response:', response);
-        console.error('[RegisterPage] responseData:', responseData);
-
         if (responseData?.detail) {
           errorMessage = typeof responseData.detail === 'string'
             ? responseData.detail
-            : (responseData.detail as Record<string, unknown>).message as string || JSON.stringify(responseData.detail);
+            : JSON.stringify(responseData.detail);
         } else if (responseData?.message) {
-          errorMessage = typeof responseData.message === 'string' ? responseData.message : JSON.stringify(responseData.message);
+          errorMessage = typeof responseData.message === 'string'
+            ? responseData.message
+            : JSON.stringify(responseData.message);
         } else if (errObj.message) {
-          errorMessage = typeof errObj.message === 'string' ? errObj.message : JSON.stringify(errObj.message);
-        } else if (errObj.detail) {
-          errorMessage = typeof errObj.detail === 'string' ? errObj.detail : JSON.stringify(errObj.detail);
-        } else {
-          // Last resort - stringify the whole error object
-          errorMessage = JSON.stringify(err);
+          errorMessage = typeof errObj.message === 'string'
+            ? errObj.message
+            : JSON.stringify(errObj.message);
         }
       }
 
-      console.error('[RegisterPage] Final error message:', errorMessage);
-      console.error('[RegisterPage] Final error message type:', typeof errorMessage);
-
-      // Safety check: ensure we never set error to an object
-      const safeErrorMessage = typeof errorMessage === 'string' ? errorMessage : JSON.stringify(errorMessage);
-      setError(safeErrorMessage);
+      setError(typeof errorMessage === 'string' ? errorMessage : JSON.stringify(errorMessage));
+      console.error('[Register] Error:', err);
     } finally {
-      console.log('[RegisterPage] Setting loading=false');
       setLoading(false);
     }
   };
@@ -254,324 +195,204 @@ export function RegisterPage() {
   const handleOAuthSignup = (provider: OAuthProvider) => {
     setError('');
     setOAuthLoading(true);
-
-    // This will redirect to OAuth provider immediately
     loginWithOAuth(provider);
-    // Code after this won't execute due to redirect
   };
 
+  // === RENDER ===
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-50 to-indigo-100 px-4 py-12 pb-20">
-      <div className="card max-w-md w-full shadow-lg border-0">
-        <div className="text-center mb-8">
-          <h1 className="text-3xl font-bold text-gray-900 mb-2">Create Account</h1>
-          <p className="text-gray-600">Get started with Serelo today</p>
-        </div>
+    <AuthLayout
+      maxWidth="lg"
+      showSocialProof
+      title="Create Your Account"
+      subtitle="Start creating amazing content today"
+    >
+      {/* OAuth Buttons */}
+      <div className="mb-6">
+        <OAuthButtonGroup
+          providers={['google', 'github']}
+          onInitiate={handleOAuthSignup}
+          disabled={loading || oauthLoading}
+          variant="signup"
+        />
+      </div>
 
-        {/* OAuth Buttons */}
-        <div className="mb-6">
-          <OAuthButtonGroup
-            providers={['google', 'github']}
-            onInitiate={handleOAuthSignup}
-            disabled={loading || oauthLoading}
-            variant="signup"
+      <OAuthDivider />
+
+      {/* Registration Form */}
+      <form onSubmit={handleSubmit} className="space-y-5 mt-6" data-testid="register-form">
+        {/* Name fields - side by side */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <AuthFormField
+            id="firstName"
+            label="First Name"
+            type="text"
+            value={firstName}
+            onChange={(e) => setFirstName(e.target.value)}
+            onBlur={handleFirstNameBlur}
+            error={firstNameError}
+            placeholder="John"
+            required
+            disabled={loading}
+            autoComplete="given-name"
+            name="firstName"
+          />
+
+          <AuthFormField
+            id="lastName"
+            label="Last Name"
+            type="text"
+            value={lastName}
+            onChange={(e) => setLastName(e.target.value)}
+            onBlur={handleLastNameBlur}
+            error={lastNameError}
+            placeholder="Doe"
+            required
+            disabled={loading}
+            autoComplete="family-name"
+            name="lastName"
           />
         </div>
 
-        <OAuthDivider />
+        {/* Email */}
+        <AuthFormField
+          id="email"
+          label="Email Address"
+          type="email"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          onBlur={handleEmailBlur}
+          error={emailError}
+          placeholder="you@example.com"
+          required
+          disabled={loading}
+          autoComplete="email"
+          name="email"
+        />
 
-        <form onSubmit={handleSubmit} className="space-y-4" data-testid="register-form">
-                    <div>
-            <label htmlFor="firstName" className="block text-sm font-medium text-gray-700 mb-1">
-              First Name
-            </label>
-            <input
-              id="firstName"
-              name="firstName"
-              type="text"
-              value={firstName}
-              onChange={(e) => setFirstName(e.target.value)}
-              className={`input ${!firstNameValid ? 'border-red-300 focus:ring-red-500 focus:border-red-500' : ''}`}
-              placeholder="Enter your first name"
-              required
-              minLength={2}
-              maxLength={50}
-              disabled={loading}
-              aria-invalid={!firstNameValid}
-            />
-            {!firstNameValid && firstName && (
-              <p className="mt-1 text-xs text-red-600">First name must be between 2 and 50 characters</p>
-            )}
-          </div>
+        {/* Password with strength meter */}
+        <div className="space-y-2">
+          <AuthFormField
+            id="password"
+            label="Password"
+            type="password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            placeholder="Create a strong password"
+            required
+            disabled={loading}
+            autoComplete="new-password"
+            helperText="Minimum 12 characters"
+            name="password"
+          />
+          <PasswordStrengthMeter
+            password={password}
+            email={email}
+            showRequirements
+          />
+        </div>
 
-          <div>
-            <label htmlFor="lastName" className="block text-sm font-medium text-gray-700 mb-1">
-              Last Name
-            </label>
-            <input
-              id="lastName"
-              name="lastName"
-              type="text"
-              value={lastName}
-              onChange={(e) => setLastName(e.target.value)}
-              className={`input ${!lastNameValid ? 'border-red-300 focus:ring-red-500 focus:border-red-500' : ''}`}
-              placeholder="Enter your last name"
-              required
-              minLength={2}
-              maxLength={50}
-              disabled={loading}
-              aria-invalid={!lastNameValid}
-            />
-            {!lastNameValid && lastName && (
-              <p className="mt-1 text-xs text-red-600">Last name must be between 2 and 50 characters</p>
-            )}
-          </div>
+        {/* Confirm password */}
+        <AuthFormField
+          id="confirmPassword"
+          label="Confirm Password"
+          type="password"
+          value={confirmPassword}
+          onChange={(e) => setConfirmPassword(e.target.value)}
+          error={confirmPasswordError}
+          placeholder="Confirm your password"
+          required
+          disabled={loading}
+          autoComplete="new-password"
+          name="confirmPassword"
+        />
 
-          <div>
-            <label htmlFor="email" id="email-label" className="block text-sm font-medium text-gray-700 mb-1">
-              Email
-            </label>
-            <input
-              id="email"
-              name="email"
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className={`input ${!emailValid ? 'border-red-300 focus:ring-red-500 focus:border-red-500' : ''}`}
-              placeholder="Enter your email"
-              required
-              disabled={loading}
-              aria-labelledby="email-label"
-              aria-invalid={!emailValid}
-              aria-describedby="email-requirements"
-            />
-            {!emailValid && email && (
-              <p id="email-requirements" className="mt-1 text-xs text-red-600">Please enter a valid email address</p>
-            )}
-          </div>
+        {/* Terms of Service checkbox */}
+        <div className="flex items-start gap-3">
+          <input
+            id="accept-terms"
+            type="checkbox"
+            checked={acceptedTerms}
+            onChange={(e) => setAcceptedTerms(e.target.checked)}
+            className="mt-1 min-w-[20px] min-h-[20px] text-brand-artemis focus:ring-brand-artemis border-gray-300 rounded cursor-pointer disabled:cursor-not-allowed"
+            required
+            disabled={loading}
+            aria-describedby="terms-description"
+          />
+          <label htmlFor="accept-terms" className="text-sm text-gray-700 cursor-pointer select-none">
+            <span id="terms-description">
+              I agree to the{' '}
+              <a
+                href="/legal/terms"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-brand-artemis hover:text-brand-artemis-dark underline font-medium"
+                onClick={(e) => e.stopPropagation()}
+              >
+                Terms of Service
+              </a>
+              {' '}and{' '}
+              <a
+                href="/legal/privacy"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-brand-artemis hover:text-brand-artemis-dark underline font-medium"
+                onClick={(e) => e.stopPropagation()}
+              >
+                Privacy Policy
+              </a>
+            </span>
+          </label>
+        </div>
 
-          <div>
-            <label htmlFor="password" id="password-label" className="block text-sm font-medium text-gray-700 mb-1">
-              Password {password && <span className={`text-xs ${passwordStrength.color}`}>({passwordStrength.label})</span>}
-            </label>
-            <input
-              id="password"
-              name="password"
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className="input"
-              placeholder="Create a strong password"
-              required
-              minLength={12}
-              disabled={loading}
-              aria-labelledby="password-label"
-              aria-invalid={error || !passwordsMatch ? 'true' : 'false'}
-              aria-describedby="password-requirements"
-            />
-            <div id="password-requirements" className="mt-2 text-xs">
-              <p className="font-medium mb-1 text-gray-700">Password requirements:</p>
-              <ul className="list-disc list-inside space-y-0.5">
-                <li
-                  className={
-                    password.length === 0
-                      ? 'text-gray-600'
-                      : passwordStrength.checks?.length
-                        ? 'text-green-600'
-                        : 'text-red-600'
-                  }
-                >
-                  At least 12 characters long
-                </li>
-                <li
-                  className={
-                    password.length === 0
-                      ? 'text-gray-600'
-                      : passwordStrength.checks?.noEmail
-                        ? 'text-green-600'
-                        : 'text-red-600'
-                  }
-                >
-                  No parts of your email address
-                </li>
-                <li
-                  className={
-                    password.length === 0
-                      ? 'text-gray-600'
-                      : passwordStrength.checks?.hasUpper
-                        ? 'text-green-600'
-                        : 'text-orange-600'
-                  }
-                >
-                  Contains uppercase letters (recommended)
-                </li>
-                <li
-                  className={
-                    password.length === 0
-                      ? 'text-gray-600'
-                      : passwordStrength.checks?.hasLower
-                        ? 'text-green-600'
-                        : 'text-orange-600'
-                  }
-                >
-                  Contains lowercase letters (recommended)
-                </li>
-                <li
-                  className={
-                    password.length === 0
-                      ? 'text-gray-600'
-                      : passwordStrength.checks?.hasNumber
-                        ? 'text-green-600'
-                        : 'text-orange-600'
-                  }
-                >
-                  Contains numbers (recommended)
-                </li>
-                <li
-                  className={
-                    password.length === 0
-                      ? 'text-gray-600'
-                      : passwordStrength.checks?.hasSpecial
-                        ? 'text-green-600'
-                        : 'text-orange-600'
-                  }
-                >
-                  Contains special characters (recommended)
-                </li>
-              </ul>
-            </div>
-          </div>
-
-          <div>
-            <label htmlFor="confirmPassword" id="confirmPassword-label" className="block text-sm font-medium text-gray-700 mb-1">
-              Confirm Password
-            </label>
-            <input
-              id="confirmPassword"
-              name="confirmPassword"
-              type="password"
-              value={confirmPassword}
-              onChange={(e) => setConfirmPassword(e.target.value)}
-              className={`input ${
-                passwordsMatch ? '' : 'border-red-300 focus:ring-red-500 focus:border-red-500'
-              }`}
-              placeholder="Confirm your password"
-              required
-              disabled={loading}
-              aria-labelledby="confirmPassword-label"
-              aria-invalid={!passwordsMatch && confirmPassword ? 'true' : 'false'}
-              aria-describedby={!passwordsMatch && confirmPassword ? 'password-mismatch-error' : error ? 'register-error' : undefined}
-            />
-            {!passwordsMatch && confirmPassword && (
-              <p id="password-mismatch-error" className="mt-1 text-xs text-red-600" role="alert" aria-live="polite">
-                Passwords do not match
-              </p>
-            )}
-          </div>
-
-          {error && (
-            <div
-              id="register-error"
-              className="error alert-error bg-red-50 border border-red-200 rounded-md p-4"
-              data-testid="error-message"
-              role="alert"
-              aria-live="assertive"
-            >
-              <div className="flex">
-                <div className="ml-3">
-                  <h3 className="text-sm font-medium text-red-800">
-                    Registration Error
-                  </h3>
-                  <div className="mt-1 text-sm text-red-700">
-                    {typeof error === 'string' ? error : JSON.stringify(error)}
-                  </div>
-                </div>
+        {/* Error message */}
+        {error && (
+          <div
+            id="register-error"
+            className="bg-red-50 border border-red-200 rounded-lg p-4"
+            data-testid="error-message"
+            role="alert"
+            aria-live="assertive"
+          >
+            <div className="flex items-start gap-3">
+              <svg className="w-5 h-5 text-red-600 flex-shrink-0 mt-0.5" fill="currentColor" viewBox="0 0 20 20">
+                <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clipRule="evenodd" />
+              </svg>
+              <div>
+                <h3 className="text-sm font-semibold text-red-800">Registration Error</h3>
+                <p className="mt-1 text-sm text-red-700">{error}</p>
               </div>
             </div>
+          </div>
+        )}
+
+        {/* Submit button */}
+        <button
+          type="submit"
+          disabled={loading || !acceptedTerms}
+          className="btn btn-primary w-full text-base font-semibold bg-brand-artemis hover:bg-brand-artemis-dark focus:ring-brand-artemis"
+        >
+          {loading ? (
+            <div className="flex items-center justify-center gap-2">
+              <Loader2 className="w-5 h-5 animate-spin" />
+              Creating Account...
+            </div>
+          ) : (
+            'Create Account'
           )}
+        </button>
+      </form>
 
-          {/* Terms of Service Acceptance */}
-          <div className="flex items-start">
-            <div className="flex items-center h-5">
-              <input
-                id="accept-terms"
-                name="accept-terms"
-                type="checkbox"
-                checked={acceptedTerms}
-                onChange={(e) => setAcceptedTerms(e.target.checked)}
-                className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded cursor-pointer"
-                required
-                disabled={loading}
-                aria-describedby="terms-description"
-              />
-            </div>
-            <div className="ml-3 text-sm">
-              <label htmlFor="accept-terms" className="font-medium text-gray-700 cursor-pointer">
-                <span id="terms-description">
-                  I agree to the{' '}
-                  <a
-                    href="/legal/terms"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-blue-600 hover:text-blue-700 underline"
-                    onClick={(e) => e.stopPropagation()}
-                  >
-                    Terms of Service
-                  </a>
-                  {' '}and{' '}
-                  <a
-                    href="/legal/privacy"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-blue-600 hover:text-blue-700 underline"
-                    onClick={(e) => e.stopPropagation()}
-                  >
-                    Privacy Policy
-                  </a>
-                </span>
-              </label>
-            </div>
-          </div>
-
-          <button
-            type="submit"
-            className="btn btn-primary w-full"
-            disabled={loading || !passwordsMatch}
-          >
-            {loading ? 'Creating account...' : 'Register'}
-          </button>
-        </form>
-
-        <p className="mt-4 text-center text-sm text-gray-600">
-          Already have an account?{' '}
-          <Link
-            to="/login"
-            className="link-touch text-blue-600 hover:text-blue-700 font-medium"
-            aria-label="Login to your account"
-          >
-            Login
-          </Link>
-        </p>
-      </div>
-
-      {/* Legal Footer */}
-      <div className="fixed bottom-0 left-0 right-0 bg-white/80 backdrop-blur-sm border-t border-gray-200 py-3">
-        <div className="max-w-7xl mx-auto px-4 text-center">
-          <div className="flex flex-wrap justify-center gap-4 text-xs text-gray-600">
-            <a href="/legal/terms" target="_blank" rel="noopener noreferrer" className="hover:text-blue-600 underline">
-              Terms of Service
-            </a>
-            <span className="text-gray-400">•</span>
-            <a href="/legal/privacy" target="_blank" rel="noopener noreferrer" className="hover:text-blue-600 underline">
-              Privacy Policy
-            </a>
-            <span className="text-gray-400">•</span>
-            <a href="/legal/cookies" target="_blank" rel="noopener noreferrer" className="hover:text-blue-600 underline">
-              Cookie Policy
-            </a>
-          </div>
-        </div>
-      </div>
-    </div>
+      {/* Login link */}
+      <p className="mt-6 text-center text-sm text-gray-600">
+        Already have an account?{' '}
+        <Link
+          to="/login"
+          className="font-semibold text-brand-artemis hover:text-brand-artemis-dark transition-colors"
+          aria-label="Login to your account"
+        >
+          Sign in
+        </Link>
+      </p>
+    </AuthLayout>
   );
 }

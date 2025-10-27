@@ -6,29 +6,30 @@
  * ARTEMIS INNOVATIONS (PTY) LTD.
  */
 
-import { useState, FormEvent, useEffect, useRef } from 'react';
+import { useState, FormEvent, useEffect } from 'react';
 import { useNavigate, useSearchParams, Link } from 'react-router-dom';
 import { Loader2, Lock, Mail } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import { OAuthButtonGroup, OAuthDivider } from '../components/OAuthButton';
 import { OAuthProvider } from '../services/oauthService';
 import { recaptchaService } from '../services/recaptchaService';
+import { AuthLayout, AuthFormField } from '../components/auth';
 import toast from 'react-hot-toast';
 
 export function LoginPage() {
+  // === STATE ===
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [oauthLoading, setOAuthLoading] = useState(false);
   const [error, setError] = useState('');
-  const [emailInvalid, setEmailInvalid] = useState(false);
-  const [passwordInvalid, setPasswordInvalid] = useState(false);
-  const emailRef = useRef<HTMLInputElement>(null);
-  const passwordRef = useRef<HTMLInputElement>(null);
+
+  // === HOOKS ===
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const { login, loginWithOAuth } = useAuth();
 
+  // === EFFECTS ===
   useEffect(() => {
     // Set page title
     document.title = 'Login - Serelo';
@@ -52,31 +53,9 @@ export function LoginPage() {
     }
   }, [searchParams]);
 
-  // Check HTML5 validity on input change
-  const handleEmailChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    setEmail(e.target.value);
-    setEmailInvalid(!e.target.validity.valid);
-  };
-
-  const handlePasswordChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    setPassword(e.target.value);
-    setPasswordInvalid(!e.target.validity.valid);
-  };
-
+  // === HANDLERS ===
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
-
-    // Check HTML5 validation
-    const emailValid = emailRef.current?.checkValidity() ?? true;
-    const passwordValid = passwordRef.current?.checkValidity() ?? true;
-
-    setEmailInvalid(!emailValid);
-    setPasswordInvalid(!passwordValid);
-
-    if (!emailValid || !passwordValid) {
-      return;
-    }
-
     setError('');
     setLoading(true);
 
@@ -86,7 +65,6 @@ export function LoginPage() {
 
       await login(email, password, captchaToken);
       toast.success('Welcome back!');
-      // Navigate after successful login
       navigate('/dashboard');
     } catch (err) {
       // Properly extract error message
@@ -108,169 +86,117 @@ export function LoginPage() {
   const handleOAuthLogin = (provider: OAuthProvider) => {
     setError('');
     setOAuthLoading(true);
-
-    // This will redirect to OAuth provider immediately
     loginWithOAuth(provider);
-    // Code after this won't execute due to redirect
   };
 
+  // === RENDER ===
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-50 to-indigo-100 px-4 pb-20">
-      <div className="card max-w-md w-full shadow-lg border-0">
-        <div className="text-center mb-8">
-          <h1 className="text-3xl font-bold text-gray-900 mb-2">Welcome Back</h1>
-          <p className="text-gray-600">Sign in to your Serelo account</p>
-        </div>
+    <AuthLayout
+      maxWidth="md"
+      showSocialProof
+      title="Welcome Back"
+      subtitle="Sign in to your Serelo account"
+    >
+      {/* OAuth Buttons */}
+      <div className="mb-6">
+        <OAuthButtonGroup
+          providers={['google', 'github']}
+          onInitiate={handleOAuthLogin}
+          disabled={loading || oauthLoading}
+          variant="login"
+        />
+      </div>
 
-        {/* OAuth Buttons */}
-        <div className="mb-6">
-          <OAuthButtonGroup
-            providers={['google', 'github']}
-            onInitiate={handleOAuthLogin}
-            disabled={loading || oauthLoading}
-            variant="login"
-          />
-        </div>
+      <OAuthDivider />
 
-        <OAuthDivider />
+      {/* Login Form */}
+      <form onSubmit={handleSubmit} className="space-y-5 mt-6" data-testid="login-form">
+        <AuthFormField
+          id="email"
+          label="Email Address"
+          type="email"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          placeholder="you@example.com"
+          autoComplete="email"
+          required
+          disabled={loading}
+          icon={<Mail className="w-5 h-5" />}
+        />
 
-        <form onSubmit={handleSubmit} className="space-y-6" data-testid="login-form">
-          <div>
-            <label htmlFor="email" id="email-label" className="block text-sm font-medium text-gray-700 mb-2">
-              Email Address
-            </label>
-            <input
-              ref={emailRef}
-              id="email"
-              type="email"
-              value={email}
-              onChange={handleEmailChange}
-              className="input focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-              placeholder="Enter your email address"
-              required
-              disabled={loading}
-              autoComplete="email"
-              aria-labelledby="email-label"
-              aria-invalid={emailInvalid}
-              aria-describedby={error ? 'login-error' : undefined}
-            />
-          </div>
+        <AuthFormField
+          id="password"
+          label="Password"
+          type="password"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          placeholder="Enter your password"
+          autoComplete="current-password"
+          required
+          disabled={loading}
+          icon={<Lock className="w-5 h-5" />}
+        />
 
-          <div>
-            <label htmlFor="password" id="password-label" className="block text-sm font-medium text-gray-700 mb-2">
-              Password
-            </label>
-            <input
-              ref={passwordRef}
-              id="password"
-              type="password"
-              value={password}
-              onChange={handlePasswordChange}
-              className="input focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-              placeholder="Enter your password"
-              required
-              disabled={loading}
-              autoComplete="current-password"
-              aria-labelledby="password-label"
-              aria-invalid={passwordInvalid}
-              aria-describedby={error ? 'login-error' : undefined}
-            />
-          </div>
-
-          <div className="flex items-center justify-between">
-            <div className="text-sm">
-              <Link
-                to="/forgot-password"
-                className="link-touch font-medium text-blue-600 hover:text-blue-500"
-                aria-label="Reset your password"
-              >
-                Forgot your password?
-              </Link>
-            </div>
-          </div>
-
-          {error && (
-            <div
-              id="login-error"
-              className="error alert-error bg-red-50 border border-red-200 rounded-md p-4"
-              data-testid="error-message"
-              role="alert"
-              aria-live="assertive"
-            >
-              <div className="flex">
-                <div className="ml-3">
-                  <h3 className="text-sm font-medium text-red-800">
-                    Authentication Error
-                  </h3>
-                  <div className="mt-1 text-sm text-red-700">
-                    {error}
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
-
-          <button
-            type="submit"
-            className="btn btn-primary w-full text-base font-medium transition-all duration-200 hover:shadow-lg disabled:opacity-50 disabled:cursor-not-allowed"
-            disabled={loading}
+        {/* Forgot password link */}
+        <div className="flex justify-end">
+          <Link
+            to="/forgot-password"
+            className="text-sm font-medium text-brand-artemis hover:text-brand-artemis-dark transition-colors"
+            aria-label="Reset your password"
           >
-            {loading ? (
-              <div className="flex items-center justify-center gap-2">
-                <Loader2 className="w-5 h-5 animate-spin" />
-                Signing in...
+            Forgot password?
+          </Link>
+        </div>
+
+        {/* Error message */}
+        {error && (
+          <div
+            id="login-error"
+            className="bg-red-50 border border-red-200 rounded-lg p-4"
+            data-testid="error-message"
+            role="alert"
+            aria-live="assertive"
+          >
+            <div className="flex items-start gap-3">
+              <svg className="w-5 h-5 text-red-600 flex-shrink-0 mt-0.5" fill="currentColor" viewBox="0 0 20 20">
+                <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clipRule="evenodd" />
+              </svg>
+              <div>
+                <h3 className="text-sm font-semibold text-red-800">Authentication Error</h3>
+                <p className="mt-1 text-sm text-red-700">{error}</p>
               </div>
-            ) : (
-              'Sign In'
-            )}
-          </button>
-        </form>
-
-        <div className="mt-8 text-center">
-          <p className="text-sm text-gray-600">
-            Don't have an account?{' '}
-            <Link
-              to="/register"
-              className="link-touch font-medium text-blue-600 hover:text-blue-500"
-              aria-label="Create a new account"
-            >
-              Create one now
-            </Link>
-          </p>
-        </div>
-
-        <div className="mt-8 pt-6 border-t border-gray-200">
-          <div className="text-xs text-gray-500 text-center space-y-1">
-            <p className="flex items-center justify-center">
-              <span className="inline-block w-2 h-2 bg-green-500 rounded-full mr-2"></span>
-              Secured with enterprise-grade encryption
-            </p>
-            <p className="flex items-center justify-center gap-2">
-              <Lock className="h-3 w-3" />
-              <span>HttpOnly cookies + CSRF protection</span>
-            </p>
+            </div>
           </div>
-        </div>
-      </div>
+        )}
 
-      {/* Legal Footer */}
-      <div className="fixed bottom-0 left-0 right-0 bg-white/80 backdrop-blur-sm border-t border-gray-200 py-3">
-        <div className="max-w-7xl mx-auto px-4 text-center">
-          <div className="flex flex-wrap justify-center gap-4 text-xs text-gray-600">
-            <a href="/legal/terms" target="_blank" rel="noopener noreferrer" className="hover:text-blue-600 underline">
-              Terms of Service
-            </a>
-            <span className="text-gray-400">•</span>
-            <a href="/legal/privacy" target="_blank" rel="noopener noreferrer" className="hover:text-blue-600 underline">
-              Privacy Policy
-            </a>
-            <span className="text-gray-400">•</span>
-            <a href="/legal/cookies" target="_blank" rel="noopener noreferrer" className="hover:text-blue-600 underline">
-              Cookie Policy
-            </a>
-          </div>
-        </div>
-      </div>
-    </div>
+        {/* Submit button */}
+        <button
+          type="submit"
+          disabled={loading}
+          className="btn btn-primary w-full text-base font-semibold bg-brand-artemis hover:bg-brand-artemis-dark focus:ring-brand-artemis"
+        >
+          {loading ? (
+            <div className="flex items-center justify-center gap-2">
+              <Loader2 className="w-5 h-5 animate-spin" />
+              Signing in...
+            </div>
+          ) : (
+            'Sign In'
+          )}
+        </button>
+      </form>
+
+      {/* Register link */}
+      <p className="mt-6 text-center text-sm text-gray-600">
+        Don't have an account?{' '}
+        <Link
+          to="/register"
+          className="font-semibold text-brand-artemis hover:text-brand-artemis-dark transition-colors"
+          aria-label="Create a new account"
+        >
+          Create one now
+        </Link>
+      </p>
+    </AuthLayout>
   );
 }
