@@ -14,7 +14,7 @@
  */
 
 import { test, expect } from '@playwright/test';
-import { login } from './helpers/auth';
+import { login } from './utils/auth';
 
 test.describe('Templates Page', () => {
   test.describe('FREE User Access', () => {
