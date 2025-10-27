@@ -919,14 +919,7 @@ async def export_post(
             detail=f"Invalid format. Must be one of: {', '.join(valid_formats)}"
         )
 
-    # Check plan access for HTML export (markdown is free)
-    if format.lower() == "html" and not has_feature_access(user_plan, Feature.HTML_EXPORT):
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="HTML export is not available on the Free plan. Please upgrade to Starter or Professional, or use markdown format instead."
-        )
-
-    # Check if subscription is cancelled (for paid features)
+    # Check if subscription is cancelled FIRST (for paid features - takes priority)
     if format.lower() == "html":
         subscription = await db.subscriptions.find_one({"user_id": current_user["_id"]})
         if subscription and subscription.get("status") == "cancelled":
@@ -943,6 +936,13 @@ async def export_post(
                     detail="Your subscription is cancelled. HTML export is no longer available. Please reactivate your subscription or use markdown format."
                 )
 
+    # Check plan access for HTML export (markdown is free)
+    if format.lower() == "html" and not has_feature_access(user_plan, Feature.HTML_EXPORT):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="HTML export is not available on the Free plan. Please upgrade to Starter or Professional, or use markdown format instead."
+        )
+
     # Validate ObjectId
     try:
         post_oid = ObjectId(post_id)
@@ -953,9 +953,10 @@ async def export_post(
         )
 
     # Find post with ownership check (exclude deleted)
+    user_id = current_user["_id"]  # Already an ObjectId from UserInDB model
     post = await db.posts.find_one({
         "_id": post_oid,
-        "userId": ObjectId(current_user["_id"]),
+        "userId": user_id,
         "deletedAt": None
     })
 
@@ -1035,14 +1036,7 @@ async def export_project_posts(
             detail=f"Invalid format. Must be one of: {', '.join(valid_formats)}"
         )
 
-    # Check plan access for HTML export (markdown is free)
-    if format.lower() == "html" and not has_feature_access(user_plan, Feature.HTML_EXPORT):
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="HTML export is not available on the Free plan. Please upgrade to Starter or Professional, or use markdown format instead."
-        )
-
-    # Check if subscription is cancelled (for paid features)
+    # Check if subscription is cancelled FIRST (for paid features - takes priority)
     if format.lower() == "html":
         subscription = await db.subscriptions.find_one({"user_id": current_user["_id"]})
         if subscription and subscription.get("status") == "cancelled":
@@ -1059,6 +1053,13 @@ async def export_project_posts(
                     detail="Your subscription is cancelled. HTML export is no longer available. Please reactivate your subscription or use markdown format."
                 )
 
+    # Check plan access for HTML export (markdown is free)
+    if format.lower() == "html" and not has_feature_access(user_plan, Feature.HTML_EXPORT):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="HTML export is not available on the Free plan. Please upgrade to Starter or Professional, or use markdown format instead."
+        )
+
     # Validate ObjectId
     try:
         project_oid = ObjectId(project_id)
@@ -1069,9 +1070,10 @@ async def export_project_posts(
         )
 
     # Verify project exists and user owns it
+    user_id = current_user["_id"]  # Already an ObjectId from MongoDB document
     project = await db.projects.find_one({
         "_id": project_oid,
-        "userId": ObjectId(current_user["_id"])
+        "userId": user_id
     })
 
     if not project:
@@ -1083,7 +1085,7 @@ async def export_project_posts(
     # Get all non-deleted posts for this project
     posts = await db.posts.find({
         "projectId": project_oid,
-        "userId": ObjectId(current_user["_id"]),
+        "userId": user_id,
         "deletedAt": None
     }).to_list(length=None)
 
