@@ -2,6 +2,9 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Import auth-specific styles */
+@import './styles/auth.css';
+
 /* Global styles */
 body {
   @apply bg-gray-50 text-gray-900;

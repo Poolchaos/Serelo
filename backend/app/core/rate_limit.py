@@ -50,7 +50,7 @@ limiter = Limiter(
 # Based on OWASP API Security best practices
 RATE_LIMITS = {
     # Authentication endpoints (strictest) - prevent brute force
-    "auth_register": "5/minute",       # 5 registrations per minute per IP
+    "auth_register": "3/hour",         # 3 registrations per hour per IP (anti-abuse)
     "auth_login": "10/minute",         # 10 login attempts per minute per IP
     "auth_refresh": "10/minute",       # 10 token refreshes per minute
     "auth_verify": "10/minute",        # 10 email verification attempts per minute
