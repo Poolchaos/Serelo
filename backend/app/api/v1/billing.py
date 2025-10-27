@@ -32,7 +32,7 @@ from app.schemas.billing import (
 )
 from app.services.paystack_service import paystack_service
 from app.services.currency_service import currency_service
-from app.services.email_service import EmailService
+from app.services.email_service import email_service, EmailService
 from app.services.cancellation_enforcement_service import get_cancellation_enforcement_service
 
 logger = logging.getLogger(__name__)
@@ -786,7 +786,29 @@ async def _handle_payment_success(payment_data: dict):
                 await transactions_collection.insert_one(renewal_transaction.dict())
                 logger.info(f"✅ Renewal transaction created for reference: {reference}")
 
-                # TODO: Send renewal confirmation email
+                # Send renewal confirmation email
+                try:
+                    users_collection = db.users
+                    user_doc = await users_collection.find_one({"_id": existing_subscription["user_id"]})
+                    if user_doc:
+                        user_email = user_doc.get("email")
+                        user_name = user_doc.get("name", "User")
+                        plan_name = existing_subscription["plan_type"].title()
+
+                        next_renewal = existing_subscription.get("billing_cycle_end", datetime.utcnow() + timedelta(days=30))
+
+                        await email_service.send_subscription_renewal_email(
+                            to_email=user_email,
+                            user_name=user_name,
+                            plan_name=plan_name,
+                            amount=amount,
+                            renewal_date=next_renewal.strftime("%B %d, %Y"),
+                            currency=existing_subscription.get("currency", "ZAR")
+                        )
+                        logger.info(f"Renewal confirmation email sent to {user_email}")
+                except Exception as e:
+                    logger.error(f"Failed to send renewal confirmation email: {e}")
+
                 return
 
         # If not a renewal, handle as new subscription purchase
@@ -862,7 +884,24 @@ async def _handle_payment_success(payment_data: dict):
 
         logger.info(f"✅ Subscription activated for user {user_id}: {plan_type} ({transaction.currency} {amount})")
 
-        # TODO: Send confirmation email to user
+        # Send confirmation email to user
+        try:
+            users_collection = db.users
+            user_doc = await users_collection.find_one({"_id": user_id})
+            if user_doc:
+                user_email = user_doc.get("email")
+                user_name = user_doc.get("name", "User")
+
+                await email_service.send_subscription_started_email(
+                    to_email=user_email,
+                    user_name=user_name,
+                    plan_name=plan_type.title(),
+                    amount=amount,
+                    currency=transaction.currency
+                )
+                logger.info(f"Subscription started email sent to {user_email}")
+        except Exception as e:
+            logger.error(f"Failed to send subscription started email: {e}")
 
     except Exception as e:
         logger.error(f"Error handling payment success: {e}", exc_info=True)
@@ -903,7 +942,39 @@ async def _handle_payment_failed(payment_data: dict):
 
             if result.modified_count > 0:
                 logger.info(f"✅ Subscription cancelled due to payment failure: {subscription_code}")
-                # TODO: Send payment failure email to user
+
+                # Send payment failure email to user
+                try:
+                    # Get subscription details to find user and plan info
+                    subscription_doc = await subscriptions_collection.find_one(
+                        {"paystack_subscription_code": subscription_code}
+                    )
+
+                    if subscription_doc:
+                        users_collection = db.users
+                        user_doc = await users_collection.find_one({"_id": subscription_doc["user_id"]})
+
+                        if user_doc:
+                            user_email = user_doc.get("email")
+                            user_name = user_doc.get("name", "User")
+                            plan_name = subscription_doc["plan_type"].title()
+                            amount = subscription_doc.get("amount", 0)
+                            currency = subscription_doc.get("currency", "ZAR")
+
+                            # Calculate retry date (usually 3-7 days, using 3 as default)
+                            retry_date = (datetime.utcnow() + timedelta(days=3)).strftime("%B %d, %Y")
+
+                            await email_service.send_payment_failure_email(
+                                to_email=user_email,
+                                user_name=user_name,
+                                plan_name=plan_name,
+                                amount=amount,
+                                retry_date=retry_date,
+                                currency=currency
+                            )
+                            logger.info(f"Payment failure email sent to {user_email}")
+                except Exception as e:
+                    logger.error(f"Failed to send payment failure email: {e}")
             else:
                 logger.warning(f"No subscription found to cancel for: {subscription_code}")
 

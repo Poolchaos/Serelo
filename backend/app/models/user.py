@@ -22,6 +22,13 @@ class UserStatus(str, Enum):
     SUSPENDED = "suspended"  # For future moderation use
 
 
+class UserRole(str, Enum):
+    """User role for access control."""
+    USER = "user"  # Regular user
+    MODERATOR = "moderator"  # Can moderate content
+    ADMIN = "admin"  # Full system access
+
+
 class PyObjectId(ObjectId):
     """Custom ObjectId type for Pydantic v2."""
 
@@ -72,6 +79,7 @@ class User(BaseModel):
     first_name: str = ""
     last_name: str = ""
     plan: str = "free"  # "free" | "starter" | "pro"
+    role: UserRole = UserRole.USER  # User access role
     is_verified: bool = False  # Email verification status (always True for OAuth users)
     social_connections: list[SocialConnection] = Field(default_factory=list)  # Linked OAuth accounts
     verification_token: Optional[str] = None  # Single-use verification token
@@ -116,6 +124,7 @@ class UserResponse(BaseModel):
     first_name: str
     last_name: str
     plan: str
+    role: UserRole = UserRole.USER
     is_verified: bool
     created_at: datetime
 
@@ -127,6 +136,7 @@ class UserResponse(BaseModel):
                 "first_name": "John",
                 "last_name": "Doe",
                 "plan": "free",
+                "role": "user",
                 "is_verified": True,
                 "created_at": "2025-10-08T12:00:00"
             }

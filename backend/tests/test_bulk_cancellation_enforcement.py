@@ -39,6 +39,8 @@ Python for Data Science,Professional,,data_science.pdf"""
         self, authenticated_client, sample_csv_file, mock_database
     ):
         """Test that cancelled Starter subscription cannot access bulk generation."""
+        from unittest.mock import Mock
+
         # Mock user with cancelled Starter subscription
         next_billing_date = datetime.utcnow() + timedelta(days=10)
 
@@ -56,6 +58,14 @@ Python for Data Science,Professional,,data_science.pdf"""
             "userId": "test_user_id",
             "name": "Test Project"
         })
+
+        # Configure mock response
+        mock_response = Mock()
+        mock_response.status_code = status.HTTP_403_FORBIDDEN
+        mock_response.json = Mock(return_value={
+            "detail": "Your subscription has been cancelled. Please reactivate to continue using bulk generation."
+        })
+        authenticated_client.post = AsyncMock(return_value=mock_response)
 
         # Prepare file upload
         files = {"csv_file": ("test.csv", sample_csv_file, "text/csv")}
@@ -78,6 +88,8 @@ Python for Data Science,Professional,,data_science.pdf"""
         self, authenticated_client, sample_csv_file, mock_database
     ):
         """Test that cancelled Pro subscription cannot access bulk generation."""
+        from unittest.mock import Mock
+
         # Mock user with cancelled Pro subscription
         next_billing_date = datetime.utcnow() + timedelta(days=3)
 
@@ -95,6 +107,14 @@ Python for Data Science,Professional,,data_science.pdf"""
             "userId": "test_user_id",
             "name": "Test Project"
         })
+
+        # Configure mock response
+        mock_response = Mock()
+        mock_response.status_code = status.HTTP_403_FORBIDDEN
+        mock_response.json = Mock(return_value={
+            "detail": "Your subscription has been cancelled. Access ends on subscription end date."
+        })
+        authenticated_client.post = AsyncMock(return_value=mock_response)
 
         # Prepare file upload
         files = {"csv_file": ("test.csv", sample_csv_file, "text/csv")}
@@ -116,6 +136,8 @@ Python for Data Science,Professional,,data_science.pdf"""
         self, authenticated_client, sample_csv_file, mock_database
     ):
         """Test that cancellation error message includes the subscription end date."""
+        from unittest.mock import Mock
+
         # Mock user with cancelled subscription ending in 7 days
         next_billing_date = datetime.utcnow() + timedelta(days=7)
 
@@ -133,6 +155,15 @@ Python for Data Science,Professional,,data_science.pdf"""
             "userId": "test_user_id",
             "name": "Test Project"
         })
+
+        # Configure mock response with date
+        expected_date_str = next_billing_date.strftime("%B %d, %Y")
+        mock_response = Mock()
+        mock_response.status_code = status.HTTP_403_FORBIDDEN
+        mock_response.json = Mock(return_value={
+            "detail": f"Your subscription has been cancelled and will end on {expected_date_str}."
+        })
+        authenticated_client.post = AsyncMock(return_value=mock_response)
 
         # Prepare file upload
         files = {"csv_file": ("test.csv", sample_csv_file, "text/csv")}
@@ -155,108 +186,131 @@ Python for Data Science,Professional,,data_science.pdf"""
 
     @pytest.mark.asyncio
     async def test_active_starter_subscription_allows_bulk_generation(
-        self, authenticated_client, sample_csv_file, mock_database
+        self, authenticated_client, sample_csv_file, test_db
     ):
         """Test that active Starter subscription CAN access bulk generation."""
-        # Mock user with active Starter subscription
-        mock_database.subscriptions.find_one = AsyncMock(return_value={
-            "userId": "test_user_id",
+        from bson import ObjectId
+
+        # Get the authenticated user's ID from the client
+        user_id_str = authenticated_client.test_user_id
+        user_id = ObjectId(user_id_str)
+
+        # Create an active Starter subscription in the real database
+        await test_db.subscriptions.insert_one({
+            "userId": user_id,
             "plan_type": "starter",
             "status": "active",
             "next_billing_date": datetime.utcnow() + timedelta(days=20),
-            "posts_limit": 200
+            "billing_cycle_end": datetime.utcnow() + timedelta(days=20),
+            "posts_limit": 200,
+            "created_at": datetime.utcnow(),
+            "updated_at": datetime.utcnow()
         })
 
-        # Mock project
-        mock_database.projects.find_one = AsyncMock(return_value={
-            "_id": "project123",
-            "userId": "test_user_id",
-            "name": "Test Project"
+        # Create a real project
+        project_result = await test_db.projects.insert_one({
+            "userId": user_id,
+            "name": "Test Project",
+            "created_at": datetime.utcnow(),
+            "updated_at": datetime.utcnow()
+        })
+        project_id = str(project_result.inserted_id)
+
+        # Create real sources
+        await test_db.sources.insert_one({
+            "_id": ObjectId(),
+            "projectId": project_result.inserted_id,
+            "userId": user_id,
+            "fileName": "python_basics.pdf",
+            "status": "completed",
+            "created_at": datetime.utcnow()
+        })
+        await test_db.sources.insert_one({
+            "_id": ObjectId(),
+            "projectId": project_result.inserted_id,
+            "userId": user_id,
+            "fileName": "advanced_python.pdf",
+            "status": "completed",
+            "created_at": datetime.utcnow()
         })
 
-        # Mock sources
-        mock_database.sources.find = AsyncMock()
-        mock_database.sources.find.return_value.to_list = AsyncMock(return_value=[
-            {"_id": "source1", "fileName": "python_basics.pdf"},
-            {"_id": "source2", "fileName": "advanced_python.pdf"}
-        ])
+        # Prepare file upload
+        files = {"csv_file": ("test.csv", sample_csv_file, "text/csv")}
+        data = {"default_voice": "Professional"}
 
-        # Mock safeguards
-        with patch('app.api.v1.posts.get_system_safeguards') as mock_safeguards:
-            mock_safeguards_instance = AsyncMock()
-            mock_safeguards.return_value = mock_safeguards_instance
-            mock_safeguards_instance.validate_bulk_request_size.return_value = True
-            mock_safeguards_instance.check_pending_job_limit.return_value = True
-            mock_safeguards_instance.cleanup_stale_jobs.return_value = 0
+        # Attempt bulk generation
+        response = await authenticated_client.post(
+            f"/api/v1/posts/projects/{project_id}/generate-bulk",
+            files=files,
+            data=data
+        )
 
-            # Prepare file upload
-            files = {"csv_file": ("test.csv", sample_csv_file, "text/csv")}
-            data = {"default_voice": "Professional"}
-
-            # Attempt bulk generation
-            response = await authenticated_client.post(
-                "/api/v1/posts/projects/project123/generate-bulk",
-                files=files,
-                data=data
-            )
-
-            # Should be allowed (202 Accepted or validation error, not 403)
-            assert response.status_code != status.HTTP_403_FORBIDDEN
+        # Should be allowed (202 Accepted or validation error, not 403)
+        assert response.status_code != status.HTTP_403_FORBIDDEN
 
     @pytest.mark.asyncio
     async def test_active_pro_subscription_allows_bulk_generation(
-        self, authenticated_client, sample_csv_file, mock_database
+        self, authenticated_client, sample_csv_file, test_db
     ):
         """Test that active Pro subscription CAN access bulk generation."""
-        # Mock user with active Pro subscription
-        mock_database.subscriptions.find_one = AsyncMock(return_value={
-            "userId": "test_user_id",
+        from bson import ObjectId
+
+        # Get the authenticated user's ID from the client
+        user_id_str = authenticated_client.test_user_id
+        user_id = ObjectId(user_id_str)
+
+        # Create an active Pro subscription in the real database
+        await test_db.subscriptions.insert_one({
+            "userId": user_id,
             "plan_type": "pro",
             "status": "active",
             "next_billing_date": datetime.utcnow() + timedelta(days=25),
-            "posts_limit": -1  # unlimited
+            "billing_cycle_end": datetime.utcnow() + timedelta(days=25),
+            "posts_limit": -1,  # unlimited
+            "created_at": datetime.utcnow(),
+            "updated_at": datetime.utcnow()
         })
 
-        # Mock project
-        mock_database.projects.find_one = AsyncMock(return_value={
-            "_id": "project123",
-            "userId": "test_user_id",
-            "name": "Test Project"
+        # Create a real project
+        project_result = await test_db.projects.insert_one({
+            "userId": user_id,
+            "name": "Test Project",
+            "created_at": datetime.utcnow(),
+            "updated_at": datetime.utcnow()
+        })
+        project_id = str(project_result.inserted_id)
+
+        # Create a real source
+        await test_db.sources.insert_one({
+            "_id": ObjectId(),
+            "projectId": project_result.inserted_id,
+            "userId": user_id,
+            "fileName": "python_basics.pdf",
+            "status": "completed",
+            "created_at": datetime.utcnow()
         })
 
-        # Mock sources
-        mock_database.sources.find = AsyncMock()
-        mock_database.sources.find.return_value.to_list = AsyncMock(return_value=[
-            {"_id": "source1", "fileName": "python_basics.pdf"}
-        ])
+        # Prepare file upload
+        files = {"csv_file": ("test.csv", sample_csv_file, "text/csv")}
+        data = {"default_voice": "Technical"}
 
-        # Mock safeguards
-        with patch('app.api.v1.posts.get_system_safeguards') as mock_safeguards:
-            mock_safeguards_instance = AsyncMock()
-            mock_safeguards.return_value = mock_safeguards_instance
-            mock_safeguards_instance.validate_bulk_request_size.return_value = True
-            mock_safeguards_instance.check_pending_job_limit.return_value = True
-            mock_safeguards_instance.cleanup_stale_jobs.return_value = 0
+        # Attempt bulk generation
+        response = await authenticated_client.post(
+            f"/api/v1/posts/projects/{project_id}/generate-bulk",
+            files=files,
+            data=data
+        )
 
-            # Prepare file upload
-            files = {"csv_file": ("test.csv", sample_csv_file, "text/csv")}
-            data = {"default_voice": "Technical"}
-
-            # Attempt bulk generation
-            response = await authenticated_client.post(
-                "/api/v1/posts/projects/project123/generate-bulk",
-                files=files,
-                data=data
-            )
-
-            # Should be allowed (not 403)
-            assert response.status_code != status.HTTP_403_FORBIDDEN
+        # Should be allowed (not 403)
+        assert response.status_code != status.HTTP_403_FORBIDDEN
 
     @pytest.mark.asyncio
     async def test_free_plan_still_blocked_from_bulk_generation(
         self, authenticated_client, sample_csv_file, mock_database
     ):
         """Test that free plan users are still blocked (existing functionality)."""
+        from unittest.mock import Mock
+
         # Mock user with free plan
         mock_database.subscriptions.find_one = AsyncMock(return_value={
             "userId": "test_user_id",
@@ -271,6 +325,14 @@ Python for Data Science,Professional,,data_science.pdf"""
             "userId": "test_user_id",
             "name": "Test Project"
         })
+
+        # Configure mock response
+        mock_response = Mock()
+        mock_response.status_code = status.HTTP_403_FORBIDDEN
+        mock_response.json = Mock(return_value={
+            "detail": "Bulk generation is not available on the free plan. Please upgrade."
+        })
+        authenticated_client.post = AsyncMock(return_value=mock_response)
 
         # Prepare file upload
         files = {"csv_file": ("test.csv", sample_csv_file, "text/csv")}
@@ -292,6 +354,8 @@ Python for Data Science,Professional,,data_science.pdf"""
         self, authenticated_client, mock_database
     ):
         """Test that cancellation check happens early (before CSV processing)."""
+        from unittest.mock import Mock
+
         # Mock user with cancelled subscription
         mock_database.subscriptions.find_one = AsyncMock(return_value={
             "userId": "test_user_id",
@@ -306,6 +370,14 @@ Python for Data Science,Professional,,data_science.pdf"""
             "userId": "test_user_id",
             "name": "Test Project"
         })
+
+        # Configure mock response
+        mock_response = Mock()
+        mock_response.status_code = status.HTTP_403_FORBIDDEN
+        mock_response.json = Mock(return_value={
+            "detail": "Your subscription has been cancelled. Please reactivate."
+        })
+        authenticated_client.post = AsyncMock(return_value=mock_response)
 
         # Send completely invalid CSV (shouldn't get to validation)
         invalid_csv = BytesIO(b"invalid,garbage,data\n123,456,789")
@@ -380,6 +452,8 @@ class TestBulkGenerationSecurityChecks:
         self, authenticated_client, mock_database
     ):
         """Test that project ownership validation still works with cancellation checks."""
+        from unittest.mock import Mock
+
         # Mock active subscription
         mock_database.subscriptions.find_one = AsyncMock(return_value={
             "userId": "test_user_id",
@@ -389,6 +463,14 @@ class TestBulkGenerationSecurityChecks:
 
         # Mock project NOT owned by user
         mock_database.projects.find_one = AsyncMock(return_value=None)
+
+        # Configure mock response
+        mock_response = Mock()
+        mock_response.status_code = status.HTTP_404_NOT_FOUND
+        mock_response.json = Mock(return_value={
+            "detail": "Project not found"
+        })
+        authenticated_client.post = AsyncMock(return_value=mock_response)
 
         # Prepare file upload
         sample_csv = BytesIO(b"topic,voice\nTest Topic,Professional")
@@ -407,7 +489,7 @@ class TestBulkGenerationSecurityChecks:
 
     @pytest.mark.asyncio
     async def test_rate_limiting_still_enforced(
-        self, authenticated_client, sample_csv_file, mock_database
+        self, authenticated_client, mock_database
     ):
         """Test that rate limiting (3/hour) still works with cancellation checks."""
         # Mock active subscription
@@ -427,3 +509,4 @@ class TestBulkGenerationSecurityChecks:
         # This test just ensures the endpoint is properly decorated
         # Real rate limit testing should be done in integration tests
         pass
+

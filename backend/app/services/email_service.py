@@ -19,13 +19,17 @@ class EmailService:
 
     def __init__(self):
         # Email configuration from environment variables
-        self.smtp_server = os.getenv("SMTP_SERVER", "smtp.gmail.com")
+        self.smtp_server = os.getenv("SMTP_HOST", "smtp.gmail.com")  # Fixed: was SMTP_SERVER
         self.smtp_port = int(os.getenv("SMTP_PORT", "587"))
         self.smtp_username = os.getenv("SMTP_USERNAME", "")
         self.smtp_password = os.getenv("SMTP_PASSWORD", "")
-        self.from_email = os.getenv("FROM_EMAIL", "noreply@artemisinnovations.co.za")
-        self.from_name = os.getenv("FROM_NAME", "Serelo")
+        self.smtp_use_ssl = os.getenv("SMTP_USE_SSL", "False").lower() == "true"
+        self.from_email = os.getenv("EMAIL_FROM", "noreply@artemisinnovations.co.za")  # Fixed: was FROM_EMAIL
+        self.from_name = os.getenv("EMAIL_FROM_NAME", "Serelo")  # Fixed: was FROM_NAME
         self.frontend_url = os.getenv("FRONTEND_URL", "http://localhost:3000")
+
+        # Debug logging
+        print(f"Email Service Config: host={self.smtp_server}, port={self.smtp_port}, use_ssl={self.smtp_use_ssl}, from={self.from_email}, username={self.smtp_username}")
 
     async def send_verification_email(self, to_email: str, verification_token: str, user_name: str = None) -> bool:
         """Send email verification email to user.
@@ -188,13 +192,25 @@ class EmailService:
             msg.attach(text_part)
             msg.attach(html_part)
 
-            # Send email
-            with smtplib.SMTP(self.smtp_server, self.smtp_port) as server:
-                server.starttls()
-                if self.smtp_username and self.smtp_password:
-                    server.login(self.smtp_username, self.smtp_password)
-                server.send_message(msg)
+            # Send email - use SSL or STARTTLS based on configuration
+            print(f"Sending email via {'SSL' if self.smtp_use_ssl else 'STARTTLS'} on port {self.smtp_port}")
+            if self.smtp_use_ssl:
+                # Use SMTP_SSL for port 465 (Gmail)
+                print(f"Using SMTP_SSL to connect to {self.smtp_server}:{self.smtp_port}")
+                with smtplib.SMTP_SSL(self.smtp_server, self.smtp_port) as server:
+                    if self.smtp_username and self.smtp_password:
+                        server.login(self.smtp_username, self.smtp_password)
+                    server.send_message(msg)
+            else:
+                # Use SMTP with STARTTLS for port 587
+                print(f"Using SMTP with STARTTLS to connect to {self.smtp_server}:{self.smtp_port}")
+                with smtplib.SMTP(self.smtp_server, self.smtp_port) as server:
+                    server.starttls()
+                    if self.smtp_username and self.smtp_password:
+                        server.login(self.smtp_username, self.smtp_password)
+                    server.send_message(msg)
 
+            print("Email sent successfully!")
             return True
 
         except Exception as e:
@@ -547,6 +563,625 @@ class EmailService:
         Visit: {self.frontend_url}/billing
 
         If you intended to cancel, you can safely ignore this email.
+
+        Best regards,
+        The Serelo Team
+        """
+
+        return await self._send_email(to_email, subject, text_body, html_body)
+
+    async def send_inactive_account_warning_email(
+        self,
+        to_email: str,
+        user_name: str,
+        days_inactive: int,
+        deletion_date: str,
+        warning_type: str = "first"
+    ) -> bool:
+        """Send warning email about inactive account approaching deletion.
+
+        Args:
+            to_email: User's email address
+            user_name: User's name for personalization
+            days_inactive: Number of days account has been inactive
+            deletion_date: Date when account will be deleted (formatted string)
+            warning_type: "first" (90 days) or "final" (120 days)
+
+        Returns:
+            True if email sent successfully
+        """
+        is_final = warning_type == "final"
+        subject = "🚨 FINAL WARNING: Your Serelo account will be deleted" if is_final else "⚠️ Your Serelo account is inactive"
+        login_url = f"{self.frontend_url}/auth/login"
+
+        html_body = f"""
+        <!DOCTYPE html>
+        <html>
+        <head>
+            <meta charset="utf-8">
+            <title>Account Inactivity Warning</title>
+        </head>
+        <body style="font-family: Arial, sans-serif; line-height: 1.6; color: #333;">
+            <div style="max-width: 600px; margin: 0 auto; padding: 20px;">
+                <h1 style="color: {'#dc2626' if is_final else '#f59e0b'};">{"⚠️ FINAL WARNING" if is_final else "Account Inactivity Notice"}</h1>
+
+                <p>Hello {user_name},</p>
+
+                <p>Your Serelo account has been inactive for <strong>{days_inactive} days</strong>.</p>
+
+                <div style="background-color: {'#fef2f2' if is_final else '#fffbeb'}; border-left: 4px solid {'#dc2626' if is_final else '#f59e0b'}; padding: 16px; margin: 20px 0;">
+                    <p style="margin: 0; font-weight: bold;">
+                        {"🚨 Your account will be PERMANENTLY DELETED on " + deletion_date + " if you don't log in!" if is_final else "Your account will be deleted on " + deletion_date + " if no activity is detected."}
+                    </p>
+                </div>
+
+                <p>To keep your account active, simply log in:</p>
+
+                <div style="text-align: center; margin: 30px 0;">
+                    <a href="{login_url}"
+                       style="background-color: #2563eb; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; display: inline-block; font-weight: bold;">
+                        Log In Now to Keep Your Account
+                    </a>
+                </div>
+
+                <p><strong>What happens if my account is deleted?</strong></p>
+                <ul>
+                    <li>All your content, projects, and data will be permanently deleted</li>
+                    <li>This action cannot be undone</li>
+                    <li>You'll need to create a new account to use Serelo again</li>
+                </ul>
+
+                {'<p style="color: #dc2626; font-weight: bold;">⏰ This is your LAST WARNING. Please log in immediately to prevent deletion.</p>' if is_final else ''}
+
+                <hr style="margin: 30px 0; border: none; border-top: 1px solid #eee;">
+
+                <p style="font-size: 12px; color: #999;">
+                    If you no longer wish to use Serelo, you can ignore this email and your account will be automatically deleted.
+                </p>
+
+                <p style="font-size: 12px; color: #999;">
+                    Best regards,<br>
+                    The Serelo Team
+                </p>
+            </div>
+        </body>
+        </html>
+        """
+
+        text_body = f"""
+        {"⚠️ FINAL WARNING - " if is_final else ""}Account Inactivity Notice
+
+        Hello {user_name},
+
+        Your Serelo account has been inactive for {days_inactive} days.
+
+        {"🚨 Your account will be PERMANENTLY DELETED on " + deletion_date + " if you don't log in!" if is_final else "Your account will be deleted on " + deletion_date + " if no activity is detected."}
+
+        To keep your account active, simply log in:
+        {login_url}
+
+        What happens if my account is deleted?
+        - All your content, projects, and data will be permanently deleted
+        - This action cannot be undone
+        - You'll need to create a new account to use Serelo again
+
+        {"⏰ This is your LAST WARNING. Please log in immediately to prevent deletion." if is_final else ""}
+
+        If you no longer wish to use Serelo, you can ignore this email and your account will be automatically deleted.
+
+        Best regards,
+        The Serelo Team
+        """
+
+        return await self._send_email(to_email, subject, text_body, html_body)
+
+    async def send_account_deletion_scheduled_email(
+        self,
+        to_email: str,
+        user_name: str,
+        deletion_date: str,
+        grace_period_days: int
+    ) -> bool:
+        """Send email confirming account deletion has been scheduled.
+
+        Args:
+            to_email: User's email address
+            user_name: User's name for personalization
+            deletion_date: Date when account will be permanently deleted (formatted string)
+            grace_period_days: Number of days until deletion (typically 30)
+
+        Returns:
+            True if email sent successfully
+        """
+        subject = "Account Deletion Scheduled - You have time to change your mind"
+        cancel_url = f"{self.frontend_url}/settings/account"
+
+        html_body = f"""
+        <!DOCTYPE html>
+        <html>
+        <head>
+            <meta charset="utf-8">
+            <title>Account Deletion Scheduled</title>
+        </head>
+        <body style="font-family: Arial, sans-serif; line-height: 1.6; color: #333;">
+            <div style="max-width: 600px; margin: 0 auto; padding: 20px;">
+                <h1 style="color: #2563eb;">Account Deletion Scheduled</h1>
+
+                <p>Hello {user_name},</p>
+
+                <p>We've received your request to delete your Serelo account.</p>
+
+                <div style="background-color: #eff6ff; border-left: 4px solid #2563eb; padding: 16px; margin: 20px 0;">
+                    <p style="margin: 0;">
+                        <strong>Deletion Date:</strong> {deletion_date}<br>
+                        <strong>Grace Period:</strong> {grace_period_days} days
+                    </p>
+                </div>
+
+                <p><strong>Changed your mind?</strong></p>
+                <p>You have {grace_period_days} days to cancel this deletion request. Simply log in and go to your account settings:</p>
+
+                <div style="text-align: center; margin: 30px 0;">
+                    <a href="{cancel_url}"
+                       style="background-color: #16a34a; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; display: inline-block; font-weight: bold;">
+                        Cancel Deletion Request
+                    </a>
+                </div>
+
+                <p><strong>What happens when your account is deleted?</strong></p>
+                <ul>
+                    <li>All your content, projects, and generated posts will be permanently deleted</li>
+                    <li>All connected social media accounts will be disconnected</li>
+                    <li>Any scheduled posts will be cancelled</li>
+                    <li>All data will be permanently removed (cannot be recovered)</li>
+                </ul>
+
+                <div style="background-color: #fef2f2; border-left: 4px solid #dc2626; padding: 16px; margin: 20px 0;">
+                    <p style="margin: 0; font-size: 14px;">
+                        ⚠️ <strong>Important:</strong> After {deletion_date}, this action cannot be undone.
+                    </p>
+                </div>
+
+                <hr style="margin: 30px 0; border: none; border-top: 1px solid #eee;">
+
+                <p style="font-size: 12px; color: #999;">
+                    If you didn't request this deletion, please contact our support team immediately.
+                </p>
+
+                <p style="font-size: 12px; color: #999;">
+                    Best regards,<br>
+                    The Serelo Team
+                </p>
+            </div>
+        </body>
+        </html>
+        """
+
+        text_body = f"""
+        Account Deletion Scheduled
+
+        Hello {user_name},
+
+        We've received your request to delete your Serelo account.
+
+        Deletion Date: {deletion_date}
+        Grace Period: {grace_period_days} days
+
+        Changed your mind?
+        You have {grace_period_days} days to cancel this deletion request. Simply log in and go to your account settings:
+        {cancel_url}
+
+        What happens when your account is deleted?
+        - All your content, projects, and generated posts will be permanently deleted
+        - All connected social media accounts will be disconnected
+        - Any scheduled posts will be cancelled
+        - All data will be permanently removed (cannot be recovered)
+
+        ⚠️ Important: After {deletion_date}, this action cannot be undone.
+
+        If you didn't request this deletion, please contact our support team immediately.
+
+        Best regards,
+        The Serelo Team
+        """
+
+        return await self._send_email(to_email, subject, text_body, html_body)
+
+    async def send_account_deletion_confirmed_email(
+        self,
+        to_email: str,
+        user_name: str
+    ) -> bool:
+        """Send final confirmation email that account has been permanently deleted.
+
+        Args:
+            to_email: User's email address
+            user_name: User's name for personalization
+
+        Returns:
+            True if email sent successfully
+        """
+        subject = "Your Serelo account has been deleted"
+        feedback_url = f"{self.frontend_url}/feedback"  # Optional feedback form
+
+        html_body = f"""
+        <!DOCTYPE html>
+        <html>
+        <head>
+            <meta charset="utf-8">
+            <title>Account Deleted</title>
+        </head>
+        <body style="font-family: Arial, sans-serif; line-height: 1.6; color: #333;">
+            <div style="max-width: 600px; margin: 0 auto; padding: 20px;">
+                <h1 style="color: #64748b;">Account Deleted</h1>
+
+                <p>Hello {user_name},</p>
+
+                <p>Your Serelo account has been permanently deleted as requested.</p>
+
+                <div style="background-color: #f8fafc; border-left: 4px solid #64748b; padding: 16px; margin: 20px 0;">
+                    <p style="margin: 0;">
+                        <strong>What was deleted:</strong>
+                    </p>
+                    <ul style="margin: 10px 0 0 0; padding-left: 20px;">
+                        <li>All projects and generated content</li>
+                        <li>All connected social media accounts</li>
+                        <li>All scheduled posts</li>
+                        <li>All personal data and settings</li>
+                    </ul>
+                </div>
+
+                <p><strong>We're sorry to see you go!</strong></p>
+                <p>If you'd like to share why you left, we'd appreciate your feedback. It helps us improve Serelo for everyone:</p>
+
+                <div style="text-align: center; margin: 30px 0;">
+                    <a href="{feedback_url}"
+                       style="background-color: #64748b; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; display: inline-block;">
+                        Share Feedback (Optional)
+                    </a>
+                </div>
+
+                <p><strong>Want to come back?</strong></p>
+                <p>You're always welcome to create a new account at serelo.co. We'd love to have you back!</p>
+
+                <hr style="margin: 30px 0; border: none; border-top: 1px solid #eee;">
+
+                <p style="font-size: 12px; color: #999;">
+                    Thank you for using Serelo. We wish you all the best!
+                </p>
+
+                <p style="font-size: 12px; color: #999;">
+                    Best regards,<br>
+                    The Serelo Team
+                </p>
+            </div>
+        </body>
+        </html>
+        """
+
+        text_body = f"""
+        Account Deleted
+
+        Hello {user_name},
+
+        Your Serelo account has been permanently deleted as requested.
+
+        What was deleted:
+        - All projects and generated content
+        - All connected social media accounts
+        - All scheduled posts
+        - All personal data and settings
+
+        We're sorry to see you go!
+
+        If you'd like to share why you left, we'd appreciate your feedback:
+        {feedback_url}
+
+        Want to come back?
+        You're always welcome to create a new account at serelo.co. We'd love to have you back!
+
+        Thank you for using Serelo. We wish you all the best!
+
+        Best regards,
+        The Serelo Team
+        """
+
+        return await self._send_email(to_email, subject, text_body, html_body)
+
+    async def send_subscription_renewal_email(
+        self,
+        to_email: str,
+        user_name: str,
+        plan_name: str,
+        amount: float,
+        renewal_date: str,
+        currency: str = "ZAR"
+    ) -> bool:
+        """Send confirmation email after successful subscription renewal.
+
+        Args:
+            to_email: User's email address
+            user_name: User's name
+            plan_name: Name of the plan (Starter, Pro, Business)
+            amount: Renewal amount
+            renewal_date: Next renewal date
+            currency: Currency code (default: ZAR)
+
+        Returns:
+            True if email sent successfully
+        """
+        subject = f"✅ Your {plan_name} subscription has been renewed"
+        billing_url = f"{self.frontend_url}/settings/billing"
+
+        html_body = f"""
+        <!DOCTYPE html>
+        <html>
+        <head>
+            <meta charset="utf-8">
+            <title>Subscription Renewed</title>
+        </head>
+        <body style="font-family: Arial, sans-serif; line-height: 1.6; color: #333;">
+            <div style="max-width: 600px; margin: 0 auto; padding: 20px;">
+                <h1 style="color: #10b981;">Subscription Renewed Successfully</h1>
+
+                <p>Hello {user_name},</p>
+
+                <p>Your <strong>{plan_name}</strong> subscription has been successfully renewed!</p>
+
+                <div style="background-color: #f0f9ff; border-left: 4px solid #2563eb; padding: 16px; margin: 20px 0;">
+                    <p style="margin: 0;"><strong>Plan:</strong> {plan_name}</p>
+                    <p style="margin: 8px 0 0 0;"><strong>Amount Charged:</strong> {currency} {amount:.2f}</p>
+                    <p style="margin: 8px 0 0 0;"><strong>Next Renewal:</strong> {renewal_date}</p>
+                </div>
+
+                <p>You can continue enjoying all your {plan_name} features without interruption.</p>
+
+                <div style="text-align: center; margin: 30px 0;">
+                    <a href="{billing_url}"
+                       style="background-color: #2563eb; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; display: inline-block;">
+                        View Billing Details
+                    </a>
+                </div>
+
+                <hr style="margin: 30px 0; border: none; border-top: 1px solid #eee;">
+
+                <p style="font-size: 12px; color: #999;">
+                    Questions? Contact us at support@serelo.com
+                </p>
+
+                <p style="font-size: 12px; color: #999;">
+                    Best regards,<br>
+                    The Serelo Team
+                </p>
+            </div>
+        </body>
+        </html>
+        """
+
+        text_body = f"""
+        Subscription Renewed Successfully
+
+        Hello {user_name},
+
+        Your {plan_name} subscription has been successfully renewed!
+
+        Plan: {plan_name}
+        Amount Charged: {currency} {amount:.2f}
+        Next Renewal: {renewal_date}
+
+        You can continue enjoying all your {plan_name} features without interruption.
+
+        View your billing details: {billing_url}
+
+        Questions? Contact us at support@serelo.com
+
+        Best regards,
+        The Serelo Team
+        """
+
+        return await self._send_email(to_email, subject, text_body, html_body)
+
+    async def send_subscription_started_email(
+        self,
+        to_email: str,
+        user_name: str,
+        plan_name: str,
+        amount: float,
+        currency: str = "ZAR"
+    ) -> bool:
+        """Send confirmation email when user starts a new subscription.
+
+        Args:
+            to_email: User's email address
+            user_name: User's name
+            plan_name: Name of the plan
+            amount: Monthly amount
+            currency: Currency code
+
+        Returns:
+            True if email sent successfully
+        """
+        subject = f"🎉 Welcome to Serelo {plan_name}!"
+        dashboard_url = f"{self.frontend_url}/dashboard"
+
+        html_body = f"""
+        <!DOCTYPE html>
+        <html>
+        <head>
+            <meta charset="utf-8">
+            <title>Welcome to Serelo {plan_name}</title>
+        </head>
+        <body style="font-family: Arial, sans-serif; line-height: 1.6; color: #333;">
+            <div style="max-width: 600px; margin: 0 auto; padding: 20px;">
+                <h1 style="color: #2563eb;">Welcome to Serelo {plan_name}!</h1>
+
+                <p>Hello {user_name},</p>
+
+                <p>Thank you for subscribing to Serelo <strong>{plan_name}</strong>! Your subscription is now active.</p>
+
+                <div style="background-color: #f0f9ff; border-left: 4px solid #2563eb; padding: 16px; margin: 20px 0;">
+                    <p style="margin: 0;"><strong>Plan:</strong> {plan_name}</p>
+                    <p style="margin: 8px 0 0 0;"><strong>Monthly Fee:</strong> {currency} {amount:.2f}</p>
+                </div>
+
+                <p><strong>What's included:</strong></p>
+                <ul>
+                    <li>AI-powered content generation</li>
+                    <li>Multiple voice tones</li>
+                    <li>Source document integration</li>
+                    <li>Export to multiple formats</li>
+                    <li>Priority support</li>
+                </ul>
+
+                <div style="text-align: center; margin: 30px 0;">
+                    <a href="{dashboard_url}"
+                       style="background-color: #2563eb; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; display: inline-block;">
+                        Get Started
+                    </a>
+                </div>
+
+                <hr style="margin: 30px 0; border: none; border-top: 1px solid #eee;">
+
+                <p style="font-size: 12px; color: #999;">
+                    Need help? Check out our <a href="{self.frontend_url}/help">Help Center</a> or contact support@serelo.com
+                </p>
+
+                <p style="font-size: 12px; color: #999;">
+                    Best regards,<br>
+                    The Serelo Team
+                </p>
+            </div>
+        </body>
+        </html>
+        """
+
+        text_body = f"""
+        Welcome to Serelo {plan_name}!
+
+        Hello {user_name},
+
+        Thank you for subscribing to Serelo {plan_name}! Your subscription is now active.
+
+        Plan: {plan_name}
+        Monthly Fee: {currency} {amount:.2f}
+
+        What's included:
+        - AI-powered content generation
+        - Multiple voice tones
+        - Source document integration
+        - Export to multiple formats
+        - Priority support
+
+        Get started: {dashboard_url}
+
+        Need help? Check out our Help Center or contact support@serelo.com
+
+        Best regards,
+        The Serelo Team
+        """
+
+        return await self._send_email(to_email, subject, text_body, html_body)
+
+    async def send_payment_failure_email(
+        self,
+        to_email: str,
+        user_name: str,
+        plan_name: str,
+        amount: float,
+        retry_date: str,
+        currency: str = "ZAR"
+    ) -> bool:
+        """Send notification when payment fails.
+
+        Args:
+            to_email: User's email address
+            user_name: User's name
+            plan_name: Name of the plan
+            amount: Amount that failed
+            retry_date: Date when payment will be retried
+            currency: Currency code
+
+        Returns:
+            True if email sent successfully
+        """
+        subject = "⚠️ Payment Failed - Action Required"
+        billing_url = f"{self.frontend_url}/settings/billing"
+
+        html_body = f"""
+        <!DOCTYPE html>
+        <html>
+        <head>
+            <meta charset="utf-8">
+            <title>Payment Failed</title>
+        </head>
+        <body style="font-family: Arial, sans-serif; line-height: 1.6; color: #333;">
+            <div style="max-width: 600px; margin: 0 auto; padding: 20px;">
+                <h1 style="color: #dc2626;">Payment Failed</h1>
+
+                <p>Hello {user_name},</p>
+
+                <p>We were unable to process your payment for your Serelo <strong>{plan_name}</strong> subscription.</p>
+
+                <div style="background-color: #fef2f2; border-left: 4px solid #dc2626; padding: 16px; margin: 20px 0;">
+                    <p style="margin: 0;"><strong>Amount:</strong> {currency} {amount:.2f}</p>
+                    <p style="margin: 8px 0 0 0;"><strong>Plan:</strong> {plan_name}</p>
+                    <p style="margin: 8px 0 0 0;"><strong>Next Retry:</strong> {retry_date}</p>
+                </div>
+
+                <p><strong>What should I do?</strong></p>
+                <ul>
+                    <li>Check that your payment method is valid</li>
+                    <li>Ensure sufficient funds are available</li>
+                    <li>Update your payment information if needed</li>
+                </ul>
+
+                <div style="text-align: center; margin: 30px 0;">
+                    <a href="{billing_url}"
+                       style="background-color: #dc2626; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; display: inline-block;">
+                        Update Payment Method
+                    </a>
+                </div>
+
+                <p style="background-color: #fffbeb; border-left: 4px solid #f59e0b; padding: 12px; font-size: 14px;">
+                    <strong>Note:</strong> If payment continues to fail, your subscription may be cancelled and you'll lose access to {plan_name} features.
+                </p>
+
+                <hr style="margin: 30px 0; border: none; border-top: 1px solid #eee;">
+
+                <p style="font-size: 12px; color: #999;">
+                    Need help? Contact us at billing@serelo.com
+                </p>
+
+                <p style="font-size: 12px; color: #999;">
+                    Best regards,<br>
+                    The Serelo Team
+                </p>
+            </div>
+        </body>
+        </html>
+        """
+
+        text_body = f"""
+        Payment Failed
+
+        Hello {user_name},
+
+        We were unable to process your payment for your Serelo {plan_name} subscription.
+
+        Amount: {currency} {amount:.2f}
+        Plan: {plan_name}
+        Next Retry: {retry_date}
+
+        What should I do?
+        - Check that your payment method is valid
+        - Ensure sufficient funds are available
+        - Update your payment information if needed
+
+        Update your payment method: {billing_url}
+
+        Note: If payment continues to fail, your subscription may be cancelled and you'll lose access to {plan_name} features.
+
+        Need help? Contact us at billing@serelo.com
 
         Best regards,
         The Serelo Team

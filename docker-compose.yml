@@ -49,6 +49,14 @@ services:
       - TANDS_CAPTCHA_MONITOR_ONLY=true
       - RECAPTCHA_SECRET_KEY=${RECAPTCHA_SECRET_KEY:-}
       - RECAPTCHA_SCORE_THRESHOLD=0.5
+      # Email/SMTP Configuration
+      - SMTP_HOST=${SMTP_HOST:-smtp.gmail.com}
+      - SMTP_PORT=${SMTP_PORT:-587}
+      - SMTP_USE_SSL=${SMTP_USE_SSL:-False}
+      - SMTP_USERNAME=${SMTP_USERNAME}
+      - SMTP_PASSWORD=${SMTP_PASSWORD}
+      - EMAIL_FROM=${EMAIL_FROM}
+      - EMAIL_FROM_NAME=${EMAIL_FROM_NAME:-Serelo}
     volumes:
       - ./backend/app:/app/app
       - ./backend/scripts:/app/scripts

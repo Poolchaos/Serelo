@@ -14,6 +14,7 @@ This module provides the core functionality for:
 4. Respecting density limits
 """
 import re
+import random
 from typing import List, Dict, Tuple, Optional
 from dataclasses import dataclass
 
@@ -191,15 +192,91 @@ def find_anchor_occurrences(
     pattern = re.compile(r'\b' + escaped_anchor + r'\b', re.IGNORECASE)
 
     for match in pattern.finditer(content):
-        position = match.start()
+        start_position = match.start()
+        end_position = match.end()
 
-        # Skip if in exclusion zone
-        if is_in_exclusion_zone(position, exclusion_zones):
+        # Skip if inside an HTML tag (between < and >)
+        # Find the nearest < before this position
+        last_open_bracket = content.rfind('<', 0, start_position)
+        last_close_bracket = content.rfind('>', 0, start_position)
+
+        # If there's an unclosed < tag before this position, skip it
+        if last_open_bracket != -1 and (last_close_bracket == -1 or last_open_bracket > last_close_bracket):
             continue
 
-        occurrences.append(position)
+        # Skip if any part of the match overlaps with an exclusion zone
+        # Check if start or end is in a zone, or if the match spans a zone
+        overlaps_exclusion = False
+        for zone_start, zone_end in exclusion_zones:
+            # Check for any overlap between [start_position, end_position) and [zone_start, zone_end)
+            if not (end_position <= zone_start or start_position >= zone_end):
+                overlaps_exclusion = True
+                break
+
+        if overlaps_exclusion:
+            continue
+
+        occurrences.append(start_position)
 
     return occurrences
+
+
+def select_occurrences_by_rule(
+    occurrences: List[int],
+    anchor_rule: str = "first"
+) -> List[int]:
+    """
+    Select which occurrences to link based on anchor placement rule.
+
+    Args:
+        occurrences: List of positions where anchor text occurs
+        anchor_rule: Rule for selecting occurrences
+            - "first": Link only the first occurrence (default)
+            - "all": Link all occurrences
+            - "last": Link only the last occurrence
+            - "random": Link one random occurrence
+            - "nth:N": Link every Nth occurrence (e.g., "nth:2" links 2nd, 4th, 6th...)
+
+    Returns:
+        List of positions to link
+
+    Examples:
+        >>> select_occurrences_by_rule([10, 20, 30, 40], "first")
+        [10]
+        >>> select_occurrences_by_rule([10, 20, 30, 40], "all")
+        [10, 20, 30, 40]
+        >>> select_occurrences_by_rule([10, 20, 30, 40], "last")
+        [40]
+        >>> select_occurrences_by_rule([10, 20, 30, 40, 50], "nth:2")
+        [20, 40]
+    """
+    if not occurrences:
+        return []
+
+    if anchor_rule == "all":
+        return occurrences
+
+    if anchor_rule == "first":
+        return occurrences[:1]
+
+    if anchor_rule == "last":
+        return occurrences[-1:]
+
+    if anchor_rule == "random":
+        return [random.choice(occurrences)]
+
+    if anchor_rule.startswith("nth:"):
+        try:
+            n = int(anchor_rule.split(":")[1])
+            if n < 1:
+                return occurrences[:1]  # Fallback to first
+            # Select every Nth occurrence (0-indexed, so nth-1, 2n-1, 3n-1...)
+            return [occurrences[i] for i in range(n-1, len(occurrences), n)]
+        except (ValueError, IndexError):
+            return occurrences[:1]  # Fallback to first on error
+
+    # Default: link first
+    return occurrences[:1]
 
 
 def insert_links(
@@ -223,7 +300,10 @@ def insert_links(
     Args:
         content: HTML content
         links: List of LinkToInsert objects
-        config: Optional config dict with density limits
+        config: Optional config dict with:
+            - maxInternalLinksPerK: Max internal links per 1000 words
+            - maxExternalLinksPerK: Max external links per 1000 words
+            - anchorRule: Rule for selecting anchor occurrences ("first", "all", "last", "random", "nth:N")
 
     Returns:
         Tuple of (modified_content, metadata_dict)
@@ -262,80 +342,105 @@ def insert_links(
     # Find exclusion zones
     exclusion_zones = find_exclusion_zones(content)
 
-    # Sort links by anchor length (longest first) to handle overlapping anchors
-    sorted_links = sorted(links, key=lambda x: len(x.anchor), reverse=True)
+    # Sort links by priority (higher first) only
+    # Process in input order within same priority to avoid position shift issues
+    sorted_links = sorted(links, key=lambda x: x.priority, reverse=True)
 
     # Track inserted links
     inserted_internal = 0
     inserted_external = 0
     inserted_details = []
 
-    # Process each link
-    modified_content = content
-    used_positions = set()  # Track positions already used
+    # PHASE 1: Find ALL occurrences of ALL anchors in the ORIGINAL content
+    # This avoids position shift issues when processing multiple anchors
+    all_planned_insertions = []  # List of (position, link, original_text)
 
     for link in sorted_links:
+        # Apply anchor placement rule to determine which occurrences to link
+        anchor_rule = config.get("anchorRule", "first")
+
+        # Find all occurrences in ORIGINAL content
+        initial_occurrences = find_anchor_occurrences(content, link.anchor, exclusion_zones)
+
+        if not initial_occurrences:
+            continue
+
+        # Select which occurrences to link based on rule
+        if anchor_rule == "all":
+            selected_positions = initial_occurrences
+        elif anchor_rule.startswith("nth:"):
+            selected_positions = select_occurrences_by_rule(initial_occurrences, anchor_rule)
+        else:
+            # first, last, random
+            selected_positions = select_occurrences_by_rule(initial_occurrences, anchor_rule)
+
+        # For each selected position, find the exact match and plan insertion
+        for position in selected_positions:
+            # Find the exact match at this position (preserve original case)
+            match = re.search(
+                r'\b' + re.escape(link.anchor) + r'\b',
+                content[position:position + len(link.anchor) + 20],
+                re.IGNORECASE
+            )
+
+            if match:
+                original_text = match.group(0)
+                actual_start = position + match.start()
+                actual_end = position + match.end()
+
+                # Plan this insertion
+                all_planned_insertions.append({
+                    'position': actual_start,
+                    'end_position': actual_end,
+                    'link': link,
+                    'original_text': original_text
+                })
+
+    # PHASE 2: Sort insertions by position (reverse order) and apply them
+    # Inserting from end to start avoids position shifts affecting earlier positions
+    all_planned_insertions.sort(key=lambda x: x['position'], reverse=True)
+
+    # Apply density limits while inserting
+    modified_content = content
+
+    for insertion in all_planned_insertions:
+        link = insertion['link']
+
         # Check density limits
         if link.link_type == "internal" and inserted_internal >= max_internal:
             continue
         if link.link_type == "external" and inserted_external >= max_external:
             continue
 
-        # Find all occurrences
-        occurrences = find_anchor_occurrences(modified_content, link.anchor, exclusion_zones)
+        # Build link HTML
+        rel_attr = ""
+        if link.link_type == "external":
+            rel_attr = ' rel="noopener noreferrer" target="_blank"'
 
-        # Filter out already used positions (to handle overlaps)
-        available_occurrences = [pos for pos in occurrences if pos not in used_positions]
+        link_html = f'<a href="{link.url}"{rel_attr}>{insertion["original_text"]}</a>'
 
-        if not available_occurrences:
-            continue
+        # Insert link (positions are from original content, but we're going reverse so they remain valid)
+        start_pos = insertion['position']
+        end_pos = insertion['end_position']
+        modified_content = (
+            modified_content[:start_pos] +
+            link_html +
+            modified_content[end_pos:]
+        )
 
-        # Apply anchor text rule (for now, just take first occurrence)
-        # TODO: Support full anchor rules in future iteration
-        positions_to_link = available_occurrences[:1]  # Link first occurrence
+        # Track insertion
+        if link.link_type == "internal":
+            inserted_internal += 1
+        else:
+            inserted_external += 1
 
-        # Insert links from end to start to preserve positions
-        for position in sorted(positions_to_link, reverse=True):
-            # Find the exact match at this position (preserve original case)
-            match = re.search(
-                r'\b' + re.escape(link.anchor) + r'\b',
-                modified_content[position:position + len(link.anchor) + 20],
-                re.IGNORECASE
-            )
-
-            if match:
-                original_text = match.group(0)
-
-                # Build link HTML
-                rel_attr = ""
-                if link.link_type == "external":
-                    rel_attr = ' rel="noopener noreferrer" target="_blank"'
-
-                link_html = f'<a href="{link.url}"{rel_attr}>{original_text}</a>'
-
-                # Insert link
-                start_pos = position + match.start()
-                end_pos = position + match.end()
-                modified_content = (
-                    modified_content[:start_pos] +
-                    link_html +
-                    modified_content[end_pos:]
-                )
-
-                # Track insertion
-                used_positions.add(position)
-                if link.link_type == "internal":
-                    inserted_internal += 1
-                else:
-                    inserted_external += 1
-
-                inserted_details.append({
-                    "anchorText": original_text,
-                    "targetUrl": link.url,
-                    "linkType": link.link_type,
-                    "position": position,
-                    "priority": link.priority
-                })
+        inserted_details.append({
+            "anchorText": insertion['original_text'],
+            "targetUrl": link.url,
+            "linkType": link.link_type,
+            "position": start_pos,
+            "priority": link.priority
+        })
 
     # Build metadata
     metadata = {

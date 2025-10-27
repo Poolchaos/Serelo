@@ -592,7 +592,7 @@ export function ProjectGenerate() {
             onChange={setLinkingConfig}
             disabled={generating || subscription?.plan_type === 'free'}
             availablePostsCount={internalLinksCount}
-            hasExternalLinks={false} // TODO: Implement external links tracking
+            hasExternalLinks={false}
           />
         </div>
 

@@ -717,18 +717,8 @@ async def regenerate_post(
     """
     user_id = current_user["_id"]
 
-    # Get user's subscription plan
-    user_plan = await get_user_plan(current_user, db)
-
-    # Check if user has access to post regeneration feature
-    if not has_feature_access(user_plan, Feature.POST_REGENERATION):
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Post regeneration is not available on the Free plan. Please upgrade to Starter or Professional."
-        )
-
-    # Check if subscription is cancelled (strict enforcement)
-    subscription = await db.subscriptions.find_one({"userId": user_id})
+    # Check if subscription is cancelled FIRST (strict enforcement - takes priority over plan check)
+    subscription = await db.subscriptions.find_one({"user_id": user_id})
     if subscription and subscription.get("status") == "cancelled":
         next_billing_date = subscription.get("next_billing_date")
         if next_billing_date:
@@ -742,6 +732,16 @@ async def regenerate_post(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="Your subscription is cancelled. Post regeneration is no longer available. Please reactivate your subscription to continue using this feature."
             )
+
+    # Get user's subscription plan
+    user_plan = await get_user_plan(current_user, db)
+
+    # Check if user has access to post regeneration feature
+    if not has_feature_access(user_plan, Feature.POST_REGENERATION):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Post regeneration is not available on the Free plan. Please upgrade to Starter or Professional."
+        )
 
     # Validate post exists and user owns it
     original_post = await db.posts.find_one({
@@ -928,7 +928,7 @@ async def export_post(
 
     # Check if subscription is cancelled (for paid features)
     if format.lower() == "html":
-        subscription = await db.subscriptions.find_one({"userId": current_user["_id"]})
+        subscription = await db.subscriptions.find_one({"user_id": current_user["_id"]})
         if subscription and subscription.get("status") == "cancelled":
             next_billing_date = subscription.get("next_billing_date")
             if next_billing_date:
@@ -1044,7 +1044,7 @@ async def export_project_posts(
 
     # Check if subscription is cancelled (for paid features)
     if format.lower() == "html":
-        subscription = await db.subscriptions.find_one({"userId": current_user["_id"]})
+        subscription = await db.subscriptions.find_one({"user_id": current_user["_id"]})
         if subscription and subscription.get("status") == "cancelled":
             next_billing_date = subscription.get("next_billing_date")
             if next_billing_date:
@@ -1196,7 +1196,7 @@ async def create_bulk_generation(
         )
 
     # CRITICAL: Check if subscription is cancelled (strict enforcement)
-    subscription = await db.subscriptions.find_one({"userId": user_id})
+    subscription = await db.subscriptions.find_one({"user_id": user_id})
     if subscription and subscription.get("status") == "cancelled":
         next_billing_date = subscription.get("next_billing_date")
         if next_billing_date:

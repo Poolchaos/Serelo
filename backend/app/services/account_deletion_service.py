@@ -72,7 +72,38 @@ class AccountDeletionService:
                 "message": "Account deletion already requested"
             }
 
+        # CRITICAL: Check for active or cancelled subscriptions with remaining paid time
         now = datetime.utcnow()
+        subscription = await self.db.subscriptions.find_one({
+            "userId": user_oid,
+            "status": {"$in": ["active", "cancelled"]},
+            "$or": [
+                # Active subscription
+                {"status": "active"},
+                # Cancelled subscription with future billing_cycle_end (user still has paid access)
+                {
+                    "status": "cancelled",
+                    "billing_cycle_end": {"$gt": now}
+                }
+            ]
+        })
+
+        if subscription:
+            # User has remaining paid time - cannot delete yet
+            billing_cycle_end = subscription.get("billing_cycle_end")
+            status_msg = "active" if subscription.get("status") == "active" else "cancelled with remaining access"
+
+            logger.warning(
+                f"Cannot delete account {redact_user_id(user_id)} - has {status_msg} subscription "
+                f"until {billing_cycle_end}"
+            )
+
+            raise ValueError(
+                f"Cannot delete account while subscription is {status_msg}. "
+                f"Access remains until {billing_cycle_end.strftime('%Y-%m-%d') if billing_cycle_end else 'N/A'}. "
+                "Please wait until your billing cycle ends or contact support."
+            )
+
         scheduled_at = now if immediate else now + timedelta(days=self.SOFT_DELETE_DAYS)
 
         # Mark account for deletion
@@ -93,6 +124,22 @@ class AccountDeletionService:
             f"Account deletion requested for user: {redact_user_id(user_id)}, "
             f"scheduled for: {scheduled_at}, immediate: {immediate}"
         )
+
+        # Send deletion scheduled email
+        user_email = user.get("email")
+        user_name = user.get("name", "User")
+        if user_email:
+            try:
+                from app.services.email_service import email_service
+                await email_service.send_account_deletion_scheduled_email(
+                    to_email=user_email,
+                    user_name=user_name,
+                    deletion_date=scheduled_at.strftime("%B %d, %Y"),
+                    grace_period_days=0 if immediate else self.SOFT_DELETE_DAYS
+                )
+                logger.info(f"Sent deletion scheduled email to {redact_email(user_email)}")
+            except Exception as e:
+                logger.error(f"Failed to send deletion scheduled email: {e}")
 
         message = "Account deletion will be processed immediately" if immediate else f"scheduled for {scheduled_at.strftime('%Y-%m-%d')}"
 
@@ -174,6 +221,11 @@ class AccountDeletionService:
         user_oid = ObjectId(user_id)
 
         logger.info(f"Starting hard delete for user: {redact_user_id(user_id)}")
+
+        # Get user data before deletion (needed for email)
+        user = await self.db.users.find_one({"_id": user_oid})
+        if not user:
+            raise ValueError(f"User not found: {redact_user_id(user_id)}")
 
         deletion_summary = {
             "user_id": user_id,
@@ -285,7 +337,21 @@ class AccountDeletionService:
             )
             deletion_summary["collections_affected"]["audit_logs_pseudonymized"] = audit_result.modified_count
 
-            # 12. Delete user record (FINAL STEP)
+            # 12. Send final deletion confirmation email BEFORE deleting user
+            user_email = user.get("email")
+            user_name = user.get("name", "User")
+            if user_email:
+                try:
+                    from app.services.email_service import email_service
+                    await email_service.send_account_deletion_confirmed_email(
+                        to_email=user_email,
+                        user_name=user_name
+                    )
+                    logger.info(f"Sent deletion confirmation email to {redact_email(user_email)}")
+                except Exception as e:
+                    logger.error(f"Failed to send deletion confirmation email: {e}")
+
+            # 13. Delete user record (FINAL STEP)
             user_result = await self.db.users.delete_one({"_id": user_oid})
             deletion_summary["collections_affected"]["users"] = user_result.deleted_count
 
@@ -317,11 +383,11 @@ class AccountDeletionService:
             account_id = str(account.get("_id"))
 
             try:
-                # TODO: Implement actual token revocation for each platform
-                # For now, just log the intent
+                # Note: Platform-specific token revocation not yet implemented
+                # Currently logs intent only. Tokens will expire naturally.
                 logger.info(f"Revoking {platform} token for account {redact_user_id(account_id)}")
 
-                # Future implementation:
+                # Future enhancement - Add platform-specific API calls:
                 # if platform == "facebook":
                 #     await facebook_service.revoke_token(account["accessToken"])
                 # elif platform == "linkedin":
