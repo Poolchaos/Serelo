@@ -346,3 +346,4 @@ class TestIntegrationScenarios:
         # Witty - valid, no upgrade
         assert validation_results[4]["is_valid"] is True
         assert validation_results[4]["needs_upgrade"] is False
+

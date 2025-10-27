@@ -308,6 +308,46 @@ export function ProfilePage() {
                       </button>
                     </div>
                   </div>
+                  <div className="flex justify-between items-center">
+                    <span className="text-gray-600">Email Status:</span>
+                    <div className="flex items-center gap-2">
+                      {profile?.is_verified ? (
+                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">
+                          ✓ Verified
+                        </span>
+                      ) : (
+                        <div className="flex items-center gap-2">
+                          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-yellow-100 text-yellow-800">
+                            ⚠ Not Verified
+                          </span>
+                          <button
+                            onClick={async () => {
+                              try {
+                                const response = await fetch('/api/v1/auth/resend-verification', {
+                                  method: 'POST',
+                                  headers: {
+                                    'Content-Type': 'application/json',
+                                    'Authorization': `Bearer ${localStorage.getItem('token')}`,
+                                  },
+                                  body: JSON.stringify({ email: profile?.email }),
+                                });
+                                if (response.ok) {
+                                  toast.success('Verification email sent! Please check your inbox.');
+                                } else {
+                                  toast.error('Failed to send verification email. Please try again later.');
+                                }
+                              } catch (error) {
+                                toast.error('Failed to send verification email. Please try again later.');
+                              }
+                            }}
+                            className="text-xs text-blue-600 hover:text-blue-700 font-medium"
+                          >
+                            Resend Email
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  </div>
                   <div className="flex justify-between">
                     <span className="text-gray-600">Member since:</span>
                     <span className="text-gray-900">

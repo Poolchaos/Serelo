@@ -40,6 +40,7 @@ export interface UserProfile {
   id: string;
   email: string;
   plan: string;
+  is_verified?: boolean;
   created_at: string;
   updated_at: string;
   total_projects: number;

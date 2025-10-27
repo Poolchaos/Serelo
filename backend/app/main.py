@@ -131,9 +131,20 @@ async def csrf_protect_exception_handler(request: Request, exc: CsrfProtectError
     )
 
 # CORS middleware configuration
+# In production, restrict to specific frontend domains
+allowed_origins = (
+    ["*"] if settings.ENVIRONMENT == "development"
+    else [
+        settings.FRONTEND_URL,
+        "https://serelo.com",
+        "https://www.serelo.com",
+        "https://app.serelo.com",
+    ]
+)
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],  # TODO: Configure specific origins for production
+    allow_origins=allowed_origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
