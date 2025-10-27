@@ -156,17 +156,18 @@ async def register_user(request: Request, body: RegisterRequest, db=Depends(get_
                 detail=AUTH_STRINGS["REGISTRATION_FAILED"]
             )
 
-        # Send verification email
-        try:
-            await email_service.send_verification_email(
-                to_email=body.email,
-                user_name=f"{body.first_name} {body.last_name}",
-                verification_token=verification_token
-            )
-        except Exception as e:
-            # Log the error but don't fail registration
-            print(f"Failed to send verification email: {e}")
-            # Could log to proper logging system here
+        # Send verification email (skip in test mode since users are auto-verified)
+        if not test_mode:
+            try:
+                await email_service.send_verification_email(
+                    to_email=body.email,
+                    user_name=f"{body.first_name} {body.last_name}",
+                    verification_token=verification_token
+                )
+            except Exception as e:
+                # Log the error but don't fail registration
+                print(f"Failed to send verification email: {e}")
+                # Could log to proper logging system here
 
         return RegisterResponse(
             message=AUTH_STRINGS["REGISTRATION_SUCCESS"],
@@ -776,13 +777,15 @@ async def request_password_reset(
                 user_id = str(user.get("_id"))
                 logger.info(f"Password reset requested for user: {redact_user_id(user_id)}")
 
-                # Send password reset email
-                await email_service.send_password_reset_email(
-                    to_email=request.email,
-                    user_name=f"{user.get('first_name', '')} {user.get('last_name', '')}".strip(),
-                    reset_link=reset_link
-                )
-                logger.info(f"Password reset email sent to {redact_email(request.email)}")
+                # Send password reset email (skip in test mode)
+                test_mode = os.getenv("TEST_MODE", "false").lower() == "true"
+                if not test_mode:
+                    await email_service.send_password_reset_email(
+                        to_email=request.email,
+                        user_name=f"{user.get('first_name', '')} {user.get('last_name', '')}".strip(),
+                        reset_link=reset_link
+                    )
+                    logger.info(f"Password reset email sent to {redact_email(request.email)}")
             except Exception as e:
                 logger.error(f"Failed to send password reset email: {e}")
                 # Don't raise exception - we still saved the token
