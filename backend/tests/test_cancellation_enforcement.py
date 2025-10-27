@@ -17,7 +17,7 @@ Tests the complete subscription cancellation workflow including:
 
 import pytest
 from datetime import datetime, timedelta
-from unittest.mock import Mock, AsyncMock, patch
+from unittest.mock import Mock, AsyncMock, MagicMock, patch
 from bson import ObjectId
 
 from app.services.cancellation_enforcement_service import CancellationEnforcementService
@@ -26,7 +26,7 @@ from app.schemas.billing import SubscriptionStatus, PlanType
 
 
 @pytest.fixture
-async def mock_db():
+def mock_db():
     """Create mock database."""
     db = Mock()
 
@@ -41,7 +41,7 @@ async def mock_db():
 
 
 @pytest.fixture
-async def mock_email_service():
+def mock_email_service():
     """Create mock email service."""
     email_service = AsyncMock()
     email_service.send_cancellation_confirmation_email = AsyncMock(return_value=True)
@@ -50,7 +50,7 @@ async def mock_email_service():
 
 
 @pytest.fixture
-async def enforcement_service(mock_db, mock_email_service):
+def enforcement_service(mock_db, mock_email_service):
     """Create enforcement service with mocked dependencies."""
     return CancellationEnforcementService(mock_db, mock_email_service)
 
@@ -208,13 +208,14 @@ class TestEnforceCancellation:
     @pytest.mark.asyncio
     async def test_enforce_cancellation_full_workflow(self, enforcement_service, mock_db, mock_email_service):
         """Test complete enforcement workflow."""
-        user_id = "user123"
-        subscription_id = "sub123"
+        user_id = str(ObjectId())
+        user_oid = ObjectId(user_id)
+        subscription_id = str(ObjectId())
         cutoff_date = datetime.utcnow()
 
         # Mock user
         mock_db.users.find_one = AsyncMock(return_value={
-            "_id": ObjectId(user_id),
+            "_id": user_oid,
             "email": "test@example.com",
             "name": "Test User"
         })
@@ -254,11 +255,12 @@ class TestEnforceCancellation:
     @pytest.mark.asyncio
     async def test_enforce_cancellation_updates_subscription_status(self, enforcement_service, mock_db, mock_email_service):
         """Test that subscription status is updated to EXPIRED."""
-        user_id = "user123"
-        subscription_id = "sub123"
+        user_id = str(ObjectId())
+        user_oid = ObjectId(user_id)
+        subscription_id = str(ObjectId())
 
         mock_db.users.find_one = AsyncMock(return_value={
-            "_id": ObjectId(user_id),
+            "_id": user_oid,
             "email": "test@example.com"
         })
 
@@ -288,17 +290,19 @@ class TestWarnUpcomingDowngrade:
     @pytest.mark.asyncio
     async def test_send_7_day_warning(self, enforcement_service, mock_db, mock_email_service):
         """Test 7-day warning email."""
-        user_id = "user123"
-        subscription_id = "sub123"
+        user_id = str(ObjectId())
+        user_oid = ObjectId(user_id)
+        subscription_id = str(ObjectId())
+        sub_oid = ObjectId(subscription_id)
 
         mock_db.users.find_one = AsyncMock(return_value={
-            "_id": ObjectId(user_id),
+            "_id": user_oid,
             "email": "test@example.com",
             "name": "Test User"
         })
 
         mock_db.subscriptions.find_one = AsyncMock(return_value={
-            "_id": ObjectId(subscription_id),
+            "_id": sub_oid,
             "billing_cycle_end": datetime.utcnow() + timedelta(days=7),
             "plan_type": PlanType.PRO
         })
@@ -325,18 +329,20 @@ class TestWarnUpcomingDowngrade:
     @pytest.mark.asyncio
     async def test_warning_for_each_interval(self, enforcement_service, mock_db, mock_email_service):
         """Test warnings sent for 7, 3, 1 day intervals."""
-        user_id = "user123"
-        subscription_id = "sub123"
+        user_id = str(ObjectId())
+        user_oid = ObjectId(user_id)
+        subscription_id = str(ObjectId())
+        sub_oid = ObjectId(subscription_id)
 
         mock_db.users.find_one = AsyncMock(return_value={
-            "_id": ObjectId(user_id),
+            "_id": user_oid,
             "email": "test@example.com",
             "name": "Test User"
         })
 
         for days in [7, 3, 1]:
             mock_db.subscriptions.find_one = AsyncMock(return_value={
-                "_id": ObjectId(subscription_id),
+                "_id": sub_oid,
                 "billing_cycle_end": datetime.utcnow() + timedelta(days=days),
                 "plan_type": PlanType.STARTER
             })
@@ -370,7 +376,7 @@ class TestGetCancellationImpact:
             {"platform": "linkedin", "account_name": "test2"}
         ])
 
-        # Mock scheduled posts
+        # Mock scheduled posts with proper async iterator
         posts = [
             {
                 "_id": ObjectId(),
@@ -380,11 +386,13 @@ class TestGetCancellationImpact:
             }
         ]
 
-        async def mock_cursor():
-            for post in posts:
-                yield post
+        # Create a proper mock for find().sort()
+        mock_cursor = AsyncMock()
+        mock_cursor.__aiter__.return_value = iter(posts)
 
-        mock_db.scheduled_posts.find = Mock(return_value=mock_cursor())
+        mock_sort = Mock(return_value=mock_cursor)
+        mock_find = Mock(return_value=Mock(sort=mock_sort))
+        mock_db.scheduled_posts.find = mock_find
 
         # Mock subscription
         mock_db.subscriptions.find_one = AsyncMock(return_value={
@@ -446,17 +454,20 @@ class TestProcessScheduledDowngrades:
         subscriptions = [
             {
                 "_id": ObjectId(),
-                "user_id": ObjectId(),
+                "user_id": str(ObjectId()),
                 "billing_cycle_end": datetime.utcnow() + timedelta(days=7),
                 "status": SubscriptionStatus.CANCELLED
             }
         ]
 
-        async def mock_cursor():
+        # Create proper async iterator mock
+        async def async_iterator():
             for sub in subscriptions:
                 yield sub
 
-        mock_db.subscriptions.find = Mock(return_value=mock_cursor())
+        mock_cursor = MagicMock()
+        mock_cursor.__aiter__ = lambda self: async_iterator()
+        mock_db.subscriptions.find = Mock(return_value=mock_cursor)
 
         # Mock warning
         enforcement_service.warn_upcoming_downgrade = AsyncMock(return_value=True)
@@ -489,3 +500,4 @@ class TestBillingIntegration:
 
 if __name__ == "__main__":
     pytest.main([__file__, "-v"])
+

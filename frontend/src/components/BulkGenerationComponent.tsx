@@ -384,7 +384,7 @@ export function BulkGenerationComponent({ projectId, onJobCreated }: BulkGenerat
                         value={option.value}
                         disabled={option.locked}
                       >
-                        {option.locked && '🔒 '}
+                        {option.locked && '[Locked] '}
                         {option.icon} {option.label}
                       </option>
                     ));

@@ -697,7 +697,7 @@ export function ProjectDetailPage() {
                       value={option.value}
                       disabled={option.locked}
                     >
-                      {option.locked && '🔒 '}
+                      {option.locked && '[Locked] '}
                       {option.icon} {option.label} - {option.description}
                     </option>
                   ));
@@ -956,7 +956,7 @@ export function ProjectDetailPage() {
                       value={option.value}
                       disabled={option.locked}
                     >
-                      {option.locked && '🔒 '}
+                      {option.locked && '[Locked] '}
                       {option.icon} {option.label} - {option.description}
                     </option>
                   ));

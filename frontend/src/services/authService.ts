@@ -36,6 +36,7 @@ export interface User {
   first_name?: string;
   last_name?: string;
   is_verified?: boolean;
+  role?: 'USER' | 'MODERATOR' | 'ADMIN';
   created_at?: string;
 }
 

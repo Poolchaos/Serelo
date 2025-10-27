@@ -33,7 +33,7 @@ export function RegisterPage() {
   const [lastNameValid, setLastNameValid] = useState(true);
 
   const navigate = useNavigate();
-  const { login, loginWithOAuth } = useAuth();
+  const { loginWithOAuth } = useAuth();
 
   // Validation helpers
   const validateEmail = (value: string): boolean => {
@@ -191,13 +191,11 @@ export function RegisterPage() {
       });
       console.log('[RegisterPage] Registration successful');
 
-      // After successful registration, login with email and password using AuthContext
-      console.log('[RegisterPage] Logging in user...');
-      await login(email, password);
-      console.log('[RegisterPage] Login successful');
-
-      toast.success('Welcome to Serelo! Your account has been created.');
-      navigate('/dashboard');
+      // Show verification message and redirect to login
+      toast.success('Registration successful! Please check your email to verify your account before logging in.', {
+        duration: 6000,
+      });
+      navigate('/login');
     } catch (err) {
       // Properly extract error message from various error types
       console.error('[RegisterPage] Error caught:', err);

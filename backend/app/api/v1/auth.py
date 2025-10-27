@@ -176,6 +176,7 @@ async def register_user(request: Request, body: RegisterRequest, db=Depends(get_
                 first_name=new_user.first_name,
                 last_name=new_user.last_name,
                 plan=new_user.plan,
+                role=new_user.role,
                 is_verified=new_user.is_verified,
                 created_at=new_user.created_at,
             )
@@ -314,13 +315,12 @@ async def login_user(request: Request, body: LoginRequest, response: Response, d
             )
 
         # Check if email is verified
-        # TODO: Re-enable email verification once email service is configured
-        # if not user.is_verified:
-        #     logger.warning(f"Email not verified for user: {redact_user_id(user_id)}")
-        #     raise HTTPException(
-        #         status_code=status.HTTP_403_FORBIDDEN,
-        #         detail=AUTH_STRINGS["EMAIL_NOT_VERIFIED"]
-        #     )
+        if not user.is_verified:
+            logger.warning(f"Email not verified for user: {redact_user_id(user_id)}")
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=AUTH_STRINGS["EMAIL_NOT_VERIFIED"]
+            )
 
         logger.info(f"Login successful for user: {redact_user_id(user_id)}")
 
@@ -770,22 +770,19 @@ async def request_password_reset(
 
             # Send password reset email
             try:
-                # Note: This will log a warning since email service is not configured
-                # The endpoint will still work, but email won't be sent
                 frontend_url = os.getenv("FRONTEND_URL", "http://localhost:5173")
                 reset_link = f"{frontend_url}/reset-password?token={reset_token}"
 
-                # For now, just log the reset link since email service is not configured
                 user_id = str(user.get("_id"))
                 logger.info(f"Password reset requested for user: {redact_user_id(user_id)}")
-                logger.info(f"Reset link (email service not configured): {reset_link}")
 
-                # TODO: Uncomment when email service is configured
-                # await email_service.send_password_reset_email(
-                #     to_email=request.email,
-                #     user_name=f"{user.get('first_name', '')} {user.get('last_name', '')}",
-                #     reset_link=reset_link
-                # )
+                # Send password reset email
+                await email_service.send_password_reset_email(
+                    to_email=request.email,
+                    user_name=f"{user.get('first_name', '')} {user.get('last_name', '')}".strip(),
+                    reset_link=reset_link
+                )
+                logger.info(f"Password reset email sent to {redact_email(request.email)}")
             except Exception as e:
                 logger.error(f"Failed to send password reset email: {e}")
                 # Don't raise exception - we still saved the token
