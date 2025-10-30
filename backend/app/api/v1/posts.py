@@ -37,6 +37,7 @@ from app.schemas.post import (
     BulkJobProgressResponse,
     BulkPostItem,
     BulkPostStatus,
+    MagicEditRequest,
 )
 from app.tasks.generation import generate_post
 from app.core.csv_parser import parse_bulk_csv, generate_csv_template, validate_source_filenames, CSVValidationError
@@ -1779,7 +1780,7 @@ async def analyze_post_seo(
     post_id: str,
     target_keyword: Optional[str] = None,
     current_user: dict = Depends(get_current_user),
-    db: AsyncIOMotorDatabase = Depends(get_database),
+    db: Any = Depends(get_database),
 ):
     """
     Run internal SEO analysis on a post.
@@ -1875,7 +1876,7 @@ async def analyze_post_seo(
 async def get_post_seo_analysis(
     post_id: str,
     current_user: dict = Depends(get_current_user),
-    db: AsyncIOMotorDatabase = Depends(get_database),
+    db: Any = Depends(get_database),
 ):
     """
     Get the stored SEO analysis for a post.
@@ -1912,4 +1913,290 @@ async def get_post_seo_analysis(
         "postId": post_id,
         "internalAnalysis": post.get("internalSeoAnalysis"),
         "premiumAudit": post.get("premiumSeoAudit")
+    }
+
+
+@router.post("/{post_id}/edit-selection")
+async def edit_post_selection(
+    request: Request,
+    post_id: str,
+    edit_request: MagicEditRequest,
+    current_user: dict = Depends(get_current_user),
+    db: Any = Depends(get_database),
+):
+    """
+    Magic Edit: Stream partial regeneration of selected text via SSE.
+    
+    Supports actions: rewrite, expand, shorten, simplify, custom.
+    Returns text/event-stream with chunks of regenerated content.
+    
+    Creates version snapshot before modification (rolling 10-version limit).
+    """
+    from openai import AsyncOpenAI
+    import os
+    
+    user_id = current_user["_id"]
+    
+    # Validate post ownership
+    try:
+        post_oid = ObjectId(post_id)
+    except Exception:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid post ID format"
+        )
+    
+    post = await db.posts.find_one({
+        "_id": post_oid,
+        "userId": user_id
+    })
+    
+    if not post:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Post not found or access denied"
+        )
+    
+    # Extract current content
+    body_md = post.get("bodyMd", "")
+    selection_text = edit_request.selection_text
+    start = edit_request.start_offset
+    end = edit_request.end_offset
+    
+    # Validate offsets
+    if start < 0 or end > len(body_md) or start >= end:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid selection offsets"
+        )
+    
+    # Build prompt based on action
+    action = edit_request.action.lower()
+    tone = edit_request.tone or post.get("generationConfig", {}).get("voice", "professional")
+    
+    prompt_templates = {
+        "rewrite": f"Rewrite the following text in a {tone.lower()} tone, maintaining the same length and meaning:\n\n{selection_text}",
+        "expand": f"Expand the following text with more details and examples, in a {tone.lower()} tone:\n\n{selection_text}",
+        "shorten": f"Condense the following text to its essential points, in a {tone.lower()} tone:\n\n{selection_text}",
+        "simplify": f"Simplify the following text for easier understanding, in a {tone.lower()} tone:\n\n{selection_text}",
+        "custom": f"{edit_request.custom_instruction}\n\nText to edit:\n{selection_text}"
+    }
+    
+    if action not in prompt_templates:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Invalid action. Must be one of: {', '.join(prompt_templates.keys())}"
+        )
+    
+    prompt = prompt_templates[action]
+    
+    # Create version snapshot BEFORE edit
+    version_num = len(post.get("versionHistory", [])) + 1
+    version = {
+        "versionNum": version_num,
+        "title": post.get("title"),
+        "bodyMd": body_md,
+        "seoMetadata": post.get("seoMetadata"),
+        "changedFields": ["bodyMd"],
+        "createdAt": datetime.utcnow(),
+        "createdBy": str(user_id)
+    }
+    
+    # SSE streaming generator
+    async def generate():
+        try:
+            openai_api_key = os.getenv("OPENAI_API_KEY")
+            if not openai_api_key:
+                raise ValueError("OPENAI_API_KEY not configured")
+            
+            client = AsyncOpenAI(api_key=openai_api_key)
+            accumulated_text = ""
+            
+            # Send initial event
+            yield f"data: {json.dumps({'type': 'start', 'action': action})}\n\n"
+            
+            # Stream from OpenAI
+            stream = await client.chat.completions.create(
+                model="gpt-4o-mini",
+                messages=[
+                    {"role": "system", "content": "You are a professional content editor. Respond ONLY with the edited text, no explanations or metadata."},
+                    {"role": "user", "content": prompt}
+                ],
+                temperature=0.7,
+                stream=True
+            )
+            
+            async for chunk in stream:
+                if chunk.choices[0].delta.content:
+                    content = chunk.choices[0].delta.content
+                    accumulated_text += content
+                    yield f"data: {json.dumps({'type': 'chunk', 'content': content})}\n\n"
+            
+            # Replace selection in document
+            new_body_md = body_md[:start] + accumulated_text + body_md[end:]
+            
+            # Update post with new content and version history
+            version_history = post.get("versionHistory", [])
+            version_history.append(version)
+            
+            # Keep only last 10 versions
+            if len(version_history) > 10:
+                version_history = version_history[-10:]
+            
+            await db.posts.update_one(
+                {"_id": post_oid},
+                {
+                    "$set": {
+                        "bodyMd": new_body_md,
+                        "versionHistory": version_history,
+                        "updatedAt": datetime.utcnow()
+                    }
+                }
+            )
+            
+            # Send completion event
+            yield f"data: {json.dumps({'type': 'done', 'newText': accumulated_text, 'versionNum': version_num})}\n\n"
+            
+        except Exception as e:
+            logger.error(f"Magic Edit streaming error: {str(e)}")
+            yield f"data: {json.dumps({'type': 'error', 'message': str(e)})}\n\n"
+    
+    return StreamingResponse(generate(), media_type="text/event-stream")
+
+
+@router.get("/{post_id}/versions", response_model=List[PostVersionResponse])
+async def get_post_versions(
+    post_id: str,
+    current_user: dict = Depends(get_current_user),
+    db: Any = Depends(get_database),
+):
+    """
+    Get version history for a post.
+    
+    Returns up to 10 most recent versions with snapshots.
+    """
+    
+    user_id = current_user["_id"]
+    
+    try:
+        post_oid = ObjectId(post_id)
+    except Exception:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid post ID format"
+        )
+    
+    post = await db.posts.find_one({
+        "_id": post_oid,
+        "userId": user_id
+    }, {
+        "versionHistory": 1
+    })
+    
+    if not post:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Post not found or access denied"
+        )
+    
+    versions = post.get("versionHistory", [])
+    
+    # Convert to response format
+    return [
+        PostVersionResponse(
+            versionNum=v["versionNum"],
+            title=v.get("title"),
+            bodyMd=v.get("bodyMd"),
+            seoMetadata=v.get("seoMetadata"),
+            changedFields=v.get("changedFields", []),
+            createdAt=v["createdAt"],
+            createdBy=v.get("createdBy")
+        )
+        for v in versions
+    ]
+
+
+@router.post("/{post_id}/restore-version/{version_num}")
+async def restore_post_version(
+    post_id: str,
+    version_num: int,
+    current_user: dict = Depends(get_current_user),
+    db: Any = Depends(get_database),
+):
+    """
+    Restore a post to a specific version.
+    
+    Creates a new version snapshot before restoring.
+    """
+    user_id = current_user["_id"]
+    
+    try:
+        post_oid = ObjectId(post_id)
+    except Exception:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid post ID format"
+        )
+    
+    post = await db.posts.find_one({
+        "_id": post_oid,
+        "userId": user_id
+    })
+    
+    if not post:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Post not found or access denied"
+        )
+    
+    versions = post.get("versionHistory", [])
+    target_version = None
+    
+    for v in versions:
+        if v["versionNum"] == version_num:
+            target_version = v
+            break
+    
+    if not target_version:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Version {version_num} not found"
+        )
+    
+    # Create snapshot of current state
+    new_version_num = len(versions) + 1
+    current_snapshot = {
+        "versionNum": new_version_num,
+        "title": post.get("title"),
+        "bodyMd": post.get("bodyMd"),
+        "seoMetadata": post.get("seoMetadata"),
+        "changedFields": ["bodyMd", "title"],
+        "createdAt": datetime.utcnow(),
+        "createdBy": str(user_id)
+    }
+    
+    versions.append(current_snapshot)
+    
+    # Keep only last 10 versions
+    if len(versions) > 10:
+        versions = versions[-10:]
+    
+    # Restore to target version
+    await db.posts.update_one(
+        {"_id": post_oid},
+        {
+            "$set": {
+                "title": target_version.get("title"),
+                "bodyMd": target_version.get("bodyMd"),
+                "seoMetadata": target_version.get("seoMetadata"),
+                "versionHistory": versions,
+                "updatedAt": datetime.utcnow()
+            }
+        }
+    )
+    
+    return {
+        "success": True,
+        "restoredVersionNum": version_num,
+        "newVersionNum": new_version_num
     }
