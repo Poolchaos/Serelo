@@ -19,67 +19,72 @@ let testPostId: string;
 let authToken: string;
 let testProjectId: string;
 
-test.describe('Magic Edit Toolbar', () => {
-  test.beforeAll(async ({ request }) => {
-    // Login and get auth token
-    const loginResponse = await request.post(`${BASE_URL}/api/v1/auth/login`, {
-      data: {
-        email: TEST_EMAIL,
-        password: TEST_PASSWORD,
-      },
-    });
+// Global setup - runs ONCE before ALL tests
+test.beforeAll(async ({ request }) => {
+  console.log('🌱 Setting up test data...');
+  
+  // Login and get auth token
+  const loginResponse = await request.post(`${BASE_URL}/api/v1/auth/login`, {
+    data: {
+      email: TEST_EMAIL,
+      password: TEST_PASSWORD,
+    },
+  });
 
-    if (!loginResponse.ok()) {
-      const errorText = await loginResponse.text();
-      throw new Error(`Login failed: ${loginResponse.status()}\nError: ${errorText}`);
-    }
+  if (!loginResponse.ok()) {
+    const errorText = await loginResponse.text();
+    throw new Error(`Login failed: ${loginResponse.status()}\nError: ${errorText}`);
+  }
 
-    const loginData = await loginResponse.json();
-    authToken = loginData.access_token;
+  const loginData = await loginResponse.json();
+  authToken = loginData.access_token;
+  console.log('✅ Logged in');
 
-    // Get or create a test project
-    const projectsResponse = await request.get(`${BASE_URL}/api/v1/projects`, {
-      headers: {
-        Authorization: `Bearer ${authToken}`,
-      },
-    });
+  // Get or create a test project
+  const projectsResponse = await request.get(`${BASE_URL}/api/v1/projects`, {
+    headers: {
+      Authorization: `Bearer ${authToken}`,
+    },
+  });
 
-    if (!projectsResponse.ok()) {
-      throw new Error(`Failed to fetch projects: ${projectsResponse.status()}`);
-    }
+  if (!projectsResponse.ok()) {
+    throw new Error(`Failed to fetch projects: ${projectsResponse.status()}`);
+  }
 
-    const projectsData = await projectsResponse.json();
+  const projectsData = await projectsResponse.json();
 
-    if (projectsData.projects && projectsData.projects.length > 0) {
-      testProjectId = projectsData.projects[0].id;
-    } else {
-      // Create a test project
-      const createProjectResponse = await request.post(`${BASE_URL}/api/v1/projects`, {
-        headers: {
-          Authorization: `Bearer ${authToken}`,
-        },
-        data: {
-          name: 'E2E Test Project',
-          description: 'Project for E2E testing',
-        },
-      });
-
-      if (!createProjectResponse.ok()) {
-        throw new Error(`Failed to create project: ${createProjectResponse.status()}`);
-      }
-
-      const newProject = await createProjectResponse.json();
-      testProjectId = newProject.id;
-    }
-
-    // Seed a test post directly via MongoDB seed script
-    const seedResponse = await request.post(`${BASE_URL}/api/v1/test/seed-post`, {
+  if (projectsData.projects && projectsData.projects.length > 0) {
+    testProjectId = projectsData.projects[0].id;
+    console.log(`✅ Using project: ${testProjectId}`);
+  } else {
+    // Create a test project
+    const createProjectResponse = await request.post(`${BASE_URL}/api/v1/projects`, {
       headers: {
         Authorization: `Bearer ${authToken}`,
       },
       data: {
-        projectId: testProjectId,
-        content: `# Test Post for Magic Edit
+        name: 'E2E Test Project',
+        description: 'Project for E2E testing',
+      },
+    });
+
+    if (!createProjectResponse.ok()) {
+      throw new Error(`Failed to create project: ${createProjectResponse.status()}`);
+    }
+
+    const newProject = await createProjectResponse.json();
+    testProjectId = newProject.id;
+    console.log(`✅ Created project: ${testProjectId}`);
+  }
+
+  // Seed a test post
+  const seedResponse = await request.post(`${BASE_URL}/api/v1/test/seed-post`, {
+    headers: {
+      Authorization: `Bearer ${authToken}`,
+    },
+    data: {
+      projectId: testProjectId,
+      content: `# Test Post for Magic Edit
 
 This is a comprehensive test post with multiple paragraphs of content. The Magic Edit toolbar should appear when text is selected from this content.
 
@@ -90,35 +95,24 @@ This paragraph contains detailed information that can be edited, expanded, short
 ## Section 2
 
 Another paragraph with different content to ensure we have variety for testing. This allows us to test selecting different parts of the document and applying various transformations.`,
-      },
-    });
-
-    if (seedResponse.ok()) {
-      const seedData = await seedResponse.json();
-      testPostId = seedData.postId;
-      console.log(`Created test post: ${testPostId}`);
-    } else {
-      // Fallback: try to get existing posts
-      const postsResponse = await request.get(`${BASE_URL}/api/v1/posts/projects/${testProjectId}/posts?page=1&page_size=1`, {
-        headers: {
-          Authorization: `Bearer ${authToken}`,
-        },
-      });
-
-      if (postsResponse.ok()) {
-        const postsData = await postsResponse.json();
-        if (postsData.posts && postsData.posts.length > 0) {
-          testPostId = postsData.posts[0].id;
-          console.log(`Using existing test post: ${testPostId}`);
-        } else {
-          throw new Error('No test endpoint available and no posts found. Please ensure test setup is complete.');
-        }
-      } else {
-        throw new Error('Failed to seed or find test posts');
-      }
-    }
+    },
   });
 
+  if (!seedResponse.ok()) {
+    const errorText = await seedResponse.text();
+    throw new Error(`Failed to seed test post: ${seedResponse.status()}\n${errorText}`);
+  }
+
+  const seedData = await seedResponse.json();
+  testPostId = seedData.postId;
+  console.log(`✅ Created test post: ${testPostId}`);
+  
+  if (!testPostId) {
+    throw new Error('❌ testPostId is undefined after setup');
+  }
+});
+
+test.describe('Magic Edit Toolbar', () => {
   test.beforeEach(async ({ page }) => {
     // Login before each test
     await page.goto(`${BASE_URL}/login`);
