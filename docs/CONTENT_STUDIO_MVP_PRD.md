@@ -1,8 +1,8 @@
 # Content Studio MVP - Product Requirements Document
-**Product:** Serelo Content Studio  
-**Version:** 1.0  
-**Date:** October 30, 2025  
-**Status:** Draft - Awaiting Approval  
+**Product:** Serelo Content Studio
+**Version:** 1.0
+**Date:** October 30, 2025
+**Status:** Draft - Awaiting Approval
 **Owner:** Product Team
 
 ---
@@ -188,11 +188,11 @@ A centralized repository for brand assets (guidelines, voice samples, product fa
 
 #### Acceptance Criteria
 
-✅ **AC-1.1**: User can upload a .txt file and see it in Knowledge Library  
-✅ **AC-1.2**: User can tag an asset as "Brand Voice"  
-✅ **AC-1.3**: When generating content with Brand Knowledge enabled, relevant assets appear in "Knowledge Used" panel  
-✅ **AC-1.4**: Deleting an asset removes it from library and vector DB  
-✅ **AC-1.5**: Search filters Knowledge Library by filename or tag  
+✅ **AC-1.1**: User can upload a .txt file and see it in Knowledge Library
+✅ **AC-1.2**: User can tag an asset as "Brand Voice"
+✅ **AC-1.3**: When generating content with Brand Knowledge enabled, relevant assets appear in "Knowledge Used" panel
+✅ **AC-1.4**: Deleting an asset removes it from library and vector DB
+✅ **AC-1.5**: Search filters Knowledge Library by filename or tag
 
 #### Edge Cases & Error Handling
 
@@ -311,13 +311,13 @@ Generate competitive content briefs and structured outlines based on SERP analys
   - Title: {suggested_title}
   - Target Length: {word_count} words
   - Outline: {outline}
-  
+
   Use these facts for each section:
   [Fact Cards]
-  
+
   Brand Context:
   [Relevant Brand Knowledge chunks]
-  
+
   Write a comprehensive, SEO-optimized article...
   ```
 - Generate draft → save as Post linked to Brief
@@ -392,12 +392,12 @@ Generate competitive content briefs and structured outlines based on SERP analys
 
 #### Acceptance Criteria
 
-✅ **AC-2.1**: User enters keyword "content marketing" and receives brief with 8+ H2 headings  
-✅ **AC-2.2**: Outline includes at least one fact card per H2 section  
-✅ **AC-2.3**: Fact cards cite both Brand Knowledge (if available) and external sources  
-✅ **AC-2.4**: Generated draft follows outline structure (H2/H3 match brief)  
-✅ **AC-2.5**: NLP keywords from brief appear in generated draft  
-✅ **AC-2.6**: User can edit outline and regenerate draft with updated structure  
+✅ **AC-2.1**: User enters keyword "content marketing" and receives brief with 8+ H2 headings
+✅ **AC-2.2**: Outline includes at least one fact card per H2 section
+✅ **AC-2.3**: Fact cards cite both Brand Knowledge (if available) and external sources
+✅ **AC-2.4**: Generated draft follows outline structure (H2/H3 match brief)
+✅ **AC-2.5**: NLP keywords from brief appear in generated draft
+✅ **AC-2.6**: User can edit outline and regenerate draft with updated structure
 
 #### Edge Cases & Error Handling
 
@@ -498,12 +498,12 @@ Contextual editing toolbar that appears on text selection, enabling rapid in-pla
 
 #### Acceptance Criteria
 
-✅ **AC-3.1**: User selects text, toolbar appears within 100ms  
-✅ **AC-3.2**: Click "Rewrite" → replacement text streams in < 5s  
-✅ **AC-3.3**: Accepting edit updates post content and hides toolbar  
-✅ **AC-3.4**: Rejecting edit restores original text  
-✅ **AC-3.5**: Custom command "make more technical" produces appropriate edit  
-✅ **AC-3.6**: Version history shows last 10 edits with timestamps  
+✅ **AC-3.1**: User selects text, toolbar appears within 100ms
+✅ **AC-3.2**: Click "Rewrite" → replacement text streams in < 5s
+✅ **AC-3.3**: Accepting edit updates post content and hides toolbar
+✅ **AC-3.4**: Rejecting edit restores original text
+✅ **AC-3.5**: Custom command "make more technical" produces appropriate edit
+✅ **AC-3.6**: Version history shows last 10 edits with timestamps
 ✅ **AC-3.7**: Restoring previous version reverts to that content
 
 ---
@@ -516,7 +516,7 @@ Contextual editing toolbar that appears on text selection, enabling rapid in-pla
 
 ### Flow 1: Upload Brand Knowledge
 
-**Actor**: Marketing Manager  
+**Actor**: Marketing Manager
 **Precondition**: User has Project created
 
 **Steps**:
@@ -534,7 +534,7 @@ Contextual editing toolbar that appears on text selection, enabling rapid in-pla
 
 ### Flow 2: Create Content Brief
 
-**Actor**: Content Strategist  
+**Actor**: Content Strategist
 **Precondition**: User has Project
 
 **Steps**:
@@ -552,7 +552,7 @@ Contextual editing toolbar that appears on text selection, enabling rapid in-pla
 
 ### Flow 3: Use Magic Edit Toolbar
 
-**Actor**: Content Editor  
+**Actor**: Content Editor
 **Precondition**: User viewing draft in Post Editor
 
 **Steps**:
@@ -597,12 +597,12 @@ Contextual editing toolbar that appears on text selection, enabling rapid in-pla
 
 ```sql
 knowledge_assets (
-  id, project_id, filename, file_type, tag, 
+  id, project_id, filename, file_type, tag,
   description, file_url, created_at
 )
 
 knowledge_chunks (
-  id, asset_id, chunk_index, content, 
+  id, asset_id, chunk_index, content,
   embedding VECTOR(1536), created_at
 )
 
@@ -761,15 +761,15 @@ post_versions (
 ### Appendix B: Open Questions & Decisions
 
 **Resolved**:
-✅ SERP data strategy → Self-contained scraper (no external API dependency)  
-✅ Pricing tier → Free (basic) + Pro ($49-79/mo) + Enterprise (custom)  
-✅ Vector DB → Qdrant (managed free tier)  
-✅ Feature priority → Magic Edit → Knowledge → Briefs  
+✅ SERP data strategy → Self-contained scraper (no external API dependency)
+✅ Pricing tier → Free (basic) + Pro ($49-79/mo) + Enterprise (custom)
+✅ Vector DB → Qdrant (managed free tier)
+✅ Feature priority → Magic Edit → Knowledge → Briefs
 
 **Pending** → **RESOLVED** (Oct 30, 2025):
-✅ WordPress integration timeline → **Phase 2 (fast-follow)** - Publishing capability is final workflow step  
-✅ Multi-language support → **Phase 3+** - Perfect English-language experience first  
-✅ API access for Enterprise tier → **Phase 3+** - Focus on core product before programmatic access  
+✅ WordPress integration timeline → **Phase 2 (fast-follow)** - Publishing capability is final workflow step
+✅ Multi-language support → **Phase 3+** - Perfect English-language experience first
+✅ API access for Enterprise tier → **Phase 3+** - Focus on core product before programmatic access
 
 ### Appendix C: Risk Register
 
@@ -794,9 +794,9 @@ post_versions (
 
 ## Document Control
 
-**Version**: 1.0  
-**Last Updated**: October 30, 2025  
-**Next Review**: Before Sprint 1 kickoff  
+**Version**: 1.0
+**Last Updated**: October 30, 2025
+**Next Review**: Before Sprint 1 kickoff
 
 **Approval Required From**:
 - [x] Product Owner (prioritization) - **APPROVED Oct 30, 2025**
