@@ -23,11 +23,12 @@ export function LoginPage() {
   const [loading, setLoading] = useState(false);
   const [oauthLoading, setOAuthLoading] = useState(false);
   const [error, setError] = useState('');
+  const [loginSuccess, setLoginSuccess] = useState(false);
 
   // === HOOKS ===
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const { login, loginWithOAuth } = useAuth();
+  const { login, loginWithOAuth, isAuthenticated, isLoading: authLoading } = useAuth();
 
   // === EFFECTS ===
   useEffect(() => {
@@ -53,11 +54,19 @@ export function LoginPage() {
     }
   }, [searchParams]);
 
+  // Navigate to dashboard after successful login
+  useEffect(() => {
+    if (loginSuccess && isAuthenticated && !authLoading) {
+      navigate('/dashboard');
+    }
+  }, [loginSuccess, isAuthenticated, authLoading, navigate]);
+
   // === HANDLERS ===
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setError('');
     setLoading(true);
+    setLoginSuccess(false);
 
     try {
       // Get reCAPTCHA token (invisible, no user interaction)
@@ -65,7 +74,7 @@ export function LoginPage() {
 
       await login(email, password, captchaToken);
       toast.success('Welcome back!');
-      navigate('/dashboard');
+      setLoginSuccess(true); // Trigger navigation via useEffect
     } catch (err) {
       // Properly extract error message
       if (err instanceof Error) {
