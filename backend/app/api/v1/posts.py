@@ -1926,17 +1926,17 @@ async def edit_post_selection(
 ):
     """
     Magic Edit: Stream partial regeneration of selected text via SSE.
-    
+
     Supports actions: rewrite, expand, shorten, simplify, custom.
     Returns text/event-stream with chunks of regenerated content.
-    
+
     Creates version snapshot before modification (rolling 10-version limit).
     """
     from openai import AsyncOpenAI
     import os
-    
+
     user_id = current_user["_id"]
-    
+
     # Validate post ownership
     try:
         post_oid = ObjectId(post_id)
@@ -1945,35 +1945,35 @@ async def edit_post_selection(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Invalid post ID format"
         )
-    
+
     post = await db.posts.find_one({
         "_id": post_oid,
         "userId": user_id
     })
-    
+
     if not post:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Post not found or access denied"
         )
-    
+
     # Extract current content
     body_md = post.get("bodyMd", "")
     selection_text = edit_request.selection_text
     start = edit_request.start_offset
     end = edit_request.end_offset
-    
+
     # Validate offsets
     if start < 0 or end > len(body_md) or start >= end:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Invalid selection offsets"
         )
-    
+
     # Build prompt based on action
     action = edit_request.action.lower()
     tone = edit_request.tone or post.get("generationConfig", {}).get("voice", "professional")
-    
+
     prompt_templates = {
         "rewrite": f"Rewrite the following text in a {tone.lower()} tone, maintaining the same length and meaning:\n\n{selection_text}",
         "expand": f"Expand the following text with more details and examples, in a {tone.lower()} tone:\n\n{selection_text}",
@@ -1981,15 +1981,15 @@ async def edit_post_selection(
         "simplify": f"Simplify the following text for easier understanding, in a {tone.lower()} tone:\n\n{selection_text}",
         "custom": f"{edit_request.custom_instruction}\n\nText to edit:\n{selection_text}"
     }
-    
+
     if action not in prompt_templates:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=f"Invalid action. Must be one of: {', '.join(prompt_templates.keys())}"
         )
-    
+
     prompt = prompt_templates[action]
-    
+
     # Create version snapshot BEFORE edit
     version_num = len(post.get("versionHistory", [])) + 1
     version = {
@@ -2001,20 +2001,20 @@ async def edit_post_selection(
         "createdAt": datetime.utcnow(),
         "createdBy": str(user_id)
     }
-    
+
     # SSE streaming generator
     async def generate():
         try:
             openai_api_key = os.getenv("OPENAI_API_KEY")
             if not openai_api_key:
                 raise ValueError("OPENAI_API_KEY not configured")
-            
+
             client = AsyncOpenAI(api_key=openai_api_key)
             accumulated_text = ""
-            
+
             # Send initial event
             yield f"data: {json.dumps({'type': 'start', 'action': action})}\n\n"
-            
+
             # Stream from OpenAI
             stream = await client.chat.completions.create(
                 model="gpt-4o-mini",
@@ -2025,24 +2025,24 @@ async def edit_post_selection(
                 temperature=0.7,
                 stream=True
             )
-            
+
             async for chunk in stream:
                 if chunk.choices[0].delta.content:
                     content = chunk.choices[0].delta.content
                     accumulated_text += content
                     yield f"data: {json.dumps({'type': 'chunk', 'content': content})}\n\n"
-            
+
             # Replace selection in document
             new_body_md = body_md[:start] + accumulated_text + body_md[end:]
-            
+
             # Update post with new content and version history
             version_history = post.get("versionHistory", [])
             version_history.append(version)
-            
+
             # Keep only last 10 versions
             if len(version_history) > 10:
                 version_history = version_history[-10:]
-            
+
             await db.posts.update_one(
                 {"_id": post_oid},
                 {
@@ -2053,14 +2053,14 @@ async def edit_post_selection(
                     }
                 }
             )
-            
+
             # Send completion event
             yield f"data: {json.dumps({'type': 'done', 'newText': accumulated_text, 'versionNum': version_num})}\n\n"
-            
+
         except Exception as e:
             logger.error(f"Magic Edit streaming error: {str(e)}")
             yield f"data: {json.dumps({'type': 'error', 'message': str(e)})}\n\n"
-    
+
     return StreamingResponse(generate(), media_type="text/event-stream")
 
 
@@ -2072,12 +2072,12 @@ async def get_post_versions(
 ):
     """
     Get version history for a post.
-    
+
     Returns up to 10 most recent versions with snapshots.
     """
-    
+
     user_id = current_user["_id"]
-    
+
     try:
         post_oid = ObjectId(post_id)
     except Exception:
@@ -2085,22 +2085,22 @@ async def get_post_versions(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Invalid post ID format"
         )
-    
+
     post = await db.posts.find_one({
         "_id": post_oid,
         "userId": user_id
     }, {
         "versionHistory": 1
     })
-    
+
     if not post:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Post not found or access denied"
         )
-    
+
     versions = post.get("versionHistory", [])
-    
+
     # Convert to response format
     return [
         PostVersionResponse(
@@ -2125,11 +2125,11 @@ async def restore_post_version(
 ):
     """
     Restore a post to a specific version.
-    
+
     Creates a new version snapshot before restoring.
     """
     user_id = current_user["_id"]
-    
+
     try:
         post_oid = ObjectId(post_id)
     except Exception:
@@ -2137,32 +2137,32 @@ async def restore_post_version(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Invalid post ID format"
         )
-    
+
     post = await db.posts.find_one({
         "_id": post_oid,
         "userId": user_id
     })
-    
+
     if not post:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Post not found or access denied"
         )
-    
+
     versions = post.get("versionHistory", [])
     target_version = None
-    
+
     for v in versions:
         if v["versionNum"] == version_num:
             target_version = v
             break
-    
+
     if not target_version:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"Version {version_num} not found"
         )
-    
+
     # Create snapshot of current state
     new_version_num = len(versions) + 1
     current_snapshot = {
@@ -2174,13 +2174,13 @@ async def restore_post_version(
         "createdAt": datetime.utcnow(),
         "createdBy": str(user_id)
     }
-    
+
     versions.append(current_snapshot)
-    
+
     # Keep only last 10 versions
     if len(versions) > 10:
         versions = versions[-10:]
-    
+
     # Restore to target version
     await db.posts.update_one(
         {"_id": post_oid},
@@ -2194,7 +2194,7 @@ async def restore_post_version(
             }
         }
     )
-    
+
     return {
         "success": True,
         "restoredVersionNum": version_num,

@@ -31,7 +31,7 @@ type Tone = 'professional' | 'casual' | 'witty' | 'technical';
 
 /**
  * Magic Edit Toolbar
- * 
+ *
  * Floating toolbar that appears above selected text.
  * Provides quick actions and custom command input with SSE streaming.
  */
@@ -170,6 +170,7 @@ export function MagicEditToolbar({
         width: '400px',
       }}
       onMouseDown={(e) => e.stopPropagation()} // Prevent losing selection
+      aria-label="Magic Edit Toolbar"
     >
       {/* Header */}
       <div className="flex items-center justify-between mb-3 pb-2 border-b border-gray-100">

@@ -47,7 +47,7 @@ export function PostDetailPage() {
   const [showPublisherModal, setShowPublisherModal] = useState(false);
   const [showVersionHistory, setShowVersionHistory] = useState(false);
   const [currentVersionNum, setCurrentVersionNum] = useState<number | undefined>();
-  
+
   // Magic Edit integration
   const contentRef = useRef<HTMLDivElement>(null);
   const selection = useTextSelection(contentRef);
@@ -90,10 +90,10 @@ export function PostDetailPage() {
   const handleEditComplete = async (_newText: string, versionNum: number) => {
     toast.success('Content updated!');
     setCurrentVersionNum(versionNum);
-    
+
     // Reload post to get updated content
     await loadPost();
-    
+
     // Clear selection
     window.getSelection()?.removeAllRanges();
   };
@@ -806,8 +806,9 @@ ${post.bodyMd.split('\n').map(line => {
           </div>
 
           {/* Post Content */}
-          <div 
+          <div
             ref={contentRef}
+            data-testid="post-content"
             className="bg-white shadow-sm rounded-lg border border-gray-200 p-8 md:p-12"
           >
             {viewMode === 'rendered' ? (
