@@ -1,7 +1,7 @@
 # Sprint 1: Magic Edit Toolbar - Implementation Plan
-**Status:** ✅ APPROVED - Ready to Execute  
-**Duration:** Weeks 1-2 (Oct 30 - Nov 13, 2025)  
-**Priority:** P0 (Critical Path)  
+**Status:** ✅ APPROVED - Ready to Execute
+**Duration:** Weeks 1-2 (Oct 30 - Nov 13, 2025)
+**Priority:** P0 (Critical Path)
 **Team:** Frontend Lead + Backend Lead + 1-2 Engineers
 
 ---
@@ -14,12 +14,12 @@ Deliver the Magic Edit Toolbar feature that enables contextual, in-place editing
 
 ## Success Criteria
 
-✅ User can select text (10-500 words) and toolbar appears within 100ms  
-✅ Preset actions (Rewrite, Shorten, Expand, Change Tone) work with <5s streaming response  
-✅ Custom commands accept free-form instructions (5-100 chars)  
-✅ Accept/Reject buttons update content and hide toolbar  
-✅ Version history tracks last 10 edits with restore capability  
-✅ E2E tests pass for all toolbar actions  
+✅ User can select text (10-500 words) and toolbar appears within 100ms
+✅ Preset actions (Rewrite, Shorten, Expand, Change Tone) work with <5s streaming response
+✅ Custom commands accept free-form instructions (5-100 chars)
+✅ Accept/Reject buttons update content and hide toolbar
+✅ Version history tracks last 10 edits with restore capability
+✅ E2E tests pass for all toolbar actions
 ✅ Cross-browser support (Chromium + WebKit)
 
 ---
@@ -41,7 +41,7 @@ async def edit_post_selection(
 ):
     """
     Partial regeneration with streaming response.
-    
+
     Request:
     {
         "selection": {"start": 245, "end": 389},
@@ -49,7 +49,7 @@ async def edit_post_selection(
         "custom_prompt": "make more technical",  # optional
         "context": "...surrounding text..."  # 200 chars before/after
     }
-    
+
     Response: SSE stream with replacement text
     """
     # 1. Validate user owns post
@@ -88,25 +88,25 @@ Context before: {context_before}
 Context after: {context_after}
 
 Rewritten version:""",
-    
+
     "shorten": """Condense the following text by 40% while preserving all key points:
 
 Original: {selection}
 
 Shortened version:""",
-    
+
     "expand": """Expand the following text with more detail, examples, and supporting information:
 
 Original: {selection}
 
 Expanded version:""",
-    
+
     "tone": """Rewrite the following text in a {tone_type} tone:
 
 Original: {selection}
 
 Rewritten in {tone_type} tone:""",
-    
+
     "custom": """The user has requested the following edit:
 
 "{custom_instruction}"
@@ -208,21 +208,21 @@ export function MagicEditToolbar({ selection, onEdit, onDismiss }: MagicEditTool
         >
           ✨ Rewrite
         </button>
-        
+
         <button
           onClick={() => onEdit('shorten')}
           className="px-3 py-1.5 text-sm hover:bg-gray-100 rounded"
         >
           📉 Shorten
         </button>
-        
+
         <button
           onClick={() => onEdit('expand')}
           className="px-3 py-1.5 text-sm hover:bg-gray-100 rounded"
         >
           📈 Expand
         </button>
-        
+
         <Dropdown
           trigger={
             <button className="px-3 py-1.5 text-sm hover:bg-gray-100 rounded">
@@ -236,9 +236,9 @@ export function MagicEditToolbar({ selection, onEdit, onDismiss }: MagicEditTool
             </DropdownItem>
           ))}
         </Dropdown>
-        
+
         <div className="w-px h-6 bg-gray-300" />
-        
+
         {!showCustomInput ? (
           <button
             onClick={() => setShowCustomInput(true)}
@@ -261,7 +261,7 @@ export function MagicEditToolbar({ selection, onEdit, onDismiss }: MagicEditTool
             autoFocus
           />
         )}
-        
+
         <button
           onClick={onDismiss}
           className="ml-2 text-gray-400 hover:text-gray-600"
@@ -341,7 +341,7 @@ export function VersionHistoryPanel({ postId }: { postId: string }) {
   return (
     <div className="w-80 border-l border-gray-200 p-4">
       <h3 className="font-semibold mb-4">Version History</h3>
-      
+
       {isLoading ? (
         <Skeleton count={5} />
       ) : (
@@ -359,13 +359,13 @@ export function VersionHistoryPanel({ postId }: { postId: string }) {
                   {formatDistanceToNow(new Date(version.created_at))} ago
                 </span>
               </div>
-              
+
               <div className="text-xs text-gray-600 mb-2">
-                {version.edit_type === 'custom' 
-                  ? version.custom_prompt 
+                {version.edit_type === 'custom'
+                  ? version.custom_prompt
                   : `Action: ${version.edit_type}`}
               </div>
-              
+
               <button
                 onClick={() => restoreMutation.mutate(version.id)}
                 className="text-xs text-blue-600 hover:underline"
@@ -497,54 +497,54 @@ export function VersionHistoryPanel({ postId }: { postId: string }) {
 test.describe('Magic Edit Toolbar', () => {
   test('shows toolbar on text selection', async ({ page }) => {
     await page.goto('/posts/abc123/edit');
-    
+
     // Select text
     await page.locator('.editor p').first().click();
     await page.keyboard.down('Shift');
     await page.keyboard.press('ArrowRight');
     await page.keyboard.press('ArrowRight');
     await page.keyboard.up('Shift');
-    
+
     // Toolbar should appear
     await expect(page.locator('[data-testid="magic-edit-toolbar"]')).toBeVisible();
   });
-  
+
   test('rewrites selected text', async ({ page }) => {
     await page.goto('/posts/abc123/edit');
-    
+
     // Select and rewrite
     await selectText(page, 'Original text here');
     await page.click('button:has-text("Rewrite")');
-    
+
     // Wait for streaming
     await expect(page.locator('[data-testid="streaming-indicator"]')).toBeVisible();
     await page.waitForSelector('[data-testid="accept-button"]');
-    
+
     // Accept changes
     await page.click('[data-testid="accept-button"]');
-    
+
     // Text should be updated
     await expect(page.locator('.editor')).not.toContainText('Original text here');
   });
-  
+
   test('custom command works', async ({ page }) => {
     await page.goto('/posts/abc123/edit');
-    
+
     await selectText(page, 'Some paragraph');
     await page.click('button:has-text("Custom")');
     await page.fill('input[placeholder*="make more"]', 'add a statistic');
     await page.keyboard.press('Enter');
-    
+
     await page.waitForSelector('[data-testid="accept-button"]');
     await page.click('[data-testid="accept-button"]');
-    
+
     // Should contain a number (statistic)
     await expect(page.locator('.editor')).toContainText(/\d+/);
   });
-  
+
   test('version history tracks edits', async ({ page }) => {
     await page.goto('/posts/abc123/edit');
-    
+
     // Make 3 edits
     for (let i = 0; i < 3; i++) {
       await selectText(page, 'test text');
@@ -552,29 +552,29 @@ test.describe('Magic Edit Toolbar', () => {
       await page.waitForSelector('[data-testid="accept-button"]');
       await page.click('[data-testid="accept-button"]');
     }
-    
+
     // Open version history
     await page.click('[aria-label="Version history"]');
-    
+
     // Should show 3 versions
     const versions = page.locator('[data-testid="version-item"]');
     await expect(versions).toHaveCount(3);
   });
-  
+
   test('restores previous version', async ({ page }) => {
     await page.goto('/posts/abc123/edit');
-    
+
     const originalText = await page.locator('.editor p').first().textContent();
-    
+
     // Make an edit
     await selectText(page, originalText);
     await page.click('button:has-text("Rewrite")');
     await page.click('[data-testid="accept-button"]');
-    
+
     // Open version history and restore
     await page.click('[aria-label="Version history"]');
     await page.click('button:has-text("Restore this version")');
-    
+
     // Text should be back to original
     await expect(page.locator('.editor p').first()).toContainText(originalText);
   });
@@ -740,7 +740,7 @@ While engineering works on Magic Edit, designers should create **high-fidelity m
 
 ---
 
-**Status**: ✅ APPROVED - Execution begins Oct 30, 2025  
+**Status**: ✅ APPROVED - Execution begins Oct 30, 2025
 **Next Milestone**: Sprint 1 Kickoff Meeting (Oct 30, 2:00 PM)
 
 **Let's build this! 🚀**
