@@ -49,6 +49,7 @@ export function TemplateCard({
 
   return (
     <div
+      data-testid="template-card"
       className={`
         relative bg-white rounded-lg border-2 transition-all duration-200
         ${isSelected ? 'border-blue-500 shadow-lg' : 'border-gray-200 hover:border-gray-300 hover:shadow-md'}
@@ -94,7 +95,7 @@ export function TemplateCard({
 
         {/* Category Badge */}
         <div className="mb-3">
-          <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${categoryColor}`}>
+          <span data-testid="category-badge" className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${categoryColor}`}>
             {template.category.replace('_', ' ')}
           </span>
         </div>

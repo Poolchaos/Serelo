@@ -17,7 +17,7 @@ from bson import ObjectId
 from app.schemas.billing import PlanType
 
 
-async def get_user_plan(current_user: dict, db: Any) -> PlanType:
+async def get_user_plan(current_user: dict, db: Any = None) -> PlanType:
     """
     Get the user's current subscription plan.
 
@@ -26,7 +26,7 @@ async def get_user_plan(current_user: dict, db: Any) -> PlanType:
 
     Args:
         current_user: User dict from get_current_user dependency
-        db: Database connection
+        db: Database connection (optional, will get from get_database() if not provided)
 
     Returns:
         PlanType enum value
@@ -34,6 +34,11 @@ async def get_user_plan(current_user: dict, db: Any) -> PlanType:
     user_id = current_user.get("_id")
     if not user_id:
         return PlanType.FREE
+
+    # Get database if not provided
+    if db is None:
+        from app.db.mongodb import get_database
+        db = get_database()
 
     # Convert string ID to ObjectId if needed
     if isinstance(user_id, str):
