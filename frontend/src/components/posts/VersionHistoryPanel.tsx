@@ -30,7 +30,7 @@ interface VersionHistoryPanelProps {
 
 /**
  * Version History Panel
- * 
+ *
  * Sidebar panel showing last 10 versions with restore capability.
  * Displays timestamps, changed fields, and version preview.
  */
