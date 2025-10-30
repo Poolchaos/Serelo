@@ -17,10 +17,10 @@ export interface TextSelection {
 
 /**
  * Hook to track text selection within a specific container
- * 
+ *
  * Calculates character offsets relative to container's text content
  * and provides bounding rectangle for toolbar positioning.
- * 
+ *
  * @param containerRef - Ref to the container element (e.g., article div)
  * @param onSelectionChange - Optional callback when selection changes
  */
@@ -36,7 +36,7 @@ export function useTextSelection(
 
     const handleSelectionChange = () => {
       const sel = window.getSelection();
-      
+
       // Check if we have a selection
       if (!sel || sel.isCollapsed || sel.rangeCount === 0) {
         setSelection(null);
@@ -45,7 +45,7 @@ export function useTextSelection(
       }
 
       const range = sel.getRangeAt(0);
-      
+
       // Check if selection is within our container
       if (!container.contains(range.commonAncestorContainer)) {
         setSelection(null);
@@ -54,7 +54,7 @@ export function useTextSelection(
       }
 
       const selectedText = sel.toString().trim();
-      
+
       // Ignore selections that are too short or too long
       if (selectedText.length < 3 || selectedText.length > 5000) {
         setSelection(null);
@@ -64,7 +64,7 @@ export function useTextSelection(
 
       // Calculate character offsets relative to container
       const { startOffset, endOffset } = calculateOffsets(container, range);
-      
+
       // Get bounding rectangle for toolbar positioning
       const rect = range.getBoundingClientRect();
 
@@ -105,14 +105,14 @@ function calculateOffsets(
   const preRange = document.createRange();
   preRange.selectNodeContents(container);
   preRange.setEnd(range.startContainer, range.startOffset);
-  
+
   const startOffset = preRange.toString().length;
-  
+
   // Create a range from container start to selection end
   const fullRange = document.createRange();
   fullRange.selectNodeContents(container);
   fullRange.setEnd(range.endContainer, range.endOffset);
-  
+
   const endOffset = fullRange.toString().length;
 
   return { startOffset, endOffset };
@@ -129,7 +129,7 @@ export function useSetSelection(containerRef: RefObject<HTMLElement>) {
     try {
       const range = createRangeFromOffsets(container, startOffset, endOffset);
       const selection = window.getSelection();
-      
+
       if (selection && range) {
         selection.removeAllRanges();
         selection.addRange(range);
