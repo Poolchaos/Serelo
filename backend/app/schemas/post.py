@@ -54,6 +54,19 @@ class PostStatusUpdateRequest(BaseModel):
         populate_by_name = True
 
 
+class MagicEditRequest(BaseModel):
+    """Request body for POST /posts/{id}/edit-selection endpoint."""
+    selection_text: str = Field(alias="selectionText", description="The selected text to edit")
+    start_offset: int = Field(alias="startOffset", description="Character offset where selection starts")
+    end_offset: int = Field(alias="endOffset", description="Character offset where selection ends")
+    action: str = Field(description="Action to perform: rewrite, expand, shorten, simplify, or custom")
+    custom_instruction: Optional[str] = Field(default=None, alias="customInstruction", description="Custom instruction when action=custom")
+    tone: Optional[str] = Field(default=None, description="Optional tone override: professional, casual, witty, technical")
+
+    class Config:
+        populate_by_name = True
+
+
 # Response schemas
 
 class ContentBlockResponse(BaseModel):

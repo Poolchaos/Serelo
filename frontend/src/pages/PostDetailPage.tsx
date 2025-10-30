@@ -6,7 +6,7 @@
  * ARTEMIS INNOVATIONS (PTY) LTD.
  */
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import ReactMarkdown from 'react-markdown';
 import jsPDF from 'jspdf';
@@ -24,12 +24,16 @@ import {
   FileType,
   FileSpreadsheet,
   Send,
+  History,
 } from 'lucide-react';
 import { postService, Post } from '../services/postService';
 import PublisherModal, { PublishData } from '../components/social/PublisherModal';
 import { createScheduledPost } from '../services/scheduledPostService';
 import { SEOAnalysisPanel } from '../components/seo/SEOAnalysisPanel';
 import { PremiumSEOAuditButton } from '../components/seo/PremiumSEOAuditButton';
+import { MagicEditToolbar } from '../components/posts/MagicEditToolbar';
+import { VersionHistoryPanel } from '../components/posts/VersionHistoryPanel';
+import { useTextSelection } from '../hooks/useTextSelection';
 import toast from 'react-hot-toast';
 
 export function PostDetailPage() {
@@ -41,6 +45,12 @@ export function PostDetailPage() {
   const [copied, setCopied] = useState(false);
   const [viewMode, setViewMode] = useState<'rendered' | 'markdown'>('rendered');
   const [showPublisherModal, setShowPublisherModal] = useState(false);
+  const [showVersionHistory, setShowVersionHistory] = useState(false);
+  const [currentVersionNum, setCurrentVersionNum] = useState<number | undefined>();
+  
+  // Magic Edit integration
+  const contentRef = useRef<HTMLDivElement>(null);
+  const selection = useTextSelection(contentRef);
 
   useEffect(() => {
     if (postId) {
@@ -74,6 +84,29 @@ export function PostDetailPage() {
     } finally {
       setLoading(false);
     }
+  };
+
+  // Magic Edit handlers
+  const handleEditComplete = async (_newText: string, versionNum: number) => {
+    toast.success('Content updated!');
+    setCurrentVersionNum(versionNum);
+    
+    // Reload post to get updated content
+    await loadPost();
+    
+    // Clear selection
+    window.getSelection()?.removeAllRanges();
+  };
+
+  const handleVersionRestore = async (newVersionNum: number) => {
+    toast.success(`Restored to version ${newVersionNum}`);
+    setCurrentVersionNum(newVersionNum);
+    await loadPost();
+    setShowVersionHistory(false);
+  };
+
+  const handleDismissToolbar = () => {
+    window.getSelection()?.removeAllRanges();
   };
 
   const handleCopyContent = () => {
@@ -606,6 +639,16 @@ ${post.bodyMd.split('\n').map(line => {
                 Publish
               </button>
 
+              {/* Version History Button */}
+              <button
+                onClick={() => setShowVersionHistory(true)}
+                className="btn btn-secondary flex items-center gap-2"
+                title="View version history"
+              >
+                <History className="w-4 h-4" />
+                Versions
+              </button>
+
               {/* Export Dropdown */}
               <div className="relative group">
                 <button className="btn btn-primary flex items-center gap-2">
@@ -763,7 +806,10 @@ ${post.bodyMd.split('\n').map(line => {
           </div>
 
           {/* Post Content */}
-          <div className="bg-white shadow-sm rounded-lg border border-gray-200 p-8 md:p-12">
+          <div 
+            ref={contentRef}
+            className="bg-white shadow-sm rounded-lg border border-gray-200 p-8 md:p-12"
+          >
             {viewMode === 'rendered' ? (
               <div className="prose prose-slate max-w-none">
                 <ReactMarkdown
@@ -886,6 +932,27 @@ ${post.bodyMd.split('\n').map(line => {
         postTitle={post.title || undefined}
         onPublish={handlePublish}
       />
+
+      {/* Magic Edit Toolbar */}
+      {postId && (
+        <MagicEditToolbar
+          selection={selection}
+          postId={postId}
+          onEditComplete={handleEditComplete}
+          onDismiss={handleDismissToolbar}
+        />
+      )}
+
+      {/* Version History Panel */}
+      {postId && (
+        <VersionHistoryPanel
+          postId={postId}
+          currentVersion={currentVersionNum}
+          onRestore={handleVersionRestore}
+          isOpen={showVersionHistory}
+          onClose={() => setShowVersionHistory(false)}
+        />
+      )}
     </div>
   );
 }
