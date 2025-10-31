@@ -173,7 +173,7 @@ redis:
   image: redis:6-alpine
   container_name: serelo-redis-prod
   ports:
-    - "127.0.0.1:6379:6379"  # ✅ FIXED: Bind to localhost only
+    - "127.0.0.1:6379:6379"
   volumes:
     - redis_data:/data
     - ./backend/redis.conf:/usr/local/etc/redis/redis.conf:ro

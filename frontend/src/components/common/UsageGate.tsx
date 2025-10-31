@@ -37,7 +37,8 @@ export function UsageGate({
   const handleClick = async (e: React.MouseEvent) => {
     const canProceed = await checkUsageLimit();
 
-    if (!canProceed || (usage && usage.posts_remaining <= 0)) {
+    // Check if blocked: not unlimited (-1) AND no posts remaining
+    if (!canProceed || (usage && usage.posts_limit !== -1 && usage.posts_remaining <= 0)) {
       e.preventDefault();
       e.stopPropagation();
 
@@ -51,7 +52,7 @@ export function UsageGate({
   };
 
   const upgradeRecommendation = getUpgradeRecommendation();
-  const isBlocked = usage && usage.posts_remaining <= 0;
+  const isBlocked = usage && usage.posts_limit !== -1 && usage.posts_remaining <= 0;
 
   const formatPlanName = (planType: string) => {
     return planType.charAt(0).toUpperCase() + planType.slice(1);

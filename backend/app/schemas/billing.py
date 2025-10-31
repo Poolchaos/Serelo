@@ -42,7 +42,7 @@ class PlanDetails(BaseModel):
     """Plan information and pricing."""
     plan_type: PlanType
     name: str
-    price: Decimal = Field(..., description="Price in ZAR")
+    price: float = Field(..., description="Price in the specified currency")
     currency: str = Field(default="ZAR", description="Currency code")
     post_limit: int = Field(..., description="Maximum posts per month (-1 for unlimited)")
     post_limit_display: str = Field(default="", description="Human-readable post limit")
@@ -83,7 +83,8 @@ class SubscriptionInfo(BaseModel):
     paystack_customer_code: Optional[str] = None
     paystack_subscription_code: Optional[str] = None
     next_billing_date: Optional[datetime] = None
-    amount: Optional[Decimal] = None
+    amount: Optional[float] = None  # Subscription amount (using float for JSON serialization)
+    currency: str = "ZAR"  # Currency code (ZAR, USD, etc.)
     cancel_at_period_end: bool = False  # If True, subscription will cancel at period end
     downgrade_to: Optional[PlanType] = None  # If set, subscription will downgrade to this plan at period end
 

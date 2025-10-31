@@ -138,6 +138,17 @@ class UsageRecord(BaseModel):
         json_encoders = {ObjectId: str}
 
 
+# Centralized plan hierarchy for consistent tier comparisons
+# Used for upgrade/downgrade logic across the entire application
+PLAN_HIERARCHY = {
+    PlanType.FREE: 0,
+    PlanType.STARTER: 1,
+    PlanType.PRO: 2,
+    PlanType.BUSINESS: 3,
+    PlanType.ENTERPRISE: 4
+}
+
+
 # Plan definitions with ZAR pricing
 PLAN_DEFINITIONS = {
     PlanType.FREE: {

@@ -21,6 +21,11 @@ services:
       - REFRESH_TOKEN_EXPIRE_DAYS=30
       - TEST_MODE=true
       - TESTING=1
+      # OpenAI Configuration for LLM features
+      - OPENAI_API_KEY=${OPENAI_API_KEY}
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}
+      - LLM_PROVIDER=${LLM_PROVIDER:-openai}
+      # Payments
       - PAYSTACK_SECRET_KEY=${PAYSTACK_SECRET_KEY:-}
       - PAYSTACK_PUBLIC_KEY=${PAYSTACK_PUBLIC_KEY:-}
       # User Authentication OAuth (Google, GitHub)

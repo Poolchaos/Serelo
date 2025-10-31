@@ -20,6 +20,7 @@ from app.api.v1.users import get_current_user
 from app.db.mongodb import get_database
 from app.models.job import JobType, JobStatus
 from app.models.post import PostStatus, PostVersion
+from app.core.config import settings
 from app.schemas.post import (
     PostGenerateRequest,
     PostGenerateResponse,
@@ -1933,6 +1934,7 @@ async def edit_post_selection(
     Creates version snapshot before modification (rolling 10-version limit).
     """
     from openai import AsyncOpenAI
+    from app.security.prompt_injection import PromptInjectionFilter, validate_llm_output
     import os
 
     user_id = current_user["_id"]
@@ -1963,6 +1965,27 @@ async def edit_post_selection(
     start = edit_request.start_offset
     end = edit_request.end_offset
 
+    # Security: Validate selection text for prompt injection
+    injection_filter = PromptInjectionFilter(strict_mode=True)
+    is_valid_selection, selection_error, _ = injection_filter.filter_input(selection_text)
+
+    if not is_valid_selection:
+        logger.warning(f"Prompt injection detected in Magic Edit selection for user {user_id}: {selection_error}")
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid input detected. Please select different text."
+        )
+
+    # Security: Validate custom instruction if provided
+    if edit_request.custom_instruction:
+        is_valid_instruction, instruction_error, _ = injection_filter.filter_input(edit_request.custom_instruction)
+        if not is_valid_instruction:
+            logger.warning(f"Prompt injection detected in Magic Edit custom instruction for user {user_id}: {instruction_error}")
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Invalid custom instruction. Please rephrase your request."
+            )
+
     # Validate offsets
     if start < 0 or end > len(body_md) or start >= end:
         raise HTTPException(
@@ -1990,6 +2013,23 @@ async def edit_post_selection(
 
     prompt = prompt_templates[action]
 
+    # Check quota - Magic Edit uses AI generation and should count towards limit
+    subscription = await db.subscriptions.find_one({
+        "user_id": user_id,
+        "status": {"$in": ["active", "pending"]}
+    })
+
+    if subscription:
+        posts_used = subscription.get("posts_used", 0)
+        posts_limit = subscription.get("posts_limit", 0)
+
+        # Skip quota check for unlimited plans (posts_limit == -1)
+        if posts_limit != -1 and posts_used >= posts_limit:
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail=f"Monthly post limit reached ({posts_used}/{posts_limit}). Upgrade your plan or wait for quota reset."
+            )
+
     # Create version snapshot BEFORE edit
     version_num = len(post.get("versionHistory", [])) + 1
     version = {
@@ -2005,7 +2045,7 @@ async def edit_post_selection(
     # SSE streaming generator
     async def generate():
         try:
-            openai_api_key = os.getenv("OPENAI_API_KEY")
+            openai_api_key = settings.OPENAI_API_KEY
             if not openai_api_key:
                 raise ValueError("OPENAI_API_KEY not configured")
 
@@ -2032,36 +2072,143 @@ async def edit_post_selection(
                     accumulated_text += content
                     yield f"data: {json.dumps({'type': 'chunk', 'content': content})}\n\n"
 
-            # Replace selection in document
-            new_body_md = body_md[:start] + accumulated_text + body_md[end:]
+            # Security: Validate generated output
+            is_valid_output, output_error = validate_llm_output(accumulated_text)
+            if not is_valid_output:
+                logger.warning(f"Invalid LLM output detected in Magic Edit for user {user_id}: {output_error}")
+                yield f"data: {json.dumps({'type': 'error', 'message': 'Generated content failed safety checks. Please try again.'})}\n\n"
+                return
 
-            # Update post with new content and version history
-            version_history = post.get("versionHistory", [])
-            version_history.append(version)
+            # DON'T auto-save - let frontend decide via Accept button
+            # Just return the generated text for preview
 
-            # Keep only last 10 versions
-            if len(version_history) > 10:
-                version_history = version_history[-10:]
-
-            await db.posts.update_one(
-                {"_id": post_oid},
-                {
-                    "$set": {
-                        "bodyMd": new_body_md,
-                        "versionHistory": version_history,
-                        "updatedAt": datetime.utcnow()
-                    }
-                }
-            )
-
-            # Send completion event
-            yield f"data: {json.dumps({'type': 'done', 'newText': accumulated_text, 'versionNum': version_num})}\n\n"
+            # Send completion event with generated text only
+            yield f"data: {json.dumps({'type': 'done', 'newText': accumulated_text})}\n\n"
 
         except Exception as e:
             logger.error(f"Magic Edit streaming error: {str(e)}")
             yield f"data: {json.dumps({'type': 'error', 'message': str(e)})}\n\n"
 
     return StreamingResponse(generate(), media_type="text/event-stream")
+
+
+@router.post("/{post_id}/apply-edit")
+async def apply_magic_edit(
+    post_id: str,
+    request: Request,
+    current_user: dict = Depends(get_current_user),
+    db: Any = Depends(get_database),
+):
+    """
+    Apply accepted Magic Edit changes to the post.
+
+    Called when user clicks Accept button in Magic Edit preview.
+    Creates version snapshot and updates post content.
+    """
+    from app.security.prompt_injection import validate_llm_output
+
+    user_id = current_user["_id"]
+
+    # Parse request body
+    body = await request.json()
+    new_text = body.get("newText")
+    start_offset = body.get("startOffset")
+    end_offset = body.get("endOffset")
+
+    if new_text is None or start_offset is None or end_offset is None:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Missing required fields: newText, startOffset, endOffset"
+        )
+
+    # Security: Validate the replacement text one more time before applying
+    is_valid, error_msg = validate_llm_output(new_text)
+    if not is_valid:
+        logger.warning(f"Invalid replacement text in apply-edit for user {user_id}: {error_msg}")
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Replacement text failed safety validation"
+        )    # Validate post ownership
+    try:
+        post_oid = ObjectId(post_id)
+    except Exception:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid post ID format"
+        )
+
+    post = await db.posts.find_one({
+        "_id": post_oid,
+        "userId": user_id
+    })
+
+    if not post:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Post not found or access denied"
+        )
+
+    body_md = post.get("bodyMd", "")
+
+    # Validate offsets
+    if start_offset < 0 or end_offset > len(body_md) or start_offset >= end_offset:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid selection offsets"
+        )
+
+    # Create version snapshot BEFORE edit
+    version_num = len(post.get("versionHistory", [])) + 1
+    version = {
+        "versionNum": version_num,
+        "title": post.get("title"),
+        "bodyMd": body_md,
+        "seoMetadata": post.get("seoMetadata"),
+        "changedFields": ["bodyMd"],
+        "createdAt": datetime.utcnow(),
+        "createdBy": str(user_id)
+    }
+
+    # Replace selection in document
+    new_body_md = body_md[:start_offset] + new_text + body_md[end_offset:]
+
+    # Update post with new content and version history
+    version_history = post.get("versionHistory", [])
+    version_history.append(version)
+
+    # Keep only last 10 versions
+    if len(version_history) > 10:
+        version_history = version_history[-10:]
+
+    await db.posts.update_one(
+        {"_id": post_oid},
+        {
+            "$set": {
+                "bodyMd": new_body_md,
+                "versionHistory": version_history,
+                "updatedAt": datetime.utcnow()
+            }
+        }
+    )
+
+    # Increment quota - Magic Edit counts as post generation
+    subscription = await db.subscriptions.find_one({
+        "user_id": user_id,
+        "status": {"$in": ["active", "pending"]}
+    })
+
+    if subscription:
+        await db.subscriptions.update_one(
+            {"_id": subscription["_id"]},
+            {"$inc": {"posts_used": 1}}
+        )
+        logger.info(f"Magic Edit applied for user {user_id}, quota incremented")
+
+    return {
+        "success": True,
+        "versionNum": version_num,
+        "message": "Edit applied successfully"
+    }
 
 
 @router.get("/{post_id}/versions", response_model=List[PostVersionResponse])
