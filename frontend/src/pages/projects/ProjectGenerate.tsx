@@ -137,9 +137,9 @@ export function ProjectGenerate() {
     fetchLinksCount();
   }, [projectId]);
 
-  // Redirect to billing if quota exceeded
+  // Redirect to billing if quota exceeded (but not for unlimited plans)
   useEffect(() => {
-    if (usage && usage.posts_remaining <= 0) {
+    if (usage && usage.posts_limit !== -1 && usage.posts_remaining <= 0) {
       toast.error('You have reached your monthly post limit. Please upgrade your plan.');
       navigate('/billing');
     }

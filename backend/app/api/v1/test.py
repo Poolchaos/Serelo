@@ -55,7 +55,7 @@ async def seed_test_post(
     post_doc = {
         "userId": user_id,
         "projectId": ObjectId(seed_request.projectId),
-        "content": seed_request.content,
+        "bodyMd": seed_request.content,  # Frontend expects bodyMd field
         "status": "published",
         "platform": ["all"],
         "voiceId": "professional",

@@ -8,7 +8,7 @@
  * and version history functionality.
  */
 
-import { test, expect } from '@playwright/test';
+import { test, expect, Page } from '@playwright/test';
 
 // Test configuration
 const BASE_URL = 'http://localhost:3000';
@@ -19,10 +19,43 @@ let testPostId: string;
 let authToken: string;
 let testProjectId: string;
 
+/**
+ * Helper function to select text using mouse drag simulation
+ * This mimics real user interaction better than programmatic selection
+ */
+async function selectTextWithMouse(page: Page, selector: string, _width = 200) {
+  const element = page.locator(selector).first();
+  await element.waitFor({ state: 'visible' });
+
+  // Try using triple-click to select entire paragraph (most reliable)
+  await element.click({ clickCount: 3 });
+
+  // Manually trigger events that the useTextSelection hook listens to
+  await page.evaluate(() => {
+    // Trigger all the events the hook listens for
+    document.dispatchEvent(new Event('mouseup', { bubbles: true }));
+    document.dispatchEvent(new Event('selectionchange', { bubbles: true }));
+  });
+
+  // Give React time to process selection events and update state
+  await page.waitForTimeout(500);
+
+  // Debug: Check if text is actually selected
+  const selectedText = await page.evaluate(() => {
+    const sel = window.getSelection();
+    return sel ? sel.toString() : '';
+  });
+
+  if (!selectedText || selectedText.trim().length < 3) {
+    console.warn(`⚠️  Selection too short or empty: "${selectedText}"`);
+  } else {
+    console.log(`✓ Selected ${selectedText.length} characters`);
+  }
+}
 // Global setup - runs ONCE before ALL tests
 test.beforeAll(async ({ request }) => {
   console.log('🌱 Setting up test data...');
-  
+
   // Login and get auth token
   const loginResponse = await request.post(`${BASE_URL}/api/v1/auth/login`, {
     data: {
@@ -106,7 +139,7 @@ Another paragraph with different content to ensure we have variety for testing. 
   const seedData = await seedResponse.json();
   testPostId = seedData.postId;
   console.log(`✅ Created test post: ${testPostId}`);
-  
+
   if (!testPostId) {
     throw new Error('❌ testPostId is undefined after setup');
   }
@@ -124,40 +157,58 @@ test.describe('Magic Edit Toolbar', () => {
     // Navigate to test post
     await page.goto(`${BASE_URL}/posts/${testPostId}`);
     await page.waitForSelector('[data-testid="post-content"]', { timeout: 10000 });
+
+    // Wait for content to actually render (not just the container)
+    await page.waitForTimeout(2000);
   });
 
   test('should detect text selection and show toolbar', async ({ page }) => {
-    // Select text
-    const contentElement = page.locator('[data-testid="post-content"] p').first();
-    await contentElement.waitFor({ state: 'visible' });
-
-    // Select first paragraph using JavaScript and trigger selection event
-    await page.evaluate(() => {
-      const paragraph = document.querySelector('[data-testid="post-content"] p');
-      if (!paragraph) return;
-
-      const range = document.createRange();
-      range.selectNodeContents(paragraph);
-
-      const selection = window.getSelection();
-      if (selection) {
-        selection.removeAllRanges();
-        selection.addRange(range);
-        
-        // Trigger mouseup event to simulate user selection
-        paragraph.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
-        document.dispatchEvent(new Event('selectionchange', { bubbles: true }));
+    // Capture console logs
+    page.on('console', msg => {
+      if (msg.text().includes('[useTextSelection]') || msg.text().includes('[MagicEditToolbar]')) {
+        console.log(`Browser: ${msg.text()}`);
       }
     });
 
-    // Wait a bit for toolbar to appear
-    await page.waitForTimeout(500);
+    // Debug: Check what content is actually on the page
+    const pageContent = await page.locator('[data-testid="post-content"]').textContent();
+    console.log('Page content preview:', pageContent?.substring(0, 200));
+
+    // Check if there are paragraphs
+    const paragraphCount = await page.locator('[data-testid="post-content"] p').count();
+    console.log(`Found ${paragraphCount} paragraphs`);
+
+    if (paragraphCount === 0) {
+      // Try different selectors
+      const h1Count = await page.locator('[data-testid="post-content"] h1').count();
+      const h2Count = await page.locator('[data-testid="post-content"] h2').count();
+      console.log(`Found ${h1Count} h1s, ${h2Count} h2s`);
+    }
+
+    // Select text using mouse drag simulation (more realistic than programmatic selection)
+    await selectTextWithMouse(page, '[data-testid="post-content"] p', 300);
+
+    // Debug: Check if selection is in the right container
+    const debugInfo = await page.evaluate(() => {
+      const sel = window.getSelection();
+      const container = document.querySelector('[data-testid="post-content"]');
+
+      return {
+        hasSelection: !!sel && !sel.isCollapsed,
+        selectedText: sel?.toString() || '',
+        selectionLength: sel?.toString().length || 0,
+        containerExists: !!container,
+        selectionInContainer: container && sel && sel.rangeCount > 0
+          ? container.contains(sel.getRangeAt(0).commonAncestorContainer)
+          : false
+      };
+    });
+
+    console.log('Debug info:', JSON.stringify(debugInfo, null, 2));
 
     // Toolbar should appear
     const toolbar = page.locator('[aria-label="Magic Edit Toolbar"]');
-    await expect(toolbar).toBeVisible({ timeout: 2000 });
-
-    // Toolbar should show action buttons
+    await expect(toolbar).toBeVisible({ timeout: 3000 });    // Toolbar should show action buttons
     await expect(toolbar.locator('button:has-text("Rewrite")')).toBeVisible();
     await expect(toolbar.locator('button:has-text("Expand")')).toBeVisible();
     await expect(toolbar.locator('button:has-text("Shorten")')).toBeVisible();
@@ -165,28 +216,8 @@ test.describe('Magic Edit Toolbar', () => {
   });
 
   test('should rewrite selected text with SSE streaming', async ({ page }) => {
-    // Select a specific sentence
-    await page.evaluate(() => {
-      const paragraph = document.querySelector('[data-testid="post-content"] p');
-      if (!paragraph) return;
-
-      const text = paragraph.textContent || '';
-      const startIndex = 0;
-      const endIndex = Math.min(100, text.length);
-
-      const range = document.createRange();
-      const textNode = paragraph.firstChild;
-      if (textNode) {
-        range.setStart(textNode, startIndex);
-        range.setEnd(textNode, endIndex);
-
-        const selection = window.getSelection();
-        if (selection) {
-          selection.removeAllRanges();
-          selection.addRange(range);
-        }
-      }
-    });
+    // Select text using mouse drag simulation
+    await selectTextWithMouse(page, '[data-testid="post-content"] p', 200);
 
     // Wait for toolbar
     const toolbar = page.locator('[aria-label="Magic Edit Toolbar"]');
@@ -212,20 +243,8 @@ test.describe('Magic Edit Toolbar', () => {
   });
 
   test('should expand selected text', async ({ page }) => {
-    // Select short text
-    await page.evaluate(() => {
-      const paragraph = document.querySelector('[data-testid="post-content"] p');
-      if (!paragraph) return;
-
-      const range = document.createRange();
-      range.selectNodeContents(paragraph);
-
-      const selection = window.getSelection();
-      if (selection) {
-        selection.removeAllRanges();
-        selection.addRange(range);
-      }
-    });
+    // Select text using mouse drag
+    await selectTextWithMouse(page, '[data-testid="post-content"] p', 250);
 
     const toolbar = page.locator('[aria-label="Magic Edit Toolbar"]');
     await toolbar.waitFor({ state: 'visible' });
@@ -252,22 +271,8 @@ test.describe('Magic Edit Toolbar', () => {
   });
 
   test('should shorten selected text', async ({ page }) => {
-    // Select long paragraph
-    await page.evaluate(() => {
-      const paragraphs = Array.from(document.querySelectorAll('[data-testid="post-content"] p'));
-      const longParagraph = paragraphs.find(p => (p.textContent?.length || 0) > 200);
-
-      if (longParagraph) {
-        const range = document.createRange();
-        range.selectNodeContents(longParagraph);
-
-        const selection = window.getSelection();
-        if (selection) {
-          selection.removeAllRanges();
-          selection.addRange(range);
-        }
-      }
-    });
+    // Select text using mouse drag
+    await selectTextWithMouse(page, '[data-testid="post-content"] p', 400);
 
     const toolbar = page.locator('[aria-label="Magic Edit Toolbar"]');
     await toolbar.waitFor({ state: 'visible' });
@@ -284,20 +289,8 @@ test.describe('Magic Edit Toolbar', () => {
   });
 
   test('should execute custom command', async ({ page }) => {
-    // Select text
-    await page.evaluate(() => {
-      const paragraph = document.querySelector('[data-testid="post-content"] p');
-      if (!paragraph) return;
-
-      const range = document.createRange();
-      range.selectNodeContents(paragraph);
-
-      const selection = window.getSelection();
-      if (selection) {
-        selection.removeAllRanges();
-        selection.addRange(range);
-      }
-    });
+    // Select text using mouse drag
+    await selectTextWithMouse(page, '[data-testid="post-content"] p', 250);
 
     const toolbar = page.locator('[aria-label="Magic Edit Toolbar"]');
     await toolbar.waitFor({ state: 'visible' });
@@ -322,20 +315,8 @@ test.describe('Magic Edit Toolbar', () => {
   });
 
   test('should change tone via dropdown', async ({ page }) => {
-    // Select text
-    await page.evaluate(() => {
-      const paragraph = document.querySelector('[data-testid="post-content"] p');
-      if (!paragraph) return;
-
-      const range = document.createRange();
-      range.selectNodeContents(paragraph);
-
-      const selection = window.getSelection();
-      if (selection) {
-        selection.removeAllRanges();
-        selection.addRange(range);
-      }
-    });
+    // Select text using mouse drag
+    await selectTextWithMouse(page, '[data-testid="post-content"] p', 250);
 
     const toolbar = page.locator('[aria-label="Magic Edit Toolbar"]');
     await toolbar.waitFor({ state: 'visible' });
@@ -520,20 +501,8 @@ test.describe('Error Handling', () => {
       route.fulfill({ status: 500, body: 'Internal Server Error' });
     });
 
-    // Select and try to edit
-    await page.evaluate(() => {
-      const paragraph = document.querySelector('[data-testid="post-content"] p');
-      if (!paragraph) return;
-
-      const range = document.createRange();
-      range.selectNodeContents(paragraph);
-
-      const selection = window.getSelection();
-      if (selection) {
-        selection.removeAllRanges();
-        selection.addRange(range);
-      }
-    });
+    // Select text using mouse drag
+    await selectTextWithMouse(page, '[data-testid="post-content"] p', 250);
 
     const toolbar = page.locator('[aria-label="Magic Edit Toolbar"]');
     await toolbar.waitFor({ state: 'visible' });

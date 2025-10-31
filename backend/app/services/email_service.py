@@ -19,13 +19,13 @@ class EmailService:
 
     def __init__(self):
         # Email configuration from environment variables
-        self.smtp_server = os.getenv("SMTP_HOST", "smtp.gmail.com")  # Fixed: was SMTP_SERVER
+        self.smtp_server = os.getenv("SMTP_HOST", "smtp.gmail.com")
         self.smtp_port = int(os.getenv("SMTP_PORT", "587"))
         self.smtp_username = os.getenv("SMTP_USERNAME", "")
         self.smtp_password = os.getenv("SMTP_PASSWORD", "")
         self.smtp_use_ssl = os.getenv("SMTP_USE_SSL", "False").lower() == "true"
-        self.from_email = os.getenv("EMAIL_FROM", "noreply@artemisinnovations.co.za")  # Fixed: was FROM_EMAIL
-        self.from_name = os.getenv("EMAIL_FROM_NAME", "Serelo")  # Fixed: was FROM_NAME
+        self.from_email = os.getenv("EMAIL_FROM", "noreply@artemisinnovations.co.za")
+        self.from_name = os.getenv("EMAIL_FROM_NAME", "Serelo")
         self.frontend_url = os.getenv("FRONTEND_URL", "http://localhost:3000")
 
         # Debug logging

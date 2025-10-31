@@ -31,6 +31,11 @@ class UserProfileResponse(BaseModel):
     deletion_scheduled_at: Optional[datetime] = Field(default=None, alias="deletionScheduledAt")
     deletion_reason: Optional[str] = Field(default=None, alias="deletionReason")
 
+    # Subscription plan information (for UI display)
+    subscription_tier: Optional[str] = Field(default=None, alias="subscriptionTier")
+    posts_used: Optional[int] = Field(default=None, alias="postsUsed")
+    posts_limit: Optional[int] = Field(default=None, alias="postsLimit")
+
     class Config:
         populate_by_name = True
         json_schema_extra = {
