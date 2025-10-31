@@ -52,6 +52,13 @@ export function PostDetailPage() {
   const contentRef = useRef<HTMLDivElement>(null);
   const selection = useTextSelection(contentRef);
 
+  console.log('[PostDetailPage] Component render, selection:', selection ? `"${selection.text.substring(0, 30)}..."` : 'null');
+
+  // Debug: Log when selection changes
+  useEffect(() => {
+    console.log('[PostDetailPage] Selection changed:', selection ? `"${selection.text.substring(0, 50)}..."` : 'null');
+  }, [selection]);
+
   useEffect(() => {
     if (postId) {
       loadPost();
@@ -87,7 +94,11 @@ export function PostDetailPage() {
   };
 
   // Magic Edit handlers
-  const handleEditComplete = async (_newText: string, versionNum: number) => {
+  const handleEditComplete = async (
+    _newText: string,
+    versionNum: number,
+    replacementInfo: { startOffset: number; endOffset: number }
+  ) => {
     toast.success('Content updated!');
     setCurrentVersionNum(versionNum);
 
@@ -96,6 +107,11 @@ export function PostDetailPage() {
 
     // Clear selection
     window.getSelection()?.removeAllRanges();
+
+    // Scroll to and highlight the replaced text
+    setTimeout(() => {
+      highlightReplacedText(replacementInfo.startOffset, replacementInfo.endOffset);
+    }, 100); // Small delay to ensure content is rendered
   };
 
   const handleVersionRestore = async (newVersionNum: number) => {
@@ -106,7 +122,137 @@ export function PostDetailPage() {
   };
 
   const handleDismissToolbar = () => {
-    window.getSelection()?.removeAllRanges();
+    console.log('[PostDetailPage] handleDismissToolbar called');
+    const selection = window.getSelection();
+    console.log('[PostDetailPage] Current selection:', selection?.toString().substring(0, 30));
+    selection?.removeAllRanges();
+    console.log('[PostDetailPage] Selection cleared');
+
+    // Force a small delay to ensure selection is cleared and detected
+    setTimeout(() => {
+      console.log('[PostDetailPage] Forcing selection check after delay');
+      const sel = window.getSelection();
+      console.log('[PostDetailPage] Selection after delay:', sel?.toString());
+    }, 10);
+  };
+
+  const highlightReplacedText = (startOffset: number, endOffset: number) => {
+    const container = contentRef.current;
+    if (!container) {
+      console.log('[PostDetailPage] No container ref for highlighting');
+      return;
+    }
+
+    try {
+      // Find the text nodes and create a range for the replaced text
+      const range = document.createRange();
+      const walker = document.createTreeWalker(
+        container,
+        NodeFilter.SHOW_TEXT,
+        null
+      );
+
+      let charCount = 0;
+      let startNode: Node | null = null;
+      let startNodeOffset = 0;
+      let endNode: Node | null = null;
+      let endNodeOffset = 0;
+
+      let node: Node | null = walker.nextNode();
+      while (node) {
+        const nodeLength = node.textContent?.length || 0;
+
+        if (!startNode && charCount + nodeLength >= startOffset) {
+          startNode = node;
+          startNodeOffset = startOffset - charCount;
+        }
+
+        if (!endNode && charCount + nodeLength >= endOffset) {
+          endNode = node;
+          endNodeOffset = endOffset - charCount;
+          break;
+        }
+
+        charCount += nodeLength;
+        node = walker.nextNode();
+      }
+
+      if (startNode && endNode) {
+        range.setStart(startNode, startNodeOffset);
+        range.setEnd(endNode, endNodeOffset);
+
+        // Scroll into view smoothly
+        const rects = range.getClientRects();
+        if (rects.length > 0) {
+          const firstRect = rects[0];
+          const scrollY = window.scrollY || window.pageYOffset;
+          const targetY = firstRect.top + scrollY - window.innerHeight / 3; // Position 1/3 from top
+
+          window.scrollTo({
+            top: Math.max(0, targetY),
+            behavior: 'smooth'
+          });
+        }
+
+        // Create visual highlight by wrapping in a span with animation
+        const span = document.createElement('span');
+        span.className = 'magic-edit-highlight';
+        span.style.cssText = `
+          background: linear-gradient(120deg, #84fab0 0%, #8fd3f4 100%);
+          animation: magic-edit-pulse 2s ease-in-out;
+          transition: background 0.3s ease;
+          padding: 2px 0;
+          border-radius: 2px;
+        `;
+
+        // Add keyframe animation
+        if (!document.getElementById('magic-edit-animation')) {
+          const style = document.createElement('style');
+          style.id = 'magic-edit-animation';
+          style.textContent = `
+            @keyframes magic-edit-pulse {
+              0%, 100% { background: transparent; }
+              10%, 90% { background: linear-gradient(120deg, #84fab0 0%, #8fd3f4 100%); }
+              50% { background: linear-gradient(120deg, #ffeaa7 0%, #fab1a0 100%); }
+            }
+          `;
+          document.head.appendChild(style);
+        }
+
+        try {
+          range.surroundContents(span);
+
+          // Remove highlight after animation completes
+          setTimeout(() => {
+            const parent = span.parentNode;
+            if (parent) {
+              while (span.firstChild) {
+                parent.insertBefore(span.firstChild, span);
+              }
+              parent.removeChild(span);
+            }
+          }, 2500);
+
+          console.log('[PostDetailPage] Highlighted replaced text at offsets:', startOffset, endOffset);
+        } catch (error) {
+          // If surroundContents fails (crossing element boundaries), fall back to selection
+          console.log('[PostDetailPage] Using selection fallback for highlighting');
+          const selection = window.getSelection();
+          if (selection) {
+            selection.removeAllRanges();
+            selection.addRange(range);
+
+            setTimeout(() => {
+              selection.removeAllRanges();
+            }, 2000);
+          }
+        }
+      } else {
+        console.log('[PostDetailPage] Could not find text nodes for highlight');
+      }
+    } catch (error) {
+      console.error('[PostDetailPage] Error highlighting text:', error);
+    }
   };
 
   const handleCopyContent = () => {
@@ -935,10 +1081,11 @@ ${post.bodyMd.split('\n').map(line => {
       />
 
       {/* Magic Edit Toolbar */}
-      {postId && (
+      {postId && post && (
         <MagicEditToolbar
           selection={selection}
           postId={postId}
+          bodyMd={post.bodyMd || ''}
           onEditComplete={handleEditComplete}
           onDismiss={handleDismissToolbar}
         />

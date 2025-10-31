@@ -142,6 +142,11 @@ export function useUserPlan(): UserPlanData {
 
     const { usage_percentage, posts_remaining, posts_used, posts_limit } = usage;
 
+    // Skip warnings for unlimited plans
+    if (posts_limit === -1) {
+      return null;
+    }
+
     // If user has exceeded limit (after downgrade/cancellation)
     if (posts_used > posts_limit) {
       return `You have exceeded your monthly limit (${posts_used}/${posts_limit} posts used). Please wait for your billing cycle to reset or upgrade your plan.`;
