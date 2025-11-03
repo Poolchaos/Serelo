@@ -155,9 +155,16 @@ async def create_post_generation(
             detail=f"Invalid voice. Allowed: {', '.join(allowed)}"
         )
 
-    # Check plan gating for voice
-    user_plan = current_user.get("plan", "free")
-    if requires_upgrade(gen_request.voice, user_plan):
+    # Check plan gating for voice - fetch current plan from DB (not JWT token)
+    user_email = current_user.get("email", "unknown")
+    user_id = current_user.get("_id")
+
+    # Get actual current plan from database/subscription (JWT may be stale)
+    actual_plan = await get_user_plan(current_user, db)
+
+    logger.info(f"User {user_email} (ID: {user_id}) - actual plan from DB: '{actual_plan}', Voice requested: '{gen_request.voice}'")
+    if requires_upgrade(gen_request.voice, actual_plan):
+        logger.warning(f"Voice upgrade required - actual_plan: '{actual_plan}', voice: '{gen_request.voice}'")
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail=f"Voice '{gen_request.voice}' requires a Starter or Pro plan. Upgrade to unlock."
@@ -693,6 +700,69 @@ async def update_post_status(
             "status": new_status,
             "updatedAt": datetime.utcnow(),
         }},
+    )
+
+    # Fetch updated post
+    updated_post = await db.posts.find_one({"_id": ObjectId(post_id)})
+    return _transform_post_doc(updated_post)
+
+
+@router.patch("/{post_id}/markers/{marker_index}/resolve", response_model=PostResponse)
+async def resolve_needs_input_marker(
+    post_id: str,
+    marker_index: int,
+    current_user: dict = Depends(get_current_user),
+    db: Any = Depends(get_database),
+):
+    """
+    Resolve a [NEEDS_INPUT] marker (Sprint 2: Source-grounded generation).
+
+    Marks the marker as resolved and updates status from REVIEW to DRAFT if all markers resolved.
+    Only the post owner can resolve markers.
+    Returns 404 (not 403) for unauthorized access.
+    """
+    user_id = current_user["_id"]
+
+    # Validate post exists and user owns it
+    post = await db.posts.find_one({
+        "_id": ObjectId(post_id),
+        "userId": user_id,
+        "deletedAt": None,
+    })
+
+    if not post:
+        raise HTTPException(status_code=404, detail="Post not found")
+
+    # Get needs_input array
+    needs_input = post.get("needsInput", [])
+
+    if marker_index < 0 or marker_index >= len(needs_input):
+        raise HTTPException(
+            status_code=400,
+            detail=f"Invalid marker index. Post has {len(needs_input)} markers.",
+        )
+
+    # Mark marker as resolved
+    needs_input[marker_index]["resolved"] = True
+    needs_input[marker_index]["resolvedAt"] = datetime.utcnow()
+    needs_input[marker_index]["resolvedBy"] = user_id
+
+    # Check if all markers are resolved
+    all_resolved = all(marker.get("resolved", False) for marker in needs_input)
+
+    # Update post
+    update_data = {
+        "needsInput": needs_input,
+        "updatedAt": datetime.utcnow(),
+    }
+
+    # If all markers resolved and status is REVIEW, transition to DRAFT
+    if all_resolved and post.get("status") == "review":
+        update_data["status"] = "draft"
+
+    await db.posts.update_one(
+        {"_id": ObjectId(post_id)},
+        {"$set": update_data},
     )
 
     # Fetch updated post

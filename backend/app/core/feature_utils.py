@@ -56,14 +56,24 @@ async def get_user_plan(current_user: dict, db: Any = None) -> PlanType:
     # Get plan type from subscription
     plan_type = subscription.get("plan_type", "free")
 
-    # Map to PlanType enum
+    # Map to PlanType enum (handle both string and enum values)
+    if isinstance(plan_type, PlanType):
+        return plan_type
+
+    # Handle legacy/invalid plan names
+    plan_type_lower = str(plan_type).lower()
+
     plan_mapping = {
         "free": PlanType.FREE,
         "starter": PlanType.STARTER,
         "pro": PlanType.PRO,
+        "business": PlanType.BUSINESS,
+        "enterprise": PlanType.ENTERPRISE,
+        # Handle legacy values
+        "infinite": PlanType.ENTERPRISE,  # Map infinite to enterprise
     }
 
-    return plan_mapping.get(plan_type, PlanType.FREE)
+    return plan_mapping.get(plan_type_lower, PlanType.FREE)
 
 
 def get_user_plan_sync(current_user: dict) -> PlanType:
@@ -74,20 +84,31 @@ def get_user_plan_sync(current_user: dict) -> PlanType:
     Falls back to FREE if not found.
 
     Args:
-        current_user: User dict with optional planType field
+        current_user: User dict with optional planType or plan field
 
     Returns:
         PlanType enum value
     """
-    plan_type = current_user.get("planType", "free")
+    plan_type = current_user.get("planType") or current_user.get("plan", "free")
+
+    # Handle if already a PlanType enum
+    if isinstance(plan_type, PlanType):
+        return plan_type
+
+    # Handle legacy/invalid plan names
+    plan_type_lower = str(plan_type).lower()
 
     plan_mapping = {
         "free": PlanType.FREE,
         "starter": PlanType.STARTER,
         "pro": PlanType.PRO,
+        "business": PlanType.BUSINESS,
+        "enterprise": PlanType.ENTERPRISE,
+        # Handle legacy values
+        "infinite": PlanType.ENTERPRISE,  # Map infinite to enterprise
     }
 
-    return plan_mapping.get(plan_type, PlanType.FREE)
+    return plan_mapping.get(plan_type_lower, PlanType.FREE)
 
 
 def has_white_label_access(user_plan: PlanType) -> bool:
