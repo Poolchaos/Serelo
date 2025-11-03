@@ -42,6 +42,14 @@ async def seed_test_users():
     # Test users to create - one for each plan tier
     test_users = [
         {
+            "email": "test@example.com",  # Main E2E test account
+            "password": "password123",
+            "first_name": "Test",
+            "last_name": "User",
+            "is_verified": True,
+            "plan_type": "pro",  # Pro plan for E2E testing (150 posts/month)
+        },
+        {
             "email": "free@example.com",
             "password": "password123",
             "first_name": "Free",
