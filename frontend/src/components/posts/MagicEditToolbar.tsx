@@ -224,11 +224,43 @@ export function MagicEditToolbar({
     }
 
     // Capture the selection rectangles IMMEDIATELY before they're cleared
+    // Use the boundingRect from the selection object if available
+    if (selection.boundingRect) {
+      // Create a synthetic rect array from the bounding rect
+      const rect = selection.boundingRect;
+      const rectArray = [{
+        top: rect.top,
+        left: rect.left,
+        width: rect.width,
+        height: rect.height,
+        x: rect.x,
+        y: rect.y,
+        right: rect.right,
+        bottom: rect.bottom,
+      } as DOMRect];
+      setHighlightRects(rectArray);
+      console.log('[MagicEditToolbar] Captured highlight rectangle from selection object:', rectArray);
+      return;
+    }
+
+    // Fallback: Try to capture from current window selection
     try {
       const windowSelection = window.getSelection();
       if (windowSelection && windowSelection.rangeCount > 0) {
         const range = windowSelection.getRangeAt(0);
         const rects = range.getClientRects();
+
+        if (rects.length === 0) {
+          console.warn('[MagicEditToolbar] No client rects from range, using bounding rect fallback');
+          // Fallback to the overall bounding rect if getClientRects returns nothing
+          const boundingRect = range.getBoundingClientRect();
+          if (boundingRect.width > 0 && boundingRect.height > 0) {
+            setHighlightRects([boundingRect as DOMRect]);
+            console.log('[MagicEditToolbar] Using bounding rect as fallback:', boundingRect);
+            return;
+          }
+        }
+
         // Convert DOMRectList to array and store
         const rectArray = Array.from(rects).map(rect => ({
           top: rect.top,
@@ -248,7 +280,7 @@ export function MagicEditToolbar({
     }
   }, [selection]);
 
-  // Calculate toolbar position - fixed center on viewport
+  // Show toolbar after delay (using CSS centering, no position calculation needed)
   useEffect(() => {
     if (!selection) {
       console.log('[MagicEditToolbar] No selection');
@@ -261,18 +293,9 @@ export function MagicEditToolbar({
     // Add 300ms delay so user can see their selection before toolbar appears
     const timer = setTimeout(() => {
       console.log('[MagicEditToolbar] Showing toolbar now');
-      // Center the toolbar on the viewport (fixed position)
-      const viewportWidth = window.innerWidth;
-      const viewportHeight = window.innerHeight;
-
-      // Toolbar is 400px wide, center it horizontally
-      const left = (viewportWidth - 400) / 2;
-
-      // Position it 20% from the top of the viewport (fixed, doesn't move with scroll)
-      const top = viewportHeight * 0.2;
-
-      console.log(`[MagicEditToolbar] Centering toolbar: top=${top}, left=${left}`);
-      setPosition({ top, left });
+      // Set position to a non-null value to trigger visibility
+      // Actual centering is handled by CSS transform in the render
+      setPosition({ top: 0, left: 0 }); // Dummy position, CSS handles actual centering
     }, 300);
 
     return () => clearTimeout(timer);
@@ -545,6 +568,7 @@ export function MagicEditToolbar({
         maxHeight: '80vh',
         zIndex: 9999,
         userSelect: 'none',
+        pointerEvents: 'all', // Ensure toolbar can receive clicks
       }}
       onMouseDown={(e) => {
         e.preventDefault();

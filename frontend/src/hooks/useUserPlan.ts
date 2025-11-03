@@ -130,6 +130,11 @@ export function useUserPlan(): UserPlanData {
       // For now, we'll just check current usage vs limits
       if (!usage) return false;
 
+      // Unlimited plans always have usage available
+      if (usage.posts_limit === -1 || usage.posts_remaining === -1) {
+        return true;
+      }
+
       return usage.posts_remaining > 0;
     } catch (err) {
       console.error('Error checking usage limit:', err);
