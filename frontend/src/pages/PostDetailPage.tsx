@@ -33,6 +33,8 @@ import { SEOAnalysisPanel } from '../components/seo/SEOAnalysisPanel';
 import { PremiumSEOAuditButton } from '../components/seo/PremiumSEOAuditButton';
 import { MagicEditToolbar } from '../components/posts/MagicEditToolbar';
 import { VersionHistoryPanel } from '../components/posts/VersionHistoryPanel';
+import { NeedsInputBanner } from '../components/posts/NeedsInputBanner';
+import { NeedsInputList } from '../components/posts/NeedsInputList';
 import { useTextSelection } from '../hooks/useTextSelection';
 import toast from 'react-hot-toast';
 
@@ -696,6 +698,19 @@ ${post.bodyMd.split('\n').map(line => {
     }
   };
 
+  const handleResolveMarker = async (markerIndex: number) => {
+    if (!postId) return;
+
+    try {
+      const updatedPost = await postService.resolveNeedsInputMarker(postId, markerIndex);
+      setPost(updatedPost);
+      toast.success('Marker resolved successfully');
+    } catch (error) {
+      console.error('Error resolving marker:', error);
+      toast.error('Failed to resolve marker');
+    }
+  };
+
   if (loading) {
     return (
       <div className="min-h-screen bg-gray-100 flex items-center justify-center">
@@ -951,6 +966,16 @@ ${post.bodyMd.split('\n').map(line => {
             )}
           </div>
 
+          {/* Needs Input Banner (Sprint 2: Source-grounded generation) */}
+          {post.needsInput && post.needsInput.length > 0 && (
+            <NeedsInputBanner
+              markers={post.needsInput}
+              postStatus={post.status}
+              sourceTokensUsed={post.sourceTokensUsed}
+              sourceTruncated={post.sourceTruncated}
+            />
+          )}
+
           {/* Post Content */}
           <div
             ref={contentRef}
@@ -1055,6 +1080,14 @@ ${post.bodyMd.split('\n').map(line => {
               </div>
             )}
           </div>
+
+          {/* Needs Input Markers List (Sprint 2: Source-grounded generation) */}
+          {post.needsInput && post.needsInput.length > 0 && (
+            <NeedsInputList
+              markers={post.needsInput}
+              onResolve={handleResolveMarker}
+            />
+          )}
 
           {/* SEO Analysis Section */}
           <div className="space-y-4">
