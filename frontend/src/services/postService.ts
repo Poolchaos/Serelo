@@ -25,6 +25,17 @@ export interface LinkMetadata {
   warnings: string[];
 }
 
+export interface NeedsInputMarker {
+  section: string | null;
+  reason: string;
+  location: number;
+  markerText: string;
+  detectedAt: string;
+  resolved: boolean;
+  resolvedAt: string | null;
+  resolvedBy: string | null;
+}
+
 export interface Post {
   id: string;
   projectId: string;
@@ -37,6 +48,9 @@ export interface Post {
   keywords?: string[];
   voice: string;  // Updated to support all 11 voice presets
   linkMetadata?: LinkMetadata;  // Optional: Linking metadata from generation
+  needsInput?: NeedsInputMarker[];  // Sprint 2: Source-grounded generation markers
+  sourceTokensUsed?: number;  // Sprint 2: Tokens from source context
+  sourceTruncated?: boolean;  // Sprint 2: Whether sources were truncated
   createdAt: string;
   updatedAt: string;
 }
@@ -157,6 +171,17 @@ class PostService {
    */
   async deletePost(postId: string): Promise<void> {
     await apiClient.delete(`/posts/${postId}`);
+  }
+
+  /**
+   * Resolve a needs-input marker
+   * Sprint 2: Source-grounded generation
+   */
+  async resolveNeedsInputMarker(postId: string, markerIndex: number): Promise<Post> {
+    const response = await apiClient.patch<Post>(
+      `/posts/${postId}/markers/${markerIndex}/resolve`
+    );
+    return response.data;
   }
 }
 

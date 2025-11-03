@@ -11,7 +11,7 @@ Centralized voice preset definitions with plan-based access control.
 Supports both basic (Free plan) and advanced (Starter+) voice options.
 """
 from enum import Enum
-from typing import List, Dict
+from typing import List, Dict, Union
 from app.schemas.billing import PlanType
 
 
@@ -140,19 +140,23 @@ def get_starter_voices() -> List[str]:
     ]
 
 
-def get_available_voices(user_plan: PlanType) -> List[str]:
+def get_available_voices(user_plan: Union[PlanType, str]) -> List[str]:
     """
     Get list of voices available to user based on their plan.
 
     Args:
-        user_plan: User's current subscription plan
+        user_plan: User's current subscription plan (PlanType enum or string)
 
     Returns:
         List of voice preset names available to the user
     """
+    # Handle legacy "infinite" plan (treat as enterprise)
+    if isinstance(user_plan, str) and user_plan.lower() == "infinite":
+        return get_all_voices()
+
     if user_plan == PlanType.FREE:
         return get_free_voices()
-    else:  # Starter or Pro
+    else:  # Starter, Pro, Business, Enterprise
         return get_all_voices()
 
 
@@ -161,18 +165,22 @@ def is_valid_voice(voice: str) -> bool:
     return voice in get_all_voices()
 
 
-def requires_upgrade(voice: str, user_plan: PlanType) -> bool:
+def requires_upgrade(voice: str, user_plan: Union[PlanType, str]) -> bool:
     """
     Check if voice requires plan upgrade for user.
 
     Args:
         voice: Voice preset name
-        user_plan: User's current plan
+        user_plan: User's current plan (PlanType enum or string)
 
     Returns:
         True if user needs to upgrade to access this voice
     """
     if not is_valid_voice(voice):
+        return False
+
+    # Handle legacy "infinite" plan (treat as enterprise - no upgrade needed)
+    if isinstance(user_plan, str) and user_plan.lower() == "infinite":
         return False
 
     available = get_available_voices(user_plan)

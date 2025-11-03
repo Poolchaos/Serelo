@@ -47,6 +47,7 @@ from app.core.quality import (
     extract_technical_metadata_from_section,
 )
 from app.schemas.linking import LinkingConfiguration, LinkMetadata
+from app.services.rag_service import rag_service
 from app.prompts import (
     get_system_prompt,
     get_outline_prompt,
@@ -463,6 +464,7 @@ def _generate_outline(
     target_length: str = "feature",
     core_angle: Optional[str] = None,
     custom_instructions: Optional[str] = None,
+    source_context: Optional[str] = None,
 ) -> Dict:
     """
     Stage 1: Generate outline structure (H1, H2s, H3s).
@@ -480,7 +482,15 @@ def _generate_outline(
     import asyncio
 
     system = get_system_prompt()
-    outline_prompt = get_outline_prompt(topic, sources, voice, target_length, core_angle, custom_instructions)
+    outline_prompt = get_outline_prompt(
+        topic,
+        sources,
+        voice,
+        target_length,
+        core_angle,
+        custom_instructions,
+        source_context
+    )
 
     messages = [
         LLMMessage(role="system", content=system),
@@ -608,6 +618,7 @@ def _generate_sections(
     domain: Optional[str] = None,
     custom_instructions: Optional[str] = None,
     topic: Optional[str] = None,
+    source_context: Optional[str] = None,
 ) -> Dict:
     """
     Stage 2: Draft content for each section sequentially with quality controls.
@@ -693,6 +704,7 @@ def _generate_sections(
         domain=domain,
         custom_instructions=custom_instructions,
         topic=topic,
+        source_context=source_context,
     )
 
     messages = [
@@ -787,6 +799,7 @@ def _generate_sections(
                 domain=domain,
                 custom_instructions=custom_instructions,
                 topic=topic,
+                source_context=source_context,
             )
 
             # If retry due to constraint violation, add strong warning prefix
@@ -961,6 +974,7 @@ Fix all issues above and regenerate the section.
                 target_length=target_length,
                 custom_instructions=custom_instructions,
                 topic=topic,
+                source_context=source_context,
             )
 
             messages = [
@@ -1308,6 +1322,11 @@ def generate_post(
 
         # Load source content (if provided)
         sources = []
+        source_context_text = None
+        source_tokens_used = None
+        source_truncated = False
+        source_filenames = []
+
         if source_ids and len(source_ids) > 0:
             _publish_event_sync(
                 user_id=user_id,
@@ -1322,6 +1341,44 @@ def generate_post(
                 "logs": ["Loading source documents..."]
             })
             sources = _get_source_content(source_ids)
+
+            # Extract RAG context from parsed sources (Sprint 2)
+            try:
+                logger.info(f"Extracting RAG context for {len(source_ids)} source(s)")
+                loop = asyncio.new_event_loop()
+                asyncio.set_event_loop(loop)
+                try:
+                    source_context = loop.run_until_complete(
+                        rag_service.get_source_context(
+                            source_ids=source_ids,
+                            topic=topic,
+                            max_tokens=8000
+                        )
+                    )
+                finally:
+                    loop.close()
+
+                source_context_text = source_context["combined_text"]
+                source_tokens_used = source_context["token_count"]
+                source_truncated = source_context["truncated"]
+                source_filenames = source_context.get("source_filenames", [])
+
+                _add_job_log(
+                    job_id,
+                    f"📄 Loaded {len(source_context['sources'])} source(s) "
+                    f"({source_tokens_used} tokens)"
+                )
+
+                if source_truncated:
+                    _add_job_log(
+                        job_id,
+                        "⚠ Sources truncated to fit token budget - consider splitting into multiple posts"
+                    )
+
+            except Exception as e:
+                logger.error(f"RAG service failed: {str(e)}", exc_info=True)
+                _add_job_log(job_id, f"⚠ Warning: Could not extract source context - {str(e)}")
+                source_context_text = None
         else:
             # Brief-first generation (no sources)
             _add_job_log(job_id, "Generating post from topic only (no source documents)")
@@ -1348,7 +1405,16 @@ def generate_post(
             "progress": 10,
             "logs": ["Generating outline..."]
         })
-        outline_result = _generate_outline(provider, safe_topic, sources, voice, target_length, core_angle=None, custom_instructions=safe_custom_instructions)
+        outline_result = _generate_outline(
+            provider,
+            safe_topic,
+            sources,
+            voice,
+            target_length,
+            core_angle=None,
+            custom_instructions=safe_custom_instructions,
+            source_context=source_context_text
+        )
         outline = outline_result["outline"]
         outline_tokens = outline_result["tokens"]
 
@@ -1368,7 +1434,8 @@ def generate_post(
             section_budgets=section_budgets,
             domain=domain,
             custom_instructions=safe_custom_instructions,
-            topic=safe_topic
+            topic=safe_topic,
+            source_context=source_context_text
         )
         content_blocks = sections_result["content_blocks"]
         full_draft = sections_result["full_draft"]
@@ -1626,6 +1693,48 @@ def generate_post(
             f"Decision: {output_moderation_result.decision}"
         )
 
+        # ═══════════════════════════════════════════════════════════════════
+        # [NEEDS_INPUT] DETECTION (Sprint 2 - Source-Grounded Generation)
+        # ═══════════════════════════════════════════════════════════════════
+        needs_input_markers = []
+        detected_status = PostStatus.GENERATED.value  # Default status
+
+        if source_context_text:  # Only check if sources were provided
+            try:
+                markers = rag_service.parse_needs_input_markers(final_body_md)
+
+                if markers:
+                    logger.info(f"Detected {len(markers)} [NEEDS_INPUT] marker(s)")
+                    _add_job_log(job_id, f"⚠ Detected {len(markers)} section(s) needing additional input")
+
+                    # Convert markers to NeedsInputMarker format
+                    for marker in markers:
+                        section_heading = rag_service.extract_section_from_location(
+                            final_body_md,
+                            marker["location"]
+                        )
+
+                        needs_input_markers.append({
+                            "section": section_heading,
+                            "reason": marker["reason"],
+                            "location": marker["location"],
+                            "markerText": marker["marker_text"],
+                            "detectedAt": datetime.utcnow(),
+                            "resolved": False,
+                            "resolvedAt": None,
+                            "resolvedBy": None
+                        })
+
+                    # Set status to REVIEW if markers detected
+                    detected_status = PostStatus.REVIEW.value
+                    _add_job_log(
+                        job_id,
+                        f"Status set to REVIEW - user input needed for {len(markers)} section(s)"
+                    )
+            except Exception as e:
+                logger.error(f"[NEEDS_INPUT] detection failed: {str(e)}", exc_info=True)
+                _add_job_log(job_id, f"⚠ Warning: Could not detect [NEEDS_INPUT] markers - {str(e)}")
+
         # Update post with generated content
         _publish_event_sync(
             user_id=user_id,
@@ -1642,12 +1751,15 @@ def generate_post(
 
         # Prepare post update data
         post_update = {
-            "status": PostStatus.GENERATED.value,
+            "status": detected_status,  # GENERATED or REVIEW if markers detected
             "title": outline["h1"],
             "slug": metadata_result["url_slug"],
             "bodyMd": final_body_md,  # Use linked content if available
             "wordCount": total_words,
             "contentBlocks": content_blocks,
+            "needsInput": needs_input_markers,  # Sprint 2: [NEEDS_INPUT] markers
+            "sourceTokensUsed": source_tokens_used,  # Sprint 2: RAG token usage
+            "sourceTruncated": source_truncated,  # Sprint 2: Whether sources were truncated
             "seoMetadata": {
                 "seoTitle": metadata_result["seo_title"],
                 "metaDescription": metadata_result["meta_description"],
