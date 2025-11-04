@@ -90,4 +90,14 @@ celery_app.conf.beat_schedule = {
         'schedule': 2592000.0,  # 30 days (approximate monthly)
         'kwargs': {},
     },
+    # OpenAI health check every 1 minute
+    'openai-health-check': {
+        'task': 'openai_health_check',
+        'schedule': 60.0,  # Every 1 minute
+    },
+    # Recover queued jobs every 5 minutes
+    'recover-queued-jobs': {
+        'task': 'recover_queued_jobs',
+        'schedule': 300.0,  # Every 5 minutes
+    },
 }

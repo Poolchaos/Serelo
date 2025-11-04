@@ -79,9 +79,13 @@ class OpenAIProvider(BaseLLMProvider):
             api_key=api_key,
             default_model=default_model,
         )
-        self.client = AsyncOpenAI(api_key=api_key)
+        self.client = AsyncOpenAI(
+            api_key=api_key,
+            timeout=30.0,  # 30-second timeout for all requests
+            max_retries=0,  # We handle retries at task level
+        )
         logger.info(
-            f"OpenAI provider initialized with model: {default_model}"
+            f"OpenAI provider initialized with model: {default_model}, timeout: 30s"
         )
 
     async def generate(

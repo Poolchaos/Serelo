@@ -225,7 +225,7 @@ export function ProjectDetailPage() {
 
       // Check for active generation jobs and restore state
       const activeGenerationJob = activeJobs.find(
-        job => job.jobType === 'POST_GENERATION' && (job.status === 'RUNNING' || job.status === 'PENDING')
+        job => job.jobType === 'POST_GENERATION' && (job.status === 'RUNNING' || job.status === 'PENDING' || job.status === 'QUEUED_FOR_PROCESSING')
       );
 
       if (activeGenerationJob) {
