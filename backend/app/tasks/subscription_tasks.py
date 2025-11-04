@@ -51,7 +51,7 @@ async def process_subscription_downgrades():
 
     try:
         # Get database connection
-        db = await get_database()
+        db = get_database()
 
         # Initialize services
         email_service = EmailService()
@@ -158,6 +158,30 @@ async def cleanup_expired_data():
         }
 
 
+async def main_async():
+    """
+    Async main entry point that initializes database and runs tasks.
+    """
+    from app.db.mongodb import connect_to_mongo, close_mongo_connection
+
+    logger.info("Starting subscription management tasks...")
+
+    try:
+        # Initialize database connection
+        await connect_to_mongo()
+        logger.info("Database connection established")
+
+        # Run the async tasks
+        await process_subscription_downgrades()
+
+    finally:
+        # Close database connection
+        await close_mongo_connection()
+        logger.info("Database connection closed")
+
+    logger.info("All subscription management tasks completed.")
+
+
 def main():
     """
     Main entry point for running scheduled tasks.
@@ -171,12 +195,7 @@ def main():
     Example cron entry (run daily at midnight):
         0 0 * * * cd /app && python -m app.tasks.subscription_tasks
     """
-    logger.info("Starting subscription management tasks...")
-
-    # Run the async tasks
-    asyncio.run(process_subscription_downgrades())
-
-    logger.info("All subscription management tasks completed.")
+    asyncio.run(main_async())
 
 
 if __name__ == "__main__":

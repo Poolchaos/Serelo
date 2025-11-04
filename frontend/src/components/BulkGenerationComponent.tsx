@@ -7,10 +7,8 @@
  */
 
 import React, { useState, useCallback, useRef } from 'react';
-import { Upload, Download, FileText, CheckCircle, Clock, XCircle, Loader2, Lock } from 'lucide-react';
+import { Upload, Download, FileText, CheckCircle, Clock, XCircle, Loader2 } from 'lucide-react';
 import toast from 'react-hot-toast';
-import { getVoiceOptions, VoicePreset } from '../config/voices';
-import { useUserPlan } from '../hooks/useUserPlan';
 
 // Types for bulk generation
 interface BulkJobResponse {
@@ -54,19 +52,12 @@ export function BulkGenerationComponent({ projectId, onJobCreated }: BulkGenerat
   const [progress, setProgress] = useState<BulkJobProgress | null>(null);
   const [sseSource, setSseSource] = useState<EventSource | null>(null);
 
-  // User plan for voice gating
-  const { subscription } = useUserPlan();
-
-  // Form defaults
-  const [defaultVoice, setDefaultVoice] = useState<string>(VoicePreset.PROFESSIONAL);
-  const [defaultTargetLength, setDefaultTargetLength] = useState<'snippet' | 'feature' | 'deep-dive' | 'pillar'>('feature');
-
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Handle file selection
   const handleFileSelect = useCallback((file: File) => {
-    if (!file.name.endsWith('.csv')) {
-      toast.error('Please select a CSV file');
+    if (!file.name.endsWith('.csv') && !file.name.endsWith('.xlsx')) {
+      toast.error('Please select a CSV or Excel file');
       return;
     }
 
@@ -106,7 +97,15 @@ export function BulkGenerationComponent({ projectId, onJobCreated }: BulkGenerat
   // Download CSV template
   const downloadTemplate = async () => {
     try {
-      const response = await fetch('/api/v1/posts/bulk-template');
+      const token = localStorage.getItem('access_token');
+      if (!token) {
+        toast.error('Please log in to download template');
+        return;
+      }
+
+      const response = await fetch('/api/v1/posts/bulk-csv-template', {
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
       if (!response.ok) throw new Error('Failed to download template');
 
       const blob = await response.blob();
@@ -119,37 +118,98 @@ export function BulkGenerationComponent({ projectId, onJobCreated }: BulkGenerat
       window.URL.revokeObjectURL(url);
       document.body.removeChild(a);
 
-      toast.success('Template downloaded successfully');
+      toast.success('CSV template downloaded successfully');
     } catch (error) {
       console.error('Error downloading template:', error);
       toast.error('Failed to download template');
     }
   };
 
+  // Download Excel template with dropdown validation
+  const downloadExcelTemplate = async () => {
+    try {
+      const token = localStorage.getItem('access_token');
+      if (!token) {
+        toast.error('Please log in to download template');
+        return;
+      }
+
+      const response = await fetch('/api/v1/posts/bulk-excel-template', {
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
+      if (!response.ok) throw new Error('Failed to download template');
+
+      const blob = await response.blob();
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'bulk-generation-template.xlsx';
+      document.body.appendChild(a);
+      a.click();
+      window.URL.revokeObjectURL(url);
+      document.body.removeChild(a);
+
+      toast.success('Excel template downloaded successfully');
+    } catch (error) {
+      console.error('Error downloading Excel template:', error);
+      toast.error('Failed to download Excel template');
+    }
+  };
+
   // Start bulk generation
   const startBulkGeneration = async () => {
     if (!csvFile) {
-      toast.error('Please select a CSV file');
+      toast.error('Please select a CSV or Excel file');
       return;
     }
 
     setUploading(true);
 
     try {
+      const token = localStorage.getItem('access_token');
       const formData = new FormData();
       formData.append('csv_file', csvFile);
-      formData.append('default_voice', defaultVoice);
-      formData.append('default_target_length', defaultTargetLength);
 
       const response = await fetch(`/api/v1/posts/projects/${projectId}/generate-bulk`, {
         method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${token}`
+        },
         body: formData,
-        credentials: 'include', // Include cookies for auth
+        credentials: 'include',
       });
 
       if (!response.ok) {
         const errorData = await response.json();
-        throw new Error(errorData.detail?.message || errorData.detail || 'Failed to start bulk generation');
+
+        // Handle specific error cases with user-friendly messages
+        if (response.status === 403) {
+          if (errorData.detail?.includes('plan')) {
+            toast.error('Your plan does not include bulk generation. Please upgrade to Starter or higher.');
+          } else if (errorData.detail?.includes('cancelled')) {
+            toast.error('Your subscription is cancelled. Please reactivate to use bulk generation.');
+          } else if (errorData.detail?.includes('limit')) {
+            toast.error('Too many posts in CSV. Your plan limit has been reached.');
+          } else {
+            toast.error('Access denied. Please check your subscription status.');
+          }
+        } else if (response.status === 400) {
+          // CSV validation errors
+          const errors = errorData.detail?.errors || [];
+          if (errors.length > 0) {
+            toast.error(`CSV validation failed: ${errors[0].message}`);
+          } else {
+            toast.error(errorData.detail?.message || errorData.detail || 'Invalid CSV format');
+          }
+        } else if (response.status === 413) {
+          toast.error('Too many posts in CSV. Maximum allowed based on your plan.');
+        } else if (response.status === 429) {
+          toast.error('Rate limit exceeded. Please try again later.');
+        } else {
+          toast.error(errorData.detail?.message || errorData.detail || 'Failed to start bulk generation');
+        }
+        setUploading(false);
+        return;
       }
 
       const jobResponse: BulkJobResponse = await response.json();
@@ -163,7 +223,12 @@ export function BulkGenerationComponent({ projectId, onJobCreated }: BulkGenerat
 
     } catch (error) {
       console.error('Error starting bulk generation:', error);
-      toast.error(error instanceof Error ? error.message : 'Failed to start bulk generation');
+      if (error instanceof Error) {
+        // Error already handled above, just log it
+        console.error('Bulk generation error details:', error.message);
+      } else {
+        toast.error('Failed to connect to server. Please try again.');
+      }
     } finally {
       setUploading(false);
     }
@@ -271,13 +336,24 @@ export function BulkGenerationComponent({ projectId, onJobCreated }: BulkGenerat
               Generate multiple posts at once by uploading a CSV file with topics and settings.
             </p>
           </div>
-          <button
-            onClick={downloadTemplate}
-            className="flex items-center gap-2 px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg transition-colors"
-          >
-            <Download className="w-4 h-4" />
-            Download Template
-          </button>
+          <div className="flex gap-2">
+            <button
+              onClick={downloadExcelTemplate}
+              className="flex items-center gap-2 px-4 py-2 bg-green-600 hover:bg-green-700 text-white rounded-lg transition-colors"
+              title="Excel with dropdown validation - Recommended!"
+            >
+              <Download className="w-4 h-4" />
+              Download Excel Template
+            </button>
+            <button
+              onClick={downloadTemplate}
+              className="flex items-center gap-2 px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg transition-colors"
+              title="Plain CSV file"
+            >
+              <Download className="w-4 h-4" />
+              CSV
+            </button>
+          </div>
         </div>
       </div>
 
@@ -285,7 +361,7 @@ export function BulkGenerationComponent({ projectId, onJobCreated }: BulkGenerat
         <>
           {/* Upload Section */}
           <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-            <h3 className="text-lg font-semibold text-gray-900 mb-4">Upload CSV File</h3>
+            <h3 className="text-lg font-semibold text-gray-900 mb-4">Upload File</h3>
 
             {/* File Upload Area */}
             <div
@@ -304,7 +380,7 @@ export function BulkGenerationComponent({ projectId, onJobCreated }: BulkGenerat
               <input
                 ref={fileInputRef}
                 type="file"
-                accept=".csv"
+                accept=".csv,.xlsx"
                 onChange={(e) => e.target.files?.[0] && handleFileSelect(e.target.files[0])}
                 className="hidden"
               />
@@ -330,7 +406,7 @@ export function BulkGenerationComponent({ projectId, onJobCreated }: BulkGenerat
                 <div className="space-y-2">
                   <Upload className="w-12 h-12 text-gray-400 mx-auto" />
                   <p className="text-lg font-medium text-gray-700">
-                    Drag and drop your CSV file here
+                    Drag and drop your CSV or Excel file here
                   </p>
                   <p className="text-sm text-gray-500">or</p>
                   <button
@@ -340,83 +416,10 @@ export function BulkGenerationComponent({ projectId, onJobCreated }: BulkGenerat
                     Choose File
                   </button>
                   <p className="text-xs text-gray-400 mt-2">
-                    Maximum file size: 5MB • Supported format: CSV
+                    Supported formats: CSV, Excel (.xlsx) • Maximum file size: 5MB
                   </p>
                 </div>
               )}
-            </div>
-          </div>
-
-          {/* Settings Section */}
-          <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-            <h3 className="text-lg font-semibold text-gray-900 mb-4">Default Settings</h3>
-            <p className="text-sm text-gray-600 mb-4">
-              These settings will be used for posts that don't specify their own values in the CSV.
-            </p>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Default Voice
-                </label>
-                <select
-                  value={defaultVoice}
-                  onChange={(e) => {
-                    const selectedVoice = e.target.value;
-                    const userPlan = (subscription?.plan_type?.toUpperCase() || 'FREE') as 'FREE' | 'STARTER' | 'PRO';
-                    const voiceOptions = getVoiceOptions(userPlan);
-                    const option = voiceOptions.find(v => v.value === selectedVoice);
-
-                    if (option?.locked) {
-                      toast.error(`${option.label} voice requires ${option.planRequired} plan or higher. Upgrade to unlock.`);
-                      return;
-                    }
-
-                    setDefaultVoice(selectedVoice);
-                  }}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                >
-                  {(() => {
-                    const userPlan = (subscription?.plan_type?.toUpperCase() || 'FREE') as 'FREE' | 'STARTER' | 'PRO';
-                    return getVoiceOptions(userPlan).map((option) => (
-                      <option
-                        key={option.value}
-                        value={option.value}
-                        disabled={option.locked}
-                      >
-                        {option.locked && '[Locked] '}
-                        {option.icon} {option.label}
-                      </option>
-                    ));
-                  })()}
-                </select>
-                {(() => {
-                  const userPlan = (subscription?.plan_type?.toUpperCase() || 'FREE') as 'FREE' | 'STARTER' | 'PRO';
-                  const hasLockedVoices = getVoiceOptions(userPlan).some(v => v.locked);
-                  return hasLockedVoices && (
-                    <p className="text-xs text-gray-500 mt-1 flex items-center gap-1">
-                      <Lock className="w-3 h-3" />
-                      Some voices require Starter plan. <a href="/settings/billing" className="text-blue-600 hover:underline">Upgrade</a>
-                    </p>
-                  );
-                })()}
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Default Target Length
-                </label>
-                <select
-                  value={defaultTargetLength}
-                  onChange={(e) => setDefaultTargetLength(e.target.value as 'snippet' | 'feature' | 'deep-dive' | 'pillar')}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                >
-                  <option value="snippet">Snippet (300-500 words) - Quick insight</option>
-                  <option value="feature">Feature (800-1200 words) - Standard article</option>
-                  <option value="deep-dive">Deep Dive (1500-2000 words) - Comprehensive guide</option>
-                  <option value="pillar">Pillar (2500+ words) - Evergreen content</option>
-                </select>
-              </div>
             </div>
           </div>
 

@@ -324,10 +324,49 @@ async def create_checkout(
             logger.info(f"User {current_user['_id']} upgrading from {subscription.plan_type} to {requested_plan}")
             # Continue with subscription creation - webhook will handle transition
 
-        # ALLOW DOWNGRADES: User can select lower tier, webhook will defer to period end
+        # HANDLE DOWNGRADES: Schedule for end of billing period, NO immediate payment
         elif requested_tier < current_tier:
             logger.info(f"User {current_user['_id']} downgrading from {subscription.plan_type} to {requested_plan}")
-            # Continue - webhook will set downgrade_to and process at period end
+
+            # Mark current subscription for downgrade at period end
+            await subscriptions_collection.update_one(
+                {"_id": subscription.id},
+                {
+                    "$set": {
+                        "downgrade_to": requested_plan,
+                        "updated_at": datetime.utcnow()
+                    }
+                }
+            )
+
+            plan_info = PLAN_DEFINITIONS[requested_plan]
+
+            # Send email notification that downgrade is scheduled
+            from app.services.email_service import EmailService
+            email_service = EmailService()
+            try:
+                await email_service.send_downgrade_scheduled_email(
+                    to_email=current_user["email"],
+                    user_name=current_user.get("name", ""),
+                    current_plan=subscription.plan_type,
+                    new_plan=requested_plan,
+                    effective_date=subscription.billing_cycle_end
+                )
+                logger.info(f"Sent downgrade scheduled email to {current_user['email']}")
+            except Exception as e:
+                logger.error(f"Failed to send downgrade scheduled email: {e}")
+                # Don't fail the request if email fails
+
+            # Return success WITHOUT creating payment session
+            return {
+                "message": f"Downgrade to {plan_info['name']} scheduled",
+                "status": "success",
+                "downgrade_scheduled": True,
+                "effective_date": subscription.billing_cycle_end.isoformat() if subscription.billing_cycle_end else None,
+                "current_plan": subscription.plan_type,
+                "downgrade_to": requested_plan,
+                "billing_cycle_end": subscription.billing_cycle_end.isoformat() if subscription.billing_cycle_end else None,
+            }
 
         # BLOCK SAME PLAN resubscription
         elif requested_tier == current_tier:
@@ -549,6 +588,22 @@ async def verify_payment(
 
         await subscriptions_collection.insert_one(subscription.dict())
 
+        # Send subscription started email for upgrades/new subscriptions
+        try:
+            from app.services.email_service import EmailService
+            email_service = EmailService()
+            await email_service.send_subscription_started_email(
+                to_email=current_user["email"],
+                user_name=current_user.get("name", ""),
+                plan_name=subscription.plan_type.title(),
+                amount=plan_info["price"],
+                currency=plan_info.get("currency", "ZAR")
+            )
+            logger.info(f"Subscription started email sent to {current_user['email']} for {subscription.plan_type}")
+        except Exception as e:
+            logger.error(f"Failed to send subscription started email: {e}")
+            # Don't fail the request if email fails
+
         return {
             "message": "Payment verified and subscription activated",
             "status": "success",
@@ -688,6 +743,71 @@ async def cancel_subscription(
     }
 
 
+@router.post("/cancel-downgrade")
+async def cancel_downgrade(
+    current_user: dict = Depends(get_current_user),
+    db = Depends(get_database)
+):
+    """
+    Cancel a scheduled downgrade.
+
+    If user has scheduled a downgrade (downgrade_to field set),
+    this removes it and keeps them on their current plan.
+    """
+    subscriptions_collection = db.subscriptions
+
+    # Find active subscription with scheduled downgrade
+    subscription = await subscriptions_collection.find_one({
+        "user_id": PyObjectId(current_user["_id"]),
+        "status": SubscriptionStatus.ACTIVE,
+        "downgrade_to": {"$exists": True, "$ne": None}
+    })
+
+    if not subscription:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="No scheduled downgrade found"
+        )
+
+    # Get plan info for messaging
+    current_plan = subscription.get("plan_type")
+    downgrade_to = subscription.get("downgrade_to")
+    billing_cycle_end = subscription.get("billing_cycle_end")
+
+    # Remove downgrade_to field
+    await subscriptions_collection.update_one(
+        {"_id": subscription["_id"]},
+        {
+            "$unset": {"downgrade_to": ""},
+            "$set": {"updated_at": datetime.utcnow()}
+        }
+    )
+
+    logger.info(f"Cancelled downgrade for user {current_user['_id']}: {current_plan} -> {downgrade_to}")
+
+    # Send confirmation email
+    try:
+        from app.services.email_service import EmailService
+        email_service = EmailService()
+        await email_service.send_downgrade_cancellation_email(
+            to_email=current_user["email"],
+            user_name=current_user.get("name", current_user["email"]),
+            current_plan=current_plan,
+            cancelled_downgrade_to=downgrade_to,
+            billing_cycle_end=billing_cycle_end
+        )
+    except Exception as e:
+        logger.error(f"Failed to send downgrade cancellation email: {e}")
+        # Don't fail the request if email fails
+
+    return {
+        "message": f"Downgrade cancelled. You'll remain on {current_plan.upper()} plan",
+        "status": "success",
+        "current_plan": current_plan,
+        "cancelled_downgrade_to": downgrade_to
+    }
+
+
 @router.post("/reactivate-subscription")
 async def reactivate_subscription(
     current_user: dict = Depends(get_current_user),
@@ -743,6 +863,21 @@ async def reactivate_subscription(
     # if Paystack subscription was fully disabled.
 
     logger.info(f"Reactivated subscription for user {current_user['_id']}, plan: {subscription.plan_type}")
+
+    # Send reactivation confirmation email
+    try:
+        from app.services.email_service import EmailService
+        email_service = EmailService()
+        await email_service.send_subscription_reactivation_email(
+            to_email=current_user["email"],
+            user_name=current_user.get("name", current_user["email"]),
+            plan_type=subscription.plan_type,
+            billing_cycle_end=subscription.billing_cycle_end,
+            posts_limit=subscription.posts_limit
+        )
+    except Exception as e:
+        logger.error(f"Failed to send reactivation email: {e}")
+        # Don't fail the request if email fails
 
     return {
         "message": "Subscription reactivated successfully",

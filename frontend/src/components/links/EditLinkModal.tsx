@@ -14,6 +14,7 @@
 
 import { useState, FormEvent, useEffect } from 'react';
 import { X, Plus, Trash2, Loader2 } from 'lucide-react';
+import { AxiosError } from 'axios';
 
 interface InternalLink {
   _id: string;
@@ -101,7 +102,15 @@ export function EditLinkModal({ isOpen, link, onClose, onSubmit }: EditLinkModal
 
       onClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to update link');
+      // Check for duplicate link error (409)
+      const axiosError = err as AxiosError<{ detail?: string }>;
+      if (axiosError?.response?.status === 409) {
+        setError('This link already exists in your project. Each target URL can only be added once.');
+      } else {
+        // Generic error handling
+        const message = axiosError?.response?.data?.detail || (err instanceof Error ? err.message : null) || 'Failed to update link';
+        setError(message);
+      }
     } finally {
       setLoading(false);
     }

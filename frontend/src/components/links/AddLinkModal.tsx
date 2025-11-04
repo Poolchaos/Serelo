@@ -13,7 +13,9 @@
  */
 
 import { useState, FormEvent } from 'react';
-import { X, Plus, Trash2, Loader2 } from 'lucide-react';
+import { Plus, Trash2 } from 'lucide-react';
+import { Modal } from '../common/Modal';
+import { AxiosError } from 'axios';
 
 interface AddLinkModalProps {
   isOpen: boolean;
@@ -83,7 +85,15 @@ export function AddLinkModal({ isOpen, onClose, onSubmit }: AddLinkModalProps) {
       setPriority('medium');
       onClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to create link');
+      // Check for duplicate link error (409)
+      const axiosError = err as AxiosError<{ detail?: string }>;
+      if (axiosError?.response?.status === 409) {
+        setError('This link already exists in your project. Each target URL can only be added once.');
+      } else {
+        // Generic error handling
+        const message = axiosError?.response?.data?.detail || (err instanceof Error ? err.message : null) || 'Failed to create link';
+        setError(message);
+      }
     } finally {
       setLoading(false);
     }
@@ -114,25 +124,37 @@ export function AddLinkModal({ isOpen, onClose, onSubmit }: AddLinkModalProps) {
     setAnchorTexts(updated);
   };
 
-  return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-      <div className="bg-white rounded-lg shadow-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
-        <div className="p-6">
-          {/* Header */}
-          <div className="flex justify-between items-center mb-6">
-            <h2 className="text-2xl font-bold text-gray-900">Add Link Opportunity</h2>
-            <button
-              onClick={handleClose}
-              disabled={loading}
-              className="text-gray-400 hover:text-gray-600 transition-colors p-1"
-              aria-label="Close modal"
-            >
-              <X className="w-6 h-6" />
-            </button>
-          </div>
+  if (!isOpen) return null;
 
-          {/* Form */}
-          <form onSubmit={handleSubmit} className="space-y-5">
+  return (
+    <Modal
+      isOpen={isOpen}
+      onClose={handleClose}
+      title="Add Link Opportunity"
+      size="md"
+      loading={loading}
+      footer={
+        <div className="flex justify-end gap-3">
+          <button
+            type="button"
+            onClick={handleClose}
+            className="btn btn-outline"
+            disabled={loading}
+          >
+            Cancel
+          </button>
+          <button
+            type="submit"
+            form="add-link-form"
+            className="btn btn-primary"
+            disabled={loading}
+          >
+            Add Link
+          </button>
+        </div>
+      }
+    >
+      <form id="add-link-form" onSubmit={handleSubmit} className="space-y-5">
             {/* Source Page */}
             <div>
               <label htmlFor="sourcePage" className="block text-sm font-medium text-gray-700 mb-1">
@@ -243,35 +265,7 @@ export function AddLinkModal({ isOpen, onClose, onSubmit }: AddLinkModalProps) {
                 <p className="text-sm text-red-800">{error}</p>
               </div>
             )}
-
-            {/* Actions */}
-            <div className="flex justify-end gap-3 pt-4 border-t">
-              <button
-                type="button"
-                onClick={handleClose}
-                className="btn btn-outline"
-                disabled={loading}
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                className="btn btn-primary flex items-center gap-2"
-                disabled={loading}
-              >
-                {loading ? (
-                  <>
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                    Creating...
-                  </>
-                ) : (
-                  'Add Link'
-                )}
-              </button>
-            </div>
           </form>
-        </div>
-      </div>
-    </div>
-  );
-}
+        </Modal>
+      );
+    }
