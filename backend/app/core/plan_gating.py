@@ -43,6 +43,7 @@ class Feature(str, Enum):
     ADVANCED_SEO_ANALYSIS = "advanced_seo_analysis"
     HTML_EXPORT = "html_export"
     ZIP_EXPORT = "zip_export"
+    INTERNAL_LINK_MANAGEMENT = "internal_link_management"
 
     # Professional features
     TEAM_COLLABORATION = "team_collaboration"
@@ -55,29 +56,30 @@ class Feature(str, Enum):
 
 # Feature to plan mapping
 FEATURE_PLANS: dict[Feature, List[PlanType]] = {
-    # Core features (Free, Starter, Pro)
-    Feature.SINGLE_POST_GENERATION: [PlanType.FREE, PlanType.STARTER, PlanType.PRO],
-    Feature.CORE_SEO_METADATA: [PlanType.FREE, PlanType.STARTER, PlanType.PRO],
-    Feature.BASIC_EXPORT: [PlanType.FREE, PlanType.STARTER, PlanType.PRO],
-    Feature.VOICE_PRESETS: [PlanType.FREE, PlanType.STARTER, PlanType.PRO],
-    Feature.CUSTOM_INSTRUCTIONS: [PlanType.FREE, PlanType.STARTER, PlanType.PRO],
+    # Core features (All plans)
+    Feature.SINGLE_POST_GENERATION: [PlanType.FREE, PlanType.STARTER, PlanType.PRO, PlanType.BUSINESS, PlanType.ENTERPRISE],
+    Feature.CORE_SEO_METADATA: [PlanType.FREE, PlanType.STARTER, PlanType.PRO, PlanType.BUSINESS, PlanType.ENTERPRISE],
+    Feature.BASIC_EXPORT: [PlanType.FREE, PlanType.STARTER, PlanType.PRO, PlanType.BUSINESS, PlanType.ENTERPRISE],
+    Feature.VOICE_PRESETS: [PlanType.FREE, PlanType.STARTER, PlanType.PRO, PlanType.BUSINESS, PlanType.ENTERPRISE],
+    Feature.CUSTOM_INSTRUCTIONS: [PlanType.FREE, PlanType.STARTER, PlanType.PRO, PlanType.BUSINESS, PlanType.ENTERPRISE],
 
     # Starter+ features
-    Feature.BULK_GENERATION: [PlanType.STARTER, PlanType.PRO],
-    Feature.WORDPRESS_PUBLISHING: [PlanType.STARTER, PlanType.PRO],
-    Feature.CUSTOM_TEMPLATES: [PlanType.STARTER, PlanType.PRO],
-    Feature.POST_REGENERATION: [PlanType.STARTER, PlanType.PRO],
-    Feature.ADVANCED_SEO_ANALYSIS: [PlanType.STARTER, PlanType.PRO],
-    Feature.HTML_EXPORT: [PlanType.STARTER, PlanType.PRO],
-    Feature.ZIP_EXPORT: [PlanType.STARTER, PlanType.PRO],
+    Feature.BULK_GENERATION: [PlanType.STARTER, PlanType.PRO, PlanType.BUSINESS, PlanType.ENTERPRISE],
+    Feature.WORDPRESS_PUBLISHING: [PlanType.STARTER, PlanType.PRO, PlanType.BUSINESS, PlanType.ENTERPRISE],
+    Feature.CUSTOM_TEMPLATES: [PlanType.STARTER, PlanType.PRO, PlanType.BUSINESS, PlanType.ENTERPRISE],
+    Feature.POST_REGENERATION: [PlanType.STARTER, PlanType.PRO, PlanType.BUSINESS, PlanType.ENTERPRISE],
+    Feature.ADVANCED_SEO_ANALYSIS: [PlanType.STARTER, PlanType.PRO, PlanType.BUSINESS, PlanType.ENTERPRISE],
+    Feature.HTML_EXPORT: [PlanType.STARTER, PlanType.PRO, PlanType.BUSINESS, PlanType.ENTERPRISE],
+    Feature.ZIP_EXPORT: [PlanType.STARTER, PlanType.PRO, PlanType.BUSINESS, PlanType.ENTERPRISE],
+    Feature.INTERNAL_LINK_MANAGEMENT: [PlanType.STARTER, PlanType.PRO, PlanType.BUSINESS, PlanType.ENTERPRISE],
 
-    # Professional features
-    Feature.TEAM_COLLABORATION: [PlanType.PRO],
-    Feature.ADVANCED_ANALYTICS: [PlanType.PRO],
-    Feature.WHITE_LABEL_EXPORTS: [PlanType.PRO],
-    Feature.INCREASED_RATE_LIMITS: [PlanType.PRO],
-    Feature.API_KEY_ACCESS: [PlanType.PRO],
-    Feature.PRIORITY_SUPPORT: [PlanType.PRO],
+    # Professional+ features
+    Feature.TEAM_COLLABORATION: [PlanType.PRO, PlanType.BUSINESS, PlanType.ENTERPRISE],
+    Feature.ADVANCED_ANALYTICS: [PlanType.PRO, PlanType.BUSINESS, PlanType.ENTERPRISE],
+    Feature.WHITE_LABEL_EXPORTS: [PlanType.PRO, PlanType.BUSINESS, PlanType.ENTERPRISE],
+    Feature.INCREASED_RATE_LIMITS: [PlanType.PRO, PlanType.BUSINESS, PlanType.ENTERPRISE],
+    Feature.API_KEY_ACCESS: [PlanType.PRO, PlanType.BUSINESS, PlanType.ENTERPRISE],
+    Feature.PRIORITY_SUPPORT: [PlanType.PRO, PlanType.BUSINESS, PlanType.ENTERPRISE],
 }
 
 
@@ -86,6 +88,8 @@ BULK_GENERATION_LIMITS: dict[PlanType, int] = {
     PlanType.FREE: 0,  # No bulk generation for free tier
     PlanType.STARTER: 100,
     PlanType.PRO: 500,
+    PlanType.BUSINESS: 1000,
+    PlanType.ENTERPRISE: -1,  # Unlimited
 }
 
 
@@ -94,6 +98,8 @@ RATE_LIMITS: dict[PlanType, int] = {
     PlanType.FREE: 5,
     PlanType.STARTER: 20,
     PlanType.PRO: 50,
+    PlanType.BUSINESS: 100,
+    PlanType.ENTERPRISE: 200,
 }
 
 

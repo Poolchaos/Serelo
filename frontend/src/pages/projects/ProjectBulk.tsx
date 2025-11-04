@@ -24,8 +24,8 @@ export function ProjectBulk() {
   useOutletContext<ProjectContextType>(); // Access shared project context
   const { subscription, isLoading } = useUserPlan();
 
-  // Check if user has access to bulk generation
-  const hasPaidPlan = subscription && (subscription.plan_type === 'starter' || subscription.plan_type === 'pro');
+  // Check if user has access to bulk generation (Starter+)
+  const hasPaidPlan = subscription && ['starter', 'pro', 'business', 'enterprise'].includes(subscription.plan_type);
   const isCancelled = subscription?.status === 'cancelled';
   const hasAccess = hasPaidPlan && !isCancelled;
   const currentPlan = subscription?.plan_type || 'free';

@@ -46,6 +46,7 @@ from app.core.concurrency import get_concurrency_manager, ConcurrencyManager
 from app.core.safeguards import get_system_safeguards, SystemSafeguards
 from app.core.plan_gating import Feature, has_feature_access, check_bulk_generation_limit
 from app.core.feature_utils import get_user_plan
+from app.schemas.billing import PlanType
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/posts", tags=["Posts"])
@@ -289,7 +290,9 @@ async def create_post_generation(
 
 
 @router.get("/bulk-csv-template")
-async def download_bulk_csv_template():
+async def download_bulk_csv_template(
+    current_user: dict = Depends(get_current_user)
+):
     """
     Download a CSV template for bulk post generation.
 
@@ -307,6 +310,41 @@ async def download_bulk_csv_template():
         media_type="text/csv",
         headers={
             "Content-Disposition": "attachment; filename=bulk-generation-template.csv"
+        }
+    )
+
+
+@router.get("/bulk-excel-template")
+async def download_bulk_excel_template(
+    current_user: dict = Depends(get_current_user)
+):
+    """
+    Download an Excel template for bulk post generation with dropdown validation.
+
+    Features:
+    - Voice column has data validation dropdown (prevents typos)
+    - Example rows with sample data
+    - Column headers with helpful descriptions
+    - Can be saved as CSV after filling in
+
+    Returns:
+        Excel (.xlsx) file with data validation for voice presets
+    """
+    from app.core.csv_parser import generate_excel_template
+    from app.core.voices import get_all_voices
+
+    # Get all valid voice options
+    allowed_voices = get_all_voices()
+
+    # Generate Excel template with voice dropdown
+    excel_content = generate_excel_template(allowed_voices)
+
+    from fastapi.responses import Response
+    return Response(
+        content=excel_content,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={
+            "Content-Disposition": "attachment; filename=bulk-generation-template.xlsx"
         }
     )
 
@@ -1261,30 +1299,31 @@ async def create_bulk_generation(
 
     # Get user's subscription plan
     user_plan = await get_user_plan(current_user, db)
+    logger.info(f"Bulk generation request: user_id={user_id}, plan={user_plan}")
 
     # Check if user has access to bulk generation feature
     if not has_feature_access(user_plan, Feature.BULK_GENERATION):
+        logger.warning(f"User {user_id} denied bulk generation access - plan: {user_plan}")
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Bulk generation is not available on the Free plan. Please upgrade to Starter or Professional."
         )
 
-    # CRITICAL: Check if subscription is cancelled (strict enforcement)
-    subscription = await db.subscriptions.find_one({"user_id": user_id})
-    if subscription and subscription.get("status") == "cancelled":
-        next_billing_date = subscription.get("next_billing_date")
-        if next_billing_date:
-            # Format date for user-friendly error message
-            end_date = next_billing_date.strftime("%B %d, %Y") if isinstance(next_billing_date, datetime) else str(next_billing_date)
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail=f"Your subscription is cancelled and will end on {end_date}. Bulk generation is no longer available. Please reactivate your subscription to continue using this feature."
-            )
-        else:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Your subscription is cancelled. Bulk generation is no longer available. Please reactivate your subscription to continue using this feature."
-            )
+    # CRITICAL: Check if user has an active subscription (strict enforcement)
+    # Get the active subscription - there should only be one at a time
+    subscription = await db.subscriptions.find_one({
+        "user_id": user_id,
+        "status": "active"
+    })
+    logger.info(f"Subscription check: user_id={user_id}, has_active_subscription={subscription is not None}, plan={user_plan}")
+
+    # If no active subscription found for paid plans, deny access
+    # FREE users are already blocked by the feature access check above
+    if not subscription and user_plan != PlanType.FREE:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="No active subscription found. Please reactivate or upgrade your subscription to continue using bulk generation."
+        )
 
     # Validate project ownership
     project = await db.projects.find_one({

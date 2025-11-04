@@ -11,7 +11,7 @@
  * Manage internal link opportunities for SEO optimization
  */
 import { useState, useEffect } from 'react';
-import { useParams } from 'react-router-dom';
+import { useParams, Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { Layout } from '../components/layout/Layout';
 import { Skeleton } from '../components/common/Skeleton';
@@ -20,9 +20,12 @@ import { AddLinkModal } from '../components/links/AddLinkModal';
 import { EditLinkModal } from '../components/links/EditLinkModal';
 import { CSVImportModal } from '../components/links/CSVImportModal';
 import { linkService, InternalLink } from '../services/linkService';
+import { useUserPlan } from '../hooks/useUserPlan';
+import { Zap, Lock } from 'lucide-react';
 
 export function LinkLibraryPage() {
   const { projectId } = useParams<{ projectId: string }>();
+  const { subscription } = useUserPlan();
   const [links, setLinks] = useState<InternalLink[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -31,6 +34,10 @@ export function LinkLibraryPage() {
   const [showEditModal, setShowEditModal] = useState(false);
   const [showCSVModal, setShowCSVModal] = useState(false);
   const [selectedLink, setSelectedLink] = useState<InternalLink | null>(null);
+
+  // Check if user has access to link management (Starter+)
+  const hasAccess = subscription && ['starter', 'pro', 'business', 'enterprise'].includes(subscription.plan_type);
+  const currentPlan = subscription?.plan_type || 'free';
 
   useEffect(() => {
     document.title = 'Link Library - Serelo';
@@ -162,6 +169,90 @@ export function LinkLibraryPage() {
             >
               Try Again
             </button>
+          </div>
+        </div>
+      </Layout>
+    );
+  }
+
+  // Show upgrade prompt if no access
+  if (!hasAccess) {
+    return (
+      <Layout>
+        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+          <div className="card border-2 border-purple-200 bg-gradient-to-br from-purple-50 to-blue-50">
+            {/* Lock Icon */}
+            <div className="text-center mb-6">
+              <div className="inline-flex items-center justify-center w-16 h-16 bg-purple-100 rounded-full mb-4">
+                <Lock className="w-8 h-8 text-purple-600" />
+              </div>
+              <h2 className="text-2xl font-bold text-gray-900 mb-2">
+                Link Library - Starter Feature
+              </h2>
+              <p className="text-gray-600 max-w-2xl mx-auto">
+                Manage internal link opportunities for automatic linking in your content. Improve SEO and user experience with strategic internal links.
+              </p>
+            </div>
+
+            {/* Current Plan Notice */}
+            <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4 mb-6">
+              <div className="flex items-start gap-3">
+                <Zap className="w-5 h-5 text-yellow-600 mt-0.5 flex-shrink-0" />
+                <div>
+                  <h3 className="font-semibold text-gray-900 mb-1">
+                    Current Plan: <span className="capitalize">{currentPlan}</span>
+                  </h3>
+                  <p className="text-sm text-gray-700">
+                    Link management is available on Starter and higher plans. Upgrade to unlock this feature.
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {/* Features List */}
+            <div className="bg-white rounded-lg p-6 mb-6">
+              <h3 className="font-bold text-gray-900 mb-4">With Link Management, you can:</h3>
+              <ul className="space-y-3 text-gray-700">
+                <li className="flex items-start gap-3">
+                  <svg className="w-5 h-5 text-green-500 mt-0.5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                  </svg>
+                  <span>Create and manage internal link opportunities</span>
+                </li>
+                <li className="flex items-start gap-3">
+                  <svg className="w-5 h-5 text-green-500 mt-0.5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                  </svg>
+                  <span>Bulk import links via CSV for large-scale SEO strategies</span>
+                </li>
+                <li className="flex items-start gap-3">
+                  <svg className="w-5 h-5 text-green-500 mt-0.5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                  </svg>
+                  <span>Automatically suggest links during content generation</span>
+                </li>
+                <li className="flex items-start gap-3">
+                  <svg className="w-5 h-5 text-green-500 mt-0.5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                  </svg>
+                  <span>Set priority levels and multiple anchor text variations</span>
+                </li>
+              </ul>
+            </div>
+
+            {/* CTA Button */}
+            <div className="text-center">
+              <Link
+                to="/billing"
+                className="inline-flex items-center gap-2 px-6 py-3 bg-gradient-to-r from-purple-600 to-blue-600 text-white font-semibold rounded-lg shadow-md hover:from-purple-700 hover:to-blue-700 transition-all"
+              >
+                <Zap className="w-5 h-5" />
+                Upgrade to Starter Plan
+              </Link>
+              <p className="text-sm text-gray-500 mt-3">
+                Starting at R399/month • Cancel anytime
+              </p>
+            </div>
           </div>
         </div>
       </Layout>

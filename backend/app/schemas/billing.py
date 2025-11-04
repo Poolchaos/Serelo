@@ -59,11 +59,25 @@ class CreateCheckoutRequest(BaseModel):
 
 
 class CreateCheckoutResponse(BaseModel):
-    """Response from creating a checkout session."""
-    checkout_url: str
-    reference: str
-    amount: int = Field(..., description="Amount in cents (ZAR kobo)")
-    currency: str = Field(default="ZAR", description="Currency code")
+    """Response from creating a checkout session.
+
+    For upgrades: Returns checkout_url, reference, amount (payment required)
+    For downgrades: Returns downgrade_scheduled, effective_date (no payment)
+    """
+    # Upgrade fields (optional for downgrades)
+    checkout_url: Optional[str] = None
+    reference: Optional[str] = None
+    amount: Optional[int] = Field(None, description="Amount in cents (ZAR kobo)")
+    currency: Optional[str] = Field(default="ZAR", description="Currency code")
+
+    # Downgrade fields (optional for upgrades)
+    message: Optional[str] = None
+    status: Optional[str] = None
+    downgrade_scheduled: Optional[bool] = None
+    effective_date: Optional[str] = None
+    current_plan: Optional[str] = None
+    downgrade_to: Optional[str] = None
+    billing_cycle_end: Optional[str] = None
 
 
 class PaymentWebhookData(BaseModel):
