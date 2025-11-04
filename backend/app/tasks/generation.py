@@ -24,6 +24,7 @@ import asyncio
 import json
 import logging
 import re
+import time
 from datetime import datetime
 from typing import Dict, List, Optional, Any
 from bson import ObjectId
@@ -32,8 +33,11 @@ from pymongo import MongoClient
 from app.core.celery_app import celery_app
 from app.core.config import settings
 from app.core.llm import get_llm_provider, LLMMessage, LLMInsufficientDataError
+from app.core.llm.exceptions import LLMProviderError, LLMRateLimitError
 from app.core.redis_events import publish_job_event
 from app.core.linking import process_link_opportunities
+from app.db.redis_client import get_redis_client
+from app.services.circuit_breaker_service import get_circuit_breaker
 from app.security.prompt_injection import PromptInjectionFilter, validate_llm_output
 from app.core.quality import (
     SectionContext,
@@ -60,6 +64,69 @@ from app.models.job import JobStatus, JobType
 from app.models.post import PostStatus
 
 logger = logging.getLogger(__name__)
+
+
+async def _generate_with_retry(provider, messages, temperature=0.7, max_tokens=None):
+    """
+    Make OpenAI API call with exponential backoff retry logic.
+
+    Retries only on transient errors:
+    - Network errors (ConnectionError, TimeoutError)
+    - 5xx server errors (APIError)
+    - Rate limits (RateLimitError)
+
+    Does NOT retry on:
+    - Authentication errors (invalid API key)
+    - Validation errors (bad request)
+
+    Args:
+        provider: LLM provider instance
+        messages: List of LLMMessage objects
+        temperature: Generation temperature
+        max_tokens: Optional max token limit
+
+    Returns:
+        LLMResponse on success
+
+    Raises:
+        LLMProviderError: On permanent failure after retries
+    """
+    max_retries = 2
+    retry_delays = [2, 4]  # Seconds: exponential backoff
+
+    last_error = None
+
+    for attempt in range(max_retries + 1):
+        try:
+            response = await provider.generate(
+                messages,
+                temperature=temperature,
+                max_tokens=max_tokens
+            )
+            return response  # Success!
+
+        except (LLMRateLimitError, LLMProviderError) as e:
+            last_error = e
+
+            # Check if error is retryable
+            if not e.retryable:
+                logger.error(f"Non-retryable error: {e}")
+                raise
+
+            # Check if we have retries left
+            if attempt < max_retries:
+                delay = retry_delays[attempt]
+                logger.warning(
+                    f"API call failed (attempt {attempt + 1}/{max_retries + 1}), "
+                    f"retrying in {delay}s: {e}"
+                )
+                time.sleep(delay)
+            else:
+                logger.error(f"All retries exhausted: {e}")
+                raise
+
+    # Should never reach here, but raise last error just in case
+    raise last_error
 
 
 def _publish_event_sync(user_id: str, job_id: str, event_type: str, **kwargs):
@@ -1280,6 +1347,52 @@ def generate_post(
             if injection_filter.sanitized_count > 0:
                 _add_job_log(job_id, "Security: Sanitized user input for safety")
 
+        # ========== CIRCUIT BREAKER CHECK ==========
+        # Check if OpenAI API is healthy before making expensive API calls
+        loop = asyncio.new_event_loop()
+        asyncio.set_event_loop(loop)
+        try:
+            redis_client = loop.run_until_complete(get_redis_client())
+            circuit_breaker = loop.run_until_complete(get_circuit_breaker(redis_client))
+            is_tripped = loop.run_until_complete(circuit_breaker.is_tripped())
+
+            if is_tripped:
+                # Circuit breaker is tripped - move to queued state
+                logger.warning(
+                    f"Circuit breaker TRIPPED - queueing job {job_id} for later processing"
+                )
+
+                _update_job(job_id, {
+                    "status": JobStatus.QUEUED_FOR_PROCESSING.value,
+                    "errorMessage": None,  # Clear any previous errors
+                    "logs": [
+                        "AI provider is currently experiencing issues.",
+                        "Your generation request has been queued and will be processed automatically when service is restored.",
+                        f"Queued at: {datetime.utcnow().isoformat()}"
+                    ]
+                })
+
+                _update_post(post_id, {
+                    "status": PostStatus.PENDING.value  # Back to pending
+                })
+
+                # Publish SSE event to notify frontend
+                loop.run_until_complete(
+                    publish_job_event(
+                        user_id,
+                        job_id,
+                        "queued_for_processing",
+                        message="AI provider experiencing issues. Your request is queued and will process automatically when restored.",
+                        status="queued_for_processing"
+                    )
+                )
+
+                # DO NOT raise exception - this is a successful outcome
+                # Job will be picked up by recovery task
+                return
+        finally:
+            loop.close()
+
         # Initialize LLM provider
         _add_job_log(job_id, "Initializing AI provider...")
         provider = get_llm_provider()
@@ -1896,6 +2009,19 @@ def generate_post(
             # Continue to completion event
 
         # ========== COMPLETION: Publish final event ==========
+        # Record success with circuit breaker
+        loop = asyncio.new_event_loop()
+        asyncio.set_event_loop(loop)
+        try:
+            redis_client = loop.run_until_complete(get_redis_client())
+            circuit_breaker = loop.run_until_complete(get_circuit_breaker(redis_client))
+            loop.run_until_complete(circuit_breaker.record_success())
+        except Exception as breaker_error:
+            # Don't fail the task if breaker recording fails
+            logger.warning(f"Failed to record success with circuit breaker: {breaker_error}")
+        finally:
+            loop.close()
+
         _publish_event_sync(
             user_id=user_id,
             job_id=job_id,
@@ -1985,6 +2111,19 @@ def generate_post(
         # Unexpected errors - retry up to 2 times
         logger.error(f"Generation error (attempt {self.request.retries + 1}/3): {str(e)}")
 
+        # Record failure with circuit breaker if it's an LLM error
+        if isinstance(e, (LLMProviderError, LLMRateLimitError)):
+            loop = asyncio.new_event_loop()
+            asyncio.set_event_loop(loop)
+            try:
+                redis_client = loop.run_until_complete(get_redis_client())
+                circuit_breaker = loop.run_until_complete(get_circuit_breaker(redis_client))
+                loop.run_until_complete(circuit_breaker.record_failure())
+            except Exception as breaker_error:
+                logger.warning(f"Failed to record failure with circuit breaker: {breaker_error}")
+            finally:
+                loop.close()
+
         if self.request.retries < 2:
             # Retry after delay
             _add_job_log(
@@ -2018,3 +2157,98 @@ def generate_post(
                 "status": "error",
                 "error": str(e),
             }
+
+
+@celery_app.task(name="recover_queued_jobs")
+def recover_queued_jobs():
+    """
+    Celery Beat task to automatically recover queued jobs.
+
+    Runs every 5 minutes. Checks if circuit breaker is OPEN,
+    and if so, re-enqueues all QUEUED_FOR_PROCESSING jobs.
+    """
+    logger.info("🔄 Running queued job recovery task...")
+
+    # Check circuit breaker status
+    loop = asyncio.new_event_loop()
+    asyncio.set_event_loop(loop)
+    try:
+        redis_client = loop.run_until_complete(get_redis_client())
+        circuit_breaker = loop.run_until_complete(get_circuit_breaker(redis_client))
+        is_tripped = loop.run_until_complete(circuit_breaker.is_tripped())
+
+        if is_tripped:
+            logger.info("Circuit breaker still TRIPPED - skipping recovery")
+            return
+
+        logger.info("✅ Circuit breaker is OPEN - recovering queued jobs...")
+    finally:
+        loop.close()
+
+    # Find all queued jobs
+    db = _get_mongo_db()
+    queued_jobs = db.jobs.find({
+        "status": JobStatus.QUEUED_FOR_PROCESSING.value
+    })
+
+    recovered_count = 0
+
+    for job_doc in queued_jobs:
+        try:
+            job_id = str(job_doc["_id"])
+
+            # Get post to extract generation parameters
+            post_id = job_doc.get("resultPostIds", [])[0] if job_doc.get("resultPostIds") else None
+            if not post_id:
+                logger.warning(f"Job {job_id} has no post ID - skipping")
+                continue
+
+            post_doc = db.posts.find_one({"_id": ObjectId(post_id)})
+            if not post_doc:
+                logger.warning(f"Post {post_id} not found for job {job_id} - skipping")
+                continue
+
+            # Extract parameters from post's generationConfig
+            gen_config = post_doc.get("generationConfig", {})
+
+            # Re-enqueue the generation task
+            task = generate_post.apply_async(
+                args=[
+                    post_id,
+                    job_id,
+                    str(job_doc["userId"]),
+                    gen_config.get("sourceIds", []),
+                    gen_config.get("topic", ""),
+                    gen_config.get("voice", "Professional"),
+                    gen_config.get("targetLength", "feature"),
+                    gen_config.get("customInstructions"),
+                    gen_config.get("linkingConfig"),
+                    gen_config.get("channel", "blog"),
+                    gen_config.get("includeImagePlaceholder", False),
+                    gen_config.get("linkAttachment"),
+                ],
+                queue="generation",
+            )
+
+            # Update job status back to PENDING
+            db.jobs.update_one(
+                {"_id": job_doc["_id"]},
+                {
+                    "$set": {
+                        "status": JobStatus.PENDING.value,
+                        "celeryTaskId": task.id,
+                        "updatedAt": datetime.utcnow()
+                    },
+                    "$push": {
+                        "logs": f"✅ Service restored - resuming generation at {datetime.utcnow().isoformat()}"
+                    }
+                }
+            )
+
+            logger.info(f"✅ Recovered job {job_id} - new task {task.id}")
+            recovered_count += 1
+
+        except Exception as e:
+            logger.error(f"Failed to recover job {job_id}: {e}")
+
+    logger.info(f"🎉 Recovered {recovered_count} queued jobs")

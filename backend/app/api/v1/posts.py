@@ -10,7 +10,7 @@ from datetime import datetime, timedelta
 from typing import Optional, List, Any
 
 from bson import ObjectId
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, status, UploadFile, File
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status, UploadFile, File, Form
 from fastapi.responses import StreamingResponse
 import asyncio
 import json
@@ -1256,12 +1256,49 @@ async def export_project_posts(
         }
     )
 
+@router.get("/projects/{project_id}/active-bulk-job")
+async def get_active_bulk_job(
+    project_id: str,
+    current_user: dict = Depends(get_current_user),
+    db: Any = Depends(get_database),
+):
+    """
+    Get the user's active bulk generation job for a project, if any.
+
+    Returns 204 No Content if no active bulk job exists.
+    Returns 200 with job details if an active bulk job is found.
+    """
+    user_id = current_user["_id"]
+
+    # Find active bulk job for this project and user
+    active_bulk_job = await db.jobs.find_one({
+        "userId": user_id,
+        "projectId": ObjectId(project_id),
+        "jobType": JobType.BULK_GENERATION.value,
+        "status": {"$in": [JobStatus.PENDING.value, JobStatus.RUNNING.value]}
+    })
+
+    if not active_bulk_job:
+        # No active job - return 204 No Content
+        from fastapi.responses import Response
+        return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+    # Return the active job details
+    return {
+        "bulkJobId": str(active_bulk_job["_id"]),
+        "status": active_bulk_job.get("status"),
+        "totalPosts": active_bulk_job.get("totalItems", 0),
+        "createdAt": active_bulk_job.get("createdAt").isoformat() if active_bulk_job.get("createdAt") else None
+    }
+
+
 @router.post("/projects/{project_id}/generate-bulk", response_model=BulkJobResponse, status_code=status.HTTP_202_ACCEPTED)
 @limiter.limit("3/hour")  # Lower limit for bulk operations
 async def create_bulk_generation(
     project_id: str,
     request: Request,
     csv_file: UploadFile = File(...),
+    template_id: Optional[str] = Form(None),
     default_voice: str = Query(default="Professional"),
     default_target_length: str = Query(default="medium"),
     current_user: dict = Depends(get_current_user),
@@ -1275,14 +1312,27 @@ async def create_bulk_generation(
     Creates individual generation jobs for each row in the CSV file.
     Supports parallel processing with user-plan-based concurrency limits.
 
-    **CSV Format**:
+    **CSV Format (Without Template)**:
     - topic (required): Main topic/title for the post
     - voice (optional): Professional, Casual, Witty, Technical
     - custom_instructions (optional): Specific guidance for the post
     - source_filenames (optional): Comma-separated source files from project
 
+    **CSV Format (With Template)**:
+    - topic (required): Main topic/title for the post
+    - [variable_name] (required): One column per template variable
+    - Additional template variables as defined in the template structure
+
+    **Template Integration (STARTER+ Feature)**:
+    - Optional template_id parameter to use a content template
+    - Template variables are replaced with values from CSV columns
+    - CSV must contain columns matching all template variable names
+    - Template prompt overrides custom_instructions field
+
     **Processing**:
     - Validates CSV format and content
+    - Validates template access (user's personal + system templates)
+    - Applies template variable substitution per row
     - Creates individual jobs for each valid row
     - Enforces concurrency limits based on user plan
     - Provides real-time progress tracking via SSE
@@ -1336,6 +1386,30 @@ async def create_bulk_generation(
             detail="Project not found or access denied"
         )
 
+    # Validate and fetch template if provided
+    template = None
+    template_variables = []
+    if template_id:
+        # Verify template exists and user has access (personal templates + system templates)
+        template = await db.templates.find_one({
+            "_id": ObjectId(template_id),
+            "$or": [
+                {"userId": user_id},  # User's personal template
+                {"type": "system"}    # System template (available to all)
+            ],
+            "isDeleted": False
+        })
+
+        if not template:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Template not found or access denied"
+            )
+
+        # Extract variable names from template for CSV validation
+        template_variables = [var["name"] for var in template.get("structure", {}).get("variables", [])]
+        logger.info(f"Using template '{template['name']}' with variables: {template_variables}")
+
     # Validate CSV file
     if not csv_file.filename.endswith('.csv'):
         raise HTTPException(
@@ -1378,6 +1452,29 @@ async def create_bulk_generation(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=f"CSV validation error: {e.message}"
         )
+
+    # If template is provided, validate CSV has required variable columns
+    if template and template_variables:
+        import csv
+        import io
+        csv_reader = csv.DictReader(io.StringIO(csv_content))
+        csv_headers = csv_reader.fieldnames or []
+
+        missing_variables = []
+        for var_name in template_variables:
+            if var_name not in csv_headers:
+                missing_variables.append(var_name)
+
+        if missing_variables:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail={
+                    "message": f"CSV is missing required template variables",
+                    "missing_variables": missing_variables,
+                    "required_variables": template_variables,
+                    "csv_headers": list(csv_headers)
+                }
+            )
 
     # Check for validation errors
     if validation_errors:
@@ -1473,6 +1570,17 @@ async def create_bulk_generation(
     bulk_job_result = await db.jobs.insert_one(bulk_job)
     bulk_job_id = str(bulk_job_result.inserted_id)
 
+    logger.info(f"✅ Bulk job created: bulk_job_id={bulk_job_id}, user_id={user_id}, total_posts={len(parsed_posts)}")
+
+    # Parse CSV rows once for template variable access (if template is used)
+    csv_rows = []
+    if template:
+        import csv
+        import io
+        csv_reader = csv.DictReader(io.StringIO(csv_content))
+        csv_rows = list(csv_reader)
+        logger.info(f"Parsed {len(csv_rows)} CSV rows for template variable substitution")
+
     # Create individual generation jobs
     individual_jobs = []
     posts_status = []
@@ -1516,6 +1624,27 @@ async def create_bulk_generation(
             ))
             continue
 
+        # Apply template if provided
+        generation_topic = post_item.topic
+        generation_instructions = post_item.custom_instructions
+
+        if template and csv_rows and row_index < len(csv_rows):
+            row_data = csv_rows[row_index]
+
+            # Apply template prompt with variable substitution
+            template_prompt = template["structure"]["prompt"]
+            applied_prompt = template_prompt
+
+            # Replace each {{variable_name}} with actual value from CSV
+            for var_name in template_variables:
+                placeholder = f"{{{{{var_name}}}}}"  # {{variable_name}}
+                value = row_data.get(var_name, "")
+                applied_prompt = applied_prompt.replace(placeholder, value)
+
+            # Override custom_instructions with applied template
+            generation_instructions = applied_prompt
+            logger.debug(f"Applied template to row {row_index}: {applied_prompt[:100]}...")
+
         # Create individual post generation job
         individual_job = {
             "userId": user_id,
@@ -1525,13 +1654,14 @@ async def create_bulk_generation(
             "result": {
                 "bulk_job_id": bulk_job_id,
                 "row_index": row_index,
-                "topic": post_item.topic,
+                "topic": generation_topic,
                 "voice": voice,
-                "custom_instructions": post_item.custom_instructions,
+                "custom_instructions": generation_instructions,
                 "source_ids": source_ids,
-                "target_length": default_target_length
+                "target_length": default_target_length,
+                "template_id": str(template["_id"]) if template else None
             },
-            "logs": [f"Queued from bulk job: {post_item.topic}"],
+            "logs": [f"Queued from bulk job: {generation_topic}"],
             "createdAt": datetime.utcnow(),
             "updatedAt": datetime.utcnow()
         }
@@ -1540,24 +1670,78 @@ async def create_bulk_generation(
         job_id = str(job_result.inserted_id)
         individual_jobs.append(job_id)
 
+        # Create placeholder post for this generation job
+        post_doc = {
+            "projectId": ObjectId(project_id),
+            "userId": user_id,
+            "status": PostStatus.DRAFT.value,
+            "title": None,
+            "slug": None,
+            "bodyMd": None,
+            "wordCount": 0,
+            "generationConfig": {
+                "topic": post_item.topic,
+                "sourceIds": source_ids,
+                "voice": voice,
+                "customInstructions": post_item.custom_instructions,
+            },
+            "aiProviderDetails": None,
+            "contentBlocks": [],
+            "seoMetadata": None,
+            "seo": None,
+            "links": [],
+            "versions": [],
+            "createdAt": datetime.utcnow(),
+            "updatedAt": datetime.utcnow(),
+        }
+        post_result = await db.posts.insert_one(post_doc)
+        post_id = str(post_result.inserted_id)
+
         # Add to status tracking
         posts_status.append(BulkPostStatus(
             rowIndex=row_index,
             topic=post_item.topic,
             status="pending",
-            jobId=job_id
+            jobId=job_id,
+            postId=post_id  # Include post_id in status tracking
         ))
 
         # Acquire concurrency slot for this user's plan
-        slot_acquired = await concurrency_mgr.acquire_job_slot(user_id)
+        slot_acquired = await concurrency_mgr.acquire_job_slot(user_id, user_plan, job_id)
         if slot_acquired:
-            # Enqueue Celery task for background processing
+            # Enqueue Celery task for background processing with all required parameters
             try:
-                task = generate_post.delay(job_id)
-                logger.info(f"Enqueued Celery task {task.id} for job {job_id}")
+                # Build task arguments matching generate_post signature
+                task_args = [
+                    post_id,  # Post placeholder ID
+                    job_id,  # Job tracking ID
+                    str(user_id),  # User ID as string for JSON serialization
+                    source_ids,  # List of source IDs
+                    post_item.topic,  # Topic/title
+                    voice,  # Voice preset
+                    default_target_length,  # Target length (from bulk job config)
+                    post_item.custom_instructions,  # Optional custom instructions
+                    None,  # linking_config (not supported in bulk yet)
+                    "blog",  # channel (default to blog)
+                    False,  # include_image_placeholder
+                    None,  # link_attachment
+                ]
+
+                task = generate_post.apply_async(
+                    args=task_args,
+                    queue="generation",
+                )
+
+                # Update job with Celery task ID
+                await db.jobs.update_one(
+                    {"_id": ObjectId(job_id)},
+                    {"$set": {"celeryTaskId": task.id, "updatedAt": datetime.utcnow()}}
+                )
+
+                logger.info(f"✅ Enqueued Celery task {task.id} for bulk job {job_id}, post {post_id}, topic: '{post_item.topic}'")
             except Exception as e:
                 # Release the slot if task enqueuing fails
-                await concurrency_mgr.release_job_slot(user_id)
+                await concurrency_mgr.release_job_slot(user_id, job_id)
                 logger.error(f"Failed to enqueue task for job {job_id}: {e}")
                 # Update job status to failed
                 await db.jobs.update_one(
@@ -1585,12 +1769,97 @@ async def create_bulk_generation(
         }
     )
 
+    logger.info(f"✅ Bulk job updated with {len(individual_jobs)} individual job IDs: bulk_job_id={bulk_job_id}")
+
     return BulkJobResponse(
         bulkJobId=bulk_job_id,
         totalPosts=len(parsed_posts),
         individualJobs=individual_jobs,
         postsStatus=posts_status
     )
+
+
+@router.post("/bulk-jobs/{bulk_job_id}/cancel")
+async def cancel_bulk_job(
+    bulk_job_id: str,
+    current_user: dict = Depends(get_current_user),
+    db: Any = Depends(get_database),
+):
+    """
+    Cancel a bulk generation job.
+
+    Marks the bulk job and all pending/running individual jobs as cancelled.
+    Already completed posts remain completed.
+    """
+    user_id = current_user["_id"]
+
+    # Get bulk job
+    bulk_job = await db.jobs.find_one({
+        "_id": ObjectId(bulk_job_id),
+        "userId": user_id,
+        "jobType": JobType.BULK_GENERATION.value
+    })
+
+    if not bulk_job:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Bulk job not found or access denied"
+        )
+
+    # Check if already completed or failed
+    if bulk_job.get("status") in [JobStatus.COMPLETED.value, JobStatus.FAILED.value, "cancelled"]:
+        return {
+            "message": f"Bulk job already in '{bulk_job.get('status')}' state",
+            "bulkJobId": bulk_job_id,
+            "status": bulk_job.get("status")
+        }
+
+    # Get individual job IDs
+    individual_job_ids = bulk_job.get("result", {}).get("individual_job_ids", [])
+
+    # Cancel all pending/running individual jobs
+    cancelled_count = 0
+    if individual_job_ids:
+        result = await db.jobs.update_many(
+            {
+                "_id": {"$in": [ObjectId(jid) for jid in individual_job_ids]},
+                "status": {"$in": [JobStatus.PENDING.value, JobStatus.RUNNING.value]}
+            },
+            {
+                "$set": {
+                    "status": "cancelled",
+                    "errorMessage": "Cancelled by user",
+                    "updatedAt": datetime.utcnow(),
+                    "completedAt": datetime.utcnow()
+                }
+            }
+        )
+        cancelled_count = result.modified_count
+
+    # Update bulk job status
+    await db.jobs.update_one(
+        {"_id": ObjectId(bulk_job_id)},
+        {
+            "$set": {
+                "status": "cancelled",
+                "errorMessage": f"Cancelled by user. {cancelled_count} jobs stopped.",
+                "updatedAt": datetime.utcnow(),
+                "completedAt": datetime.utcnow()
+            },
+            "$push": {
+                "logs": f"Bulk job cancelled by user at {datetime.utcnow().isoformat()}"
+            }
+        }
+    )
+
+    logger.info(f"✅ Cancelled bulk job {bulk_job_id}: stopped {cancelled_count} individual jobs")
+
+    return {
+        "message": "Bulk job cancelled successfully",
+        "bulkJobId": bulk_job_id,
+        "cancelledJobs": cancelled_count,
+        "status": "cancelled"
+    }
 
 
 @router.get("/bulk-jobs/{bulk_job_id}/progress", response_model=BulkJobProgressResponse)
@@ -1706,7 +1975,7 @@ async def get_bulk_job_progress(
 @router.get("/bulk-jobs/{bulk_job_id}/progress/stream")
 async def stream_bulk_job_progress(
     bulk_job_id: str,
-    current_user: dict = Depends(get_current_user),
+    token: str = Query(..., description="JWT access token for authentication"),
     db: Any = Depends(get_database),
 ):
     """
@@ -1714,8 +1983,37 @@ async def stream_bulk_job_progress(
 
     Sends periodic updates about job progress until completion or client disconnection.
     Updates include overall progress and individual post status changes.
+
+    **Note**: EventSource API doesn't support custom headers, so authentication token
+    must be passed as a query parameter.
     """
-    user_id = current_user["_id"]
+    # Authenticate user from token query parameter (SSE doesn't support headers)
+    from app.core.security import decode_token
+
+    logger.info(f"Progress stream request for bulk_job_id={bulk_job_id}, token={token[:20]}...")
+
+    payload = decode_token(token)
+
+    logger.info(f"Token decode result: payload={'present' if payload else 'None'}")
+
+    if not payload or payload.get("type") != "access":
+        logger.warning(f"Invalid token for progress stream: payload={payload}")
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Invalid or expired token"
+        )
+
+    user_id_str = payload.get("sub")
+    logger.info(f"Authenticated user_id={user_id_str} for progress stream")
+
+    if not user_id_str:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Invalid token payload"
+        )
+
+    # Convert user_id to ObjectId for MongoDB query
+    user_id = ObjectId(user_id_str)
 
     # Verify access to bulk job
     bulk_job = await db.jobs.find_one({

@@ -502,31 +502,6 @@ export function BillingPage() {
           </div>
         )}
 
-        {/* Downgrade Notice Banner */}
-        {subscription && subscription.downgrade_to && subscription.status === 'active' && (
-          <div className="bg-amber-50 border-l-4 border-amber-400 p-4 rounded-lg">
-            <div className="flex items-start">
-              <AlertTriangle className="h-5 w-5 text-amber-400 mr-3 flex-shrink-0 mt-0.5" />
-              <div className="flex-1">
-                <h3 className="text-sm font-semibold text-amber-800">Plan Change Scheduled</h3>
-                <p className="text-sm text-amber-700 mt-1">
-                  Your plan will change from <strong>{subscription.plan_type.toUpperCase()}</strong> to{' '}
-                  <strong>{subscription.downgrade_to.toUpperCase()}</strong> on{' '}
-                  {subscription.billing_cycle_end && new Date(subscription.billing_cycle_end).toLocaleDateString('en-US', {
-                    month: 'long',
-                    day: 'numeric',
-                    year: 'numeric'
-                  })}.
-                  Your current plan benefits will remain active until then.
-                </p>
-                <p className="text-xs text-amber-600 mt-2">
-                  Want to keep your current plan? Contact support or upgrade to a higher tier.
-                </p>
-              </div>
-            </div>
-          </div>
-        )}
-
         {/* Plans Grid */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
           {isLoadingPlans ? (

@@ -21,6 +21,7 @@ class JobStatus(str, Enum):
     RUNNING = "running"
     COMPLETED = "completed"
     FAILED = "failed"
+    QUEUED_FOR_PROCESSING = "queued_for_processing"  # Waiting for OpenAI recovery
 
 
 class JobType(str, Enum):
