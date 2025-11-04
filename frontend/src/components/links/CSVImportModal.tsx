@@ -13,7 +13,8 @@
  */
 
 import { useState, FormEvent, useRef } from 'react';
-import { X, Upload, FileText, AlertCircle, CheckCircle, Loader2, SkipForward, XCircle } from 'lucide-react';
+import { Upload, FileText, AlertCircle, CheckCircle, SkipForward, XCircle } from 'lucide-react';
+import { Modal } from '../common/Modal';
 
 interface CSVImportModalProps {
   isOpen: boolean;
@@ -22,7 +23,7 @@ interface CSVImportModalProps {
     success: number;
     skipped: number;
     failed: number;
-    errors: string[];
+    errors: Array<{ row: number; error: string } | string>;
   }>;
 }
 
@@ -35,7 +36,7 @@ export function CSVImportModal({ isOpen, onClose, onSubmit }: CSVImportModalProp
     success: number;
     skipped: number;
     failed: number;
-    errors: string[];
+    errors: Array<{ row: number; error: string } | string>;
   } | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -106,48 +107,61 @@ export function CSVImportModal({ isOpen, onClose, onSubmit }: CSVImportModalProp
   };
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-      <div className="bg-white rounded-lg shadow-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
-        <div className="p-6">
-          {/* Header */}
-          <div className="flex justify-between items-center mb-6">
-            <h2 className="text-2xl font-bold text-gray-900">Import Links from CSV</h2>
+    <Modal
+      isOpen={isOpen}
+      onClose={handleClose}
+      title="Import Links from CSV"
+      size="lg"
+      loading={loading}
+      footer={
+        <div className="flex justify-end gap-3">
+          <button
+            type="button"
+            onClick={handleClose}
+            className="btn btn-outline"
+            disabled={loading}
+          >
+            {result ? 'Close' : 'Cancel'}
+          </button>
+          {!result && (
             <button
-              onClick={handleClose}
-              disabled={loading}
-              className="text-gray-400 hover:text-gray-600 transition-colors p-1"
-              aria-label="Close modal"
+              type="submit"
+              form="csv-import-form"
+              className="btn btn-primary"
+              disabled={loading || !file}
             >
-              <X className="w-6 h-6" />
+              Import Links
             </button>
-          </div>
+          )}
+        </div>
+      }
+    >
+      {/* Instructions */}
+      <div className="mb-6 p-4 bg-blue-50 border border-blue-200 rounded-lg">
+        <h3 className="text-sm font-semibold text-blue-900 mb-2 flex items-center gap-2">
+          <FileText className="w-4 h-4" />
+          CSV Format Requirements
+        </h3>
+        <ul className="text-sm text-blue-800 space-y-1">
+          <li>• Required columns: <code className="bg-blue-100 px-1 rounded">sourcePage</code>, <code className="bg-blue-100 px-1 rounded">targetUrl</code>, <code className="bg-blue-100 px-1 rounded">anchorTexts</code></li>
+          <li>• Optional column: <code className="bg-blue-100 px-1 rounded">priority</code> (low, medium, or high)</li>
+          <li>• Separate multiple anchor texts with pipe <code className="bg-blue-100 px-1 rounded">|</code></li>
+          <li>• Example: <code className="bg-blue-100 px-1 rounded">click here|learn more|read article</code></li>
+        </ul>
+      </div>
 
-          {/* Instructions */}
-          <div className="mb-6 p-4 bg-blue-50 border border-blue-200 rounded-lg">
-            <h3 className="text-sm font-semibold text-blue-900 mb-2 flex items-center gap-2">
-              <FileText className="w-4 h-4" />
-              CSV Format Requirements
-            </h3>
-            <ul className="text-sm text-blue-800 space-y-1">
-              <li>• Required columns: <code className="bg-blue-100 px-1 rounded">source_page</code>, <code className="bg-blue-100 px-1 rounded">target_url</code>, <code className="bg-blue-100 px-1 rounded">anchor_texts</code></li>
-              <li>• Optional column: <code className="bg-blue-100 px-1 rounded">priority</code> (low, medium, or high)</li>
-              <li>• Separate multiple anchor texts with pipe <code className="bg-blue-100 px-1 rounded">|</code></li>
-              <li>• Example: <code className="bg-blue-100 px-1 rounded">click here|learn more|read article</code></li>
-            </ul>
-          </div>
-
-          {/* CSV Template Example */}
-          <div className="mb-6 p-4 bg-gray-50 border border-gray-200 rounded-lg">
-            <h3 className="text-sm font-semibold text-gray-900 mb-2">Example CSV Content</h3>
-            <pre className="text-xs text-gray-700 overflow-x-auto">
-source_page,target_url,anchor_texts,priority
+      {/* CSV Template Example */}
+      <div className="mb-6 p-4 bg-gray-50 border border-gray-200 rounded-lg">
+        <h3 className="text-sm font-semibold text-gray-900 mb-2">Example CSV Content</h3>
+        <pre className="text-xs text-gray-700 overflow-x-auto">
+sourcePage,targetUrl,anchorTexts,priority
 /blog/seo-guide,https://example.com/tools,SEO tools|check our tools,high
 /about,https://example.com/contact,contact us|get in touch,medium
-            </pre>
-          </div>
+        </pre>
+      </div>
 
-          {/* Form */}
-          <form onSubmit={handleSubmit} className="space-y-5">
+      {/* Form */}
+      <form id="csv-import-form" onSubmit={handleSubmit} className="space-y-5">
             {/* File Upload */}
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">
@@ -190,9 +204,10 @@ source_page,target_url,anchor_texts,priority
                 disabled={loading}
               />
               <label htmlFor="skip-duplicates" className="text-sm text-gray-700">
-                <span className="font-medium">Skip duplicate URLs</span>
+                <span className="font-medium">Skip duplicate target URLs</span>
                 <p className="text-gray-500 mt-1">
-                  If a link with the same target URL already exists, skip importing it instead of showing an error.
+                  When checked: Silently skip rows with duplicate target URLs.<br />
+                  When unchecked: Report duplicate target URLs as errors in the results.
                 </p>
               </label>
             </div>
@@ -239,44 +254,18 @@ source_page,target_url,anchor_texts,priority
                     <h5 className="text-xs font-semibold text-green-900 mb-2">Errors:</h5>
                     <ul className="text-xs text-red-700 space-y-1 max-h-32 overflow-y-auto">
                       {result.errors.map((err, idx) => (
-                        <li key={idx}>• {err}</li>
+                        <li key={idx}>
+                          • {typeof err === 'string'
+                              ? err
+                              : `Row ${err.row}: ${err.error}`}
+                        </li>
                       ))}
                     </ul>
                   </div>
                 )}
               </div>
             )}
-
-            {/* Actions */}
-            <div className="flex justify-end gap-3 pt-4 border-t">
-              <button
-                type="button"
-                onClick={handleClose}
-                className="btn btn-outline"
-                disabled={loading}
-              >
-                {result ? 'Close' : 'Cancel'}
-              </button>
-              {!result && (
-                <button
-                  type="submit"
-                  className="btn btn-primary flex items-center gap-2"
-                  disabled={loading || !file}
-                >
-                  {loading ? (
-                    <>
-                      <Loader2 className="w-4 h-4 animate-spin" />
-                      Importing...
-                    </>
-                  ) : (
-                    'Import Links'
-                  )}
-                </button>
-              )}
-            </div>
           </form>
-        </div>
-      </div>
-    </div>
-  );
-}
+        </Modal>
+      );
+    }

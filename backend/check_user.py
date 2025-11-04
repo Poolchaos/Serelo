@@ -4,7 +4,7 @@
 # This software is the confidential and proprietary information of
 # ARTEMIS INNOVATIONS (PTY) LTD.
 
-"""Quick script to check if test user exists and can authenticate."""
+"""Quick script to check user subscription status."""
 import asyncio
 import sys
 from pathlib import Path
@@ -12,45 +12,49 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 
 from motor.motor_asyncio import AsyncIOMotorClient
-from passlib.context import CryptContext
 
-pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
-
-MONGODB_URL = "mongodb://localhost:27017"
+MONGODB_URL = "mongodb://mongo:27017"
 MONGODB_DB_NAME = "serelo_db"
 
 
-async def check_user():
+async def check_user(email):
     client = AsyncIOMotorClient(MONGODB_URL)
     db = client[MONGODB_DB_NAME]
 
-    # Find the test user
-    user = await db.users.find_one({"email": "test@example.com"})
+    # Find the user
+    user = await db.users.find_one({"email": email})
 
     if not user:
-        print("❌ User not found in database!")
+        print(f"❌ User not found: {email}")
+        await client.close()
         return
 
-    print("✅ User found in database:")
+    print(f"✅ USER FOUND:")
     print(f"   Email: {user.get('email')}")
-    print(f"   Has hashed_password: {bool(user.get('hashed_password'))}")
-    print(f"   is_verified: {user.get('is_verified')}")
-    print(f"   first_name: {user.get('first_name')}")
-    print(f"   last_name: {user.get('last_name')}")
-    print(f"   Fields: {list(user.keys())}")
+    print(f"   ID: {user.get('_id')}")
+    print(f"   Plan: {user.get('plan')}")
+    print(f"   Created: {user.get('created_at')}")
 
-    # Test password verification
-    test_password = "password123"
-    hashed = user.get('hashed_password')
+    # Find subscription
+    sub = await db.subscriptions.find_one({'user_id': user['_id']})
+    if not sub:
+        print(f"\n❌ No subscription found for user")
+        await client.close()
+        return
 
-    if hashed:
-        is_valid = pwd_context.verify(test_password, hashed)
-        print(f"\n🔐 Password verification test:")
-        print(f"   Testing password: '{test_password}'")
-        print(f"   Result: {'✅ VALID' if is_valid else '❌ INVALID'}")
+    print(f"\n📋 SUBSCRIPTION:")
+    print(f"   Plan Type: {sub.get('plan_type')}")
+    print(f"   Status: {sub.get('status')}")
+    print(f"   Posts Used: {sub.get('posts_used')}")
+    print(f"   Posts Limit: {sub.get('posts_limit')}")
+    print(f"   Cancelled At: {sub.get('cancelled_at')}")
+    print(f"   Cancel At Period End: {sub.get('cancel_at_period_end')}")
+    print(f"   Created: {sub.get('created_at')}")
 
-    client.close()
+    await client.close()
 
 
 if __name__ == "__main__":
-    asyncio.run(check_user())
+    email = sys.argv[1] if len(sys.argv) > 1 else "phillipjuanv@gmail.com"
+    asyncio.run(check_user(email))
+

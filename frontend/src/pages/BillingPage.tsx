@@ -159,10 +159,25 @@ export function BillingPage() {
       }
 
       const data = await response.json();
-      if (data.checkout_url) {
+
+      // Handle downgrade response (no payment required)
+      if (data.downgrade_scheduled) {
+        toast.success(data.message || 'Downgrade scheduled successfully');
+
+        // Refresh subscription data to show downgrade_to field
+        await refetch();
+        await loadPlans();
+
+        // Small delay then reload to show updated UI
+        setTimeout(() => {
+          window.location.reload();
+        }, 1000);
+      }
+      // Handle upgrade/new subscription (payment required)
+      else if (data.checkout_url) {
         window.location.href = data.checkout_url;
       } else {
-        toast.error('Checkout URL not received. Please try again.');
+        toast.error('Unexpected response. Please try again.');
       }
     } catch (error) {
       console.error('Error creating checkout:', error);
@@ -222,6 +237,30 @@ export function BillingPage() {
       }
     } catch (error: unknown) {
       console.error('Error reactivating subscription:', error);
+      const errorMessage =
+        (error as { response?: { data?: { detail?: string } } })?.response?.data?.detail ||
+        'Failed to reactivate subscription. Please try again.';
+      toast.error(errorMessage);
+    }
+  };
+
+  const handleCancelDowngrade = async () => {
+    try {
+      const response = await httpClient.post('/api/v1/billing/cancel-downgrade');
+
+      if (response.data) {
+        toast.success('Downgrade cancelled! You\'ll stay on your current plan.');
+
+        // Force complete refresh
+        await refetch();
+        await loadPlans();
+
+        setTimeout(() => {
+          window.location.reload();
+        }, 1000);
+      }
+    } catch (error: unknown) {
+      console.error('Error cancelling downgrade:', error);
       const errorMessage =
         (error as { response?: { data?: { detail?: string } } })?.response?.data?.detail ||
         'Failed to reactivate subscription. Please try again.';
@@ -371,6 +410,14 @@ export function BillingPage() {
                           ? 'Auto-renewal disabled. Access continues until period end.'
                           : 'You can resubscribe anytime'}
                       </p>
+                      {subscription.downgrade_to && (
+                        <button
+                          onClick={handleCancelDowngrade}
+                          className="mt-2 text-sm text-blue-600 hover:text-blue-700 underline focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 rounded py-2 px-1"
+                        >
+                          Cancel Downgrade
+                        </button>
+                      )}
                       {subscription.cancel_at_period_end && !subscription.downgrade_to && (
                         <button
                           onClick={handleReactivateSubscription}
@@ -450,6 +497,31 @@ export function BillingPage() {
                     {usage.posts_limit === -1 ? '∞' : usage.posts_remaining}
                   </p>
                 </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Downgrade Notice Banner */}
+        {subscription && subscription.downgrade_to && subscription.status === 'active' && (
+          <div className="bg-amber-50 border-l-4 border-amber-400 p-4 rounded-lg">
+            <div className="flex items-start">
+              <AlertTriangle className="h-5 w-5 text-amber-400 mr-3 flex-shrink-0 mt-0.5" />
+              <div className="flex-1">
+                <h3 className="text-sm font-semibold text-amber-800">Plan Change Scheduled</h3>
+                <p className="text-sm text-amber-700 mt-1">
+                  Your plan will change from <strong>{subscription.plan_type.toUpperCase()}</strong> to{' '}
+                  <strong>{subscription.downgrade_to.toUpperCase()}</strong> on{' '}
+                  {subscription.billing_cycle_end && new Date(subscription.billing_cycle_end).toLocaleDateString('en-US', {
+                    month: 'long',
+                    day: 'numeric',
+                    year: 'numeric'
+                  })}.
+                  Your current plan benefits will remain active until then.
+                </p>
+                <p className="text-xs text-amber-600 mt-2">
+                  Want to keep your current plan? Contact support or upgrade to a higher tier.
+                </p>
               </div>
             </div>
           </div>
