@@ -13,7 +13,7 @@ export interface Job {
   userId: string;
   projectId: string | null;
   jobType: string;
-  status: 'PENDING' | 'RUNNING' | 'COMPLETED' | 'FAILED';
+  status: 'PENDING' | 'RUNNING' | 'COMPLETED' | 'FAILED' | 'QUEUED_FOR_PROCESSING';
   celeryTaskId: string | null;
   progress: number;
   totalItems: number;

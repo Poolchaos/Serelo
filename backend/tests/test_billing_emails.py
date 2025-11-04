@@ -202,10 +202,10 @@ class TestPaymentFailureEmail:
     async def test_payment_failure_email_content(self):
         """Test that payment failure email contains correct information."""
         email_service = EmailService()
-        
+
         with patch.object(email_service, '_send_email', new_callable=AsyncMock) as mock_send:
             mock_send.return_value = True
-            
+
             result = await email_service.send_payment_failure_email(
                 to_email="test@example.com",
                 user_name="John Doe",
@@ -214,16 +214,16 @@ class TestPaymentFailureEmail:
                 retry_date="November 7, 2025",
                 currency="ZAR"
             )
-            
+
             assert result is True
             mock_send.assert_called_once()
-            
+
             # Check email content
             call_args = mock_send.call_args
             subject = call_args[0][1]
             text_body = call_args[0][2]
             html_body = call_args[0][3]
-            
+
             assert "Payment Failed" in subject
             assert "Pro" in text_body
             assert "1499.00" in text_body  # Just check the amount, not format
