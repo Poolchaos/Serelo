@@ -15,6 +15,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
 import { useUserPlan } from '../../hooks/useUserPlan';
 import { siteConfig } from '../../config/site';
+import { trackNavigation } from '../../services/analyticsService';
 
 interface HeaderProps {
   className?: string;
@@ -100,6 +101,10 @@ export function Header({ className = '' }: HeaderProps) {
                       ? 'text-blue-600 border-b-2 border-blue-600'
                       : 'text-gray-500 hover:text-gray-900'
                   }`}
+                  onClick={() => {
+                    // Track header navigation
+                    trackNavigation.headerNavClick(item.path, item.label);
+                  }}
                 >
                   {item.label}
                 </Link>

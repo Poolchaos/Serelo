@@ -1,8 +1,8 @@
 # Mobile Accessibility Audit - Touch Target Fixes
 
-**Date:** 2025-01-XX  
-**WCAG Guideline:** 2.5.5 Target Size (Level AAA)  
-**Minimum Requirement:** 44x44px touch targets  
+**Date:** 2025-01-XX
+**WCAG Guideline:** 2.5.5 Target Size (Level AAA)
+**Minimum Requirement:** 44x44px touch targets
 **Current Standard:** 48x48px for buttons, 44x44px for links
 
 ---
@@ -25,12 +25,12 @@ All interactive elements now meet or exceed WCAG 2.5.5 Level AAA standards (44x4
 ### Button Classes
 ```css
 .btn {
-  @apply px-4 py-3 rounded-lg font-medium transition-colors 
+  @apply px-4 py-3 rounded-lg font-medium transition-colors
          min-h-[48px] min-w-[48px] flex items-center justify-center;
 }
 
 .btn-primary {
-  @apply bg-blue-600 text-white hover:bg-blue-700 
+  @apply bg-blue-600 text-white hover:bg-blue-700
          disabled:bg-gray-300 disabled:cursor-not-allowed;
 }
 
@@ -42,7 +42,7 @@ All interactive elements now meet or exceed WCAG 2.5.5 Level AAA standards (44x4
 ### Link Touch Targets
 ```css
 .link-touch {
-  @apply min-h-[44px] min-w-[44px] inline-flex items-center 
+  @apply min-h-[44px] min-w-[44px] inline-flex items-center
          py-3 px-2 transition-colors;
 }
 ```
@@ -50,8 +50,8 @@ All interactive elements now meet or exceed WCAG 2.5.5 Level AAA standards (44x4
 ### Form Inputs
 ```css
 .input {
-  @apply w-full px-3 py-3 border border-gray-300 rounded-lg 
-         focus:outline-none focus:ring-2 focus:ring-blue-500 
+  @apply w-full px-3 py-3 border border-gray-300 rounded-lg
+         focus:outline-none focus:ring-2 focus:ring-blue-500
          focus:border-transparent min-h-[48px];
 }
 ```
@@ -108,7 +108,7 @@ All interactive elements now meet or exceed WCAG 2.5.5 Level AAA standards (44x4
 ```tsx
 <Link
   to="/forgot-password"
-  className="text-sm font-medium text-brand-artemis hover:text-brand-artemis-dark 
+  className="text-sm font-medium text-brand-artemis hover:text-brand-artemis-dark
              transition-colors min-h-[44px] inline-flex items-center py-3 px-2"
   aria-label="Reset your password"
 >
@@ -135,7 +135,7 @@ All interactive elements now meet or exceed WCAG 2.5.5 Level AAA standards (44x4
 ```tsx
 <Link
   to="/register"
-  className="font-semibold text-brand-artemis hover:text-brand-artemis-dark 
+  className="font-semibold text-brand-artemis hover:text-brand-artemis-dark
              transition-colors min-h-[44px] inline-flex items-center py-3 px-2"
   aria-label="Create a new account"
 >
@@ -164,7 +164,7 @@ All interactive elements now meet or exceed WCAG 2.5.5 Level AAA standards (44x4
 ```tsx
 <Link
   to="/login"
-  className="font-semibold text-brand-artemis hover:text-brand-artemis-dark 
+  className="font-semibold text-brand-artemis hover:text-brand-artemis-dark
              transition-colors min-h-[44px] inline-flex items-center py-3 px-2"
   aria-label="Login to your account"
 >
@@ -195,7 +195,7 @@ All interactive elements now meet or exceed WCAG 2.5.5 Level AAA standards (44x4
   href="/legal/terms"
   target="_blank"
   rel="noopener noreferrer"
-  className="text-brand-artemis hover:text-brand-artemis-dark underline font-medium 
+  className="text-brand-artemis hover:text-brand-artemis-dark underline font-medium
              min-h-[44px] inline-flex items-center py-2"
 >
   Terms of Service
@@ -225,7 +225,7 @@ All interactive elements now meet or exceed WCAG 2.5.5 Level AAA standards (44x4
   href="/legal/privacy"
   target="_blank"
   rel="noopener noreferrer"
-  className="text-brand-artemis hover:text-brand-artemis-dark underline font-medium 
+  className="text-brand-artemis hover:text-brand-artemis-dark underline font-medium
              min-h-[44px] inline-flex items-center py-2"
 >
   Privacy Policy
@@ -240,9 +240,9 @@ All interactive elements now meet or exceed WCAG 2.5.5 Level AAA standards (44x4
 
 ### E2E Test: `frontend/e2e/accessibility.spec.ts`
 
-**Test:** "should be accessible on mobile devices"  
-**Viewport:** 375x667 (iPhone SE)  
-**Assertion:** All buttons/links ≥ 44x44px  
+**Test:** "should be accessible on mobile devices"
+**Viewport:** 375x667 (iPhone SE)
+**Assertion:** All buttons/links ≥ 44x44px
 
 **Before Fixes:**
 ```

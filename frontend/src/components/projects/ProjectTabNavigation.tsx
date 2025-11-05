@@ -8,6 +8,7 @@
 
 import { Link, useLocation, useParams } from 'react-router-dom';
 import { LayoutDashboard, Sparkles, Table, Link2, FolderOpen, FileText } from 'lucide-react';
+import { trackNavigation } from '../../services/analyticsService';
 
 interface Tab {
   id: string;
@@ -106,6 +107,12 @@ export function ProjectTabNavigation() {
                   }
                 `}
                 aria-current={isActive ? 'page' : undefined}
+                onClick={() => {
+                  // Track tab navigation
+                  if (projectId) {
+                    trackNavigation.projectTabClick(tab.id, tab.label, projectId);
+                  }
+                }}
               >
                 <Icon
                   className={`w-5 h-5 ${
