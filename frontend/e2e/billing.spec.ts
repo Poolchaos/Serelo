@@ -126,7 +126,7 @@ test.describe('Billing and Subscriptions - Core Functionality', () => {
         await upgradeButtons.first().click();
 
         // Verify checkout was called
-        await page.waitForTimeout(500);
+        await page.waitForLoadState('domcontentloaded');
         expect(checkoutCalled).toBeTruthy();
       }
     });
@@ -167,7 +167,7 @@ test.describe('Billing and Subscriptions - Core Functionality', () => {
         await upgradeButtons.first().click();
 
         // Wait for error toast
-        await page.waitForTimeout(1000);
+        await page.waitForLoadState('networkidle', { timeout: 6000 }).catch(() => {});
 
         // Verify error message appeared (toast notification)
         const toasts = page.locator('[role="status"]');
@@ -195,7 +195,7 @@ test.describe('Billing and Subscriptions - Core Functionality', () => {
       await expect(page.locator('h1')).toContainText('Billing');
 
       // Error toast should appear
-      await page.waitForTimeout(1000);
+      await page.waitForLoadState('networkidle', { timeout: 1000 }).catch(() => {});
       const toasts = page.locator('[role="status"]');
       if (await toasts.count() > 0) {
         await expect(toasts.first()).toBeVisible();
@@ -264,7 +264,7 @@ test.describe('Billing and Subscriptions - Core Functionality', () => {
       await page.goto('/billing/success?reference=test-ref-456');
 
       // Wait for verification attempt
-      await page.waitForTimeout(5000);
+      await page.waitForLoadState('networkidle', { timeout: 6000 }).catch(() => {});
 
       // Page should load without crashing (basic test - payment verification flow exists)
       const pageLoaded = await page.locator('body').count() > 0;

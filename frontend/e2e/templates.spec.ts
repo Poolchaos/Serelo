@@ -80,7 +80,7 @@ test.describe('Templates Page', () => {
       const deleteButtons = page.getByRole('button', { name: /Delete/i });
 
       // Wait a bit for any async rendering
-      await page.waitForTimeout(500);
+      await page.waitForLoadState('domcontentloaded');
 
       await expect(editButtons).toHaveCount(0);
       await expect(deleteButtons).toHaveCount(0);
@@ -91,7 +91,7 @@ test.describe('Templates Page', () => {
       await searchInput.fill('blog');
 
       // Results should update (implementation dependent)
-      await page.waitForTimeout(500); // Debounce
+      await page.waitForLoadState('networkidle', { timeout: 1000 }).catch(() => {}); // Debounce
     });
 
     test('should be able to filter by category', async ({ page }) => {
@@ -99,7 +99,7 @@ test.describe('Templates Page', () => {
       await categorySelect.selectOption('blog');
 
       // Results should update
-      await page.waitForTimeout(500);
+      await page.waitForLoadState('domcontentloaded');
     });
   });
 
@@ -290,7 +290,7 @@ test.describe('Templates Page', () => {
       await expect(page.getByText(`Delete Test ${timestamp}`)).toBeVisible({ timeout: 10000 });
 
       // Wait for template to be fully persisted to database before attempting deletion
-      await page.waitForTimeout(2000);
+      await page.waitForLoadState('networkidle', { timeout: 3000 }).catch(() => {});
 
       // Setup dialog handler BEFORE clicking delete
       page.once('dialog', dialog => {

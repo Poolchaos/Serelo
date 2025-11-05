@@ -1,9 +1,3 @@
-# Copyright (c) 2024-2025 ARTEMIS INNOVATIONS (PTY) LTD
-# All Rights Reserved
-#
-# This software is the confidential and proprietary information of
-# ARTEMIS INNOVATIONS (PTY) LTD.
-
 """Billing and subscription models for MongoDB."""
 from datetime import datetime
 from decimal import Decimal
@@ -61,17 +55,13 @@ class Subscription(BaseModel):
     currency: str = "ZAR"  # Currency code (ZAR, USD, etc.)
     next_billing_date: Optional[datetime] = None
 
-    # Cancellation handling
-    cancel_at_period_end: bool = False  # If True, subscription remains active until billing_cycle_end
-    cancelled_at: Optional[datetime] = None
-    cancellation_reason: Optional[str] = None
-
-    # Downgrade handling
-    downgrade_to: Optional[PlanType] = None  # If set, subscription will downgrade to this plan at billing_cycle_end
-
     # Metadata
     created_at: datetime = Field(default_factory=datetime.utcnow)
     updated_at: datetime = Field(default_factory=datetime.utcnow)
+    cancelled_at: Optional[datetime] = None
+    cancellation_reason: Optional[str] = None
+    cancel_at_period_end: bool = False  # True if subscription is marked for cancellation at period end
+    downgrade_to: Optional[PlanType] = None  # Target plan for scheduled downgrade at period end
 
     class Config:
         """Pydantic config."""
@@ -136,17 +126,6 @@ class UsageRecord(BaseModel):
         allow_population_by_field_name = True
         arbitrary_types_allowed = True
         json_encoders = {ObjectId: str}
-
-
-# Centralized plan hierarchy for consistent tier comparisons
-# Used for upgrade/downgrade logic across the entire application
-PLAN_HIERARCHY = {
-    PlanType.FREE: 0,
-    PlanType.STARTER: 1,
-    PlanType.PRO: 2,
-    PlanType.BUSINESS: 3,
-    PlanType.ENTERPRISE: 4
-}
 
 
 # Plan definitions with ZAR pricing
@@ -248,4 +227,14 @@ PLAN_DEFINITIONS = {
         "paystack_plan_code": "PLN_u2ybd8cj1itdwq5",
         "stripe_price_id": None,  # TODO: Add Stripe price ID when created
     },
+}
+
+
+# Plan tier hierarchy for upgrade/downgrade logic
+PLAN_HIERARCHY = {
+    PlanType.FREE: 0,
+    PlanType.STARTER: 1,
+    PlanType.PRO: 2,
+    PlanType.BUSINESS: 3,
+    PlanType.ENTERPRISE: 4,
 }

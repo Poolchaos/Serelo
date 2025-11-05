@@ -260,11 +260,29 @@ def mock_db():
     """Mock database with collections"""
     db = Mock()
     db.subscriptions = Mock()
+    db.subscriptions.find_one = AsyncMock()
+    db.subscriptions.insert_one = AsyncMock()
+    db.subscriptions.update_one = AsyncMock()
+    db.subscriptions.delete_one = AsyncMock()
+    
     db.users = Mock()
+    db.users.find_one = AsyncMock()
+    db.users.update_one = AsyncMock()
+    
     db.transactions = Mock()
+    db.transactions.insert_one = AsyncMock()
+    db.transactions.find = Mock()
+    
     db.posts = Mock()
+    db.posts.find = Mock()
+    
     db.social_accounts = Mock()
+    db.social_accounts.find = Mock()
+    
     db.quota = Mock()
+    db.quota.find_one = AsyncMock()
+    db.quota.update_one = AsyncMock()
+    
     return db
 
 
