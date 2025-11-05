@@ -1862,6 +1862,219 @@ async def cancel_bulk_job(
     }
 
 
+@router.post("/bulk-jobs/{bulk_job_id}/retry-failed", response_model=BulkJobResponse)
+@limiter.limit("10/hour")  # Prevent retry spam
+async def retry_failed_bulk_posts(
+    bulk_job_id: str,
+    request: Request,
+    current_user: dict = Depends(get_current_user),
+    db: Any = Depends(get_database),
+    concurrency_mgr: Any = Depends(get_concurrency_manager),
+):
+    """
+    Retry all failed posts in a bulk job that have retriable errors.
+
+    - Only retries posts with errorType='retriable'
+    - Respects max 3 retry attempts per post
+    - Uses original job configuration (template, voice, etc.)
+    - Charges quota for each retry attempt
+    - Refunds quota if retry also fails with retriable error
+    """
+    from app.services.quota_service import check_user_quota, deduct_quota
+    from app.services.template_versioning import fetch_template_by_version
+
+    user_id = current_user["_id"]
+    user_plan = await get_user_plan(current_user, db)
+
+    # Fetch bulk job
+    try:
+        bulk_job = await db.jobs.find_one({
+            "_id": ObjectId(bulk_job_id),
+            "userId": user_id,
+            "jobType": JobType.BULK_GENERATION.value
+        })
+    except Exception:
+        raise HTTPException(status_code=400, detail="Invalid bulk job ID")
+
+    if not bulk_job:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Bulk job not found or access denied"
+        )
+
+    posts_status = bulk_job.get("postsStatus", [])
+
+    # Filter posts eligible for retry
+    retriable_posts = [
+        post for post in posts_status
+        if post.get("status") == "failed"
+        and post.get("errorType") == "retriable"
+        and post.get("retryCount", 0) < 3  # Max 3 retries
+    ]
+
+    if not retriable_posts:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="No retriable failed posts found. All posts either succeeded, are permanent failures, or have reached max retry limit."
+        )
+
+    # Check quota
+    has_quota, remaining = await check_user_quota(db, user_id, len(retriable_posts))
+    if not has_quota:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=f"Insufficient quota. Need {len(retriable_posts)} credits, have {remaining}."
+        )
+
+    # Get original job configuration
+    job_config = bulk_job.get("config", {})
+    project_id = str(bulk_job["projectId"])
+
+    # Fetch template if it was used
+    template_data = None
+    if job_config.get("template_id") and job_config.get("template_version"):
+        template_data = await fetch_template_by_version(
+            db,
+            job_config["template_id"],
+            job_config["template_version"]
+        )
+        if not template_data:
+            logger.warning(f"Template {job_config['template_id']} v{job_config['template_version']} not found for retry")
+
+    # Fetch project sources for validation
+    sources = await db.sources.find({"projectId": ObjectId(project_id)}).to_list(length=1000)
+
+    # Create retry jobs
+    retry_job_ids = []
+    retry_count = 0
+
+    for post in retriable_posts:
+        # Deduct quota before creating job
+        if not await deduct_quota(db, user_id, 1):
+            logger.error(f"Failed to deduct quota for retry, user_id={user_id}")
+            break
+
+        # Get original post data
+        row_index = post["rowIndex"]
+        topic = post["topic"]
+        voice = job_config.get("default_voice", "Professional")
+        target_length = job_config.get("default_target_length", "medium")
+
+        # Apply template if it was used
+        custom_instructions = post.get("customInstructions")
+        if template_data:
+            # Re-apply template with same data
+            csv_content = bulk_job.get("csvContent", "")
+            if csv_content:
+                import csv
+                import io
+                csv_reader = csv.DictReader(io.StringIO(csv_content))
+                csv_rows = list(csv_reader)
+                if row_index < len(csv_rows):
+                    row_data = csv_rows[row_index]
+                    template_prompt = template_data["structure"]["prompt"]
+                    applied_prompt = template_prompt
+                    for var in template_data["structure"].get("variables", []):
+                        var_name = var["name"]
+                        placeholder = f"{{{{{var_name}}}}}"
+                        value = row_data.get(var_name, "")
+                        applied_prompt = applied_prompt.replace(placeholder, value)
+                    custom_instructions = applied_prompt
+
+        # Create individual retry job
+        retry_job = {
+            "userId": user_id,
+            "projectId": ObjectId(project_id),
+            "jobType": JobType.POST_GENERATION.value,
+            "status": JobStatus.PENDING.value,
+            "result": {
+                "bulk_job_id": bulk_job_id,
+                "row_index": row_index,
+                "topic": topic,
+                "voice": voice,
+                "custom_instructions": custom_instructions,
+                "source_ids": post.get("sourceIds", []),
+                "target_length": target_length,
+                "template_id": job_config.get("template_id"),
+                "template_version": job_config.get("template_version"),
+                "is_retry": True,
+                "original_job_id": post["jobId"]
+            },
+            "logs": [f"Retry attempt {post.get('retryCount', 0) + 1} for row {row_index}: {topic}"],
+            "createdAt": datetime.utcnow(),
+            "updatedAt": datetime.utcnow()
+        }
+
+        job_result = await db.jobs.insert_one(retry_job)
+        job_id = str(job_result.inserted_id)
+        retry_job_ids.append(job_id)
+
+        # Update postsStatus with retry metadata
+        await db.jobs.update_one(
+            {"_id": ObjectId(bulk_job_id)},
+            {
+                "$set": {
+                    f"postsStatus.{row_index}.status": "pending",
+                    f"postsStatus.{row_index}.jobId": job_id,
+                    f"postsStatus.{row_index}.errorMessage": None,
+                    f"postsStatus.{row_index}.lastRetryAt": datetime.utcnow(),
+                },
+                "$inc": {
+                    f"postsStatus.{row_index}.retryCount": 1
+                }
+            }
+        )
+
+        # Acquire concurrency slot
+        slot_acquired = await concurrency_mgr.acquire_job_slot(user_id, user_plan, job_id)
+        if slot_acquired:
+            try:
+                # Enqueue Celery task
+                task_args = [
+                    post.get("postId"),  # Existing post ID
+                    job_id,  # New retry job ID
+                    str(user_id),
+                    post.get("sourceIds", []),
+                    topic,
+                    voice,
+                    target_length,
+                    custom_instructions,
+                    None,  # linking_config
+                    "blog",  # channel
+                    False,  # include_image_placeholder
+                    None,  # link_attachment
+                ]
+
+                task = generate_post.apply_async(
+                    args=task_args,
+                    queue="generation",
+                )
+
+                await db.jobs.update_one(
+                    {"_id": ObjectId(job_id)},
+                    {"$set": {"celeryTaskId": task.id, "updatedAt": datetime.utcnow()}}
+                )
+
+                retry_count += 1
+                logger.info(f"✅ Enqueued retry task {task.id} for bulk job {bulk_job_id}, row {row_index}")
+            except Exception as e:
+                await concurrency_mgr.release_job_slot(user_id, job_id)
+                logger.error(f"Failed to enqueue retry task for job {job_id}: {e}")
+        else:
+            logger.warning(f"Failed to acquire concurrency slot for retry job {job_id}")
+
+    logger.info(f"✅ Created {retry_count} retry jobs for bulk job {bulk_job_id}")
+
+    # Return updated bulk job status
+    updated_bulk_job = await db.jobs.find_one({"_id": ObjectId(bulk_job_id)})
+    return BulkJobResponse(
+        bulkJobId=bulk_job_id,
+        totalPosts=len(posts_status),
+        individualJobs=retry_job_ids,
+        postsStatus=[BulkPostStatus(**post) for post in updated_bulk_job["postsStatus"]]
+    )
+
+
 @router.get("/bulk-jobs/{bulk_job_id}/progress", response_model=BulkJobProgressResponse)
 async def get_bulk_job_progress(
     bulk_job_id: str,

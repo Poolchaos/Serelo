@@ -7,7 +7,7 @@
  */
 
 import React, { useState, useCallback, useRef, useEffect } from 'react';
-import { Upload, Download, FileText, CheckCircle, Clock, XCircle, Loader2, X, AlertCircle } from 'lucide-react';
+import { Upload, Download, FileText, CheckCircle, Clock, XCircle, Loader2, X, AlertCircle, RefreshCw } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useSseJobProgress } from '../hooks/useSseJobProgress';
 import { TemplateSelector } from './templates/TemplateSelector';
@@ -30,6 +30,11 @@ interface BulkPostStatus {
   jobId: string;
   errorMessage?: string;
   progressMessage?: string;
+
+  // Retry support fields
+  errorType?: 'retriable' | 'permanent';
+  retryCount?: number;
+  lastRetryAt?: string;
 }
 
 interface BulkGenerationComponentProps {
@@ -120,10 +125,12 @@ export function BulkGenerationComponent({ projectId, onJobCreated }: BulkGenerat
       const result = await response.json();
       toast.success(result.message || 'Bulk job cancelled');
 
-      // Clear active job ID after a short delay to show cancelled status
-      setTimeout(() => {
-        setActiveBulkJobId(null);
-      }, 3000); // Give user 3 seconds to see the cancelled status
+      // Immediately clear the active job ID to reset the UI
+      setActiveBulkJobId(null);
+      setCsvFile(null);
+      if (fileInputRef.current) {
+        fileInputRef.current.value = '';
+      }
 
     } catch (error) {
       console.error('Error cancelling bulk job:', error);
@@ -174,6 +181,58 @@ export function BulkGenerationComponent({ projectId, onJobCreated }: BulkGenerat
     document.body.removeChild(a);
 
     toast.success('CSV template downloaded');
+  };
+
+  // Retry failed posts
+  const retryFailedPosts = async () => {
+    if (!activeBulkJobId || !progress) return;
+
+    // Count retriable failed posts
+    const retriableFailed = progress.postsStatus.filter(
+      post => post.status === 'failed' &&
+              post.errorType === 'retriable' &&
+              (post.retryCount || 0) < 3
+    );
+
+    if (retriableFailed.length === 0) {
+      toast.error('No posts available for retry');
+      return;
+    }
+
+    // Show confirmation modal
+    const confirmed = window.confirm(
+      `Retry ${retriableFailed.length} failed post${retriableFailed.length > 1 ? 's' : ''}?\n\n` +
+      `This will charge ${retriableFailed.length} credit${retriableFailed.length > 1 ? 's' : ''} from your quota. ` +
+      `If retry fails due to temporary errors, credits will be automatically refunded.`
+    );
+
+    if (!confirmed) return;
+
+    setUploading(true);
+
+    try {
+      const token = localStorage.getItem('access_token');
+      const response = await fetch(`/api/v1/posts/bulk-jobs/${activeBulkJobId}/retry-failed`, {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        }
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.detail || 'Failed to retry posts');
+      }
+
+      toast.success(`Retrying ${retriableFailed.length} post${retriableFailed.length > 1 ? 's' : ''}...`);
+
+    } catch (error) {
+      console.error('Error retrying failed posts:', error);
+      toast.error(error instanceof Error ? error.message : 'Failed to retry posts');
+    } finally {
+      setUploading(false);
+    }
   };
 
   // Handle file selection
@@ -671,8 +730,25 @@ export function BulkGenerationComponent({ projectId, onJobCreated }: BulkGenerat
 
           {/* Individual Post Status */}
           <div className="bg-white rounded-lg shadow-sm border border-gray-200">
-            <div className="p-6 border-b border-gray-200">
+            <div className="p-6 border-b border-gray-200 flex items-center justify-between">
               <h3 className="text-lg font-semibold text-gray-900">Individual Post Status</h3>
+
+              {/* Retry Button - only show if there are retriable failed posts */}
+              {progress?.postsStatus.some(
+                post => post.status === 'failed' &&
+                        post.errorType === 'retriable' &&
+                        (post.retryCount || 0) < 3
+              ) && (
+                <button
+                  onClick={retryFailedPosts}
+                  disabled={uploading}
+                  className="flex items-center gap-2 px-4 py-2 bg-orange-600 hover:bg-orange-700 disabled:bg-gray-400 text-white rounded-lg transition-colors text-sm font-medium"
+                  title="Retry failed posts with temporary errors"
+                >
+                  <RefreshCw className={`w-4 h-4 ${uploading ? 'animate-spin' : ''}`} />
+                  Retry Failed Posts
+                </button>
+              )}
             </div>
 
             <div className="max-h-96 overflow-y-auto">
@@ -705,7 +781,32 @@ export function BulkGenerationComponent({ projectId, onJobCreated }: BulkGenerat
                     <div className="flex items-center gap-2">
                       <span className="text-sm font-medium capitalize">
                         {post.status}
+                        {post.retryCount && post.retryCount > 0 && (
+                          <span className="ml-1 text-xs text-gray-500">
+                            (Retry {post.retryCount}/3)
+                          </span>
+                        )}
                       </span>
+
+                      {/* Show error type indicator for failed posts */}
+                      {post.status === 'failed' && post.errorType === 'permanent' && (
+                        <span
+                          className="text-xs bg-red-100 text-red-700 px-2 py-1 rounded"
+                          title="This error cannot be resolved by retrying. Please check the configuration."
+                        >
+                          Permanent
+                        </span>
+                      )}
+
+                      {post.status === 'failed' && post.errorType === 'retriable' && (post.retryCount || 0) >= 3 && (
+                        <span
+                          className="text-xs bg-yellow-100 text-yellow-700 px-2 py-1 rounded"
+                          title="Maximum retry attempts reached"
+                        >
+                          Max Retries
+                        </span>
+                      )}
+
                       {post.postId && (
                         <a
                           href={`/posts/${post.postId}`}

@@ -34,6 +34,7 @@ Only create summary/documentation files when:
 2. User requests: "document this feature"
 3. Adding to existing documentation structure (e.g., API docs, help center)
 4. Creating technical specifications for future reference (if requested)
+5. **Creating implementation or deployment plans** when user asks to "plan this out" or requests a comprehensive strategy
 
 ## Related Rules
 

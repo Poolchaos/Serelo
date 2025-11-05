@@ -17,7 +17,7 @@
  * inputs, then collects the values for template application.
  */
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import type { TemplateVariable, VariableValues } from '../../types/template';
 
 interface DynamicVariableFormProps {
@@ -52,12 +52,21 @@ export function DynamicVariableForm({
       }
     });
     setValues(defaultValues);
-  }, [variables, initialValues]);
+    // Call onValuesChange immediately after setting default values
+    onValuesChange(defaultValues);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [variables]); // Only re-run when variables change, not initialValues or onValuesChange
 
-  // Notify parent when values change
+  // Notify parent when values change (but skip the initial render to avoid double-call)
+  const isInitialMount = useRef(true);
   useEffect(() => {
+    if (isInitialMount.current) {
+      isInitialMount.current = false;
+      return;
+    }
     onValuesChange(values);
-  }, [values, onValuesChange]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [values]); // Only depend on values, not onValuesChange (parent function may be unstable)
 
   const handleChange = (name: string, value: string | number) => {
     setValues((prev) => ({

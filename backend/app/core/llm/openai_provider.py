@@ -81,11 +81,11 @@ class OpenAIProvider(BaseLLMProvider):
         )
         self.client = AsyncOpenAI(
             api_key=api_key,
-            timeout=30.0,  # 30-second timeout for all requests
-            max_retries=0,  # We handle retries at task level
+            timeout=60.0,  # 60-second timeout for all requests (increased for bulk operations)
+            max_retries=2,  # Allow 2 retries for transient connection errors
         )
         logger.info(
-            f"OpenAI provider initialized with model: {default_model}, timeout: 30s"
+            f"OpenAI provider initialized with model: {default_model}, timeout: 60s, max_retries: 2"
         )
 
     async def generate(
@@ -211,7 +211,20 @@ class OpenAIProvider(BaseLLMProvider):
             )
 
         except OpenAIError as e:
-            # Generic OpenAI errors (invalid API key, network issues, etc.)
+            # Generic OpenAI errors - need to distinguish connection errors from auth errors
+            error_msg = str(e).lower()
+
+            # Connection/network errors are retriable
+            if "connection" in error_msg or "timeout" in error_msg or "network" in error_msg:
+                logger.warning(f"OpenAI connection error (retriable): {str(e)}")
+                raise LLMProviderError(
+                    message=f"OpenAI connection error: {str(e)}",
+                    provider=self.provider_name,
+                    original_exception=e,
+                    retryable=True,  # Network issues are transient
+                )
+
+            # Auth/config errors are permanent
             logger.error(f"OpenAI error: {str(e)}")
             raise LLMProviderError(
                 message=f"OpenAI provider error: {str(e)}",

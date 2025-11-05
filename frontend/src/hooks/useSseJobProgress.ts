@@ -17,6 +17,11 @@ interface BulkPostStatus {
   jobId: string;
   errorMessage?: string;
   progressMessage?: string;
+
+  // Retry support fields
+  errorType?: 'retriable' | 'permanent';
+  retryCount?: number;
+  lastRetryAt?: string;
 }
 
 interface BulkJobProgress {
