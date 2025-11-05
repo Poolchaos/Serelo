@@ -136,6 +136,7 @@ PLAN_DEFINITIONS = {
         "currency": "ZAR",
         "price_usd": Decimal("0.00"),
         "post_limit": 10,
+        "max_words_per_post": 1500,  # NEW: Prevent cost overruns
         "features": [
             "10 posts per month",
             "Basic AI content generation",
@@ -150,6 +151,7 @@ PLAN_DEFINITIONS = {
         "currency": "ZAR",
         "price_usd": Decimal("19.00"),
         "post_limit": 50,
+        "max_words_per_post": 3000,  # NEW: Prevent cost overruns
         "features": [
             "50 posts per month",
             "AI social post generation",
@@ -169,6 +171,7 @@ PLAN_DEFINITIONS = {
         "currency": "ZAR",
         "price_usd": Decimal("49.00"),
         "post_limit": 150,
+        "max_words_per_post": 10000,  # NEW: Support long-form content
         "features": [
             "150 posts per month",
             "Advanced AI content generation",
@@ -189,6 +192,7 @@ PLAN_DEFINITIONS = {
         "currency": "ZAR",
         "price_usd": Decimal("99.00"),
         "post_limit": 500,
+        "max_words_per_post": 10000,  # NEW: Support long-form content
         "max_users": 5,
         "features": [
             "500 posts per month",
@@ -228,6 +232,22 @@ PLAN_DEFINITIONS = {
         "stripe_price_id": None,  # TODO: Add Stripe price ID when created
     },
 }
+
+
+def get_max_words_for_plan(plan_type: PlanType) -> int:
+    """
+    Get the maximum word count allowed per post for a given plan.
+    
+    This prevents cost overruns by limiting extremely long generations.
+    
+    Args:
+        plan_type: The user's subscription plan
+        
+    Returns:
+        Maximum words per post for this plan
+    """
+    plan_def = PLAN_DEFINITIONS.get(plan_type, PLAN_DEFINITIONS[PlanType.FREE])
+    return plan_def.get("max_words_per_post", 1500)
 
 
 # Plan tier hierarchy for upgrade/downgrade logic
