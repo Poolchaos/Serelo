@@ -37,13 +37,13 @@ async def pro_subscription(authenticated_client, db):
     # Get user ID from the authenticated client's token
     auth_header = authenticated_client.headers.get("Authorization", "")
     token = auth_header.replace("Bearer ", "")
-    
+
     # Decode token to get user_id
     from jose import jwt
     from app.core.config import settings
     payload = jwt.decode(token, settings.JWT_SECRET_KEY, algorithms=[settings.JWT_ALGORITHM])
     user_id = ObjectId(payload["sub"])
-    
+
     # Create PRO subscription
     subscription = {
         "user_id": user_id,
@@ -59,12 +59,12 @@ async def pro_subscription(authenticated_client, db):
         "cancel_at_period_end": False,
         "refund_history": []
     }
-    
+
     result = await db.subscriptions.insert_one(subscription)
     subscription["_id"] = result.inserted_id
-    
+
     yield subscription
-    
+
     # Cleanup
     await db.subscriptions.delete_one({"_id": subscription["_id"]})
 
@@ -79,7 +79,7 @@ async def bulk_job_with_failed_posts(db, authenticated_client, test_project, pro
     from app.core.config import settings
     payload = jwt.decode(token, settings.JWT_SECRET_KEY, algorithms=[settings.JWT_ALGORITHM])
     user_id = ObjectId(payload["sub"])
-    
+
     project_id = ObjectId(test_project["id"])
 
     # Create bulk job

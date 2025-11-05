@@ -12,6 +12,7 @@
  */
 import { Link } from 'react-router-dom';
 import { Project } from '../../services/projectService';
+import { trackNavigation } from '../../services/analyticsService';
 
 interface ProjectCardProps {
   project: Project;
@@ -46,6 +47,10 @@ export function ProjectCard({ project, onDelete, onEdit }: ProjectCardProps) {
     <Link
       to={`/projects/${project.id}`}
       className="block bg-white rounded-lg border border-gray-200 hover:border-blue-300 hover:shadow-md transition-all duration-200"
+      onClick={() => {
+        // Track project card click from dashboard
+        trackNavigation.projectCardClick(project.id, project.name);
+      }}
     >
       <div className="p-6">
         {/* Header */}
