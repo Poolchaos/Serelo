@@ -40,7 +40,7 @@ async def refund_quota_for_failed_post(
     try:
         # Convert user_id string to ObjectId for MongoDB query
         user_obj_id = ObjectId(user_id)
-        
+
         # Find user's current subscription to get quota collection
         subscription = await db.subscriptions.find_one({
             "userId": user_obj_id,
@@ -97,7 +97,7 @@ async def check_user_quota(
     try:
         # Convert user_id string to ObjectId for MongoDB query
         user_obj_id = ObjectId(user_id)
-        
+
         subscription = await db.subscriptions.find_one({
             "userId": user_obj_id,
             "status": {"$in": ["active", "trialing", "cancelled"]}
@@ -135,7 +135,7 @@ async def deduct_quota(
     try:
         # Convert user_id string to ObjectId for MongoDB query
         user_obj_id = ObjectId(user_id)
-        
+
         subscription = await db.subscriptions.find_one({
             "userId": user_obj_id,
             "status": {"$in": ["active", "trialing", "cancelled"]}

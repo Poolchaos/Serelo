@@ -79,35 +79,35 @@ def fix_file(file_path: Path) -> tuple[int, list[str]]:
     content = file_path.read_text(encoding='utf-8')
     original_content = content
     changes = []
-    
+
     for replacement_rule in REPLACEMENTS:
         pattern = replacement_rule["pattern"]
         replacement = replacement_rule["replacement"]
         desc = replacement_rule["description"]
-        
+
         matches = list(re.finditer(pattern, content, re.DOTALL))
         if matches:
             content = re.sub(pattern, replacement, content, flags=re.DOTALL)
             changes.append(f"  - {desc}: {len(matches)} occurrence(s)")
-    
+
     if content != original_content:
         file_path.write_text(content, encoding='utf-8')
         return (len(changes), changes)
-    
+
     return (0, [])
 
 def main():
     """Process all E2E test files."""
     e2e_dir = Path(__file__).parent / "e2e"
-    
+
     if not e2e_dir.exists():
         print(f"❌ E2E directory not found: {e2e_dir}")
         return
-    
+
     test_files = list(e2e_dir.glob("*.spec.ts"))
     print(f"Found {len(test_files)} E2E test files")
     print()
-    
+
     total_changes = 0
     for test_file in sorted(test_files):
         num_changes, changes = fix_file(test_file)
@@ -119,7 +119,7 @@ def main():
             total_changes += num_changes
         else:
             print(f"⚪ {test_file.name}: No changes needed")
-    
+
     print()
     print(f"{'='*60}")
     print(f"Total files modified: {sum(1 for f in test_files if fix_file(f)[0] > 0)}")
