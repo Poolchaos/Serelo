@@ -55,7 +55,7 @@ class ConcurrencyManager:
         """Get concurrency limit for user's plan."""
         return self.PLAN_LIMITS.get(user_plan, self.PLAN_LIMITS["free"])
 
-    async def acquire_job_slot(self, user_id: str, user_plan: str, job_id: str, timeout: int = 30) -> bool:
+    async def acquire_job_slot(self, user_id: str, user_plan: str, job_id: str, timeout: int = 3600) -> bool:
         """
         Acquire a concurrency slot for a job.
 
@@ -63,7 +63,8 @@ class ConcurrencyManager:
             user_id: User's MongoDB ObjectId as string
             user_plan: User's subscription plan
             job_id: Job's MongoDB ObjectId as string
-            timeout: Timeout in seconds to wait for slot
+            timeout: Maximum time job can hold slot (seconds). Default: 3600s (1 hour)
+                     Prevents stuck locks if job fails without cleanup.
 
         Returns:
             True if slot acquired, False if timeout or limit reached
@@ -89,7 +90,7 @@ class ConcurrencyManager:
 
             # Try to acquire slot atomically
             now = datetime.utcnow().timestamp()
-            expire_time = now + (timeout * 60)  # Jobs expire after timeout minutes
+            expire_time = now + timeout  # Jobs expire after timeout seconds (default 1 hour)
 
             # Add job to sorted set (score is expiration time)
             result = await redis_client.zadd(
@@ -98,15 +99,15 @@ class ConcurrencyManager:
             )
 
             if result:
-                # Set individual job lock with expiration
+                # Set individual job lock with TTL - CRITICAL for preventing stuck locks
                 await redis_client.setex(
                     lock_key,
-                    timeout * 60,  # Convert to seconds
+                    timeout,  # TTL in seconds (default 1 hour = 3600s)
                     f"acquired:{now}"
                 )
 
-                # Set TTL on semaphore key for cleanup
-                await redis_client.expire(semaphore_key, timeout * 60 * 2)
+                # Set TTL on semaphore key for cleanup (2x timeout for safety)
+                await redis_client.expire(semaphore_key, timeout * 2)
 
                 logger.info(f"Acquired concurrency slot for user {user_id}, job {job_id}")
                 return True
@@ -236,6 +237,62 @@ class ConcurrencyManager:
         except Exception as e:
             logger.error(f"Concurrency manager health check failed: {e}")
             return False
+
+    async def cleanup_all_expired_locks(self) -> Dict[str, int]:
+        """
+        Clean up ALL expired concurrency locks across all users.
+
+        This is a SAFETY NET that runs periodically to catch any leaked locks
+        that weren't properly released due to crashes, exceptions, etc.
+
+        Returns:
+            Dict with cleanup statistics
+        """
+        redis_client = await self.get_redis_client()
+        stats = {
+            "users_checked": 0,
+            "locks_cleaned": 0,
+            "errors": 0
+        }
+
+        try:
+            # Find all concurrency semaphore keys
+            pattern = "concurrency:user:*"
+            cursor = 0
+
+            while True:
+                cursor, keys = await redis_client.scan(cursor, match=pattern, count=100)
+
+                for key in keys:
+                    # Skip if not a semaphore key (avoid job-specific locks)
+                    if ":job:" in key:
+                        continue
+
+                    stats["users_checked"] += 1
+
+                    try:
+                        # Extract user_id from key
+                        user_id = key.split(":")[2]
+
+                        # Clean up expired jobs for this user
+                        cleaned = await self._cleanup_expired_jobs(user_id)
+                        stats["locks_cleaned"] += cleaned
+
+                    except Exception as e:
+                        logger.error(f"Error cleaning up user locks from key {key}: {e}")
+                        stats["errors"] += 1
+
+                # Break when cursor returns to 0 (full scan complete)
+                if cursor == 0:
+                    break
+
+            logger.info(f"Concurrency cleanup complete: {stats}")
+            return stats
+
+        except Exception as e:
+            logger.error(f"Error during concurrency cleanup: {e}")
+            stats["errors"] += 1
+            return stats
 
 
 # Global instance

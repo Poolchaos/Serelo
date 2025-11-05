@@ -39,6 +39,8 @@ from app.core.linking import process_link_opportunities
 from app.db.redis_client import get_redis_client
 from app.services.circuit_breaker_service import get_circuit_breaker
 from app.security.prompt_injection import PromptInjectionFilter, validate_llm_output
+from app.core.error_categorization import categorize_error
+from app.services.quota_service import refund_quota_for_failed_post
 from app.core.quality import (
     SectionContext,
     calculate_section_budgets,
@@ -189,6 +191,49 @@ def _add_job_log(job_id: str, message: str):
         }
     )
     logger.info(f"Job {job_id}: {message}")
+
+
+def _update_bulk_job_status_if_needed(job_id: str, error_type: str):
+    """
+    Update bulk job's postsStatus array with error type if this is a retry.
+
+    Args:
+        job_id: The current job ID (may be a retry job)
+        error_type: 'retriable' or 'permanent'
+    """
+    try:
+        db = _get_mongo_db()
+
+        # Fetch current job to check if it's part of a bulk generation
+        job = db.jobs.find_one({"_id": ObjectId(job_id)})
+        if not job:
+            return
+
+        # Check if this job has bulk job metadata
+        result = job.get("result", {})
+        bulk_job_id = result.get("bulk_job_id")
+        row_index = result.get("row_index")
+
+        if bulk_job_id is None or row_index is None:
+            # Not a bulk job retry, skip
+            return
+
+        # Update the bulk job's postsStatus array
+        db.jobs.update_one(
+            {"_id": ObjectId(bulk_job_id)},
+            {
+                "$set": {
+                    f"postsStatus.{row_index}.errorType": error_type,
+                    "updatedAt": datetime.utcnow()
+                }
+            }
+        )
+
+        logger.info(f"✓ Updated bulk job {bulk_job_id} postsStatus[{row_index}].errorType = {error_type}")
+
+    except Exception as e:
+        # Don't fail the task if bulk job update fails
+        logger.error(f"Failed to update bulk job status for job {job_id}: {e}")
 
 
 def _format_for_social_media(
@@ -2055,13 +2100,20 @@ def generate_post(
             "Please add more sources or provide additional context."
         )
 
+        # Categorize error (always permanent for insufficient data)
+        error_type = "permanent"
+
         _update_post(post_id, {"status": PostStatus.FAILED.value})
         _update_job(job_id, {
             "status": JobStatus.FAILED.value,
             "errorMessage": error_msg,
+            "errorType": error_type,
             "completedAt": datetime.utcnow(),
             "logs": [f"✗ {error_msg}"]
         })
+
+        # Update bulk job postsStatus if this is a bulk generation retry
+        _update_bulk_job_status_if_needed(job_id, error_type)
 
         # ========== FAILURE: Publish error event ==========
         _publish_event_sync(
@@ -2084,13 +2136,20 @@ def generate_post(
 
         error_msg = f"Generation failed due to validation error: {str(e)}"
 
+        # Categorize error (always permanent for validation errors)
+        error_type = "permanent"
+
         _update_post(post_id, {"status": PostStatus.FAILED.value})
         _update_job(job_id, {
             "status": JobStatus.FAILED.value,
             "errorMessage": error_msg,
+            "errorType": error_type,
             "completedAt": datetime.utcnow(),
             "logs": [f"✗ {error_msg}"]
         })
+
+        # Update bulk job postsStatus if this is a bulk generation retry
+        _update_bulk_job_status_if_needed(job_id, error_type)
 
         # ========== FAILURE: Publish error event ==========
         _publish_event_sync(
@@ -2135,13 +2194,51 @@ def generate_post(
             # Max retries exceeded, mark as FAILED
             error_msg = f"Generation failed after 3 attempts: {str(e)}"
 
+            # Categorize error to determine if retriable
+            error_code = None
+            if hasattr(e, 'status_code'):
+                error_code = e.status_code
+            elif hasattr(e, 'code'):
+                error_code = e.code
+
+            error_type = categorize_error(
+                error_message=str(e),
+                error_code=error_code,
+                error_type=type(e).__name__
+            )
+
+            logger.info(f"Error categorized as: {error_type} for job {job_id}")
+
             _update_post(post_id, {"status": PostStatus.FAILED.value})
             _update_job(job_id, {
                 "status": JobStatus.FAILED.value,
                 "errorMessage": error_msg,
+                "errorType": error_type,
                 "completedAt": datetime.utcnow(),
                 "logs": [f"✗ {error_msg}"]
             })
+
+            # Update bulk job postsStatus if this is a bulk generation retry
+            _update_bulk_job_status_if_needed(job_id, error_type)
+
+            # Refund quota for retriable errors
+            if error_type == "retriable":
+                try:
+                    loop = asyncio.new_event_loop()
+                    asyncio.set_event_loop(loop)
+                    try:
+                        db = _get_mongo_db()
+                        refund_success = loop.run_until_complete(
+                            refund_quota_for_failed_post(db, user_id, 1, error_msg)
+                        )
+                        if refund_success:
+                            logger.info(f"✓ Refunded 1 quota credit for retriable failure: job {job_id}")
+                        else:
+                            logger.warning(f"Failed to refund quota for job {job_id}")
+                    finally:
+                        loop.close()
+                except Exception as refund_error:
+                    logger.error(f"Error during quota refund for job {job_id}: {refund_error}")
 
             # ========== FAILURE: Publish error event ==========
             _publish_event_sync(
