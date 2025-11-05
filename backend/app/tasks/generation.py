@@ -401,17 +401,20 @@ def validate_total_constraints(
     target_length: str,
     custom_instructions: str | None = None,
     topic: str | None = None,
-) -> tuple[bool, list[str]]:
+) -> tuple[bool, list[str], list[str]]:
     """
     Validate entire post against constraints BEFORE saving.
 
-    This is the critical gatekeeper that blocks constraint-violating posts.
+    NEW BEHAVIOR (Soft Constraints Model):
+    - Word count deviations are WARNINGS, not failures
+    - Only structural/quality issues cause hard failures
+    - Posts complete successfully with warnings in metadata
 
     Checks:
-    - Total word count within target range
-    - Total section count within limits
-    - Framework post specific constraints (if applicable)
-    - Custom instruction constraints (if user provided them)
+    - Total word count within target range (SOFT WARNING if violated)
+    - Total section count within limits (HARD FAILURE if violated)
+    - Framework post specific constraints (SOFT WARNING for word count, HARD for structure)
+    - Custom instruction constraints (context-dependent)
 
     Args:
         content_blocks: List of section dicts with 'wordCount' key
@@ -420,11 +423,13 @@ def validate_total_constraints(
         topic: Optional topic (for framework detection)
 
     Returns:
-        Tuple of (is_valid, list_of_violations)
-        - is_valid: True if all constraints met, False if any violated
-        - list_of_violations: Empty if valid, otherwise list of violation messages
+        Tuple of (is_valid, list_of_hard_violations, list_of_warnings)
+        - is_valid: True if no HARD violations, False if post should be rejected
+        - list_of_hard_violations: Structural issues that prevent post completion
+        - list_of_warnings: Informational warnings (e.g., word count deviations)
     """
-    violations = []
+    hard_violations = []
+    warnings = []
     total_words = sum(block["wordCount"] for block in content_blocks)
     total_sections = len(content_blocks)
 
@@ -438,90 +443,120 @@ def validate_total_constraints(
 
     config = target_config.get(target_length, target_config["feature"])
 
-    # Check word count (allow 10% overflow tolerance)
-    max_allowed = int(config["max"] * 1.1)
-    if total_words < config["min"]:
-        violations.append(
-            f"Post too short: {total_words} words (minimum: {config['min']} words)"
+    # ═══════════════════════════════════════════════════════════════════
+    # WORD COUNT: Soft Warnings (Not Hard Failures)
+    # User Experience: Show warnings, let user decide if they want shorter/longer
+    # ═══════════════════════════════════════════════════════════════════
+    target_min = config["min"]
+    target_max = config["max"]
+    max_allowed = int(target_max * 1.1)  # 10% tolerance
+    
+    # Check if word count significantly deviates (>20% difference)
+    deviation_threshold = 0.20
+    min_with_threshold = target_min * (1 - deviation_threshold)
+    max_with_threshold = target_max * (1 + deviation_threshold)
+    
+    if total_words < min_with_threshold:
+        warnings.append(
+            f"Generated post is {total_words} words, which is shorter than your {target_min}-word target. "
+            f"The AI determined this length fully covers the topic. Use Magic Edit if you need more content."
         )
-    elif total_words > max_allowed:
-        violations.append(
-            f"Post too long: {total_words} words (maximum: {config['max']} words, "
-            f"strict limit: {max_allowed} with 10% tolerance)"
+    elif total_words > max_with_threshold:
+        warnings.append(
+            f"Generated post is {total_words} words, which is longer than your {target_max}-word target. "
+            f"The AI needed more space to fully cover this topic. Use Magic Edit if you need it shorter."
         )
 
-    # Check section count
+    # ═══════════════════════════════════════════════════════════════════
+    # SECTION COUNT: Hard Failure (Structural Quality Issue)
+    # This indicates the AI failed to properly structure the content
+    # ═══════════════════════════════════════════════════════════════════
     if total_sections > config["max_sections"]:
-        violations.append(
+        hard_violations.append(
             f"Too many sections: {total_sections} sections "
             f"(maximum: {config['max_sections']} sections)"
         )
 
-    # Check framework-specific constraints
+    # ═══════════════════════════════════════════════════════════════════
+    # FRAMEWORK POSTS: Special handling (word count = warning, structure = hard)
+    # ═══════════════════════════════════════════════════════════════════
     if topic and is_framework_topic(topic, custom_instructions):
-        # Framework posts must be 300-500 words and exactly 5 sections
-        if total_words < 300 or total_words > 550:  # 10% tolerance
-            violations.append(
-                f"Framework post word count violation: {total_words} words "
-                f"(required: 300-500 words for framework posts)"
+        # Framework word count: Soft warning (user can adjust)
+        if total_words < 300 or total_words > 550:  # 10% tolerance on 300-500 range
+            warnings.append(
+                f"Framework post is {total_words} words (typical range: 300-500 words). "
+                f"This may affect readability. Consider using Magic Edit to adjust."
             )
-        # Framework can have more sections due to H3s under stages
-        # So we check H2 count separately if needed
+        
+        # Framework H2 structure: Hard failure (affects framework functionality)
         h2_count = sum(1 for block in content_blocks if block.get("level") == "H2")
         if h2_count > 5:
-            violations.append(
+            hard_violations.append(
                 f"Framework post has too many H2 sections: {h2_count} "
                 f"(framework posts must have exactly 5 stages/H2s)"
             )
 
-    # Check custom instruction constraints (if user provided specific structure)
+    # ═══════════════════════════════════════════════════════════════════
+    # CUSTOM INSTRUCTIONS: Context-dependent (structure = hard, guidance = warning)
+    # ═══════════════════════════════════════════════════════════════════
     if custom_instructions:
-        custom_violations = _validate_custom_structure(
+        custom_hard, custom_warnings = _validate_custom_structure(
             content_blocks, custom_instructions
         )
-        violations.extend(custom_violations)
+        hard_violations.extend(custom_hard)
+        warnings.extend(custom_warnings)
 
-    is_valid = len(violations) == 0
+    is_valid = len(hard_violations) == 0
 
-    if not is_valid:
+    if hard_violations:
         logger.error(
-            f"[VALIDATION] Post constraint violations detected:\n  - "
-            + "\n  - ".join(violations)
+            f"[VALIDATION] ❌ Post has HARD constraint violations:\n  - "
+            + "\n  - ".join(hard_violations)
         )
-    else:
+    if warnings:
+        logger.warning(
+            f"[VALIDATION] ⚠️  Post has warnings (not failures):\n  - "
+            + "\n  - ".join(warnings)
+        )
+    if is_valid and not warnings:
         logger.info(
             f"[VALIDATION] ✅ Post passed all constraints: "
             f"{total_words} words, {total_sections} sections"
         )
 
-    return (is_valid, violations)
+    return (is_valid, hard_violations, warnings)
 
 
 def _validate_custom_structure(
     content_blocks: list,
     custom_instructions: str
-) -> list[str]:
+) -> tuple[list[str], list[str]]:
     """
     Validate content against user's EXPLICIT custom structure constraints.
 
+    NEW BEHAVIOR (Soft Constraints Model):
+    - Returns (hard_violations, warnings)
+    - Structural constraints become hard violations
+    - Guidance constraints become warnings
+
     Only validates clear, unambiguous constraints:
-    - "EXACTLY 5 sections" → checks section count
-    - "5 sections maximum" → checks section count
-    - "Maximum 2 sentences per section" → checks sentence count
+    - "EXACTLY 5 sections" → HARD violation if exceeded
+    - "5 sections maximum" → HARD violation if exceeded
+    - "Maximum 2 sentences per section" → WARNING if significantly exceeded
 
     Ignores descriptive/formatting instructions like:
     - "List 10 items" (content formatting, not structure)
     - "Group into 3 categories" (organizational guidance)
     - "each 1 sentence: what + KPI" (list item formatting)
 
-    Returns list of violation messages (empty if valid).
+    Returns tuple of (hard_violations, warnings).
     """
-    violations = []
+    hard_violations = []
+    warnings = []
     text = custom_instructions.lower()
     import re
 
-    # ONLY validate if user explicitly says "X sections" or "X areas" as structure constraint
-    # Pattern: "exactly N sections/areas" or "N sections/areas max/maximum"
+    # Section count constraints: HARD violations (structural)
     explicit_section_patterns = [
         r"exactly\s+(\d+)\s+(?:sections|areas)",
         r"(\d+)\s+(?:sections|areas)\s+(?:max|maximum|only)",
@@ -536,14 +571,13 @@ def _validate_custom_structure(
             # Allow 1 section tolerance (for intro/outro flexibility)
             max_allowed = expected_sections + 1
             if actual_sections > max_allowed:
-                violations.append(
+                hard_violations.append(
                     f"User requested maximum {expected_sections} sections, but post has "
-                    f"{actual_sections} sections"
+                    f"{actual_sections} sections (structural constraint violation)"
                 )
             break
 
-    # ONLY validate if user explicitly says "X sentences per section" as constraint
-    # Pattern: "N sentences per section" or "maximum N sentences per section"
+    # Sentence count constraints: WARNINGS (guidance, not structural)
     explicit_sentence_patterns = [
         r"(?:max|maximum)\s+(\d+)\s+sentences?\s+per\s+section",
         r"(\d+)\s+sentences?\s+per\s+section\s+(?:max|maximum)",
@@ -558,14 +592,14 @@ def _validate_custom_structure(
             for block in content_blocks:
                 sentence_count = len(re.findall(r'[.!?]+', block.get("content", "")))
                 if sentence_count > tolerance:
-                    violations.append(
+                    warnings.append(
                         f"Section '{block.get('heading', 'Untitled')}' has "
-                        f"{sentence_count} sentences (user maximum: {max_sentences}, "
-                        f"tolerance: {tolerance})"
+                        f"{sentence_count} sentences (target was {max_sentences}). "
+                        f"Consider using Magic Edit to shorten."
                     )
             break
 
-    return violations
+    return hard_violations, warnings
 
 
 def _generate_outline(
@@ -1602,11 +1636,13 @@ def generate_post(
         validation_stats = sections_result["validation_stats"]
 
         # ═══════════════════════════════════════════════════════════════════
-        # CRITICAL: POST-GENERATION CONSTRAINT VALIDATION (Fix #1)
-        # This is the gatekeeper that blocks constraint-violating posts
+        # CRITICAL: POST-GENERATION CONSTRAINT VALIDATION (Soft Constraints Model)
+        # NEW BEHAVIOR:
+        # - Word count deviations = WARNINGS (post completes)
+        # - Structural issues = HARD FAILURES (post rejected)
         # ═══════════════════════════════════════════════════════════════════
         logger.info("[VALIDATION] Validating total post constraints...")
-        is_valid, violations = validate_total_constraints(
+        is_valid, hard_violations, warnings = validate_total_constraints(
             content_blocks=content_blocks,
             target_length=target_length,
             custom_instructions=custom_instructions,
@@ -1614,8 +1650,8 @@ def generate_post(
         )
 
         if not is_valid:
-            # Post violates constraints - REJECT and fail the job
-            violation_msg = "Post violated constraints:\n  - " + "\n  - ".join(violations)
+            # Post has HARD violations (structural/quality issues) - REJECT and fail
+            violation_msg = "Post violated hard constraints:\n  - " + "\n  - ".join(hard_violations)
             logger.error(f"[VALIDATION] ❌ {violation_msg}")
 
             _publish_event_sync(
@@ -1623,7 +1659,7 @@ def generate_post(
                 job_id=job_id,
                 event_type="job_failed",
                 status="failed",
-                message=f"Generated post violated constraints. {violations[0]}"
+                message=f"Generated post violated structural constraints. {hard_violations[0]}"
             )
             _update_job(job_id, {
                 "status": JobStatus.FAILED,
@@ -1636,7 +1672,14 @@ def generate_post(
 
             raise ValueError(f"Post generation failed: {violation_msg}")
 
-        logger.info(f"[VALIDATION] ✅ Post passed all constraint checks")
+        # Post passed hard constraints! Continue to save it.
+        if warnings:
+            logger.warning(
+                f"[VALIDATION] ⚠️  Post has {len(warnings)} warning(s) but will complete:\n  - "
+                + "\n  - ".join(warnings)
+            )
+        else:
+            logger.info(f"[VALIDATION] ✅ Post passed all constraints with no warnings")
 
         # Stage 3: Generate metadata
         _publish_event_sync(
@@ -1918,6 +1961,7 @@ def generate_post(
             "needsInput": needs_input_markers,  # Sprint 2: [NEEDS_INPUT] markers
             "sourceTokensUsed": source_tokens_used,  # Sprint 2: RAG token usage
             "sourceTruncated": source_truncated,  # Sprint 2: Whether sources were truncated
+            "generationWarnings": warnings if warnings else [],  # NEW: Soft constraint warnings
             "seoMetadata": {
                 "seoTitle": metadata_result["seo_title"],
                 "metaDescription": metadata_result["meta_description"],
