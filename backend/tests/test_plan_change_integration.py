@@ -7,8 +7,6 @@ import pytest
 import asyncio
 from datetime import datetime, timedelta
 from bson import ObjectId
-from motor.motor_asyncio import AsyncIOMotorClient
-import os
 
 from app.schemas.billing import PlanType, SubscriptionStatus
 from app.models.billing import PLAN_DEFINITIONS
@@ -17,26 +15,8 @@ from app.models.billing import PLAN_DEFINITIONS
 class TestPlanChangeIntegration:
     """Integration tests using real MongoDB (test database)"""
 
-    @pytest.fixture
-    async def test_db(self):
-        """Create test database connection"""
-        mongodb_url = os.getenv('MONGODB_URL', 'mongodb://localhost:27017')
-        client = AsyncIOMotorClient(mongodb_url)
-        db = client['serelo_test_db']
-
-        # Clean up before test
-        await db.subscriptions.delete_many({})
-        await db.users.delete_many({})
-
-        yield db
-
-        # Clean up after test
-        await db.subscriptions.delete_many({})
-        await db.users.delete_many({})
-        client.close()
-
     @pytest.mark.asyncio
-    async def test_upgrade_creates_new_subscription_immediately(self, test_db):
+    async def test_upgrade_creates_new_subscription_immediately(self, db):
         """
         Test: When user upgrades, new subscription is created immediately
 
@@ -47,7 +27,7 @@ class TestPlanChangeIntegration:
         """
         # Setup: Create user and STARTER subscription
         user_id = ObjectId()
-        await test_db.users.insert_one({
+        await db.users.insert_one({
             "_id": user_id,
             "email": "test@example.com",
             "name": "Test User",
@@ -55,7 +35,7 @@ class TestPlanChangeIntegration:
         })
 
         starter_sub_id = ObjectId()
-        await test_db.subscriptions.insert_one({
+        await db.subscriptions.insert_one({
             "_id": starter_sub_id,
             "user_id": user_id,
             "plan_type": PlanType.STARTER,
@@ -69,7 +49,7 @@ class TestPlanChangeIntegration:
 
         # Simulate upgrade payment processing (verify_payment logic)
         # 1. Cancel old subscription
-        await test_db.subscriptions.update_one(
+        await db.subscriptions.update_one(
             {"_id": starter_sub_id},
             {"$set": {
                 "status": SubscriptionStatus.CANCELLED,
@@ -80,7 +60,7 @@ class TestPlanChangeIntegration:
 
         # 2. Create new PRO subscription
         pro_sub_id = ObjectId()
-        await test_db.subscriptions.insert_one({
+        await db.subscriptions.insert_one({
             "_id": pro_sub_id,
             "user_id": user_id,
             "plan_type": PlanType.PRO,
@@ -93,25 +73,25 @@ class TestPlanChangeIntegration:
         })
 
         # Verify: Old subscription cancelled
-        starter_sub = await test_db.subscriptions.find_one({"_id": starter_sub_id})
+        starter_sub = await db.subscriptions.find_one({"_id": starter_sub_id})
         assert starter_sub["status"] == SubscriptionStatus.CANCELLED
         assert starter_sub["cancellation_reason"] == "Upgraded to new plan"
 
         # Verify: New subscription active
-        pro_sub = await test_db.subscriptions.find_one({"_id": pro_sub_id})
+        pro_sub = await db.subscriptions.find_one({"_id": pro_sub_id})
         assert pro_sub["status"] == SubscriptionStatus.ACTIVE
         assert pro_sub["plan_type"] == PlanType.PRO
         assert pro_sub["posts_limit"] == 150
 
         # Verify: Only 1 active subscription
-        active_subs = await test_db.subscriptions.count_documents({
+        active_subs = await db.subscriptions.count_documents({
             "user_id": user_id,
             "status": SubscriptionStatus.ACTIVE
         })
         assert active_subs == 1
 
     @pytest.mark.asyncio
-    async def test_downgrade_schedules_without_creating_subscription(self, test_db):
+    async def test_downgrade_schedules_without_creating_subscription(self, db):
         """
         Test: When user downgrades, downgrade_to is set but NO new subscription created
 
@@ -122,7 +102,7 @@ class TestPlanChangeIntegration:
         """
         # Setup: Create user and PRO subscription
         user_id = ObjectId()
-        await test_db.users.insert_one({
+        await db.users.insert_one({
             "_id": user_id,
             "email": "test@example.com",
             "name": "Test User",
@@ -131,7 +111,7 @@ class TestPlanChangeIntegration:
 
         pro_sub_id = ObjectId()
         billing_cycle_end = datetime.utcnow() + timedelta(days=20)
-        await test_db.subscriptions.insert_one({
+        await db.subscriptions.insert_one({
             "_id": pro_sub_id,
             "user_id": user_id,
             "plan_type": PlanType.PRO,
@@ -144,7 +124,7 @@ class TestPlanChangeIntegration:
         })
 
         # Simulate downgrade scheduling (checkout endpoint logic)
-        await test_db.subscriptions.update_one(
+        await db.subscriptions.update_one(
             {"_id": pro_sub_id},
             {"$set": {
                 "downgrade_to": PlanType.STARTER,
@@ -153,28 +133,28 @@ class TestPlanChangeIntegration:
         )
 
         # Verify: PRO subscription still active
-        pro_sub = await test_db.subscriptions.find_one({"_id": pro_sub_id})
+        pro_sub = await db.subscriptions.find_one({"_id": pro_sub_id})
         assert pro_sub["status"] == SubscriptionStatus.ACTIVE
         assert pro_sub["plan_type"] == PlanType.PRO  # NOT changed
         assert pro_sub["downgrade_to"] == PlanType.STARTER  # Scheduled
         assert pro_sub["posts_limit"] == 150  # Still PRO limit
 
         # Verify: NO STARTER subscription created yet
-        starter_subs = await test_db.subscriptions.count_documents({
+        starter_subs = await db.subscriptions.count_documents({
             "user_id": user_id,
             "plan_type": PlanType.STARTER
         })
         assert starter_subs == 0
 
         # Verify: Only 1 active subscription (the PRO one)
-        active_subs = await test_db.subscriptions.count_documents({
+        active_subs = await db.subscriptions.count_documents({
             "user_id": user_id,
             "status": SubscriptionStatus.ACTIVE
         })
         assert active_subs == 1
 
     @pytest.mark.asyncio
-    async def test_scheduled_task_executes_downgrade_at_period_end(self, test_db):
+    async def test_scheduled_task_executes_downgrade_at_period_end(self, db):
         """
         Test: Scheduled task processes downgrade when billing_cycle_end passes
 
@@ -185,7 +165,7 @@ class TestPlanChangeIntegration:
         """
         # Setup: PRO subscription with downgrade scheduled, billing cycle ended
         user_id = ObjectId()
-        await test_db.users.insert_one({
+        await db.users.insert_one({
             "_id": user_id,
             "email": "test@example.com",
             "name": "Test User",
@@ -194,7 +174,7 @@ class TestPlanChangeIntegration:
 
         pro_sub_id = ObjectId()
         yesterday = datetime.utcnow() - timedelta(days=1)
-        await test_db.subscriptions.insert_one({
+        await db.subscriptions.insert_one({
             "_id": pro_sub_id,
             "user_id": user_id,
             "plan_type": PlanType.PRO,
@@ -209,7 +189,7 @@ class TestPlanChangeIntegration:
 
         # Simulate scheduled task execution (_process_plan_downgrade logic)
         # 1. Cancel old PRO subscription
-        await test_db.subscriptions.update_one(
+        await db.subscriptions.update_one(
             {"_id": pro_sub_id},
             {"$set": {
                 "status": SubscriptionStatus.CANCELLED,
@@ -221,7 +201,7 @@ class TestPlanChangeIntegration:
         # 2. Create new STARTER subscription
         starter_sub_id = ObjectId()
         starter_plan_info = PLAN_DEFINITIONS[PlanType.STARTER]
-        await test_db.subscriptions.insert_one({
+        await db.subscriptions.insert_one({
             "_id": starter_sub_id,
             "user_id": user_id,
             "plan_type": PlanType.STARTER,
@@ -235,33 +215,33 @@ class TestPlanChangeIntegration:
         })
 
         # Verify: PRO subscription cancelled
-        pro_sub = await test_db.subscriptions.find_one({"_id": pro_sub_id})
+        pro_sub = await db.subscriptions.find_one({"_id": pro_sub_id})
         assert pro_sub["status"] == SubscriptionStatus.CANCELLED
         assert "downgraded" in pro_sub["cancellation_reason"].lower()
 
         # Verify: STARTER subscription created and active
-        starter_sub = await test_db.subscriptions.find_one({"_id": starter_sub_id})
+        starter_sub = await db.subscriptions.find_one({"_id": starter_sub_id})
         assert starter_sub["status"] == SubscriptionStatus.ACTIVE
         assert starter_sub["plan_type"] == PlanType.STARTER
         assert starter_sub["posts_used"] == 0  # Reset
         assert starter_sub["posts_limit"] == starter_plan_info["post_limit"]
 
         # Verify: Only 1 active subscription (STARTER)
-        active_subs = await test_db.subscriptions.count_documents({
+        active_subs = await db.subscriptions.count_documents({
             "user_id": user_id,
             "status": SubscriptionStatus.ACTIVE
         })
         assert active_subs == 1
 
         # Verify: Active subscription is STARTER
-        active_sub = await test_db.subscriptions.find_one({
+        active_sub = await db.subscriptions.find_one({
             "user_id": user_id,
             "status": SubscriptionStatus.ACTIVE
         })
         assert active_sub["plan_type"] == PlanType.STARTER
 
     @pytest.mark.asyncio
-    async def test_upgrade_during_scheduled_downgrade(self, test_db):
+    async def test_upgrade_during_scheduled_downgrade(self, db):
         """
         Test: User can upgrade while downgrade is scheduled
 
@@ -272,7 +252,7 @@ class TestPlanChangeIntegration:
         """
         # Setup: PRO subscription with scheduled downgrade to STARTER
         user_id = ObjectId()
-        await test_db.users.insert_one({
+        await db.users.insert_one({
             "_id": user_id,
             "email": "test@example.com",
             "name": "Test User",
@@ -280,7 +260,7 @@ class TestPlanChangeIntegration:
         })
 
         pro_sub_id = ObjectId()
-        await test_db.subscriptions.insert_one({
+        await db.subscriptions.insert_one({
             "_id": pro_sub_id,
             "user_id": user_id,
             "plan_type": PlanType.PRO,
@@ -295,7 +275,7 @@ class TestPlanChangeIntegration:
 
         # Simulate upgrade payment processing
         # 1. Cancel all active subscriptions (including the one with downgrade_to)
-        await test_db.subscriptions.update_many(
+        await db.subscriptions.update_many(
             {"user_id": user_id, "status": SubscriptionStatus.ACTIVE},
             {"$set": {
                 "status": SubscriptionStatus.CANCELLED,
@@ -306,7 +286,7 @@ class TestPlanChangeIntegration:
 
         # 2. Create new BUSINESS subscription
         business_sub_id = ObjectId()
-        await test_db.subscriptions.insert_one({
+        await db.subscriptions.insert_one({
             "_id": business_sub_id,
             "user_id": user_id,
             "plan_type": PlanType.BUSINESS,
@@ -319,16 +299,16 @@ class TestPlanChangeIntegration:
         })
 
         # Verify: PRO cancelled (downgrade never happened)
-        pro_sub = await test_db.subscriptions.find_one({"_id": pro_sub_id})
+        pro_sub = await db.subscriptions.find_one({"_id": pro_sub_id})
         assert pro_sub["status"] == SubscriptionStatus.CANCELLED
 
         # Verify: BUSINESS active
-        business_sub = await test_db.subscriptions.find_one({"_id": business_sub_id})
+        business_sub = await db.subscriptions.find_one({"_id": business_sub_id})
         assert business_sub["status"] == SubscriptionStatus.ACTIVE
         assert business_sub["plan_type"] == PlanType.BUSINESS
 
         # Verify: NO STARTER subscription created (downgrade cancelled)
-        starter_subs = await test_db.subscriptions.count_documents({
+        starter_subs = await db.subscriptions.count_documents({
             "user_id": user_id,
             "plan_type": PlanType.STARTER
         })

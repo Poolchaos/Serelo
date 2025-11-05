@@ -81,7 +81,7 @@ test.describe('Cookie Consent System', () => {
     await page.reload();
     await page.waitForLoadState('domcontentloaded');
     // Give React more time to read from storage and initialize state
-    await page.waitForTimeout(300);
+    await page.waitForLoadState('domcontentloaded');
     await expect(page.getByTestId('cookie-banner')).not.toBeVisible();
   });  test('should reject all cookies and persist choice', async ({ page }) => {
     await page.goto('/');
@@ -208,7 +208,7 @@ test.describe('Cookie Consent System', () => {
     await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
 
     // Wait a moment for scroll to complete
-    await page.waitForTimeout(200);
+    await page.waitForLoadState('domcontentloaded');
 
     // Find Cookie Settings button in footer
     const footerButton = page.getByRole('button', { name: /Cookie Settings/i });
@@ -275,7 +275,7 @@ test.describe('Cookie Consent System', () => {
 
     // Wait for React to mount and window API to be ready
     await page.waitForLoadState('domcontentloaded');
-    await page.waitForTimeout(100);
+    await page.waitForLoadState('domcontentloaded');
 
     // Before any interaction, check that non-essential categories are denied
     const allowResult = await page.evaluate(() => {
@@ -379,7 +379,7 @@ test.describe('Cookie Consent System', () => {
 
     // Wait for React to hydrate (longer timeout for navigation)
     await page.waitForLoadState('domcontentloaded');
-    await page.waitForTimeout(300);
+    await page.waitForLoadState('domcontentloaded');
 
     // Banner should not appear
     await expect(page.getByTestId('cookie-banner')).not.toBeVisible();

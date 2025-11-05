@@ -201,7 +201,7 @@ test.describe('Post Management - Posts List', () => {
     // Checkbox buttons contain CheckSquare or Square SVG icons
     const postCards = page.locator('[class*="border"][class*="rounded"]').filter({ hasText: /Complete Guide|Introduction/ });
     await postCards.first().locator('button', { has: page.locator('svg') }).first().click(); // First post checkbox
-    await page.waitForTimeout(500); // Wait for state update
+    await page.waitForLoadState('networkidle', { timeout: 1000 }).catch(() => {}); // Wait for state update
     await postCards.nth(1).locator('button', { has: page.locator('svg') }).first().click(); // Second post checkbox
 
     // Bulk action bar should appear

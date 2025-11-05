@@ -10,6 +10,7 @@ from datetime import datetime
 from typing import Optional
 
 from motor.motor_asyncio import AsyncIOMotorDatabase
+from bson import ObjectId
 
 logger = logging.getLogger(__name__)
 
@@ -37,9 +38,12 @@ async def refund_quota_for_failed_post(
         True if refund successful, False otherwise
     """
     try:
+        # Convert user_id string to ObjectId for MongoDB query
+        user_obj_id = ObjectId(user_id)
+        
         # Find user's current subscription to get quota collection
         subscription = await db.subscriptions.find_one({
-            "userId": user_id,
+            "userId": user_obj_id,
             "status": {"$in": ["active", "trialing", "cancelled"]}
         })
 
@@ -91,8 +95,11 @@ async def check_user_quota(
         Tuple of (has_quota, remaining_quota)
     """
     try:
+        # Convert user_id string to ObjectId for MongoDB query
+        user_obj_id = ObjectId(user_id)
+        
         subscription = await db.subscriptions.find_one({
-            "userId": user_id,
+            "userId": user_obj_id,
             "status": {"$in": ["active", "trialing", "cancelled"]}
         })
 
@@ -126,8 +133,11 @@ async def deduct_quota(
         True if deduction successful
     """
     try:
+        # Convert user_id string to ObjectId for MongoDB query
+        user_obj_id = ObjectId(user_id)
+        
         subscription = await db.subscriptions.find_one({
-            "userId": user_id,
+            "userId": user_obj_id,
             "status": {"$in": ["active", "trialing", "cancelled"]}
         })
 
