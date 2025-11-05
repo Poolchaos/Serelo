@@ -1,0 +1,155 @@
+# Copyright (c) 2024-2025 ARTEMIS INNOVATIONS (PTY) LTD
+# All Rights Reserved
+#
+# This software is the confidential and proprietary information of
+# ARTEMIS INNOVATIONS (PTY) LTD.
+
+"""Quota management service for handling quota refunds."""
+import logging
+from datetime import datetime
+from typing import Optional
+
+from motor.motor_asyncio import AsyncIOMotorDatabase
+
+logger = logging.getLogger(__name__)
+
+
+async def refund_quota_for_failed_post(
+    db: AsyncIOMotorDatabase,
+    user_id: str,
+    amount: int = 1,
+    reason: str = "retriable_error"
+) -> bool:
+    """
+    Refund quota credit(s) to user for failed post generation.
+
+    This function refunds post generation quota when a post fails with
+    a retriable error. The refund is tracked in a refund_history array
+    for auditability.
+
+    Args:
+        db: Database connection
+        user_id: User ID to refund
+        amount: Number of credits to refund (default 1)
+        reason: Reason for refund (for logging and audit trail)
+
+    Returns:
+        True if refund successful, False otherwise
+    """
+    try:
+        # Find user's current subscription to get quota collection
+        subscription = await db.subscriptions.find_one({
+            "userId": user_id,
+            "status": {"$in": ["active", "trialing", "cancelled"]}
+        })
+
+        if not subscription:
+            logger.error(f"No active subscription found for user {user_id}, cannot refund quota")
+            return False
+
+        # Refund the quota
+        refund_entry = {
+            "amount": amount,
+            "reason": reason,
+            "refundedAt": datetime.utcnow()
+        }
+
+        result = await db.subscriptions.update_one(
+            {"_id": subscription["_id"]},
+            {
+                "$inc": {"posts_remaining": amount},
+                "$push": {"refund_history": refund_entry}
+            }
+        )
+
+        if result.modified_count > 0:
+            logger.info(f"✅ Refunded {amount} credit(s) to user {user_id}: {reason}")
+            return True
+        else:
+            logger.error(f"❌ Failed to refund {amount} credit(s) to user {user_id}")
+            return False
+
+    except Exception as e:
+        logger.error(f"Error refunding quota for user {user_id}: {e}")
+        return False
+
+
+async def check_user_quota(
+    db: AsyncIOMotorDatabase,
+    user_id: str,
+    required_amount: int = 1
+) -> tuple[bool, int]:
+    """
+    Check if user has sufficient quota.
+
+    Args:
+        db: Database connection
+        user_id: User ID to check
+        required_amount: Number of credits required
+
+    Returns:
+        Tuple of (has_quota, remaining_quota)
+    """
+    try:
+        subscription = await db.subscriptions.find_one({
+            "userId": user_id,
+            "status": {"$in": ["active", "trialing", "cancelled"]}
+        })
+
+        if not subscription:
+            return (False, 0)
+
+        remaining = subscription.get("posts_remaining", 0)
+        has_quota = remaining >= required_amount
+
+        return (has_quota, remaining)
+
+    except Exception as e:
+        logger.error(f"Error checking quota for user {user_id}: {e}")
+        return (False, 0)
+
+
+async def deduct_quota(
+    db: AsyncIOMotorDatabase,
+    user_id: str,
+    amount: int = 1
+) -> bool:
+    """
+    Deduct quota from user's subscription.
+
+    Args:
+        db: Database connection
+        user_id: User ID
+        amount: Number of credits to deduct
+
+    Returns:
+        True if deduction successful
+    """
+    try:
+        subscription = await db.subscriptions.find_one({
+            "userId": user_id,
+            "status": {"$in": ["active", "trialing", "cancelled"]}
+        })
+
+        if not subscription:
+            logger.error(f"No active subscription found for user {user_id}")
+            return False
+
+        result = await db.subscriptions.update_one(
+            {
+                "_id": subscription["_id"],
+                "posts_remaining": {"$gte": amount}  # Ensure we have enough
+            },
+            {"$inc": {"posts_remaining": -amount}}
+        )
+
+        if result.modified_count > 0:
+            logger.info(f"✅ Deducted {amount} credit(s) from user {user_id}")
+            return True
+        else:
+            logger.warning(f"❌ Failed to deduct quota - insufficient credits for user {user_id}")
+            return False
+
+    except Exception as e:
+        logger.error(f"Error deducting quota for user {user_id}: {e}")
+        return False

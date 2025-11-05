@@ -236,6 +236,23 @@ export function ProjectGenerate() {
     setGenerationStartTime(null);
   };
 
+  // Validate if form is ready to submit
+  const isFormValid = (): boolean => {
+    if (generationMode === 'template') {
+      // Template mode: check if template is selected and all required variables are filled
+      if (!selectedTemplate) return false;
+
+      const requiredVariables = selectedTemplate.structure.variables.filter(v => v.required);
+      return requiredVariables.every(variable => {
+        const value = templateVariables[variable.name];
+        return value !== undefined && value !== null && String(value).trim() !== '';
+      });
+    } else {
+      // Scratch mode: check if topic is filled
+      return topic.trim() !== '';
+    }
+  };
+
   const handleGeneratePost = async () => {
     if (!projectId) return;
 
@@ -737,7 +754,7 @@ export function ProjectGenerate() {
         {/* Generate Button */}
         <button
           onClick={handleGeneratePost}
-          disabled={!topic.trim() || generating}
+          disabled={!isFormValid() || generating}
           className="btn btn-primary w-full text-lg flex items-center justify-center gap-2"
         >
           {generating ? (

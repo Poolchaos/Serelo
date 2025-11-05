@@ -23,6 +23,7 @@ from app.schemas.template import (
     TemplateListResponse,
     ApplyTemplateRequest
 )
+from app.services.template_versioning import save_template_version
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/templates", tags=["templates"])
@@ -243,8 +244,17 @@ async def update_template(
             detail="You can only edit your own templates. System templates cannot be modified."
         )
 
+    # Save current version to history before updating
+    current_version = existing_template.get("version", 1)
+    await save_template_version(
+        db=db,
+        template_id=template_id,
+        template_data=existing_template,
+        version=current_version
+    )
+
     # Build update dict
-    update_dict = {"updatedAt": datetime.utcnow(), "version": existing_template.get("version", 1) + 1}
+    update_dict = {"updatedAt": datetime.utcnow(), "version": current_version + 1}
 
     if template_update.name is not None:
         # Check for duplicate name

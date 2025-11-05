@@ -220,6 +220,11 @@ class BulkPostStatus(BaseModel):
     error_message: Optional[str] = Field(default=None, alias="errorMessage")  # If failed
     progress_message: Optional[str] = Field(default=None, alias="progressMessage")  # Current step
 
+    # NEW: Retry support fields
+    error_type: Optional[str] = Field(default=None, alias="errorType")  # 'retriable' or 'permanent'
+    retry_count: int = Field(default=0, alias="retryCount")  # Number of retry attempts
+    last_retry_at: Optional[datetime] = Field(default=None, alias="lastRetryAt")  # Last retry timestamp
+
     class Config:
         populate_by_name = True
 
