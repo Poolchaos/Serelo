@@ -250,7 +250,7 @@ test.describe('Authentication - Password Reset Flow', () => {
       const acceptButton = cookieBanner.locator('button').filter({ hasText: /accept|got it/i });
       if (await acceptButton.isVisible()) {
         await acceptButton.click();
-        await page.waitForTimeout(500); // Wait for banner to disappear
+        await page.waitForLoadState('domcontentloaded'); // Wait for banner to disappear
       }
     }
 

@@ -22,6 +22,7 @@ Run in Docker:
     docker-compose exec api pytest tests/test_retry_integration.py -v
 """
 import pytest
+import pytest_asyncio
 from datetime import datetime
 from bson import ObjectId
 from unittest.mock import patch, AsyncMock
@@ -32,7 +33,7 @@ from app.models.post import PostStatus
 pytestmark = pytest.mark.asyncio
 
 
-@pytest.fixture
+@pytest_asyncio.fixture
 async def setup_retry_test_environment(db):
     """Setup complete test environment for retry flow."""
     user_id = ObjectId()
@@ -50,7 +51,7 @@ async def setup_retry_test_environment(db):
     subscription_id = ObjectId()
     await db.subscriptions.insert_one({
         "_id": subscription_id,
-        "user_id": user_id,
+        "userId": user_id,  # Use camelCase to match quota service
         "plan": "PRO",
         "status": "active",
         "posts_remaining": 50,
@@ -384,7 +385,7 @@ class TestRetryIntegrationFlow:
 
         # Save template version
         await db.template_versions.insert_one({
-            "templateId": str(template_id),
+            "templateId": template_id,  # Use ObjectId, not string
             "version": 1,
             "name": "Versioned Template",
             "structure": {

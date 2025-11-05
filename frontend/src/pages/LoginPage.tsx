@@ -150,7 +150,7 @@ export function LoginPage() {
         <div className="flex justify-end">
           <Link
             to="/forgot-password"
-            className="text-sm font-medium text-brand-artemis hover:text-brand-artemis-dark transition-colors"
+            className="text-sm font-medium text-brand-artemis hover:text-brand-artemis-dark transition-colors min-h-[44px] inline-flex items-center py-3 px-2"
             aria-label="Reset your password"
           >
             Forgot password?
@@ -200,7 +200,7 @@ export function LoginPage() {
         Don't have an account?{' '}
         <Link
           to="/register"
-          className="font-semibold text-brand-artemis hover:text-brand-artemis-dark transition-colors"
+          className="font-semibold text-brand-artemis hover:text-brand-artemis-dark transition-colors min-h-[44px] inline-flex items-center py-3 px-2"
           aria-label="Create a new account"
         >
           Create one now

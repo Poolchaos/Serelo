@@ -17,6 +17,7 @@ Run in Docker:
     docker-compose exec api pytest tests/test_quota_service.py -v
 """
 import pytest
+import pytest_asyncio
 from datetime import datetime
 from bson import ObjectId
 from app.services.quota_service import (
@@ -29,13 +30,7 @@ from app.services.quota_service import (
 pytestmark = pytest.mark.asyncio
 
 
-@pytest.fixture
-async def test_db(db):
-    """Fixture to provide test database."""
-    return db
-
-
-@pytest.fixture
+@pytest_asyncio.fixture
 async def test_user_with_quota(db):
     """Create a test user with active subscription and quota."""
     user_id = ObjectId()
@@ -43,7 +38,7 @@ async def test_user_with_quota(db):
     # Create active subscription with quota
     subscription_data = {
         "_id": ObjectId(),
-        "user_id": user_id,
+        "userId": user_id,  # Use camelCase to match quota service
         "plan": "PRO",
         "status": "active",
         "posts_remaining": 50,
@@ -58,17 +53,17 @@ async def test_user_with_quota(db):
     yield user_id, subscription_data["_id"]
 
     # Cleanup
-    await db.subscriptions.delete_one({"user_id": user_id})
+    await db.subscriptions.delete_one({"userId": user_id})
 
 
-@pytest.fixture
+@pytest_asyncio.fixture
 async def test_user_no_quota(db):
     """Create a test user with zero quota."""
     user_id = ObjectId()
 
     subscription_data = {
         "_id": ObjectId(),
-        "user_id": user_id,
+        "userId": user_id,  # Use camelCase to match quota service
         "plan": "FREE",
         "status": "active",
         "posts_remaining": 0,
@@ -83,10 +78,10 @@ async def test_user_no_quota(db):
     yield user_id, subscription_data["_id"]
 
     # Cleanup
-    await db.subscriptions.delete_one({"user_id": user_id})
+    await db.subscriptions.delete_one({"userId": user_id})
 
 
-@pytest.fixture
+@pytest_asyncio.fixture
 async def test_user_no_subscription(db):
     """Create a test user with no subscription."""
     user_id = ObjectId()

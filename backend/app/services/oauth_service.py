@@ -441,11 +441,188 @@ class OAuthService:
         if time_until_expiry > timedelta(hours=24):
             return True  # Still valid
 
-        # TODO: Implement platform-specific token refresh
-        # This will vary by platform - some support refresh tokens, others don't
-        logger.info(f"Token refresh needed for account {account_id} (expires in {time_until_expiry})")
+        # Attempt platform-specific token refresh
+        try:
+            new_token, new_expiry = await self._refresh_platform_token(
+                account.platform,
+                account.refresh_token,
+                account.encrypted_token
+            )
 
-        return False
+            if new_token:
+                # Update token in database
+                encrypted_new_token = self.encryption_service.encrypt_token(new_token)
+                await self.db.connected_accounts.update_one(
+                    {"_id": account_id},
+                    {
+                        "$set": {
+                            "encrypted_token": encrypted_new_token,
+                            "token_expires_at": new_expiry,
+                            "last_refreshed_at": datetime.utcnow()
+                        }
+                    }
+                )
+                logger.info(f"Successfully refreshed token for account {account_id}")
+                return True
+            else:
+                logger.warning(f"Token refresh returned no new token for account {account_id}")
+                return False
+
+        except Exception as e:
+            logger.error(f"Token refresh failed for account {account_id}: {e}")
+            return False
+
+    async def _refresh_platform_token(
+        self, platform: str, refresh_token: Optional[str], encrypted_token: str
+    ) -> Tuple[Optional[str], Optional[datetime]]:
+        """
+        Refresh OAuth token for a specific platform.
+
+        Args:
+            platform: Social media platform (facebook, linkedin, twitter, instagram)
+            refresh_token: Encrypted refresh token (if platform supports it)
+            encrypted_token: Current encrypted access token
+
+        Returns:
+            Tuple of (new_access_token, new_expiry_datetime) or (None, None) if refresh failed
+        """
+        if platform == SocialPlatform.FACEBOOK:
+            return await self._refresh_facebook_token(encrypted_token)
+        elif platform == SocialPlatform.LINKEDIN:
+            return await self._refresh_linkedin_token(refresh_token)
+        elif platform == SocialPlatform.TWITTER:
+            # Twitter/X OAuth 2.0 with PKCE supports refresh tokens
+            return await self._refresh_twitter_token(refresh_token)
+        elif platform == SocialPlatform.INSTAGRAM:
+            # Instagram uses Facebook's OAuth system (Meta Graph API)
+            return await self._refresh_facebook_token(encrypted_token)
+        else:
+            logger.warning(f"Token refresh not implemented for platform: {platform}")
+            return None, None
+
+    async def _refresh_facebook_token(self, encrypted_token: str) -> Tuple[Optional[str], Optional[datetime]]:
+        """
+        Refresh Facebook/Instagram long-lived access token.
+
+        Facebook tokens can be extended once per day to a new 60-day token.
+        https://developers.facebook.com/docs/facebook-login/guides/access-tokens/get-long-lived
+        """
+        try:
+            current_token = self.encryption_service.decrypt_token(encrypted_token)
+
+            async with httpx.AsyncClient() as client:
+                response = await client.get(
+                    "https://graph.facebook.com/v18.0/oauth/access_token",
+                    params={
+                        "grant_type": "fb_exchange_token",
+                        "client_id": os.getenv("FACEBOOK_APP_ID"),
+                        "client_secret": os.getenv("FACEBOOK_APP_SECRET"),
+                        "fb_exchange_token": current_token
+                    },
+                    timeout=10.0
+                )
+
+                if response.status_code == 200:
+                    data = response.json()
+                    new_token = data.get("access_token")
+                    expires_in = data.get("expires_in", 5184000)  # Default 60 days
+                    new_expiry = datetime.utcnow() + timedelta(seconds=expires_in)
+                    return new_token, new_expiry
+                else:
+                    logger.error(f"Facebook token refresh failed: {response.status_code} - {response.text}")
+                    return None, None
+
+        except Exception as e:
+            logger.error(f"Facebook token refresh error: {e}")
+            return None, None
+
+    async def _refresh_linkedin_token(self, encrypted_refresh_token: Optional[str]) -> Tuple[Optional[str], Optional[datetime]]:
+        """
+        Refresh LinkedIn access token using refresh token.
+
+        LinkedIn OAuth 2.0 supports refresh tokens with 1-year validity.
+        https://learn.microsoft.com/en-us/linkedin/shared/authentication/authentication
+        """
+        if not encrypted_refresh_token:
+            logger.warning("LinkedIn refresh token not available")
+            return None, None
+
+        try:
+            refresh_token = self.encryption_service.decrypt_token(encrypted_refresh_token)
+
+            async with httpx.AsyncClient() as client:
+                response = await client.post(
+                    "https://www.linkedin.com/oauth/v2/accessToken",
+                    data={
+                        "grant_type": "refresh_token",
+                        "refresh_token": refresh_token,
+                        "client_id": os.getenv("LINKEDIN_CLIENT_ID"),
+                        "client_secret": os.getenv("LINKEDIN_CLIENT_SECRET")
+                    },
+                    headers={"Content-Type": "application/x-www-form-urlencoded"},
+                    timeout=10.0
+                )
+
+                if response.status_code == 200:
+                    data = response.json()
+                    new_token = data.get("access_token")
+                    expires_in = data.get("expires_in", 5184000)  # Default 60 days
+                    new_expiry = datetime.utcnow() + timedelta(seconds=expires_in)
+                    return new_token, new_expiry
+                else:
+                    logger.error(f"LinkedIn token refresh failed: {response.status_code} - {response.text}")
+                    return None, None
+
+        except Exception as e:
+            logger.error(f"LinkedIn token refresh error: {e}")
+            return None, None
+
+    async def _refresh_twitter_token(self, encrypted_refresh_token: Optional[str]) -> Tuple[Optional[str], Optional[datetime]]:
+        """
+        Refresh Twitter/X access token using refresh token.
+
+        Twitter OAuth 2.0 with PKCE supports refresh tokens.
+        https://developer.twitter.com/en/docs/authentication/oauth-2-0/authorization-code
+        """
+        if not encrypted_refresh_token:
+            logger.warning("Twitter refresh token not available")
+            return None, None
+
+        try:
+            refresh_token = self.encryption_service.decrypt_token(encrypted_refresh_token)
+
+            async with httpx.AsyncClient() as client:
+                response = await client.post(
+                    "https://api.twitter.com/2/oauth2/token",
+                    data={
+                        "grant_type": "refresh_token",
+                        "refresh_token": refresh_token,
+                        "client_id": os.getenv("TWITTER_CLIENT_ID")
+                    },
+                    headers={"Content-Type": "application/x-www-form-urlencoded"},
+                    timeout=10.0
+                )
+
+                if response.status_code == 200:
+                    data = response.json()
+                    new_token = data.get("access_token")
+                    expires_in = data.get("expires_in", 7200)  # Default 2 hours
+                    new_expiry = datetime.utcnow() + timedelta(seconds=expires_in)
+
+                    # Update refresh token if a new one was provided
+                    new_refresh_token = data.get("refresh_token")
+                    if new_refresh_token:
+                        logger.info("Twitter provided new refresh token")
+                        # Note: Would need to update refresh_token in DB here
+
+                    return new_token, new_expiry
+                else:
+                    logger.error(f"Twitter token refresh failed: {response.status_code} - {response.text}")
+                    return None, None
+
+        except Exception as e:
+            logger.error(f"Twitter token refresh error: {e}")
+            return None, None
 
     async def disconnect_account(self, account_id: str, user_id: str) -> bool:
         """

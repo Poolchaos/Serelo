@@ -325,7 +325,7 @@ export function RegisterPage() {
                 href="/legal/terms"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-brand-artemis hover:text-brand-artemis-dark underline font-medium"
+                className="text-brand-artemis hover:text-brand-artemis-dark underline font-medium min-h-[44px] inline-flex items-center py-2"
                 onClick={(e) => e.stopPropagation()}
               >
                 Terms of Service
@@ -335,7 +335,7 @@ export function RegisterPage() {
                 href="/legal/privacy"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-brand-artemis hover:text-brand-artemis-dark underline font-medium"
+                className="text-brand-artemis hover:text-brand-artemis-dark underline font-medium min-h-[44px] inline-flex items-center py-2"
                 onClick={(e) => e.stopPropagation()}
               >
                 Privacy Policy
@@ -387,7 +387,7 @@ export function RegisterPage() {
         Already have an account?{' '}
         <Link
           to="/login"
-          className="font-semibold text-brand-artemis hover:text-brand-artemis-dark transition-colors"
+          className="font-semibold text-brand-artemis hover:text-brand-artemis-dark transition-colors min-h-[44px] inline-flex items-center py-3 px-2"
           aria-label="Login to your account"
         >
           Sign in
