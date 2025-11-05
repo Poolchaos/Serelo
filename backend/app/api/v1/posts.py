@@ -171,6 +171,37 @@ async def create_post_generation(
             detail=f"Voice '{gen_request.voice}' requires a Starter or Pro plan. Upgrade to unlock."
         )
 
+    # ═══════════════════════════════════════════════════════════════════
+    # WORD COUNT LIMIT VALIDATION (New: Phase 1)
+    # Prevent cost overruns by enforcing per-plan word count limits
+    # ═══════════════════════════════════════════════════════════════════
+    from app.models.billing import get_max_words_for_plan
+    
+    max_words = get_max_words_for_plan(actual_plan)
+    
+    # Map target_length to approximate max words
+    target_word_estimates = {
+        "snippet": 550,      # 300-500 words + 10% tolerance
+        "medium": 1320,      # 800-1200 words + 10% tolerance  
+        "feature": 1320,     # Alias for medium
+        "deep-dive": 2200,   # 1500-2000 words + 10% tolerance
+        "pillar": 3850,      # 2500-3500 words + 10% tolerance
+    }
+    
+    estimated_words = target_word_estimates.get(gen_request.target_length, 1320)
+    
+    if estimated_words > max_words:
+        plan_name = actual_plan.value if hasattr(actual_plan, 'value') else str(actual_plan)
+        upgrade_plan = "Starter" if plan_name == "free" else "Pro"
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=(
+                f"Your {plan_name.capitalize()} plan allows up to {max_words} words per post. "
+                f"The '{gen_request.target_length}' length targets ~{estimated_words} words. "
+                f"Please upgrade to {upgrade_plan} to generate longer content, or select a shorter length option."
+            )
+        )
+
     # Validate sources (now optional for brief-first workflow)
     sources = []
     if gen_request.source_ids and len(gen_request.source_ids) > 0:
@@ -1357,6 +1388,37 @@ async def create_bulk_generation(
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Bulk generation is not available on the Free plan. Please upgrade to Starter or Professional."
+        )
+
+    # ═══════════════════════════════════════════════════════════════════
+    # WORD COUNT LIMIT VALIDATION (New: Phase 1)
+    # Prevent cost overruns in bulk generation by enforcing per-plan word limits
+    # ═══════════════════════════════════════════════════════════════════
+    from app.models.billing import get_max_words_for_plan
+    
+    max_words = get_max_words_for_plan(user_plan)
+    
+    # Map target_length to approximate max words
+    target_word_estimates = {
+        "snippet": 550,      # 300-500 words + 10% tolerance
+        "medium": 1320,      # 800-1200 words + 10% tolerance  
+        "feature": 1320,     # Alias for medium
+        "deep-dive": 2200,   # 1500-2000 words + 10% tolerance
+        "pillar": 3850,      # 2500-3500 words + 10% tolerance
+    }
+    
+    estimated_words = target_word_estimates.get(default_target_length, 1320)
+    
+    if estimated_words > max_words:
+        plan_name = user_plan.value if hasattr(user_plan, 'value') else str(user_plan)
+        upgrade_plan = "Starter" if plan_name == "free" else "Pro"
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=(
+                f"Your {plan_name.capitalize()} plan allows up to {max_words} words per post. "
+                f"The '{default_target_length}' length targets ~{estimated_words} words. "
+                f"Please upgrade to {upgrade_plan} for longer content, or select a shorter length option."
+            )
         )
 
     # CRITICAL: Check if user has an active subscription (strict enforcement)
