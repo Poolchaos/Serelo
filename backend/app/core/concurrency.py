@@ -302,3 +302,63 @@ concurrency_manager = ConcurrencyManager()
 async def get_concurrency_manager() -> ConcurrencyManager:
     """Dependency injection for concurrency manager."""
     return concurrency_manager
+
+
+# Sync wrappers for Celery tasks (which run in sync context)
+def release_job_slot_sync(user_id: str, job_id: str) -> bool:
+    """
+    Synchronous wrapper for releasing a job slot.
+
+    This function can be called from Celery tasks which run in a synchronous context.
+    It creates a new event loop to execute the async release_job_slot operation.
+
+    Args:
+        user_id: User's MongoDB ObjectId as string
+        job_id: Job's MongoDB ObjectId as string
+
+    Returns:
+        True if slot released successfully, False otherwise
+    """
+    try:
+        # Create new event loop for sync context
+        loop = asyncio.new_event_loop()
+        asyncio.set_event_loop(loop)
+        try:
+            result = loop.run_until_complete(
+                concurrency_manager.release_job_slot(user_id, job_id)
+            )
+            return result
+        finally:
+            loop.close()
+    except Exception as e:
+        logger.error(f"Error in release_job_slot_sync: {e}")
+        return False
+
+
+def force_release_user_jobs_sync(user_id: str) -> int:
+    """
+    Synchronous wrapper for force-releasing all user's job slots.
+
+    This function can be called from Celery tasks or cleanup operations.
+    It creates a new event loop to execute the async force_release_user_jobs operation.
+
+    Args:
+        user_id: User's MongoDB ObjectId as string
+
+    Returns:
+        Number of slots released
+    """
+    try:
+        # Create new event loop for sync context
+        loop = asyncio.new_event_loop()
+        asyncio.set_event_loop(loop)
+        try:
+            result = loop.run_until_complete(
+                concurrency_manager.force_release_user_jobs(user_id)
+            )
+            return result
+        finally:
+            loop.close()
+    except Exception as e:
+        logger.error(f"Error in force_release_user_jobs_sync: {e}")
+        return 0

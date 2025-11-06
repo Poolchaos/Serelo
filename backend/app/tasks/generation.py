@@ -32,6 +32,7 @@ from pymongo import MongoClient
 
 from app.core.celery_app import celery_app
 from app.core.config import settings
+from app.core.concurrency import release_job_slot_sync
 from app.core.llm import get_llm_provider, LLMMessage, LLMInsufficientDataError
 from app.core.llm.exceptions import LLMProviderError, LLMRateLimitError
 from app.core.redis_events import publish_job_event
@@ -398,7 +399,7 @@ def _get_source_content(source_ids: List[str]) -> List[Dict[str, str]]:
 
 def validate_total_constraints(
     content_blocks: list,
-    target_length: str,
+    target_length: str | int,  # Can be word count (int) or legacy preset (str)
     custom_instructions: str | None = None,
     topic: str | None = None,
 ) -> tuple[bool, list[str], list[str]]:
@@ -418,7 +419,7 @@ def validate_total_constraints(
 
     Args:
         content_blocks: List of section dicts with 'wordCount' key
-        target_length: Target length preset (snippet/feature/deep-dive/pillar)
+        target_length: Target word count (int) or legacy preset string (snippet/feature/deep-dive/pillar)
         custom_instructions: Optional user-provided constraints
         topic: Optional topic (for framework detection)
 
@@ -433,29 +434,36 @@ def validate_total_constraints(
     total_words = sum(block["wordCount"] for block in content_blocks)
     total_sections = len(content_blocks)
 
-    # Target configurations with HARD limits
-    target_config = {
-        "snippet": {"min": 300, "max": 500, "max_sections": 7},
-        "feature": {"min": 800, "max": 1200, "max_sections": 10},
-        "deep-dive": {"min": 1500, "max": 2000, "max_sections": 12},
-        "pillar": {"min": 2500, "max": 3500, "max_sections": 15},
-    }
-
-    config = target_config.get(target_length, target_config["feature"])
+    # ═══════════════════════════════════════════════════════════════════
+    # NORMALIZE TARGET TO WORD COUNT
+    # ═══════════════════════════════════════════════════════════════════
+    if isinstance(target_length, int):
+        # Direct word count - use it directly
+        target_min = int(target_length * 0.8)  # 20% tolerance below
+        target_max = target_length
+        max_allowed_sections = 15  # Reasonable default
+    else:
+        # Legacy preset string - map to ranges
+        target_config = {
+            "snippet": {"min": 300, "max": 500, "max_sections": 7},
+            "feature": {"min": 800, "max": 1200, "max_sections": 10},
+            "deep-dive": {"min": 1500, "max": 2000, "max_sections": 12},
+            "pillar": {"min": 2500, "max": 3500, "max_sections": 15},
+        }
+        config = target_config.get(target_length, target_config["feature"])
+        target_min = config["min"]
+        target_max = config["max"]
+        max_allowed_sections = config["max_sections"]
 
     # ═══════════════════════════════════════════════════════════════════
     # WORD COUNT: Soft Warnings (Not Hard Failures)
     # User Experience: Show warnings, let user decide if they want shorter/longer
     # ═══════════════════════════════════════════════════════════════════
-    target_min = config["min"]
-    target_max = config["max"]
-    max_allowed = int(target_max * 1.1)  # 10% tolerance
-    
     # Check if word count significantly deviates (>20% difference)
     deviation_threshold = 0.20
     min_with_threshold = target_min * (1 - deviation_threshold)
     max_with_threshold = target_max * (1 + deviation_threshold)
-    
+
     if total_words < min_with_threshold:
         warnings.append(
             f"Generated post is {total_words} words, which is shorter than your {target_min}-word target. "
@@ -471,10 +479,10 @@ def validate_total_constraints(
     # SECTION COUNT: Hard Failure (Structural Quality Issue)
     # This indicates the AI failed to properly structure the content
     # ═══════════════════════════════════════════════════════════════════
-    if total_sections > config["max_sections"]:
+    if total_sections > max_allowed_sections:
         hard_violations.append(
             f"Too many sections: {total_sections} sections "
-            f"(maximum: {config['max_sections']} sections)"
+            f"(maximum: {max_allowed_sections} sections)"
         )
 
     # ═══════════════════════════════════════════════════════════════════
@@ -487,7 +495,7 @@ def validate_total_constraints(
                 f"Framework post is {total_words} words (typical range: 300-500 words). "
                 f"This may affect readability. Consider using Magic Edit to adjust."
             )
-        
+
         # Framework H2 structure: Hard failure (affects framework functionality)
         h2_count = sum(1 for block in content_blocks if block.get("level") == "H2")
         if h2_count > 5:
@@ -1310,7 +1318,7 @@ def generate_post(
     source_ids: List[str],
     topic: str,
     voice: str,
-    target_length: str = "feature",
+    target_length: str | int = "feature",  # Can be int (word count) or str (legacy preset)
     custom_instructions: Optional[str] = None,
     linking_config: Optional[Dict[str, Any]] = None,
     channel: str = "blog",
@@ -1327,7 +1335,7 @@ def generate_post(
         source_ids: List of source document IDs to use
         topic: User-specified topic/title
         voice: Voice preset (Professional, Casual, Witty, Technical)
-        target_length: Target word count (snippet: 300-500, feature: 800-1200, deep-dive: 1500-2000, pillar: 2500+)
+        target_length: Target word count (int) or legacy preset string (snippet/feature/deep-dive/pillar)
         custom_instructions: Optional user-provided specific guidance for content structure, style, or requirements
         linking_config: Optional dict with linking configuration (enableInternalLinking, densities, etc.)
         channel: Content channel (blog, linkedin, facebook) - default: blog
@@ -1340,7 +1348,6 @@ def generate_post(
         3. Stage 2: Draft sections sequentially with context continuity
         4. Stage 3: Generate SEO metadata
         5. Stage 4: Process link opportunities (if enabled)
-
         6. Update post and job with results
 
     Error Handling:
@@ -1353,9 +1360,29 @@ def generate_post(
     """
     start_time = datetime.utcnow()
 
+    # ========== NORMALIZE TARGET_LENGTH TO WORD COUNT ==========
+    # Support both new int (word count) and legacy string (preset) formats
+    from app.core.defaults import get_default_word_count
+
+    if isinstance(target_length, int):
+        # New format: direct word count
+        target_word_count = target_length
+        logger.info(f"Using explicit target word count: {target_word_count}")
+    elif isinstance(target_length, str):
+        # Legacy format: preset string (snippet, feature, etc.)
+        target_word_count = get_default_word_count(
+            channel=channel,
+            target_length=target_length
+        )
+        logger.info(f"Converted legacy preset '{target_length}' to word count: {target_word_count}")
+    else:
+        # Fallback to channel default
+        target_word_count = get_default_word_count(channel=channel)
+        logger.warning(f"Invalid target_length type: {type(target_length)}, using channel default: {target_word_count}")
+
     logger.info(
         f"Starting post generation: post={post_id}, job={job_id}, "
-        f"topic='{topic}', voice={voice}, sources={len(source_ids)}"
+        f"topic='{topic}', voice={voice}, target={target_word_count} words, sources={len(source_ids)}"
     )
 
     try:
@@ -1644,7 +1671,7 @@ def generate_post(
         logger.info("[VALIDATION] Validating total post constraints...")
         is_valid, hard_violations, warnings = validate_total_constraints(
             content_blocks=content_blocks,
-            target_length=target_length,
+            target_length=target_word_count,  # Now using resolved word count
             custom_instructions=custom_instructions,
             topic=topic
         )
@@ -2111,6 +2138,16 @@ def generate_post(
         finally:
             loop.close()
 
+        # ========== CONCURRENCY: Release job slot on success ==========
+        try:
+            released = release_job_slot_sync(user_id, job_id)
+            if released:
+                logger.info(f"Released concurrency slot for completed job {job_id}")
+            else:
+                logger.warning(f"Failed to release concurrency slot for job {job_id}")
+        except Exception as slot_error:
+            logger.error(f"Error releasing slot for job {job_id}: {slot_error}")
+
         _publish_event_sync(
             user_id=user_id,
             job_id=job_id,
@@ -2135,6 +2172,90 @@ def generate_post(
             "cost": estimated_cost,
         }
 
+    except LLMRateLimitError as e:
+        # ═══════════════════════════════════════════════════════════════════
+        # INTELLIGENT RATE LIMIT HANDLING (Celery-Native Retry)
+        #
+        # When OpenAI rate limit is hit, we DON'T fail the task.
+        # Instead, we use Celery's retry mechanism to:
+        # 1. Put the task back in the queue with a delay
+        # 2. Free up this worker to process other tasks immediately
+        # 3. Automatically stagger API calls without reducing concurrency
+        #
+        # This is production-grade, scalable, and self-healing.
+        # ═══════════════════════════════════════════════════════════════════
+        retry_count = self.request.retries
+        max_rate_limit_retries = 10  # Higher limit for rate limits vs general errors
+
+        # Calculate exponential backoff with jitter
+        # Start at 10s, double each time, max 120s
+        base_delay = min(10 * (2 ** retry_count), 120)
+        import random
+        jitter = random.uniform(0, 5)  # Add 0-5s jitter to prevent thundering herd
+        countdown = base_delay + jitter
+
+        logger.warning(
+            f"[RATE LIMIT] OpenAI rate limit hit for job {job_id} "
+            f"(attempt {retry_count + 1}/{max_rate_limit_retries}). "
+            f"Retrying in {countdown:.1f}s. Worker freed to process other tasks."
+        )
+
+        _add_job_log(
+            job_id,
+            f"⏳ API rate limit reached. Automatically retrying in {int(countdown)}s... "
+            f"(attempt {retry_count + 1}/{max_rate_limit_retries})"
+        )
+
+        # Record with circuit breaker for monitoring
+        loop = asyncio.new_event_loop()
+        asyncio.set_event_loop(loop)
+        try:
+            redis_client = loop.run_until_complete(get_redis_client())
+            circuit_breaker = loop.run_until_complete(get_circuit_breaker(redis_client))
+            loop.run_until_complete(circuit_breaker.record_failure())
+        except Exception as breaker_error:
+            logger.warning(f"Failed to record rate limit with circuit breaker: {breaker_error}")
+        finally:
+            loop.close()
+
+        if retry_count < max_rate_limit_retries:
+            # Retry with exponential backoff - worker is immediately freed
+            raise self.retry(exc=e, countdown=countdown, max_retries=max_rate_limit_retries)
+        else:
+            # Even rate limits have limits - fail after 10 attempts
+            error_msg = f"Rate limit exceeded after {max_rate_limit_retries} retry attempts"
+            logger.error(f"[RATE LIMIT] {error_msg} for job {job_id}")
+
+            _update_post(post_id, {"status": PostStatus.FAILED.value})
+            _update_job(job_id, {
+                "status": JobStatus.FAILED.value,
+                "errorMessage": error_msg,
+                "errorType": "retriable",  # Still retriable, just exhausted auto-retries
+                "completedAt": datetime.utcnow(),
+                "logs": [f"✗ {error_msg}"]
+            })
+
+            _update_bulk_job_status_if_needed(job_id, "retriable")
+
+            # Release slot and refund quota
+            try:
+                released = release_job_slot_sync(user_id, job_id)
+                if released:
+                    logger.info(f"Released concurrency slot for rate-limited job {job_id}")
+            except Exception as slot_error:
+                logger.error(f"Error releasing slot: {slot_error}")
+
+            try:
+                refund_quota_for_failed_post(user_id, job_id)
+            except Exception as refund_error:
+                logger.error(f"Error refunding quota: {refund_error}")
+
+            return {
+                "post_id": post_id,
+                "status": "error",
+                "error": error_msg
+            }
+
     except LLMInsufficientDataError as e:
         # Source content insufficient - NOT retryable
         logger.warning(f"Insufficient source content: {str(e)}")
@@ -2158,6 +2279,16 @@ def generate_post(
 
         # Update bulk job postsStatus if this is a bulk generation retry
         _update_bulk_job_status_if_needed(job_id, error_type)
+
+        # ========== CONCURRENCY: Release job slot on failure ==========
+        try:
+            released = release_job_slot_sync(user_id, job_id)
+            if released:
+                logger.info(f"Released concurrency slot for failed job {job_id}")
+            else:
+                logger.warning(f"Failed to release concurrency slot for job {job_id}")
+        except Exception as slot_error:
+            logger.error(f"Error releasing slot for job {job_id}: {slot_error}")
 
         # ========== FAILURE: Publish error event ==========
         _publish_event_sync(
@@ -2195,6 +2326,16 @@ def generate_post(
         # Update bulk job postsStatus if this is a bulk generation retry
         _update_bulk_job_status_if_needed(job_id, error_type)
 
+        # ========== CONCURRENCY: Release job slot on failure ==========
+        try:
+            released = release_job_slot_sync(user_id, job_id)
+            if released:
+                logger.info(f"Released concurrency slot for failed job {job_id}")
+            else:
+                logger.warning(f"Failed to release concurrency slot for job {job_id}")
+        except Exception as slot_error:
+            logger.error(f"Error releasing slot for job {job_id}: {slot_error}")
+
         # ========== FAILURE: Publish error event ==========
         _publish_event_sync(
             user_id=user_id,
@@ -2214,8 +2355,8 @@ def generate_post(
         # Unexpected errors - retry up to 2 times
         logger.error(f"Generation error (attempt {self.request.retries + 1}/3): {str(e)}")
 
-        # Record failure with circuit breaker if it's an LLM error
-        if isinstance(e, (LLMProviderError, LLMRateLimitError)):
+        # Record failure with circuit breaker if it's an LLM error (NOT rate limits - handled above)
+        if isinstance(e, LLMProviderError):
             loop = asyncio.new_event_loop()
             asyncio.set_event_loop(loop)
             try:
@@ -2264,6 +2405,16 @@ def generate_post(
 
             # Update bulk job postsStatus if this is a bulk generation retry
             _update_bulk_job_status_if_needed(job_id, error_type)
+
+            # ========== CONCURRENCY: Release job slot on failure ==========
+            try:
+                released = release_job_slot_sync(user_id, job_id)
+                if released:
+                    logger.info(f"Released concurrency slot for failed job {job_id}")
+                else:
+                    logger.warning(f"Failed to release concurrency slot for job {job_id}")
+            except Exception as slot_error:
+                logger.error(f"Error releasing slot for job {job_id}: {slot_error}")
 
             # Refund quota for retriable errors
             if error_type == "retriable":

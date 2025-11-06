@@ -172,33 +172,38 @@ async def create_post_generation(
         )
 
     # ═══════════════════════════════════════════════════════════════════
+    # WORD COUNT RESOLUTION: Use defaults if not specified
+    # Priority: 1) targetWordCount, 2) target_length preset, 3) channel default
+    # ═══════════════════════════════════════════════════════════════════
+    from app.core.defaults import get_default_word_count
+
+    target_word_count = gen_request.target_word_count
+    if not target_word_count:
+        # Fall back to defaults (channel-based or legacy preset)
+        target_word_count = get_default_word_count(
+            channel=gen_request.channel or "blog",
+            target_length=gen_request.target_length
+        )
+        logger.info(f"Using default word count: {target_word_count} (channel={gen_request.channel}, target_length={gen_request.target_length})")
+
+    # ═══════════════════════════════════════════════════════════════════
     # WORD COUNT LIMIT VALIDATION (New: Phase 1)
     # Prevent cost overruns by enforcing per-plan word count limits
     # ═══════════════════════════════════════════════════════════════════
     from app.models.billing import get_max_words_for_plan
-    
+
     max_words = get_max_words_for_plan(actual_plan)
-    
-    # Map target_length to approximate max words
-    target_word_estimates = {
-        "snippet": 550,      # 300-500 words + 10% tolerance
-        "medium": 1320,      # 800-1200 words + 10% tolerance  
-        "feature": 1320,     # Alias for medium
-        "deep-dive": 2200,   # 1500-2000 words + 10% tolerance
-        "pillar": 3850,      # 2500-3500 words + 10% tolerance
-    }
-    
-    estimated_words = target_word_estimates.get(gen_request.target_length, 1320)
-    
-    if estimated_words > max_words:
+
+    # Hard rejection if user requests more than plan allows
+    if target_word_count > max_words:
         plan_name = actual_plan.value if hasattr(actual_plan, 'value') else str(actual_plan)
         upgrade_plan = "Starter" if plan_name == "free" else "Pro"
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail=(
-                f"Your {plan_name.capitalize()} plan allows up to {max_words} words per post. "
-                f"The '{gen_request.target_length}' length targets ~{estimated_words} words. "
-                f"Please upgrade to {upgrade_plan} to generate longer content, or select a shorter length option."
+                f"Request for {target_word_count} words exceeds your {plan_name.capitalize()} plan's "
+                f"maximum of {max_words} words per post. Please lower the target word count or "
+                f"upgrade to {upgrade_plan}."
             )
         )
 
@@ -287,7 +292,7 @@ async def create_post_generation(
         gen_request.source_ids or [],  # List of strings (or empty list)
         gen_request.topic,  # String
         gen_request.voice,  # String
-        gen_request.target_length or "feature",  # String: snippet, feature, deep-dive, pillar
+        target_word_count,  # Integer: resolved word count (from user input or defaults)
         gen_request.custom_instructions,  # Optional string: user-specific guidance
     ]
 
@@ -1395,20 +1400,20 @@ async def create_bulk_generation(
     # Prevent cost overruns in bulk generation by enforcing per-plan word limits
     # ═══════════════════════════════════════════════════════════════════
     from app.models.billing import get_max_words_for_plan
-    
+
     max_words = get_max_words_for_plan(user_plan)
-    
+
     # Map target_length to approximate max words
     target_word_estimates = {
         "snippet": 550,      # 300-500 words + 10% tolerance
-        "medium": 1320,      # 800-1200 words + 10% tolerance  
+        "medium": 1320,      # 800-1200 words + 10% tolerance
         "feature": 1320,     # Alias for medium
         "deep-dive": 2200,   # 1500-2000 words + 10% tolerance
         "pillar": 3850,      # 2500-3500 words + 10% tolerance
     }
-    
+
     estimated_words = target_word_estimates.get(default_target_length, 1320)
-    
+
     if estimated_words > max_words:
         plan_name = user_plan.value if hasattr(user_plan, 'value') else str(user_plan)
         upgrade_plan = "Starter" if plan_name == "free" else "Pro"
@@ -1768,57 +1773,50 @@ async def create_bulk_generation(
             postId=post_id  # Include post_id in status tracking
         ))
 
-        # Acquire concurrency slot for this user's plan
-        slot_acquired = await concurrency_mgr.acquire_job_slot(user_id, user_plan, job_id)
-        if slot_acquired:
-            # Enqueue Celery task for background processing with all required parameters
-            try:
-                # Build task arguments matching generate_post signature
-                task_args = [
-                    post_id,  # Post placeholder ID
-                    job_id,  # Job tracking ID
-                    str(user_id),  # User ID as string for JSON serialization
-                    source_ids,  # List of source IDs
-                    post_item.topic,  # Topic/title
-                    voice,  # Voice preset
-                    default_target_length,  # Target length (from bulk job config)
-                    post_item.custom_instructions,  # Optional custom instructions
-                    None,  # linking_config (not supported in bulk yet)
-                    "blog",  # channel (default to blog)
-                    False,  # include_image_placeholder
-                    None,  # link_attachment
-                ]
+        # Enqueue Celery task for background processing with all required parameters
+        # Concurrency is now managed by Celery worker (--concurrency flag), not at API level
+        try:
+            # Build task arguments matching generate_post signature
+            task_args = [
+                post_id,  # Post placeholder ID
+                job_id,  # Job tracking ID
+                str(user_id),  # User ID as string for JSON serialization
+                source_ids,  # List of source IDs
+                post_item.topic,  # Topic/title
+                voice,  # Voice preset
+                default_target_length,  # Target length (from bulk job config)
+                post_item.custom_instructions,  # Optional custom instructions
+                None,  # linking_config (not supported in bulk yet)
+                "blog",  # channel (default to blog)
+                False,  # include_image_placeholder
+                None,  # link_attachment
+            ]
 
-                task = generate_post.apply_async(
-                    args=task_args,
-                    queue="generation",
-                )
+            task = generate_post.apply_async(
+                args=task_args,
+                queue="generation",
+            )
 
-                # Update job with Celery task ID
-                await db.jobs.update_one(
-                    {"_id": ObjectId(job_id)},
-                    {"$set": {"celeryTaskId": task.id, "updatedAt": datetime.utcnow()}}
-                )
+            # Update job with Celery task ID
+            await db.jobs.update_one(
+                {"_id": ObjectId(job_id)},
+                {"$set": {"celeryTaskId": task.id, "updatedAt": datetime.utcnow()}}
+            )
 
-                logger.info(f"✅ Enqueued Celery task {task.id} for bulk job {job_id}, post {post_id}, topic: '{post_item.topic}'")
-            except Exception as e:
-                # Release the slot if task enqueuing fails
-                await concurrency_mgr.release_job_slot(user_id, job_id)
-                logger.error(f"Failed to enqueue task for job {job_id}: {e}")
-                # Update job status to failed
-                await db.jobs.update_one(
-                    {"_id": ObjectId(job_id)},
-                    {
-                        "$set": {
-                            "status": "failed",
-                            "result.error": f"Failed to start generation: {str(e)}",
-                            "updatedAt": datetime.utcnow()
-                        }
+            logger.info(f"✅ Enqueued Celery task {task.id} for bulk job {job_id}, post {post_id}, topic: '{post_item.topic}'")
+        except Exception as e:
+            logger.error(f"Failed to enqueue task for job {job_id}: {e}")
+            # Update job status to failed
+            await db.jobs.update_one(
+                {"_id": ObjectId(job_id)},
+                {
+                    "$set": {
+                        "status": "failed",
+                        "result.error": f"Failed to start generation: {str(e)}",
+                        "updatedAt": datetime.utcnow()
                     }
-                )
-        else:
-            logger.warning(f"No concurrency slots available for user {user_id}, job {job_id} remains queued")
-            # Job remains in "pending" status and will be picked up later
+                }
+            )
 
     # Update bulk job with individual job IDs
     await db.jobs.update_one(
@@ -1846,11 +1844,13 @@ async def cancel_bulk_job(
     bulk_job_id: str,
     current_user: dict = Depends(get_current_user),
     db: Any = Depends(get_database),
+    concurrency_mgr: Any = Depends(get_concurrency_manager),
 ):
     """
     Cancel a bulk generation job.
 
     Marks the bulk job and all pending/running individual jobs as cancelled.
+    Releases concurrency slots so new jobs can start.
     Already completed posts remain completed.
     """
     user_id = current_user["_id"]
@@ -1869,7 +1869,7 @@ async def cancel_bulk_job(
         )
 
     # Check if already completed or failed
-    if bulk_job.get("status") in [JobStatus.COMPLETED.value, JobStatus.FAILED.value, "cancelled"]:
+    if bulk_job.get("status") in [JobStatus.COMPLETED.value, JobStatus.FAILED.value, JobStatus.CANCELLED.value]:
         return {
             "message": f"Bulk job already in '{bulk_job.get('status')}' state",
             "bulkJobId": bulk_job_id,
@@ -1879,42 +1879,61 @@ async def cancel_bulk_job(
     # Get individual job IDs
     individual_job_ids = bulk_job.get("result", {}).get("individual_job_ids", [])
 
-    # Cancel all pending/running individual jobs
+    # Cancel all pending/running individual jobs AND release their concurrency slots
     cancelled_count = 0
+    slots_released = 0
+
     if individual_job_ids:
-        result = await db.jobs.update_many(
-            {
-                "_id": {"$in": [ObjectId(jid) for jid in individual_job_ids]},
-                "status": {"$in": [JobStatus.PENDING.value, JobStatus.RUNNING.value]}
-            },
-            {
-                "$set": {
-                    "status": "cancelled",
-                    "errorMessage": "Cancelled by user",
-                    "updatedAt": datetime.utcnow(),
-                    "completedAt": datetime.utcnow()
+        # Find all jobs that need cancellation
+        jobs_to_cancel = await db.jobs.find({
+            "_id": {"$in": [ObjectId(jid) for jid in individual_job_ids]},
+            "status": {"$in": [JobStatus.PENDING.value, JobStatus.RUNNING.value]}
+        }).to_list(length=None)
+
+        # Update their status in database
+        if jobs_to_cancel:
+            result = await db.jobs.update_many(
+                {
+                    "_id": {"$in": [job["_id"] for job in jobs_to_cancel]}
+                },
+                {
+                    "$set": {
+                        "status": JobStatus.CANCELLED.value,
+                        "errorMessage": "Cancelled by user",
+                        "updatedAt": datetime.utcnow(),
+                        "completedAt": datetime.utcnow()
+                    }
                 }
-            }
-        )
-        cancelled_count = result.modified_count
+            )
+            cancelled_count = result.modified_count
+
+            # Release concurrency slots for each cancelled job
+            for job in jobs_to_cancel:
+                job_id = str(job["_id"])
+                try:
+                    released = await concurrency_mgr.release_job_slot(str(user_id), job_id)
+                    if released:
+                        slots_released += 1
+                except Exception as e:
+                    logger.error(f"Error releasing slot for job {job_id}: {e}")
 
     # Update bulk job status
     await db.jobs.update_one(
         {"_id": ObjectId(bulk_job_id)},
         {
             "$set": {
-                "status": "cancelled",
-                "errorMessage": f"Cancelled by user. {cancelled_count} jobs stopped.",
+                "status": JobStatus.CANCELLED.value,
+                "errorMessage": f"Cancelled by user. {cancelled_count} jobs stopped, {slots_released} slots released.",
                 "updatedAt": datetime.utcnow(),
                 "completedAt": datetime.utcnow()
             },
             "$push": {
-                "logs": f"Bulk job cancelled by user at {datetime.utcnow().isoformat()}"
+                "logs": f"Bulk job cancelled by user at {datetime.utcnow().isoformat()} - {slots_released} concurrency slots released"
             }
         }
     )
 
-    logger.info(f"✅ Cancelled bulk job {bulk_job_id}: stopped {cancelled_count} individual jobs")
+    logger.info(f"✅ Cancelled bulk job {bulk_job_id}: stopped {cancelled_count} jobs, released {slots_released} concurrency slots")
 
     return {
         "message": "Bulk job cancelled successfully",
@@ -2087,43 +2106,38 @@ async def retry_failed_bulk_posts(
             }
         )
 
-        # Acquire concurrency slot
-        slot_acquired = await concurrency_mgr.acquire_job_slot(user_id, user_plan, job_id)
-        if slot_acquired:
-            try:
-                # Enqueue Celery task
-                task_args = [
-                    post.get("postId"),  # Existing post ID
-                    job_id,  # New retry job ID
-                    str(user_id),
-                    post.get("sourceIds", []),
-                    topic,
-                    voice,
-                    target_length,
-                    custom_instructions,
-                    None,  # linking_config
-                    "blog",  # channel
-                    False,  # include_image_placeholder
-                    None,  # link_attachment
-                ]
+        # Enqueue retry task to Celery (concurrency managed by worker)
+        try:
+            # Enqueue Celery task
+            task_args = [
+                post.get("postId"),  # Existing post ID
+                job_id,  # New retry job ID
+                str(user_id),
+                post.get("sourceIds", []),
+                topic,
+                voice,
+                target_length,
+                custom_instructions,
+                None,  # linking_config
+                "blog",  # channel
+                False,  # include_image_placeholder
+                None,  # link_attachment
+            ]
 
-                task = generate_post.apply_async(
-                    args=task_args,
-                    queue="generation",
-                )
+            task = generate_post.apply_async(
+                args=task_args,
+                queue="generation",
+            )
 
-                await db.jobs.update_one(
-                    {"_id": ObjectId(job_id)},
-                    {"$set": {"celeryTaskId": task.id, "updatedAt": datetime.utcnow()}}
-                )
+            await db.jobs.update_one(
+                {"_id": ObjectId(job_id)},
+                {"$set": {"celeryTaskId": task.id, "updatedAt": datetime.utcnow()}}
+            )
 
-                retry_count += 1
-                logger.info(f"✅ Enqueued retry task {task.id} for bulk job {bulk_job_id}, row {row_index}")
-            except Exception as e:
-                await concurrency_mgr.release_job_slot(user_id, job_id)
-                logger.error(f"Failed to enqueue retry task for job {job_id}: {e}")
-        else:
-            logger.warning(f"Failed to acquire concurrency slot for retry job {job_id}")
+            retry_count += 1
+            logger.info(f"✅ Enqueued retry task {task.id} for bulk job {bulk_job_id}, row {row_index}")
+        except Exception as e:
+            logger.error(f"Failed to enqueue retry task for job {job_id}: {e}")
 
     logger.info(f"✅ Created {retry_count} retry jobs for bulk job {bulk_job_id}")
 
