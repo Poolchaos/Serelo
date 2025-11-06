@@ -22,13 +22,14 @@ class PostGenerateRequest(BaseModel):
     source_ids: Optional[List[str]] = Field(default=None, alias="sourceIds")  # Optional: enables brief-first workflow
     voice: str  # Professional, Casual, Witty, Technical
     custom_instructions: Optional[str] = Field(default=None, alias="customInstructions")
-    target_length: Optional[str] = Field(default="feature", alias="targetLength")  # snippet, feature, deep-dive, pillar
+    target_length: Optional[str] = Field(default=None, alias="targetLength")  # DEPRECATED: Use targetWordCount instead (snippet, feature, deep-dive, pillar)
+    target_word_count: Optional[int] = Field(default=None, alias="targetWordCount", description="Target word count for the post. If not provided, defaults based on channel.")
     linking_config: Optional[LinkingConfiguration] = Field(
         default=None,
         alias="linkingConfig",
         description="Configuration for automatic link insertion"
     )
-    channel: Optional[str] = Field(default="blog")  # blog, linkedin, facebook
+    channel: Optional[str] = Field(default="blog")  # blog, linkedin, facebook, twitter
     include_image_placeholder: Optional[bool] = Field(default=False, alias="includeImagePlaceholder")
     link_attachment: Optional[str] = Field(default=None, alias="linkAttachment")
 

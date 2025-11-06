@@ -285,7 +285,7 @@ class TestBulkGenerationWithWarnings:
 
     async def test_bulk_generation_continues_after_warning(self):
         """Bulk generation should continue to second post after first has warning.
-        
+
         This documents the expected behavior:
         - Post 1 completes with warnings (word count deviation)
         - Post 2 should still be queued and executed
@@ -293,7 +293,7 @@ class TestBulkGenerationWithWarnings:
         """
         # This is a documentation test for the expected behavior
         # The actual implementation ensures warnings don't fail jobs
-        
+
         # Key assertion: warnings return is_valid=True
         is_valid, hard_violations, warnings = validate_total_constraints(
             content_blocks=[{"heading": "Test", "wordCount": 2000, "level": "H2"}],
@@ -301,7 +301,7 @@ class TestBulkGenerationWithWarnings:
             custom_instructions=None,
             topic="Test"
         )
-        
+
         assert is_valid is True, "Posts with warnings should be VALID"
         assert len(hard_violations) == 0, "Warnings should not be hard violations"
         assert len(warnings) > 0, "Should have word count warning"

@@ -237,12 +237,12 @@ PLAN_DEFINITIONS = {
 def get_max_words_for_plan(plan_type: PlanType) -> int:
     """
     Get the maximum word count allowed per post for a given plan.
-    
+
     This prevents cost overruns by limiting extremely long generations.
-    
+
     Args:
         plan_type: The user's subscription plan
-        
+
     Returns:
         Maximum words per post for this plan
     """
