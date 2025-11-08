@@ -44,6 +44,52 @@ async def lifespan(app: FastAPI):
     """
     # Startup
     print("🚀 Starting Serelo API...")
+
+    # CRITICAL: Validate production configuration
+    if settings.ENVIRONMENT == "production":
+        print("🔒 Validating production configuration...")
+        validation_errors = []
+
+        # JWT Secret validation
+        if not settings.JWT_SECRET_KEY or len(settings.JWT_SECRET_KEY) < 32:
+            validation_errors.append("JWT_SECRET_KEY must be at least 32 characters")
+        if "CHANGE_ME" in settings.JWT_SECRET_KEY:
+            validation_errors.append("JWT_SECRET_KEY contains placeholder value")
+
+        # OpenAI API Key validation
+        if not settings.OPENAI_API_KEY:
+            validation_errors.append("OPENAI_API_KEY is required for content generation")
+        elif not settings.OPENAI_API_KEY.startswith("sk-"):
+            validation_errors.append("OPENAI_API_KEY format is invalid (must start with 'sk-')")
+
+        # Paystack validation (required for billing)
+        if not settings.PAYSTACK_SECRET_KEY:
+            validation_errors.append("PAYSTACK_SECRET_KEY is required for billing")
+        elif not settings.PAYSTACK_SECRET_KEY.startswith("sk_"):
+            validation_errors.append("PAYSTACK_SECRET_KEY format is invalid (must start with 'sk_')")
+
+        if not settings.PAYSTACK_PUBLIC_KEY:
+            validation_errors.append("PAYSTACK_PUBLIC_KEY is required for billing")
+        elif not settings.PAYSTACK_PUBLIC_KEY.startswith("pk_"):
+            validation_errors.append("PAYSTACK_PUBLIC_KEY format is invalid (must start with 'pk_')")
+
+        # Redis password validation
+        if "CHANGE_ME" in settings.REDIS_URL:
+            validation_errors.append("REDIS_URL contains placeholder password")
+
+        # Frontend URL validation
+        if not settings.FRONTEND_URL or settings.FRONTEND_URL == "http://localhost:3000":
+            validation_errors.append("FRONTEND_URL must be set to production domain")
+
+        if validation_errors:
+            error_msg = "\n".join([f"  ❌ {err}" for err in validation_errors])
+            raise RuntimeError(
+                f"🚨 PRODUCTION CONFIGURATION ERRORS:\n{error_msg}\n\n"
+                "Fix these issues before starting in production mode."
+            )
+
+        print("✅ Production configuration validated")
+
     await connect_to_mongo()
     await connect_to_redis()
 
@@ -141,6 +187,13 @@ allowed_origins = (
         "https://app.serelo.com",
     ]
 )
+
+# CRITICAL SECURITY CHECK: Prevent wildcard CORS in production
+if settings.ENVIRONMENT == "production" and "*" in allowed_origins:
+    raise RuntimeError(
+        "SECURITY ERROR: Wildcard CORS ('*') is not allowed in production with credentials. "
+        "Set ENVIRONMENT to a non-development value or configure specific FRONTEND_URL."
+    )
 
 app.add_middleware(
     CORSMiddleware,
