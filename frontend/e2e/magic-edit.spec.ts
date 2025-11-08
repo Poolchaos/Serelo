@@ -16,8 +16,6 @@ const TEST_EMAIL = 'test@example.com';
 const TEST_PASSWORD = 'password123';
 
 let testPostId: string;
-let authToken: string;
-let testProjectId: string;
 
 /**
  * Robust text selection with multiple strategies
@@ -88,38 +86,30 @@ async function selectTextRobustly(page: Page, containerSelector = '[data-testid=
     }
   }, containerSelector);
 
-  if (success) {
-    console.log('✓ Selection created successfully using Selection API');
-    // Wait for React to process selection
-    await page.waitForLoadState('networkidle', { timeout: 1000 }).catch(() => {});
+  return success;
+}
 
-    // Wait for React to process selection
-    await page.waitForLoadState('networkidle', { timeout: 1000 }).catch(() => {}); // Give it time to stream and update
+test.describe('Magic Edit Toolbar', () => {
+  test.beforeEach(async ({ page }) => {
+    // Login
+    await page.goto(`${BASE_URL}/login`);
+    await page.fill('input[type="email"]', TEST_EMAIL);
+    await page.fill('input[type="password"]', TEST_PASSWORD);
+    await page.click('button[type="submit"]');
+    await page.waitForURL('**/dashboard');
 
-    // Debug: Check what's visible on the page
-    const visibleText = await page.locator('body').textContent();
-    console.log('Page contains "updated"?', visibleText?.toLowerCase().includes('updated'));
-    console.log('Page contains "error"?', visibleText?.toLowerCase().includes('error'));
-
-    // Check if the toolbar is still visible or if it closed (indicates success)
-    const toolbarStillVisible = await toolbar.isVisible().catch(() => false);
-    console.log('Toolbar still visible after streaming?', toolbarStillVisible);
-
-    // Try to find any toast or notification
-    const anyToast = page.locator('[role="alert"], [role="status"], .toast, [class*="toast"]').first();
-    const toastVisible = await anyToast.isVisible({ timeout: 1000 }).catch(() => false);
-    if (toastVisible) {
-      const toastText = await anyToast.textContent();
-      console.log('Toast message found:', toastText);
+    // Create a test post if needed
+    if (!testPostId) {
+      await page.goto(`${BASE_URL}/posts/new`);
+      await page.fill('[data-testid="post-content"]', 'This is a test post content for magic edit testing. It has enough text to be selectable and editable.');
+      await page.click('button:has-text("Save")');
+      await page.waitForURL('**/posts/*');
+      testPostId = page.url().split('/').pop() || '';
     } else {
-      console.log('No toast found');
+      await page.goto(`${BASE_URL}/posts/${testPostId}`);
     }
 
-    // Content should be updated
-    const updatedContent = page.locator('[data-testid="post-content"]');
-    await expect(updatedContent).not.toBeEmpty();
-
-    console.log('✅ Test completed - streaming and content update worked!');
+    await page.waitForSelector('[data-testid="post-content"]');
   });
 
   test('should expand selected text', async ({ page }) => {
@@ -143,7 +133,6 @@ async function selectTextRobustly(page: Page, containerSelector = '[data-testid=
 
     // Wait for React to process selection
     await page.waitForLoadState('networkidle', { timeout: 1000 }).catch(() => {});
-    const toolbar = page.locator('[aria-label="Magic Edit Toolbar"]');
     await toolbar.waitFor({ state: 'visible', timeout: 5000 });
 
     // Click Shorten button with force
@@ -151,7 +140,6 @@ async function selectTextRobustly(page: Page, containerSelector = '[data-testid=
 
     // Wait for React to process selection
     await page.waitForLoadState('networkidle', { timeout: 1000 }).catch(() => {});
-    const toolbar = page.locator('[aria-label="Magic Edit Toolbar"]');
     await toolbar.waitFor({ state: 'visible', timeout: 5000 });
 
     // Click Custom Command button with force
@@ -187,7 +175,6 @@ async function selectTextRobustly(page: Page, containerSelector = '[data-testid=
 
     // Wait for React to process selection
     await page.waitForLoadState('networkidle', { timeout: 1000 }).catch(() => {});
-    const toolbar = page.locator('[aria-label="Magic Edit Toolbar"]');
     await toolbar.waitFor({ state: 'visible', timeout: 5000 });
 
     // Open tone dropdown with force
@@ -204,7 +191,6 @@ async function selectTextRobustly(page: Page, containerSelector = '[data-testid=
 
     // Wait for React to process selection
     await page.waitForLoadState('networkidle', { timeout: 1000 }).catch(() => {});
-    const toolbar = page.locator('[aria-label="Magic Edit Toolbar"]');
     await toolbar.waitFor({ state: 'visible', timeout: 5000 });
 
     // Click dismiss button with force

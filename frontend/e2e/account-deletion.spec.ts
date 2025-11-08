@@ -197,16 +197,16 @@ test.describe('Account Deletion Flow', () => {
     await page.waitForSelector('h1:has-text("Profile Settings")');
     await page.click('button:has-text("Account")');
 
-    // Should show pending deletion status
+    // Should show pending deletion status (use first() to avoid strict mode violation)
     const pendingStatus = page.locator('text=/pending.*deletion/i').or(
       page.locator('text=/scheduled.*deletion/i')
-    );
+    ).first();
     await expect(pendingStatus).toBeVisible({ timeout: 5000 });
 
     // Should show scheduled date (30 days)
     const scheduledDate = page.locator('text=/30.*day/i').or(
       page.locator('text=/will be deleted/i')
-    );
+    ).first();
     await expect(scheduledDate).toBeVisible();
   });
 
