@@ -19,6 +19,7 @@ class JobStatus(str, Enum):
     """Status of async job."""
     PENDING = "pending"
     RUNNING = "running"
+    RETRYING = "retrying"  # Waiting to retry after rate limit or transient error
     COMPLETED = "completed"
     FAILED = "failed"
     CANCELLED = "cancelled"

@@ -487,8 +487,9 @@ def validate_total_constraints(
 
     # ═══════════════════════════════════════════════════════════════════
     # FRAMEWORK POSTS: Special handling (word count = warning, structure = hard)
+    # Only apply framework validation if user hasn't specified explicit target_length
     # ═══════════════════════════════════════════════════════════════════
-    if topic and is_framework_topic(topic, custom_instructions):
+    if topic and is_framework_topic(topic, custom_instructions, target_length if isinstance(target_length, str) else None):
         # Framework word count: Soft warning (user can adjust)
         if total_words < 300 or total_words > 550:  # 10% tolerance on 300-500 range
             warnings.append(
@@ -1168,8 +1169,8 @@ Fix all issues above and regenerate the section.
             previous_context = h3_content[-500:] if len(h3_content) > 500 else h3_content
 
     # For framework posts, add the mandatory CTA
-    # Framework enforcement is disabled if user provides custom structure in Additional Instructions
-    if topic and is_framework_topic(topic, custom_instructions):
+    # Framework enforcement is disabled if user provides custom structure or explicit target_length
+    if topic and is_framework_topic(topic, custom_instructions, target_length):
         logger.info("[GENERATION] ✅ Adding mandatory CTA for framework post")
         cta_text = "\n\n**Run this framework with one use case this week to avoid 12-month AI failures.**"
         full_draft_parts.append(cta_text)
@@ -2206,6 +2207,10 @@ def generate_post(
             f"(attempt {retry_count + 1}/{max_rate_limit_retries})"
         )
 
+        # Update status to RETRYING to distinguish from actively running tasks
+        _update_post(post_id, {"status": PostStatus.RETRYING.value})
+        _update_job(job_id, {"status": JobStatus.RETRYING.value})
+
         # Record with circuit breaker for monitoring
         loop = asyncio.new_event_loop()
         asyncio.set_event_loop(loop)
@@ -2374,6 +2379,11 @@ def generate_post(
                 job_id,
                 f"Error occurred, retrying in 60 seconds... (attempt {self.request.retries + 2}/3)"
             )
+
+            # Update status to RETRYING
+            _update_post(post_id, {"status": PostStatus.RETRYING.value})
+            _update_job(job_id, {"status": JobStatus.RETRYING.value})
+
             raise self.retry(exc=e, countdown=60)
         else:
             # Max retries exceeded, mark as FAILED

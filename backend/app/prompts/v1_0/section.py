@@ -64,13 +64,15 @@ def get_section_prompt(
         Formatted prompt string for LLM
     """
     # Detect if this is a framework post
-    # Framework enforcement is disabled if user provides custom structure in Additional Instructions
+    # Framework enforcement is disabled if user provides custom structure or explicit target_length
     is_framework = False
     if topic:
-        is_framework = is_framework_topic(topic, custom_instructions)
-        logger.info(f"[SECTION] Framework detection for topic '{topic}': {is_framework}, heading='{heading}'")
+        is_framework = is_framework_topic(topic, custom_instructions, target_length)
+        logger.info(f"[SECTION] Framework detection for topic '{topic}': {is_framework}, heading='{heading}', target_length='{target_length}'")
         if custom_instructions and not is_framework:
             logger.info(f"[SECTION] Framework detection disabled - user provided custom structure")
+        if target_length and not is_framework:
+            logger.info(f"[SECTION] Framework detection disabled - user specified target_length='{target_length}'")
 
     # Add framework-specific enforcement if detected
     framework_enforcement = ""

@@ -1545,14 +1545,20 @@ async def create_bulk_generation(
 
     # Check for validation errors
     if validation_errors:
-        error_summary = f"CSV validation failed with {len(validation_errors)} errors"
-        error_details = validation_errors[:10]  # Limit to first 10 errors
+        from app.core.error_helpers import CSVErrorHelper
+
+        error_summary_stats = CSVErrorHelper.create_error_summary(validation_errors)
+        error_summary = f"CSV validation failed: {error_summary_stats['errors']} errors, {error_summary_stats['warnings']} warnings in {error_summary_stats['affected_rows']} rows"
+        error_details = validation_errors[:20]  # Show first 20 errors
+
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail={
                 "message": error_summary,
                 "errors": error_details,
-                "total_errors": len(validation_errors)
+                "summary": error_summary_stats,
+                "total_errors": len(validation_errors),
+                "docs_url": "/help-center/articles/08-bulk-generation-csv"
             }
         )
 

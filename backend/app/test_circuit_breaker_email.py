@@ -11,17 +11,17 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import redis.asyncio as redis
 from services.circuit_breaker_service import CircuitBreakerService
+from core.config import get_settings
 
 
 async def test_email_notification():
     """Test circuit breaker email notification."""
     print("🧪 Testing circuit breaker email notification...")
 
-    # Connect to Redis
-    redis_client = redis.Redis(
-        host="redis",
-        port=6379,
-        password="1i6kVSUndy5ikkQyc4RRnUPzpPxSrx2eLJW3HtKF9L0",
+    # Connect to Redis using environment configuration
+    settings = get_settings()
+    redis_client = redis.Redis.from_url(
+        settings.REDIS_URL,
         decode_responses=True
     )
 

@@ -20,6 +20,7 @@ class PostStatus(str, Enum):
     """Status of post generation."""
     DRAFT = "draft"  # Manually created or placeholder
     GENERATING = "generating"  # AI generation in progress
+    RETRYING = "retrying"  # Waiting to retry after rate limit or transient error
     GENERATED = "generated"  # AI generation completed successfully
     REVIEW = "review"  # Awaiting user review
     SCHEDULED = "scheduled"  # Scheduled for publishing
