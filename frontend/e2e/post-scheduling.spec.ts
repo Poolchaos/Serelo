@@ -123,22 +123,9 @@ test.describe('Post Scheduling - Calendar View', () => {
     // Wait for calendar component and posts to render
     await page.waitForSelector('.rbc-calendar', { state: 'visible', timeout: 15000 });
     await page.waitForLoadState('networkidle', { timeout: 2000 }).catch(() => {}); // Wait for events to render
-    await page.waitForLoadState('networkidle', { timeout: 2000 }).catch(() => {}); // Wait for events to render
-    await page.waitForLoadState('networkidle', { timeout: 2000 }).catch(() => {});
 
-        // Try to select with force option for mobile
-        await filterSelect.first().selectOption('facebook', { timeout: 5000 });
-
-        // Check if filtering worked (posts may still be visible depending on implementation)
-        const facebookPost = page.locator('text=/Facebook only post/').first();
-        if (await facebookPost.isVisible({ timeout: 2000 }).catch(() => false)) {
-          await expect(facebookPost).toBeVisible();
-        }
-      } catch (error) {
-        // Filter UI not available or not visible on this viewport - skip test
-        console.log('Filter select not available or not visible on mobile, skipping filter test');
-      }
-    }
+    // Verify scheduled posts appear on calendar
+    await expect(page.locator('.rbc-event')).toHaveCount(2, { timeout: 10000 });
   });
 
   test('should switch between calendar views', async ({ page }) => {
