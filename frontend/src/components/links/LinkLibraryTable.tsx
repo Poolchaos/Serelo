@@ -84,7 +84,7 @@ export function LinkLibraryTable({ links, onEdit, onDelete }: LinkLibraryTablePr
       <div className="flex flex-col sm:flex-row gap-4">
         {/* Search */}
         <div className="flex-1 relative">
-          <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-5 h-5" />
+          <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-5 h-5 pointer-events-none" />
           <input
             type="text"
             placeholder="Search by source page, target URL, or anchor text..."
@@ -124,22 +124,22 @@ export function LinkLibraryTable({ links, onEdit, onDelete }: LinkLibraryTablePr
         </div>
       ) : (
         <div className="overflow-x-auto">
-          <table className="min-w-full divide-y divide-gray-200">
+          <table className="w-full divide-y divide-gray-200" style={{ tableLayout: 'fixed' }}>
             <thead className="bg-gray-50">
               <tr>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider" style={{ width: '120px' }}>
                   Source Page
                 </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider" style={{ width: '180px' }}>
                   Target URL
                 </th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                   Anchor Texts
                 </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider" style={{ width: '100px' }}>
                   Priority
                 </th>
-                <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
+                <th className="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider" style={{ width: '100px' }}>
                   Actions
                 </th>
               </tr>
@@ -147,17 +147,20 @@ export function LinkLibraryTable({ links, onEdit, onDelete }: LinkLibraryTablePr
             <tbody className="bg-white divide-y divide-gray-200">
               {filteredLinks.map((link) => (
                 <tr key={link._id} className="hover:bg-gray-50">
-                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                    {link.sourcePage}
+                  <td className="px-4 py-4 text-sm text-gray-900">
+                    <div className="truncate" title={link.sourcePage}>
+                      {link.sourcePage}
+                    </div>
                   </td>
-                  <td className="px-6 py-4 text-sm text-gray-900">
+                  <td className="px-4 py-4 text-sm text-gray-900">
                     <a
                       href={link.targetUrl}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="flex items-center gap-1 text-blue-600 hover:text-blue-800 hover:underline"
+                      title={link.targetUrl}
                     >
-                      <span className="truncate max-w-xs">{link.targetUrl}</span>
+                      <span className="truncate">{link.targetUrl}</span>
                       <ExternalLink className="w-3 h-3 flex-shrink-0" />
                     </a>
                   </td>
@@ -173,12 +176,12 @@ export function LinkLibraryTable({ links, onEdit, onDelete }: LinkLibraryTablePr
                       ))}
                     </div>
                   </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm">
+                  <td className="px-4 py-4 whitespace-nowrap text-sm">
                     <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${PRIORITY_COLORS[link.priority]}`}>
                       {PRIORITY_LABELS[link.priority]}
                     </span>
                   </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
+                  <td className="px-4 py-4 whitespace-nowrap text-right text-sm font-medium">
                     <div className="flex items-center justify-end gap-2">
                       <button
                         onClick={() => onEdit(link)}

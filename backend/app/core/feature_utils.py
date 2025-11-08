@@ -17,7 +17,7 @@ from bson import ObjectId
 from app.schemas.billing import PlanType
 
 
-async def get_user_plan(current_user: dict, db: Any) -> PlanType:
+async def get_user_plan(current_user: dict, db: Any = None) -> PlanType:
     """
     Get the user's current subscription plan.
 
@@ -26,7 +26,7 @@ async def get_user_plan(current_user: dict, db: Any) -> PlanType:
 
     Args:
         current_user: User dict from get_current_user dependency
-        db: Database connection
+        db: Database connection (optional, will get from get_database() if not provided)
 
     Returns:
         PlanType enum value
@@ -34,6 +34,11 @@ async def get_user_plan(current_user: dict, db: Any) -> PlanType:
     user_id = current_user.get("_id")
     if not user_id:
         return PlanType.FREE
+
+    # Get database if not provided
+    if db is None:
+        from app.db.mongodb import get_database
+        db = get_database()
 
     # Convert string ID to ObjectId if needed
     if isinstance(user_id, str):
@@ -51,14 +56,24 @@ async def get_user_plan(current_user: dict, db: Any) -> PlanType:
     # Get plan type from subscription
     plan_type = subscription.get("plan_type", "free")
 
-    # Map to PlanType enum
+    # Map to PlanType enum (handle both string and enum values)
+    if isinstance(plan_type, PlanType):
+        return plan_type
+
+    # Handle legacy/invalid plan names
+    plan_type_lower = str(plan_type).lower()
+
     plan_mapping = {
         "free": PlanType.FREE,
         "starter": PlanType.STARTER,
         "pro": PlanType.PRO,
+        "business": PlanType.BUSINESS,
+        "enterprise": PlanType.ENTERPRISE,
+        # Handle legacy values
+        "infinite": PlanType.ENTERPRISE,  # Map infinite to enterprise
     }
 
-    return plan_mapping.get(plan_type, PlanType.FREE)
+    return plan_mapping.get(plan_type_lower, PlanType.FREE)
 
 
 def get_user_plan_sync(current_user: dict) -> PlanType:
@@ -69,20 +84,31 @@ def get_user_plan_sync(current_user: dict) -> PlanType:
     Falls back to FREE if not found.
 
     Args:
-        current_user: User dict with optional planType field
+        current_user: User dict with optional planType or plan field
 
     Returns:
         PlanType enum value
     """
-    plan_type = current_user.get("planType", "free")
+    plan_type = current_user.get("planType") or current_user.get("plan", "free")
+
+    # Handle if already a PlanType enum
+    if isinstance(plan_type, PlanType):
+        return plan_type
+
+    # Handle legacy/invalid plan names
+    plan_type_lower = str(plan_type).lower()
 
     plan_mapping = {
         "free": PlanType.FREE,
         "starter": PlanType.STARTER,
         "pro": PlanType.PRO,
+        "business": PlanType.BUSINESS,
+        "enterprise": PlanType.ENTERPRISE,
+        # Handle legacy values
+        "infinite": PlanType.ENTERPRISE,  # Map infinite to enterprise
     }
 
-    return plan_mapping.get(plan_type, PlanType.FREE)
+    return plan_mapping.get(plan_type_lower, PlanType.FREE)
 
 
 def has_white_label_access(user_plan: PlanType) -> bool:

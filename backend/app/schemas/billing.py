@@ -42,7 +42,7 @@ class PlanDetails(BaseModel):
     """Plan information and pricing."""
     plan_type: PlanType
     name: str
-    price: Decimal = Field(..., description="Price in ZAR")
+    price: float = Field(..., description="Price in the specified currency")
     currency: str = Field(default="ZAR", description="Currency code")
     post_limit: int = Field(..., description="Maximum posts per month (-1 for unlimited)")
     post_limit_display: str = Field(default="", description="Human-readable post limit")
@@ -59,11 +59,25 @@ class CreateCheckoutRequest(BaseModel):
 
 
 class CreateCheckoutResponse(BaseModel):
-    """Response from creating a checkout session."""
-    checkout_url: str
-    reference: str
-    amount: int = Field(..., description="Amount in cents (ZAR kobo)")
-    currency: str = Field(default="ZAR", description="Currency code")
+    """Response from creating a checkout session.
+
+    For upgrades: Returns checkout_url, reference, amount (payment required)
+    For downgrades: Returns downgrade_scheduled, effective_date (no payment)
+    """
+    # Upgrade fields (optional for downgrades)
+    checkout_url: Optional[str] = None
+    reference: Optional[str] = None
+    amount: Optional[int] = Field(None, description="Amount in cents (ZAR kobo)")
+    currency: Optional[str] = Field(default="ZAR", description="Currency code")
+
+    # Downgrade fields (optional for upgrades)
+    message: Optional[str] = None
+    status: Optional[str] = None
+    downgrade_scheduled: Optional[bool] = None
+    effective_date: Optional[str] = None
+    current_plan: Optional[str] = None
+    downgrade_to: Optional[str] = None
+    billing_cycle_end: Optional[str] = None
 
 
 class PaymentWebhookData(BaseModel):
@@ -83,7 +97,8 @@ class SubscriptionInfo(BaseModel):
     paystack_customer_code: Optional[str] = None
     paystack_subscription_code: Optional[str] = None
     next_billing_date: Optional[datetime] = None
-    amount: Optional[Decimal] = None
+    amount: Optional[float] = None  # Subscription amount (using float for JSON serialization)
+    currency: str = "ZAR"  # Currency code (ZAR, USD, etc.)
     cancel_at_period_end: bool = False  # If True, subscription will cancel at period end
     downgrade_to: Optional[PlanType] = None  # If set, subscription will downgrade to this plan at period end
 

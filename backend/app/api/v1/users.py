@@ -142,6 +142,21 @@ async def get_me(
 
     updated_at = current_user.get("updated_at", created_at)
 
+    # Get active subscription information for UI display
+    subscription = await db.subscriptions.find_one({
+        "user_id": user_id,
+        "status": {"$in": ["active", "pending"]}
+    })
+
+    subscription_tier = None
+    posts_used = None
+    posts_limit = None
+
+    if subscription:
+        subscription_tier = subscription.get("plan_type")
+        posts_used = subscription.get("posts_used", 0)
+        posts_limit = subscription.get("posts_limit")
+
     return UserProfileResponse(
         id=str(current_user["_id"]),
         email=current_user["email"],
@@ -156,6 +171,9 @@ async def get_me(
         deletion_requested_at=current_user.get("deletion_requested_at"),
         deletion_scheduled_at=current_user.get("deletion_scheduled_at"),
         deletion_reason=current_user.get("deletion_reason"),
+        subscription_tier=subscription_tier,
+        posts_used=posts_used,
+        posts_limit=posts_limit,
     )
 
 

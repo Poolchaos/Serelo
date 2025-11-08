@@ -21,7 +21,7 @@ from app.core.config import settings
 from app.db.mongodb import get_database
 from app.models.user import User, PyObjectId
 from app.models.billing import (
-    Subscription, PaymentTransaction, UsageRecord, PLAN_DEFINITIONS
+    Subscription, PaymentTransaction, UsageRecord, PLAN_DEFINITIONS, PLAN_HIERARCHY
 )
 from app.schemas.billing import (
     PlanType, SubscriptionStatus, PaymentStatus,
@@ -170,7 +170,7 @@ async def get_plans(
         plans.append(PlanDetails(
             plan_type=plan_type,
             name=plan_info["name"],
-            price=price,
+            price=float(price) if isinstance(price, Decimal) else price,
             currency=user_currency,
             post_limit=post_limit,
             post_limit_display=post_limit_display,
@@ -248,7 +248,8 @@ async def get_subscription(
         paystack_customer_code=subscription.paystack_customer_code,
         paystack_subscription_code=subscription.paystack_subscription_code,
         next_billing_date=subscription.next_billing_date,
-        amount=subscription.amount,
+        amount=float(subscription.amount) if subscription.amount else None,
+        currency=subscription.currency,
         cancel_at_period_end=subscription.cancel_at_period_end,
         downgrade_to=subscription.downgrade_to
     )
@@ -262,8 +263,13 @@ async def get_usage(
     """Get current user's usage information."""
     subscription_info = await get_subscription(current_user, db)
 
-    posts_remaining = max(0, subscription_info.posts_limit - subscription_info.posts_used)
-    usage_percentage = (subscription_info.posts_used / subscription_info.posts_limit * 100) if subscription_info.posts_limit > 0 else 0
+    # Handle unlimited plans (posts_limit = -1)
+    if subscription_info.posts_limit == -1:
+        posts_remaining = -1  # Unlimited
+        usage_percentage = 0.0  # No limit, so no percentage
+    else:
+        posts_remaining = max(0, subscription_info.posts_limit - subscription_info.posts_used)
+        usage_percentage = (subscription_info.posts_used / subscription_info.posts_limit * 100) if subscription_info.posts_limit > 0 else 0
 
     return UsageInfo(
         posts_used=subscription_info.posts_used,
@@ -295,8 +301,7 @@ async def create_checkout(
 
     subscriptions_collection = db.subscriptions
 
-    # CRITICAL SECURITY CHECK: Prevent resubscription during active cycle
-    # Find any active subscription or one marked for cancellation
+    # Check for existing active subscription
     existing_subscription = await subscriptions_collection.find_one({
         "user_id": PyObjectId(current_user["_id"]),
         "status": SubscriptionStatus.ACTIVE,
@@ -308,30 +313,85 @@ async def create_checkout(
 
     if existing_subscription:
         subscription = Subscription(**existing_subscription)
+        requested_plan = request.plan_type
 
-        # Check if user is trying to game the system
-        if subscription.cancel_at_period_end:
-            # User cancelled but still has access - prevent resubscription
-            if subscription.billing_cycle_end and datetime.utcnow() < subscription.billing_cycle_end:
+        # Check if this is an upgrade (moving to a higher tier)
+        current_tier = PLAN_HIERARCHY.get(subscription.plan_type, 0)
+        requested_tier = PLAN_HIERARCHY.get(requested_plan, 0)
+        is_upgrade = requested_tier > current_tier        # ALLOW UPGRADES: If user is upgrading, let them proceed
+        # The webhook will handle cancelling the old subscription and activating the new one
+        if is_upgrade:
+            logger.info(f"User {current_user['_id']} upgrading from {subscription.plan_type} to {requested_plan}")
+            # Continue with subscription creation - webhook will handle transition
+
+        # HANDLE DOWNGRADES: Schedule for end of billing period, NO immediate payment
+        elif requested_tier < current_tier:
+            logger.info(f"User {current_user['_id']} downgrading from {subscription.plan_type} to {requested_plan}")
+
+            # Mark current subscription for downgrade at period end
+            await subscriptions_collection.update_one(
+                {"_id": subscription.id},
+                {
+                    "$set": {
+                        "downgrade_to": requested_plan,
+                        "updated_at": datetime.utcnow()
+                    }
+                }
+            )
+
+            plan_info = PLAN_DEFINITIONS[requested_plan]
+
+            # Send email notification that downgrade is scheduled
+            from app.services.email_service import EmailService
+            email_service = EmailService()
+            try:
+                await email_service.send_downgrade_scheduled_email(
+                    to_email=current_user["email"],
+                    user_name=current_user.get("name", ""),
+                    current_plan=subscription.plan_type,
+                    new_plan=requested_plan,
+                    effective_date=subscription.billing_cycle_end
+                )
+                logger.info(f"Sent downgrade scheduled email to {current_user['email']}")
+            except Exception as e:
+                logger.error(f"Failed to send downgrade scheduled email: {e}")
+                # Don't fail the request if email fails
+
+            # Return success WITHOUT creating payment session
+            return {
+                "message": f"Downgrade to {plan_info['name']} scheduled",
+                "status": "success",
+                "downgrade_scheduled": True,
+                "effective_date": subscription.billing_cycle_end.isoformat() if subscription.billing_cycle_end else None,
+                "current_plan": subscription.plan_type,
+                "downgrade_to": requested_plan,
+                "billing_cycle_end": subscription.billing_cycle_end.isoformat() if subscription.billing_cycle_end else None,
+            }
+
+        # BLOCK SAME PLAN resubscription
+        elif requested_tier == current_tier:
+            if subscription.cancel_at_period_end:
+                # User cancelled but still has access - prevent resubscription to same plan
+                if subscription.billing_cycle_end and datetime.utcnow() < subscription.billing_cycle_end:
+                    raise HTTPException(
+                        status_code=status.HTTP_400_BAD_REQUEST,
+                        detail=(
+                            f"You already have an active subscription that runs until "
+                            f"{subscription.billing_cycle_end.strftime('%B %d, %Y')}. "
+                            f"You cannot subscribe to the same plan until your current billing period ends. "
+                            f"This prevents duplicate charges."
+                        )
+                    )
+            else:
+                # User has fully active subscription to same plan - prevent duplicate
                 raise HTTPException(
                     status_code=status.HTTP_400_BAD_REQUEST,
                     detail=(
-                        f"You already have an active subscription that runs until "
-                        f"{subscription.billing_cycle_end.strftime('%B %d, %Y')}. "
-                        f"You cannot subscribe to a new plan until your current billing period ends. "
-                        f"This prevents duplicate charges."
+                        f"You already have an active {subscription.plan_type.upper()} subscription. "
+                        f"If you want to upgrade, please choose a higher tier plan. "
+                        f"If you want to cancel, use the cancellation option."
                     )
                 )
-        else:
-            # User has fully active subscription - prevent duplicate purchase
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail=(
-                    f"You already have an active {subscription.plan_type.upper()} subscription. "
-                    f"To change your plan, please cancel your current subscription first and wait "
-                    f"for your billing cycle to end on {subscription.billing_cycle_end.strftime('%B %d, %Y') if subscription.billing_cycle_end else 'cycle end'}."
-                )
-            )
 
     plan_info = PLAN_DEFINITIONS[request.plan_type]
 
@@ -448,12 +508,13 @@ async def verify_payment(
             current_plan_type = existing_subscription.get("plan_type")
             new_plan_type = transaction.plan_type
 
-            # Define plan hierarchy: FREE < STARTER < PRO
-            plan_hierarchy = {PlanType.FREE: 0, PlanType.STARTER: 1, PlanType.PRO: 2}
+            # Use centralized plan hierarchy
+            current_tier = PLAN_HIERARCHY.get(current_plan_type, 0)
+            new_tier = PLAN_HIERARCHY.get(new_plan_type, 0)
 
-            if plan_hierarchy.get(new_plan_type, 0) < plan_hierarchy.get(current_plan_type, 0):
+            if new_tier < current_tier:
                 is_downgrade = True
-            elif plan_hierarchy.get(new_plan_type, 0) > plan_hierarchy.get(current_plan_type, 0):
+            elif new_tier > current_tier:
                 is_upgrade = True
 
         # Handle DOWNGRADE: Set downgrade_to, keep current subscription active
@@ -526,6 +587,22 @@ async def verify_payment(
         )
 
         await subscriptions_collection.insert_one(subscription.dict())
+
+        # Send subscription started email for upgrades/new subscriptions
+        try:
+            from app.services.email_service import EmailService
+            email_service = EmailService()
+            await email_service.send_subscription_started_email(
+                to_email=current_user["email"],
+                user_name=current_user.get("name", ""),
+                plan_name=subscription.plan_type.title(),
+                amount=plan_info["price"],
+                currency=plan_info.get("currency", "ZAR")
+            )
+            logger.info(f"Subscription started email sent to {current_user['email']} for {subscription.plan_type}")
+        except Exception as e:
+            logger.error(f"Failed to send subscription started email: {e}")
+            # Don't fail the request if email fails
 
         return {
             "message": "Payment verified and subscription activated",
@@ -666,6 +743,151 @@ async def cancel_subscription(
     }
 
 
+@router.post("/cancel-downgrade")
+async def cancel_downgrade(
+    current_user: dict = Depends(get_current_user),
+    db = Depends(get_database)
+):
+    """
+    Cancel a scheduled downgrade.
+
+    If user has scheduled a downgrade (downgrade_to field set),
+    this removes it and keeps them on their current plan.
+    """
+    subscriptions_collection = db.subscriptions
+
+    # Find active subscription with scheduled downgrade
+    subscription = await subscriptions_collection.find_one({
+        "user_id": PyObjectId(current_user["_id"]),
+        "status": SubscriptionStatus.ACTIVE,
+        "downgrade_to": {"$exists": True, "$ne": None}
+    })
+
+    if not subscription:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="No scheduled downgrade found"
+        )
+
+    # Get plan info for messaging
+    current_plan = subscription.get("plan_type")
+    downgrade_to = subscription.get("downgrade_to")
+    billing_cycle_end = subscription.get("billing_cycle_end")
+
+    # Remove downgrade_to field
+    await subscriptions_collection.update_one(
+        {"_id": subscription["_id"]},
+        {
+            "$unset": {"downgrade_to": ""},
+            "$set": {"updated_at": datetime.utcnow()}
+        }
+    )
+
+    logger.info(f"Cancelled downgrade for user {current_user['_id']}: {current_plan} -> {downgrade_to}")
+
+    # Send confirmation email
+    try:
+        from app.services.email_service import EmailService
+        email_service = EmailService()
+        await email_service.send_downgrade_cancellation_email(
+            to_email=current_user["email"],
+            user_name=current_user.get("name", current_user["email"]),
+            current_plan=current_plan,
+            cancelled_downgrade_to=downgrade_to,
+            billing_cycle_end=billing_cycle_end
+        )
+    except Exception as e:
+        logger.error(f"Failed to send downgrade cancellation email: {e}")
+        # Don't fail the request if email fails
+
+    return {
+        "message": f"Downgrade cancelled. You'll remain on {current_plan.upper()} plan",
+        "status": "success",
+        "current_plan": current_plan,
+        "cancelled_downgrade_to": downgrade_to
+    }
+
+
+@router.post("/reactivate-subscription")
+async def reactivate_subscription(
+    current_user: dict = Depends(get_current_user),
+    db = Depends(get_database)
+):
+    """
+    Reactivate a subscription that was scheduled for cancellation.
+
+    This removes the cancel_at_period_end flag and re-enables auto-renewal.
+    Only works if the subscription is still active (before the billing cycle ends).
+    """
+    subscriptions_collection = db.subscriptions
+
+    # Find subscription marked for cancellation
+    subscription_doc = await subscriptions_collection.find_one({
+        "user_id": PyObjectId(current_user["_id"]),
+        "status": SubscriptionStatus.ACTIVE,
+        "cancel_at_period_end": True
+    })
+
+    if not subscription_doc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="No active subscription found scheduled for cancellation. Your subscription may have already ended or been fully cancelled."
+        )
+
+    subscription = Subscription(**subscription_doc)
+
+    # Check if billing cycle has already ended
+    if subscription.billing_cycle_end and datetime.utcnow() > subscription.billing_cycle_end:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Your subscription billing period has ended. Please create a new subscription instead."
+        )
+
+    # Remove cancellation flag
+    now = datetime.utcnow()
+    await subscriptions_collection.update_one(
+        {"_id": subscription.id},
+        {
+            "$set": {
+                "cancel_at_period_end": False,
+                "cancelled_at": None,
+                "cancellation_reason": None,
+                "updated_at": now
+            }
+        }
+    )
+
+    # Note: Re-enabling auto-renewal on Paystack would require calling their API
+    # This depends on whether Paystack allows re-enabling disabled subscriptions
+    # For now, we just update our database. User may need to create new subscription
+    # if Paystack subscription was fully disabled.
+
+    logger.info(f"Reactivated subscription for user {current_user['_id']}, plan: {subscription.plan_type}")
+
+    # Send reactivation confirmation email
+    try:
+        from app.services.email_service import EmailService
+        email_service = EmailService()
+        await email_service.send_subscription_reactivation_email(
+            to_email=current_user["email"],
+            user_name=current_user.get("name", current_user["email"]),
+            plan_type=subscription.plan_type,
+            billing_cycle_end=subscription.billing_cycle_end,
+            posts_limit=subscription.posts_limit
+        )
+    except Exception as e:
+        logger.error(f"Failed to send reactivation email: {e}")
+        # Don't fail the request if email fails
+
+    return {
+        "message": "Subscription reactivated successfully",
+        "plan_type": subscription.plan_type,
+        "billing_cycle_end": subscription.billing_cycle_end,
+        "status": "active",
+        "cancel_at_period_end": False
+    }
+
+
 @router.post("/webhook")
 async def paystack_webhook(
     request: Request,
@@ -721,7 +943,7 @@ async def _handle_payment_success(payment_data: dict):
     logger = logging.getLogger(__name__)
 
     try:
-        db = await get_database()
+        db = get_database()
         transactions_collection = db.payment_transactions
         subscriptions_collection = db.subscriptions
 
@@ -917,7 +1139,7 @@ async def _handle_payment_failed(payment_data: dict):
     logger = logging.getLogger(__name__)
 
     try:
-        db = await get_database()
+        db = get_database()
         subscriptions_collection = db.subscriptions
 
         reference = payment_data.get("reference")
@@ -1000,7 +1222,7 @@ async def _handle_subscription_created(subscription_data: dict):
         logger.info(f"Subscription created: {subscription_code} for customer {customer_code}")
 
         # Find user by customer code
-        db = await get_database()
+        db = get_database()
         subscriptions_collection = db.subscriptions
 
         # Update subscription with Paystack subscription code
@@ -1042,7 +1264,7 @@ async def _handle_subscription_cancelled(subscription_data: dict):
 
         logger.info(f"Processing subscription disable/cancellation: {subscription_code}")
 
-        db = await get_database()
+        db = get_database()
         subscriptions_collection = db.subscriptions
 
         # Find subscription to get user_id and billing_cycle_end

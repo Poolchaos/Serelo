@@ -23,9 +23,22 @@ from app.schemas.template import (
 )
 from app.services.template_service import TemplateService
 from app.schemas.billing import PlanType
+from app.db.mongodb import get_database
+from bson import ObjectId
 
 
 router = APIRouter(prefix="/templates", tags=["templates"])
+
+
+async def get_user_plan(user_id: str) -> PlanType:
+    """Get user's plan type from their subscription"""
+    db = get_database()
+    subscription = await db.subscriptions.find_one({"user_id": ObjectId(user_id)})
+
+    if not subscription or subscription.get("status") != "active":
+        return PlanType.FREE
+
+    return PlanType(subscription.get("plan_type", "free"))
 
 
 def template_to_response(template: dict) -> TemplateResponse:
@@ -73,10 +86,13 @@ async def list_templates(
     # Parse tags if provided
     tag_list = [t.strip() for t in tags.split(",")] if tags else None
 
+    # Get user's plan from subscription
+    user_plan = await get_user_plan(str(current_user["_id"]))
+
     # Get templates from service
     templates, total = await TemplateService.list_templates(
         user_id=str(current_user["_id"]),
-        user_plan=PlanType(current_user.get("subscription", {}).get("plan", "free")),
+        user_plan=user_plan,
         category=category,
         tags=tag_list,
         page=page,
@@ -111,10 +127,13 @@ async def get_template(
     - `404`: Template not found or deleted
     - `403`: Trying to access another user's personal template
     """
+    # Get user's plan from subscription
+    user_plan = await get_user_plan(str(current_user["_id"]))
+
     template = await TemplateService.get_template(
         template_id=template_id,
         user_id=str(current_user["_id"]),
-        user_plan=PlanType(current_user.get("subscription", {}).get("plan", "free"))
+        user_plan=user_plan
     )
 
     return template_to_response(template)
@@ -124,7 +143,8 @@ async def get_template(
 @require_feature(Feature.CUSTOM_TEMPLATES)
 async def create_template(
     template_data: TemplateCreate,
-    current_user: Annotated[dict, Depends(get_current_user)] = None
+    current_user: Annotated[dict, Depends(get_current_user)] = None,
+    user_plan: PlanType = None
 ):
     """
     Create a new custom template.
@@ -171,9 +191,13 @@ async def create_template(
     - `409`: Template with this name already exists
     - `400`: Validation errors (invalid variables, etc.)
     """
+    # Use user_plan from decorator if provided, otherwise get it
+    if user_plan is None:
+        user_plan = await get_user_plan(str(current_user["_id"]))
+
     template = await TemplateService.create_template(
         user_id=str(current_user["_id"]),
-        user_plan=PlanType(current_user.get("subscription", {}).get("plan", "free")),
+        user_plan=user_plan,
         template_data=template_data
     )
 
@@ -185,7 +209,8 @@ async def create_template(
 async def update_template(
     template_id: str,
     updates: TemplateUpdate,
-    current_user: Annotated[dict, Depends(get_current_user)] = None
+    current_user: Annotated[dict, Depends(get_current_user)] = None,
+    user_plan: PlanType = None
 ):
     """
     Update an existing custom template.
@@ -217,10 +242,14 @@ async def update_template(
     - `409`: Updated name conflicts with existing template
     - `400`: Validation errors
     """
+    # Use user_plan from decorator if provided, otherwise get it
+    if user_plan is None:
+        user_plan = await get_user_plan(str(current_user["_id"]))
+
     template = await TemplateService.update_template(
         template_id=template_id,
         user_id=str(current_user["_id"]),
-        user_plan=PlanType(current_user.get("subscription", {}).get("plan", "free")),
+        user_plan=user_plan,
         updates=updates
     )
 
@@ -231,7 +260,8 @@ async def update_template(
 @require_feature(Feature.CUSTOM_TEMPLATES)
 async def delete_template(
     template_id: str,
-    current_user: Annotated[dict, Depends(get_current_user)] = None
+    current_user: Annotated[dict, Depends(get_current_user)] = None,
+    user_plan: PlanType = None
 ):
     """
     Delete a custom template (soft delete).
@@ -250,10 +280,14 @@ async def delete_template(
     - `403`: Not the template owner or trying to delete system template
     - `404`: Template not found
     """
+    # Use user_plan from decorator if provided, otherwise get it
+    if user_plan is None:
+        user_plan = await get_user_plan(str(current_user["_id"]))
+
     await TemplateService.delete_template(
         template_id=template_id,
         user_id=str(current_user["_id"]),
-        user_plan=PlanType(current_user.get("subscription", {}).get("plan", "free"))
+        user_plan=user_plan
     )
 
     return JSONResponse(status_code=status.HTTP_204_NO_CONTENT, content=None)

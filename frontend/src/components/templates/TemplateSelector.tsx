@@ -84,8 +84,8 @@ export function TemplateSelector({
     setError(null);
     try {
       const response = await templateService.getTemplates({ pageSize: 100 });
-      setTemplates(response.templates);
-      setFilteredTemplates(response.templates);
+      setTemplates(response.items);  // Changed from response.templates to response.items
+      setFilteredTemplates(response.items);  // Changed from response.templates to response.items
     } catch (err) {
       setError('Failed to load templates. Please try again.');
       console.error('Error loading templates:', err);

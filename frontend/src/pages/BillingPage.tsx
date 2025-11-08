@@ -159,10 +159,25 @@ export function BillingPage() {
       }
 
       const data = await response.json();
-      if (data.checkout_url) {
+
+      // Handle downgrade response (no payment required)
+      if (data.downgrade_scheduled) {
+        toast.success(data.message || 'Downgrade scheduled successfully');
+
+        // Refresh subscription data to show downgrade_to field
+        await refetch();
+        await loadPlans();
+
+        // Small delay then reload to show updated UI
+        setTimeout(() => {
+          window.location.reload();
+        }, 1000);
+      }
+      // Handle upgrade/new subscription (payment required)
+      else if (data.checkout_url) {
         window.location.href = data.checkout_url;
       } else {
-        toast.error('Checkout URL not received. Please try again.');
+        toast.error('Unexpected response. Please try again.');
       }
     } catch (error) {
       console.error('Error creating checkout:', error);
@@ -202,6 +217,54 @@ export function BillingPage() {
         'Failed to cancel subscription. Please try again.';
       toast.error(errorMessage);
       throw error; // Re-throw so modal can handle it
+    }
+  };
+
+  const handleReactivateSubscription = async () => {
+    try {
+      const response = await httpClient.post('/api/v1/billing/reactivate-subscription');
+
+      if (response.data) {
+        toast.success('Subscription reactivated successfully! Auto-renewal is back on.');
+
+        // Force complete refresh
+        await refetch();
+        await loadPlans();
+
+        setTimeout(() => {
+          window.location.reload();
+        }, 1000);
+      }
+    } catch (error: unknown) {
+      console.error('Error reactivating subscription:', error);
+      const errorMessage =
+        (error as { response?: { data?: { detail?: string } } })?.response?.data?.detail ||
+        'Failed to reactivate subscription. Please try again.';
+      toast.error(errorMessage);
+    }
+  };
+
+  const handleCancelDowngrade = async () => {
+    try {
+      const response = await httpClient.post('/api/v1/billing/cancel-downgrade');
+
+      if (response.data) {
+        toast.success('Downgrade cancelled! You\'ll stay on your current plan.');
+
+        // Force complete refresh
+        await refetch();
+        await loadPlans();
+
+        setTimeout(() => {
+          window.location.reload();
+        }, 1000);
+      }
+    } catch (error: unknown) {
+      console.error('Error cancelling downgrade:', error);
+      const errorMessage =
+        (error as { response?: { data?: { detail?: string } } })?.response?.data?.detail ||
+        'Failed to reactivate subscription. Please try again.';
+      toast.error(errorMessage);
     }
   };
 
@@ -295,8 +358,8 @@ export function BillingPage() {
                 <p className={`text-sm ${subscription.status === 'cancelled' || subscription.cancel_at_period_end || subscription.downgrade_to ? 'text-yellow-700' : 'text-blue-700'}`}>
                   {usage && (
                     <>
-                      {usage.posts_used}/{usage.posts_limit} posts used this month
-                      ({usage.posts_remaining} remaining)
+                      {usage.posts_used}/{usage.posts_limit === -1 ? 'Unlimited' : usage.posts_limit} posts used this month
+                      {usage.posts_limit === -1 ? '' : ` (${usage.posts_remaining} remaining)`}
                     </>
                   )}
                 </p>
@@ -347,6 +410,22 @@ export function BillingPage() {
                           ? 'Auto-renewal disabled. Access continues until period end.'
                           : 'You can resubscribe anytime'}
                       </p>
+                      {subscription.downgrade_to && (
+                        <button
+                          onClick={handleCancelDowngrade}
+                          className="mt-2 text-sm text-blue-600 hover:text-blue-700 underline focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 rounded py-2 px-1"
+                        >
+                          Cancel Downgrade
+                        </button>
+                      )}
+                      {subscription.cancel_at_period_end && !subscription.downgrade_to && (
+                        <button
+                          onClick={handleReactivateSubscription}
+                          className="mt-2 text-sm text-green-600 hover:text-green-700 underline focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2 rounded py-2 px-1"
+                        >
+                          Reactivate Subscription
+                        </button>
+                      )}
                     </div>
                   ) : (
                     <>
@@ -398,7 +477,9 @@ export function BillingPage() {
                 </div>
                 <div className="ml-4">
                   <p className="text-sm font-medium text-gray-500">Monthly Limit</p>
-                  <p className="text-2xl font-bold text-gray-900">{usage.posts_limit}</p>
+                  <p className="text-2xl font-bold text-gray-900">
+                    {usage.posts_limit === -1 ? 'Unlimited' : usage.posts_limit}
+                  </p>
                 </div>
               </div>
             </div>
@@ -412,7 +493,9 @@ export function BillingPage() {
                 </div>
                 <div className="ml-4">
                   <p className="text-sm font-medium text-gray-500">Remaining</p>
-                  <p className="text-2xl font-bold text-gray-900">{usage.posts_remaining}</p>
+                  <p className="text-2xl font-bold text-gray-900">
+                    {usage.posts_limit === -1 ? '∞' : usage.posts_remaining}
+                  </p>
                 </div>
               </div>
             </div>
@@ -542,7 +625,7 @@ export function BillingPage() {
                         : 'bg-gray-900 hover:bg-gray-800 text-white'
                     } disabled:opacity-50 disabled:cursor-not-allowed`}
                   >
-                    {isLoading ? 'Processing...' : `Upgrade to ${plan.name}`}
+                    {isLoading ? 'Processing...' : `Select ${plan.name}`}
                   </button>
                 )}
               </div>

@@ -27,7 +27,6 @@ export function GeneratePage() {
   // Template state
   const [showTemplateSelector, setShowTemplateSelector] = useState(false);
   const [selectedTemplate, setSelectedTemplate] = useState<Template | null>(null);
-  const [templateVariables, setTemplateVariables] = useState<VariableValues>({});
 
   useEffect(() => {
     document.title = 'Generate Content - Serelo';
@@ -35,7 +34,6 @@ export function GeneratePage() {
 
   const handleTemplateSelect = (template: Template, variables: VariableValues) => {
     setSelectedTemplate(template);
-    setTemplateVariables(variables);
 
     // Apply template variables to create the prompt
     let filledPrompt = template.structure.promptTemplate;
@@ -53,7 +51,6 @@ export function GeneratePage() {
 
   const handleClearTemplate = () => {
     setSelectedTemplate(null);
-    setTemplateVariables({});
     setPrompt('');
   };
 

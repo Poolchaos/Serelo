@@ -10,7 +10,7 @@ from datetime import datetime, timedelta
 from typing import Optional, List, Any
 
 from bson import ObjectId
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, status, UploadFile, File
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status, UploadFile, File, Form
 from fastapi.responses import StreamingResponse
 import asyncio
 import json
@@ -20,6 +20,7 @@ from app.api.v1.users import get_current_user
 from app.db.mongodb import get_database
 from app.models.job import JobType, JobStatus
 from app.models.post import PostStatus, PostVersion
+from app.core.config import settings
 from app.schemas.post import (
     PostGenerateRequest,
     PostGenerateResponse,
@@ -37,6 +38,7 @@ from app.schemas.post import (
     BulkJobProgressResponse,
     BulkPostItem,
     BulkPostStatus,
+    MagicEditRequest,
 )
 from app.tasks.generation import generate_post
 from app.core.csv_parser import parse_bulk_csv, generate_csv_template, validate_source_filenames, CSVValidationError
@@ -44,6 +46,7 @@ from app.core.concurrency import get_concurrency_manager, ConcurrencyManager
 from app.core.safeguards import get_system_safeguards, SystemSafeguards
 from app.core.plan_gating import Feature, has_feature_access, check_bulk_generation_limit
 from app.core.feature_utils import get_user_plan
+from app.schemas.billing import PlanType
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/posts", tags=["Posts"])
@@ -153,12 +156,55 @@ async def create_post_generation(
             detail=f"Invalid voice. Allowed: {', '.join(allowed)}"
         )
 
-    # Check plan gating for voice
-    user_plan = current_user.get("plan", "free")
-    if requires_upgrade(gen_request.voice, user_plan):
+    # Check plan gating for voice - fetch current plan from DB (not JWT token)
+    user_email = current_user.get("email", "unknown")
+    user_id = current_user.get("_id")
+
+    # Get actual current plan from database/subscription (JWT may be stale)
+    actual_plan = await get_user_plan(current_user, db)
+
+    logger.info(f"User {user_email} (ID: {user_id}) - actual plan from DB: '{actual_plan}', Voice requested: '{gen_request.voice}'")
+    if requires_upgrade(gen_request.voice, actual_plan):
+        logger.warning(f"Voice upgrade required - actual_plan: '{actual_plan}', voice: '{gen_request.voice}'")
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail=f"Voice '{gen_request.voice}' requires a Starter or Pro plan. Upgrade to unlock."
+        )
+
+    # ═══════════════════════════════════════════════════════════════════
+    # WORD COUNT RESOLUTION: Use defaults if not specified
+    # Priority: 1) targetWordCount, 2) target_length preset, 3) channel default
+    # ═══════════════════════════════════════════════════════════════════
+    from app.core.defaults import get_default_word_count
+
+    target_word_count = gen_request.target_word_count
+    if not target_word_count:
+        # Fall back to defaults (channel-based or legacy preset)
+        target_word_count = get_default_word_count(
+            channel=gen_request.channel or "blog",
+            target_length=gen_request.target_length
+        )
+        logger.info(f"Using default word count: {target_word_count} (channel={gen_request.channel}, target_length={gen_request.target_length})")
+
+    # ═══════════════════════════════════════════════════════════════════
+    # WORD COUNT LIMIT VALIDATION (New: Phase 1)
+    # Prevent cost overruns by enforcing per-plan word count limits
+    # ═══════════════════════════════════════════════════════════════════
+    from app.models.billing import get_max_words_for_plan
+
+    max_words = get_max_words_for_plan(actual_plan)
+
+    # Hard rejection if user requests more than plan allows
+    if target_word_count > max_words:
+        plan_name = actual_plan.value if hasattr(actual_plan, 'value') else str(actual_plan)
+        upgrade_plan = "Starter" if plan_name == "free" else "Pro"
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=(
+                f"Request for {target_word_count} words exceeds your {plan_name.capitalize()} plan's "
+                f"maximum of {max_words} words per post. Please lower the target word count or "
+                f"upgrade to {upgrade_plan}."
+            )
         )
 
     # Validate sources (now optional for brief-first workflow)
@@ -246,7 +292,7 @@ async def create_post_generation(
         gen_request.source_ids or [],  # List of strings (or empty list)
         gen_request.topic,  # String
         gen_request.voice,  # String
-        gen_request.target_length or "feature",  # String: snippet, feature, deep-dive, pillar
+        target_word_count,  # Integer: resolved word count (from user input or defaults)
         gen_request.custom_instructions,  # Optional string: user-specific guidance
     ]
 
@@ -280,7 +326,9 @@ async def create_post_generation(
 
 
 @router.get("/bulk-csv-template")
-async def download_bulk_csv_template():
+async def download_bulk_csv_template(
+    current_user: dict = Depends(get_current_user)
+):
     """
     Download a CSV template for bulk post generation.
 
@@ -298,6 +346,41 @@ async def download_bulk_csv_template():
         media_type="text/csv",
         headers={
             "Content-Disposition": "attachment; filename=bulk-generation-template.csv"
+        }
+    )
+
+
+@router.get("/bulk-excel-template")
+async def download_bulk_excel_template(
+    current_user: dict = Depends(get_current_user)
+):
+    """
+    Download an Excel template for bulk post generation with dropdown validation.
+
+    Features:
+    - Voice column has data validation dropdown (prevents typos)
+    - Example rows with sample data
+    - Column headers with helpful descriptions
+    - Can be saved as CSV after filling in
+
+    Returns:
+        Excel (.xlsx) file with data validation for voice presets
+    """
+    from app.core.csv_parser import generate_excel_template
+    from app.core.voices import get_all_voices
+
+    # Get all valid voice options
+    allowed_voices = get_all_voices()
+
+    # Generate Excel template with voice dropdown
+    excel_content = generate_excel_template(allowed_voices)
+
+    from fastapi.responses import Response
+    return Response(
+        content=excel_content,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={
+            "Content-Disposition": "attachment; filename=bulk-generation-template.xlsx"
         }
     )
 
@@ -691,6 +774,69 @@ async def update_post_status(
             "status": new_status,
             "updatedAt": datetime.utcnow(),
         }},
+    )
+
+    # Fetch updated post
+    updated_post = await db.posts.find_one({"_id": ObjectId(post_id)})
+    return _transform_post_doc(updated_post)
+
+
+@router.patch("/{post_id}/markers/{marker_index}/resolve", response_model=PostResponse)
+async def resolve_needs_input_marker(
+    post_id: str,
+    marker_index: int,
+    current_user: dict = Depends(get_current_user),
+    db: Any = Depends(get_database),
+):
+    """
+    Resolve a [NEEDS_INPUT] marker (Sprint 2: Source-grounded generation).
+
+    Marks the marker as resolved and updates status from REVIEW to DRAFT if all markers resolved.
+    Only the post owner can resolve markers.
+    Returns 404 (not 403) for unauthorized access.
+    """
+    user_id = current_user["_id"]
+
+    # Validate post exists and user owns it
+    post = await db.posts.find_one({
+        "_id": ObjectId(post_id),
+        "userId": user_id,
+        "deletedAt": None,
+    })
+
+    if not post:
+        raise HTTPException(status_code=404, detail="Post not found")
+
+    # Get needs_input array
+    needs_input = post.get("needsInput", [])
+
+    if marker_index < 0 or marker_index >= len(needs_input):
+        raise HTTPException(
+            status_code=400,
+            detail=f"Invalid marker index. Post has {len(needs_input)} markers.",
+        )
+
+    # Mark marker as resolved
+    needs_input[marker_index]["resolved"] = True
+    needs_input[marker_index]["resolvedAt"] = datetime.utcnow()
+    needs_input[marker_index]["resolvedBy"] = user_id
+
+    # Check if all markers are resolved
+    all_resolved = all(marker.get("resolved", False) for marker in needs_input)
+
+    # Update post
+    update_data = {
+        "needsInput": needs_input,
+        "updatedAt": datetime.utcnow(),
+    }
+
+    # If all markers resolved and status is REVIEW, transition to DRAFT
+    if all_resolved and post.get("status") == "review":
+        update_data["status"] = "draft"
+
+    await db.posts.update_one(
+        {"_id": ObjectId(post_id)},
+        {"$set": update_data},
     )
 
     # Fetch updated post
@@ -1146,12 +1292,49 @@ async def export_project_posts(
         }
     )
 
+@router.get("/projects/{project_id}/active-bulk-job")
+async def get_active_bulk_job(
+    project_id: str,
+    current_user: dict = Depends(get_current_user),
+    db: Any = Depends(get_database),
+):
+    """
+    Get the user's active bulk generation job for a project, if any.
+
+    Returns 204 No Content if no active bulk job exists.
+    Returns 200 with job details if an active bulk job is found.
+    """
+    user_id = current_user["_id"]
+
+    # Find active bulk job for this project and user
+    active_bulk_job = await db.jobs.find_one({
+        "userId": user_id,
+        "projectId": ObjectId(project_id),
+        "jobType": JobType.BULK_GENERATION.value,
+        "status": {"$in": [JobStatus.PENDING.value, JobStatus.RUNNING.value]}
+    })
+
+    if not active_bulk_job:
+        # No active job - return 204 No Content
+        from fastapi.responses import Response
+        return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+    # Return the active job details
+    return {
+        "bulkJobId": str(active_bulk_job["_id"]),
+        "status": active_bulk_job.get("status"),
+        "totalPosts": active_bulk_job.get("totalItems", 0),
+        "createdAt": active_bulk_job.get("createdAt").isoformat() if active_bulk_job.get("createdAt") else None
+    }
+
+
 @router.post("/projects/{project_id}/generate-bulk", response_model=BulkJobResponse, status_code=status.HTTP_202_ACCEPTED)
 @limiter.limit("3/hour")  # Lower limit for bulk operations
 async def create_bulk_generation(
     project_id: str,
     request: Request,
     csv_file: UploadFile = File(...),
+    template_id: Optional[str] = Form(None),
     default_voice: str = Query(default="Professional"),
     default_target_length: str = Query(default="medium"),
     current_user: dict = Depends(get_current_user),
@@ -1165,14 +1348,27 @@ async def create_bulk_generation(
     Creates individual generation jobs for each row in the CSV file.
     Supports parallel processing with user-plan-based concurrency limits.
 
-    **CSV Format**:
+    **CSV Format (Without Template)**:
     - topic (required): Main topic/title for the post
     - voice (optional): Professional, Casual, Witty, Technical
     - custom_instructions (optional): Specific guidance for the post
     - source_filenames (optional): Comma-separated source files from project
 
+    **CSV Format (With Template)**:
+    - topic (required): Main topic/title for the post
+    - [variable_name] (required): One column per template variable
+    - Additional template variables as defined in the template structure
+
+    **Template Integration (STARTER+ Feature)**:
+    - Optional template_id parameter to use a content template
+    - Template variables are replaced with values from CSV columns
+    - CSV must contain columns matching all template variable names
+    - Template prompt overrides custom_instructions field
+
     **Processing**:
     - Validates CSV format and content
+    - Validates template access (user's personal + system templates)
+    - Applies template variable substitution per row
     - Creates individual jobs for each valid row
     - Enforces concurrency limits based on user plan
     - Provides real-time progress tracking via SSE
@@ -1189,30 +1385,62 @@ async def create_bulk_generation(
 
     # Get user's subscription plan
     user_plan = await get_user_plan(current_user, db)
+    logger.info(f"Bulk generation request: user_id={user_id}, plan={user_plan}")
 
     # Check if user has access to bulk generation feature
     if not has_feature_access(user_plan, Feature.BULK_GENERATION):
+        logger.warning(f"User {user_id} denied bulk generation access - plan: {user_plan}")
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Bulk generation is not available on the Free plan. Please upgrade to Starter or Professional."
         )
 
-    # CRITICAL: Check if subscription is cancelled (strict enforcement)
-    subscription = await db.subscriptions.find_one({"user_id": user_id})
-    if subscription and subscription.get("status") == "cancelled":
-        next_billing_date = subscription.get("next_billing_date")
-        if next_billing_date:
-            # Format date for user-friendly error message
-            end_date = next_billing_date.strftime("%B %d, %Y") if isinstance(next_billing_date, datetime) else str(next_billing_date)
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail=f"Your subscription is cancelled and will end on {end_date}. Bulk generation is no longer available. Please reactivate your subscription to continue using this feature."
+    # ═══════════════════════════════════════════════════════════════════
+    # WORD COUNT LIMIT VALIDATION (New: Phase 1)
+    # Prevent cost overruns in bulk generation by enforcing per-plan word limits
+    # ═══════════════════════════════════════════════════════════════════
+    from app.models.billing import get_max_words_for_plan
+
+    max_words = get_max_words_for_plan(user_plan)
+
+    # Map target_length to approximate max words
+    target_word_estimates = {
+        "snippet": 550,      # 300-500 words + 10% tolerance
+        "medium": 1320,      # 800-1200 words + 10% tolerance
+        "feature": 1320,     # Alias for medium
+        "deep-dive": 2200,   # 1500-2000 words + 10% tolerance
+        "pillar": 3850,      # 2500-3500 words + 10% tolerance
+    }
+
+    estimated_words = target_word_estimates.get(default_target_length, 1320)
+
+    if estimated_words > max_words:
+        plan_name = user_plan.value if hasattr(user_plan, 'value') else str(user_plan)
+        upgrade_plan = "Starter" if plan_name == "free" else "Pro"
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=(
+                f"Your {plan_name.capitalize()} plan allows up to {max_words} words per post. "
+                f"The '{default_target_length}' length targets ~{estimated_words} words. "
+                f"Please upgrade to {upgrade_plan} for longer content, or select a shorter length option."
             )
-        else:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Your subscription is cancelled. Bulk generation is no longer available. Please reactivate your subscription to continue using this feature."
-            )
+        )
+
+    # CRITICAL: Check if user has an active subscription (strict enforcement)
+    # Get the active subscription - there should only be one at a time
+    subscription = await db.subscriptions.find_one({
+        "user_id": user_id,
+        "status": "active"
+    })
+    logger.info(f"Subscription check: user_id={user_id}, has_active_subscription={subscription is not None}, plan={user_plan}")
+
+    # If no active subscription found for paid plans, deny access
+    # FREE users are already blocked by the feature access check above
+    if not subscription and user_plan != PlanType.FREE:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="No active subscription found. Please reactivate or upgrade your subscription to continue using bulk generation."
+        )
 
     # Validate project ownership
     project = await db.projects.find_one({
@@ -1224,6 +1452,30 @@ async def create_bulk_generation(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Project not found or access denied"
         )
+
+    # Validate and fetch template if provided
+    template = None
+    template_variables = []
+    if template_id:
+        # Verify template exists and user has access (personal templates + system templates)
+        template = await db.templates.find_one({
+            "_id": ObjectId(template_id),
+            "$or": [
+                {"userId": user_id},  # User's personal template
+                {"type": "system"}    # System template (available to all)
+            ],
+            "isDeleted": False
+        })
+
+        if not template:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Template not found or access denied"
+            )
+
+        # Extract variable names from template for CSV validation
+        template_variables = [var["name"] for var in template.get("structure", {}).get("variables", [])]
+        logger.info(f"Using template '{template['name']}' with variables: {template_variables}")
 
     # Validate CSV file
     if not csv_file.filename.endswith('.csv'):
@@ -1268,16 +1520,45 @@ async def create_bulk_generation(
             detail=f"CSV validation error: {e.message}"
         )
 
+    # If template is provided, validate CSV has required variable columns
+    if template and template_variables:
+        import csv
+        import io
+        csv_reader = csv.DictReader(io.StringIO(csv_content))
+        csv_headers = csv_reader.fieldnames or []
+
+        missing_variables = []
+        for var_name in template_variables:
+            if var_name not in csv_headers:
+                missing_variables.append(var_name)
+
+        if missing_variables:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail={
+                    "message": f"CSV is missing required template variables",
+                    "missing_variables": missing_variables,
+                    "required_variables": template_variables,
+                    "csv_headers": list(csv_headers)
+                }
+            )
+
     # Check for validation errors
     if validation_errors:
-        error_summary = f"CSV validation failed with {len(validation_errors)} errors"
-        error_details = validation_errors[:10]  # Limit to first 10 errors
+        from app.core.error_helpers import CSVErrorHelper
+
+        error_summary_stats = CSVErrorHelper.create_error_summary(validation_errors)
+        error_summary = f"CSV validation failed: {error_summary_stats['errors']} errors, {error_summary_stats['warnings']} warnings in {error_summary_stats['affected_rows']} rows"
+        error_details = validation_errors[:20]  # Show first 20 errors
+
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail={
                 "message": error_summary,
                 "errors": error_details,
-                "total_errors": len(validation_errors)
+                "summary": error_summary_stats,
+                "total_errors": len(validation_errors),
+                "docs_url": "/help-center/articles/08-bulk-generation-csv"
             }
         )
 
@@ -1362,6 +1643,17 @@ async def create_bulk_generation(
     bulk_job_result = await db.jobs.insert_one(bulk_job)
     bulk_job_id = str(bulk_job_result.inserted_id)
 
+    logger.info(f"✅ Bulk job created: bulk_job_id={bulk_job_id}, user_id={user_id}, total_posts={len(parsed_posts)}")
+
+    # Parse CSV rows once for template variable access (if template is used)
+    csv_rows = []
+    if template:
+        import csv
+        import io
+        csv_reader = csv.DictReader(io.StringIO(csv_content))
+        csv_rows = list(csv_reader)
+        logger.info(f"Parsed {len(csv_rows)} CSV rows for template variable substitution")
+
     # Create individual generation jobs
     individual_jobs = []
     posts_status = []
@@ -1405,6 +1697,27 @@ async def create_bulk_generation(
             ))
             continue
 
+        # Apply template if provided
+        generation_topic = post_item.topic
+        generation_instructions = post_item.custom_instructions
+
+        if template and csv_rows and row_index < len(csv_rows):
+            row_data = csv_rows[row_index]
+
+            # Apply template prompt with variable substitution
+            template_prompt = template["structure"]["prompt"]
+            applied_prompt = template_prompt
+
+            # Replace each {{variable_name}} with actual value from CSV
+            for var_name in template_variables:
+                placeholder = f"{{{{{var_name}}}}}"  # {{variable_name}}
+                value = row_data.get(var_name, "")
+                applied_prompt = applied_prompt.replace(placeholder, value)
+
+            # Override custom_instructions with applied template
+            generation_instructions = applied_prompt
+            logger.debug(f"Applied template to row {row_index}: {applied_prompt[:100]}...")
+
         # Create individual post generation job
         individual_job = {
             "userId": user_id,
@@ -1414,13 +1727,14 @@ async def create_bulk_generation(
             "result": {
                 "bulk_job_id": bulk_job_id,
                 "row_index": row_index,
-                "topic": post_item.topic,
+                "topic": generation_topic,
                 "voice": voice,
-                "custom_instructions": post_item.custom_instructions,
+                "custom_instructions": generation_instructions,
                 "source_ids": source_ids,
-                "target_length": default_target_length
+                "target_length": default_target_length,
+                "template_id": str(template["_id"]) if template else None
             },
-            "logs": [f"Queued from bulk job: {post_item.topic}"],
+            "logs": [f"Queued from bulk job: {generation_topic}"],
             "createdAt": datetime.utcnow(),
             "updatedAt": datetime.utcnow()
         }
@@ -1429,39 +1743,86 @@ async def create_bulk_generation(
         job_id = str(job_result.inserted_id)
         individual_jobs.append(job_id)
 
+        # Create placeholder post for this generation job
+        post_doc = {
+            "projectId": ObjectId(project_id),
+            "userId": user_id,
+            "status": PostStatus.DRAFT.value,
+            "title": None,
+            "slug": None,
+            "bodyMd": None,
+            "wordCount": 0,
+            "generationConfig": {
+                "topic": post_item.topic,
+                "sourceIds": source_ids,
+                "voice": voice,
+                "customInstructions": post_item.custom_instructions,
+            },
+            "aiProviderDetails": None,
+            "contentBlocks": [],
+            "seoMetadata": None,
+            "seo": None,
+            "links": [],
+            "versions": [],
+            "createdAt": datetime.utcnow(),
+            "updatedAt": datetime.utcnow(),
+        }
+        post_result = await db.posts.insert_one(post_doc)
+        post_id = str(post_result.inserted_id)
+
         # Add to status tracking
         posts_status.append(BulkPostStatus(
             rowIndex=row_index,
             topic=post_item.topic,
             status="pending",
-            jobId=job_id
+            jobId=job_id,
+            postId=post_id  # Include post_id in status tracking
         ))
 
-        # Acquire concurrency slot for this user's plan
-        slot_acquired = await concurrency_mgr.acquire_job_slot(user_id)
-        if slot_acquired:
-            # Enqueue Celery task for background processing
-            try:
-                task = generate_post.delay(job_id)
-                logger.info(f"Enqueued Celery task {task.id} for job {job_id}")
-            except Exception as e:
-                # Release the slot if task enqueuing fails
-                await concurrency_mgr.release_job_slot(user_id)
-                logger.error(f"Failed to enqueue task for job {job_id}: {e}")
-                # Update job status to failed
-                await db.jobs.update_one(
-                    {"_id": ObjectId(job_id)},
-                    {
-                        "$set": {
-                            "status": "failed",
-                            "result.error": f"Failed to start generation: {str(e)}",
-                            "updatedAt": datetime.utcnow()
-                        }
+        # Enqueue Celery task for background processing with all required parameters
+        # Concurrency is now managed by Celery worker (--concurrency flag), not at API level
+        try:
+            # Build task arguments matching generate_post signature
+            task_args = [
+                post_id,  # Post placeholder ID
+                job_id,  # Job tracking ID
+                str(user_id),  # User ID as string for JSON serialization
+                source_ids,  # List of source IDs
+                post_item.topic,  # Topic/title
+                voice,  # Voice preset
+                default_target_length,  # Target length (from bulk job config)
+                post_item.custom_instructions,  # Optional custom instructions
+                None,  # linking_config (not supported in bulk yet)
+                "blog",  # channel (default to blog)
+                False,  # include_image_placeholder
+                None,  # link_attachment
+            ]
+
+            task = generate_post.apply_async(
+                args=task_args,
+                queue="generation",
+            )
+
+            # Update job with Celery task ID
+            await db.jobs.update_one(
+                {"_id": ObjectId(job_id)},
+                {"$set": {"celeryTaskId": task.id, "updatedAt": datetime.utcnow()}}
+            )
+
+            logger.info(f"✅ Enqueued Celery task {task.id} for bulk job {job_id}, post {post_id}, topic: '{post_item.topic}'")
+        except Exception as e:
+            logger.error(f"Failed to enqueue task for job {job_id}: {e}")
+            # Update job status to failed
+            await db.jobs.update_one(
+                {"_id": ObjectId(job_id)},
+                {
+                    "$set": {
+                        "status": "failed",
+                        "result.error": f"Failed to start generation: {str(e)}",
+                        "updatedAt": datetime.utcnow()
                     }
-                )
-        else:
-            logger.warning(f"No concurrency slots available for user {user_id}, job {job_id} remains queued")
-            # Job remains in "pending" status and will be picked up later
+                }
+            )
 
     # Update bulk job with individual job IDs
     await db.jobs.update_one(
@@ -1474,11 +1835,325 @@ async def create_bulk_generation(
         }
     )
 
+    logger.info(f"✅ Bulk job updated with {len(individual_jobs)} individual job IDs: bulk_job_id={bulk_job_id}")
+
     return BulkJobResponse(
         bulkJobId=bulk_job_id,
         totalPosts=len(parsed_posts),
         individualJobs=individual_jobs,
         postsStatus=posts_status
+    )
+
+
+@router.post("/bulk-jobs/{bulk_job_id}/cancel")
+async def cancel_bulk_job(
+    bulk_job_id: str,
+    current_user: dict = Depends(get_current_user),
+    db: Any = Depends(get_database),
+    concurrency_mgr: Any = Depends(get_concurrency_manager),
+):
+    """
+    Cancel a bulk generation job.
+
+    Marks the bulk job and all pending/running individual jobs as cancelled.
+    Releases concurrency slots so new jobs can start.
+    Already completed posts remain completed.
+    """
+    user_id = current_user["_id"]
+
+    # Get bulk job
+    bulk_job = await db.jobs.find_one({
+        "_id": ObjectId(bulk_job_id),
+        "userId": user_id,
+        "jobType": JobType.BULK_GENERATION.value
+    })
+
+    if not bulk_job:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Bulk job not found or access denied"
+        )
+
+    # Check if already completed or failed
+    if bulk_job.get("status") in [JobStatus.COMPLETED.value, JobStatus.FAILED.value, JobStatus.CANCELLED.value]:
+        return {
+            "message": f"Bulk job already in '{bulk_job.get('status')}' state",
+            "bulkJobId": bulk_job_id,
+            "status": bulk_job.get("status")
+        }
+
+    # Get individual job IDs
+    individual_job_ids = bulk_job.get("result", {}).get("individual_job_ids", [])
+
+    # Cancel all pending/running individual jobs AND release their concurrency slots
+    cancelled_count = 0
+    slots_released = 0
+
+    if individual_job_ids:
+        # Find all jobs that need cancellation
+        jobs_to_cancel = await db.jobs.find({
+            "_id": {"$in": [ObjectId(jid) for jid in individual_job_ids]},
+            "status": {"$in": [JobStatus.PENDING.value, JobStatus.RUNNING.value]}
+        }).to_list(length=None)
+
+        # Update their status in database
+        if jobs_to_cancel:
+            result = await db.jobs.update_many(
+                {
+                    "_id": {"$in": [job["_id"] for job in jobs_to_cancel]}
+                },
+                {
+                    "$set": {
+                        "status": JobStatus.CANCELLED.value,
+                        "errorMessage": "Cancelled by user",
+                        "updatedAt": datetime.utcnow(),
+                        "completedAt": datetime.utcnow()
+                    }
+                }
+            )
+            cancelled_count = result.modified_count
+
+            # Release concurrency slots for each cancelled job
+            for job in jobs_to_cancel:
+                job_id = str(job["_id"])
+                try:
+                    released = await concurrency_mgr.release_job_slot(str(user_id), job_id)
+                    if released:
+                        slots_released += 1
+                except Exception as e:
+                    logger.error(f"Error releasing slot for job {job_id}: {e}")
+
+    # Update bulk job status
+    await db.jobs.update_one(
+        {"_id": ObjectId(bulk_job_id)},
+        {
+            "$set": {
+                "status": JobStatus.CANCELLED.value,
+                "errorMessage": f"Cancelled by user. {cancelled_count} jobs stopped, {slots_released} slots released.",
+                "updatedAt": datetime.utcnow(),
+                "completedAt": datetime.utcnow()
+            },
+            "$push": {
+                "logs": f"Bulk job cancelled by user at {datetime.utcnow().isoformat()} - {slots_released} concurrency slots released"
+            }
+        }
+    )
+
+    logger.info(f"✅ Cancelled bulk job {bulk_job_id}: stopped {cancelled_count} jobs, released {slots_released} concurrency slots")
+
+    return {
+        "message": "Bulk job cancelled successfully",
+        "bulkJobId": bulk_job_id,
+        "cancelledJobs": cancelled_count,
+        "status": "cancelled"
+    }
+
+
+@router.post("/bulk-jobs/{bulk_job_id}/retry-failed", response_model=BulkJobResponse)
+@limiter.limit("10/hour")  # Prevent retry spam
+async def retry_failed_bulk_posts(
+    bulk_job_id: str,
+    request: Request,
+    current_user: dict = Depends(get_current_user),
+    db: Any = Depends(get_database),
+    concurrency_mgr: Any = Depends(get_concurrency_manager),
+):
+    """
+    Retry all failed posts in a bulk job that have retriable errors.
+
+    - Only retries posts with errorType='retriable'
+    - Respects max 3 retry attempts per post
+    - Uses original job configuration (template, voice, etc.)
+    - Charges quota for each retry attempt
+    - Refunds quota if retry also fails with retriable error
+    """
+    from app.services.quota_service import check_user_quota, deduct_quota
+    from app.services.template_versioning import fetch_template_by_version
+
+    user_id = current_user["_id"]
+    user_plan = await get_user_plan(current_user, db)
+
+    # Fetch bulk job
+    try:
+        bulk_job = await db.jobs.find_one({
+            "_id": ObjectId(bulk_job_id),
+            "userId": user_id,
+            "jobType": JobType.BULK_GENERATION.value
+        })
+    except Exception:
+        raise HTTPException(status_code=400, detail="Invalid bulk job ID")
+
+    if not bulk_job:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Bulk job not found or access denied"
+        )
+
+    posts_status = bulk_job.get("postsStatus", [])
+
+    # Filter posts eligible for retry
+    retriable_posts = [
+        post for post in posts_status
+        if post.get("status") == "failed"
+        and post.get("errorType") == "retriable"
+        and post.get("retryCount", 0) < 3  # Max 3 retries
+    ]
+
+    if not retriable_posts:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="No retriable failed posts found. All posts either succeeded, are permanent failures, or have reached max retry limit."
+        )
+
+    # Check quota
+    has_quota, remaining = await check_user_quota(db, user_id, len(retriable_posts))
+    if not has_quota:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=f"Insufficient quota. Need {len(retriable_posts)} credits, have {remaining}."
+        )
+
+    # Get original job configuration
+    job_config = bulk_job.get("config", {})
+    project_id = str(bulk_job["projectId"])
+
+    # Fetch template if it was used
+    template_data = None
+    if job_config.get("template_id") and job_config.get("template_version"):
+        template_data = await fetch_template_by_version(
+            db,
+            job_config["template_id"],
+            job_config["template_version"]
+        )
+        if not template_data:
+            logger.warning(f"Template {job_config['template_id']} v{job_config['template_version']} not found for retry")
+
+    # Fetch project sources for validation
+    sources = await db.sources.find({"projectId": ObjectId(project_id)}).to_list(length=1000)
+
+    # Create retry jobs
+    retry_job_ids = []
+    retry_count = 0
+
+    for post in retriable_posts:
+        # Deduct quota before creating job
+        if not await deduct_quota(db, user_id, 1):
+            logger.error(f"Failed to deduct quota for retry, user_id={user_id}")
+            break
+
+        # Get original post data
+        row_index = post["rowIndex"]
+        topic = post["topic"]
+        voice = job_config.get("default_voice", "Professional")
+        target_length = job_config.get("default_target_length", "medium")
+
+        # Apply template if it was used
+        custom_instructions = post.get("customInstructions")
+        if template_data:
+            # Re-apply template with same data
+            csv_content = bulk_job.get("csvContent", "")
+            if csv_content:
+                import csv
+                import io
+                csv_reader = csv.DictReader(io.StringIO(csv_content))
+                csv_rows = list(csv_reader)
+                if row_index < len(csv_rows):
+                    row_data = csv_rows[row_index]
+                    template_prompt = template_data["structure"]["prompt"]
+                    applied_prompt = template_prompt
+                    for var in template_data["structure"].get("variables", []):
+                        var_name = var["name"]
+                        placeholder = f"{{{{{var_name}}}}}"
+                        value = row_data.get(var_name, "")
+                        applied_prompt = applied_prompt.replace(placeholder, value)
+                    custom_instructions = applied_prompt
+
+        # Create individual retry job
+        retry_job = {
+            "userId": user_id,
+            "projectId": ObjectId(project_id),
+            "jobType": JobType.POST_GENERATION.value,
+            "status": JobStatus.PENDING.value,
+            "result": {
+                "bulk_job_id": bulk_job_id,
+                "row_index": row_index,
+                "topic": topic,
+                "voice": voice,
+                "custom_instructions": custom_instructions,
+                "source_ids": post.get("sourceIds", []),
+                "target_length": target_length,
+                "template_id": job_config.get("template_id"),
+                "template_version": job_config.get("template_version"),
+                "is_retry": True,
+                "original_job_id": post["jobId"]
+            },
+            "logs": [f"Retry attempt {post.get('retryCount', 0) + 1} for row {row_index}: {topic}"],
+            "createdAt": datetime.utcnow(),
+            "updatedAt": datetime.utcnow()
+        }
+
+        job_result = await db.jobs.insert_one(retry_job)
+        job_id = str(job_result.inserted_id)
+        retry_job_ids.append(job_id)
+
+        # Update postsStatus with retry metadata
+        await db.jobs.update_one(
+            {"_id": ObjectId(bulk_job_id)},
+            {
+                "$set": {
+                    f"postsStatus.{row_index}.status": "pending",
+                    f"postsStatus.{row_index}.jobId": job_id,
+                    f"postsStatus.{row_index}.errorMessage": None,
+                    f"postsStatus.{row_index}.lastRetryAt": datetime.utcnow(),
+                },
+                "$inc": {
+                    f"postsStatus.{row_index}.retryCount": 1
+                }
+            }
+        )
+
+        # Enqueue retry task to Celery (concurrency managed by worker)
+        try:
+            # Enqueue Celery task
+            task_args = [
+                post.get("postId"),  # Existing post ID
+                job_id,  # New retry job ID
+                str(user_id),
+                post.get("sourceIds", []),
+                topic,
+                voice,
+                target_length,
+                custom_instructions,
+                None,  # linking_config
+                "blog",  # channel
+                False,  # include_image_placeholder
+                None,  # link_attachment
+            ]
+
+            task = generate_post.apply_async(
+                args=task_args,
+                queue="generation",
+            )
+
+            await db.jobs.update_one(
+                {"_id": ObjectId(job_id)},
+                {"$set": {"celeryTaskId": task.id, "updatedAt": datetime.utcnow()}}
+            )
+
+            retry_count += 1
+            logger.info(f"✅ Enqueued retry task {task.id} for bulk job {bulk_job_id}, row {row_index}")
+        except Exception as e:
+            logger.error(f"Failed to enqueue retry task for job {job_id}: {e}")
+
+    logger.info(f"✅ Created {retry_count} retry jobs for bulk job {bulk_job_id}")
+
+    # Return updated bulk job status
+    updated_bulk_job = await db.jobs.find_one({"_id": ObjectId(bulk_job_id)})
+    return BulkJobResponse(
+        bulkJobId=bulk_job_id,
+        totalPosts=len(posts_status),
+        individualJobs=retry_job_ids,
+        postsStatus=[BulkPostStatus(**post) for post in updated_bulk_job["postsStatus"]]
     )
 
 
@@ -1595,7 +2270,7 @@ async def get_bulk_job_progress(
 @router.get("/bulk-jobs/{bulk_job_id}/progress/stream")
 async def stream_bulk_job_progress(
     bulk_job_id: str,
-    current_user: dict = Depends(get_current_user),
+    token: str = Query(..., description="JWT access token for authentication"),
     db: Any = Depends(get_database),
 ):
     """
@@ -1603,8 +2278,37 @@ async def stream_bulk_job_progress(
 
     Sends periodic updates about job progress until completion or client disconnection.
     Updates include overall progress and individual post status changes.
+
+    **Note**: EventSource API doesn't support custom headers, so authentication token
+    must be passed as a query parameter.
     """
-    user_id = current_user["_id"]
+    # Authenticate user from token query parameter (SSE doesn't support headers)
+    from app.core.security import decode_token
+
+    logger.info(f"Progress stream request for bulk_job_id={bulk_job_id}, token={token[:20]}...")
+
+    payload = decode_token(token)
+
+    logger.info(f"Token decode result: payload={'present' if payload else 'None'}")
+
+    if not payload or payload.get("type") != "access":
+        logger.warning(f"Invalid token for progress stream: payload={payload}")
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Invalid or expired token"
+        )
+
+    user_id_str = payload.get("sub")
+    logger.info(f"Authenticated user_id={user_id_str} for progress stream")
+
+    if not user_id_str:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Invalid token payload"
+        )
+
+    # Convert user_id to ObjectId for MongoDB query
+    user_id = ObjectId(user_id_str)
 
     # Verify access to bulk job
     bulk_job = await db.jobs.find_one({
@@ -1779,7 +2483,7 @@ async def analyze_post_seo(
     post_id: str,
     target_keyword: Optional[str] = None,
     current_user: dict = Depends(get_current_user),
-    db: AsyncIOMotorDatabase = Depends(get_database),
+    db: Any = Depends(get_database),
 ):
     """
     Run internal SEO analysis on a post.
@@ -1875,7 +2579,7 @@ async def analyze_post_seo(
 async def get_post_seo_analysis(
     post_id: str,
     current_user: dict = Depends(get_current_user),
-    db: AsyncIOMotorDatabase = Depends(get_database),
+    db: Any = Depends(get_database),
 ):
     """
     Get the stored SEO analysis for a post.
@@ -1912,4 +2616,436 @@ async def get_post_seo_analysis(
         "postId": post_id,
         "internalAnalysis": post.get("internalSeoAnalysis"),
         "premiumAudit": post.get("premiumSeoAudit")
+    }
+
+
+@router.post("/{post_id}/edit-selection")
+async def edit_post_selection(
+    request: Request,
+    post_id: str,
+    edit_request: MagicEditRequest,
+    current_user: dict = Depends(get_current_user),
+    db: Any = Depends(get_database),
+):
+    """
+    Magic Edit: Stream partial regeneration of selected text via SSE.
+
+    Supports actions: rewrite, expand, shorten, simplify, custom.
+    Returns text/event-stream with chunks of regenerated content.
+
+    Creates version snapshot before modification (rolling 10-version limit).
+    """
+    from openai import AsyncOpenAI
+    from app.security.prompt_injection import PromptInjectionFilter, validate_llm_output
+    import os
+
+    user_id = current_user["_id"]
+
+    # Validate post ownership
+    try:
+        post_oid = ObjectId(post_id)
+    except Exception:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid post ID format"
+        )
+
+    post = await db.posts.find_one({
+        "_id": post_oid,
+        "userId": user_id
+    })
+
+    if not post:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Post not found or access denied"
+        )
+
+    # Extract current content
+    body_md = post.get("bodyMd", "")
+    selection_text = edit_request.selection_text
+    start = edit_request.start_offset
+    end = edit_request.end_offset
+
+    # Security: Validate selection text for prompt injection
+    injection_filter = PromptInjectionFilter(strict_mode=True)
+    is_valid_selection, selection_error, _ = injection_filter.filter_input(selection_text)
+
+    if not is_valid_selection:
+        logger.warning(f"Prompt injection detected in Magic Edit selection for user {user_id}: {selection_error}")
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid input detected. Please select different text."
+        )
+
+    # Security: Validate custom instruction if provided
+    if edit_request.custom_instruction:
+        is_valid_instruction, instruction_error, _ = injection_filter.filter_input(edit_request.custom_instruction)
+        if not is_valid_instruction:
+            logger.warning(f"Prompt injection detected in Magic Edit custom instruction for user {user_id}: {instruction_error}")
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Invalid custom instruction. Please rephrase your request."
+            )
+
+    # Validate offsets
+    if start < 0 or end > len(body_md) or start >= end:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid selection offsets"
+        )
+
+    # Build prompt based on action
+    action = edit_request.action.lower()
+    tone = edit_request.tone or post.get("generationConfig", {}).get("voice", "professional")
+
+    prompt_templates = {
+        "rewrite": f"Rewrite the following text in a {tone.lower()} tone, maintaining the same length and meaning:\n\n{selection_text}",
+        "expand": f"Expand the following text with more details and examples, in a {tone.lower()} tone:\n\n{selection_text}",
+        "shorten": f"Condense the following text to its essential points, in a {tone.lower()} tone:\n\n{selection_text}",
+        "simplify": f"Simplify the following text for easier understanding, in a {tone.lower()} tone:\n\n{selection_text}",
+        "custom": f"{edit_request.custom_instruction}\n\nText to edit:\n{selection_text}"
+    }
+
+    if action not in prompt_templates:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Invalid action. Must be one of: {', '.join(prompt_templates.keys())}"
+        )
+
+    prompt = prompt_templates[action]
+
+    # Check quota - Magic Edit uses AI generation and should count towards limit
+    subscription = await db.subscriptions.find_one({
+        "user_id": user_id,
+        "status": {"$in": ["active", "pending"]}
+    })
+
+    if subscription:
+        posts_used = subscription.get("posts_used", 0)
+        posts_limit = subscription.get("posts_limit", 0)
+
+        # Skip quota check for unlimited plans (posts_limit == -1)
+        if posts_limit != -1 and posts_used >= posts_limit:
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail=f"Monthly post limit reached ({posts_used}/{posts_limit}). Upgrade your plan or wait for quota reset."
+            )
+
+    # Create version snapshot BEFORE edit
+    version_num = len(post.get("versionHistory", [])) + 1
+    version = {
+        "versionNum": version_num,
+        "title": post.get("title"),
+        "bodyMd": body_md,
+        "seoMetadata": post.get("seoMetadata"),
+        "changedFields": ["bodyMd"],
+        "createdAt": datetime.utcnow(),
+        "createdBy": str(user_id)
+    }
+
+    # SSE streaming generator
+    async def generate():
+        try:
+            openai_api_key = settings.OPENAI_API_KEY
+            if not openai_api_key:
+                raise ValueError("OPENAI_API_KEY not configured")
+
+            client = AsyncOpenAI(api_key=openai_api_key)
+            accumulated_text = ""
+
+            # Send initial event
+            yield f"data: {json.dumps({'type': 'start', 'action': action})}\n\n"
+
+            # Stream from OpenAI
+            stream = await client.chat.completions.create(
+                model="gpt-4o-mini",
+                messages=[
+                    {"role": "system", "content": "You are a professional content editor. Respond ONLY with the edited text, no explanations or metadata."},
+                    {"role": "user", "content": prompt}
+                ],
+                temperature=0.7,
+                stream=True
+            )
+
+            async for chunk in stream:
+                if chunk.choices[0].delta.content:
+                    content = chunk.choices[0].delta.content
+                    accumulated_text += content
+                    yield f"data: {json.dumps({'type': 'chunk', 'content': content})}\n\n"
+
+            # Security: Validate generated output
+            is_valid_output, output_error = validate_llm_output(accumulated_text)
+            if not is_valid_output:
+                logger.warning(f"Invalid LLM output detected in Magic Edit for user {user_id}: {output_error}")
+                yield f"data: {json.dumps({'type': 'error', 'message': 'Generated content failed safety checks. Please try again.'})}\n\n"
+                return
+
+            # DON'T auto-save - let frontend decide via Accept button
+            # Just return the generated text for preview
+
+            # Send completion event with generated text only
+            yield f"data: {json.dumps({'type': 'done', 'newText': accumulated_text})}\n\n"
+
+        except Exception as e:
+            logger.error(f"Magic Edit streaming error: {str(e)}")
+            yield f"data: {json.dumps({'type': 'error', 'message': str(e)})}\n\n"
+
+    return StreamingResponse(generate(), media_type="text/event-stream")
+
+
+@router.post("/{post_id}/apply-edit")
+async def apply_magic_edit(
+    post_id: str,
+    request: Request,
+    current_user: dict = Depends(get_current_user),
+    db: Any = Depends(get_database),
+):
+    """
+    Apply accepted Magic Edit changes to the post.
+
+    Called when user clicks Accept button in Magic Edit preview.
+    Creates version snapshot and updates post content.
+    """
+    from app.security.prompt_injection import validate_llm_output
+
+    user_id = current_user["_id"]
+
+    # Parse request body
+    body = await request.json()
+    new_text = body.get("newText")
+    start_offset = body.get("startOffset")
+    end_offset = body.get("endOffset")
+
+    if new_text is None or start_offset is None or end_offset is None:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Missing required fields: newText, startOffset, endOffset"
+        )
+
+    # Security: Validate the replacement text one more time before applying
+    is_valid, error_msg = validate_llm_output(new_text)
+    if not is_valid:
+        logger.warning(f"Invalid replacement text in apply-edit for user {user_id}: {error_msg}")
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Replacement text failed safety validation"
+        )    # Validate post ownership
+    try:
+        post_oid = ObjectId(post_id)
+    except Exception:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid post ID format"
+        )
+
+    post = await db.posts.find_one({
+        "_id": post_oid,
+        "userId": user_id
+    })
+
+    if not post:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Post not found or access denied"
+        )
+
+    body_md = post.get("bodyMd", "")
+
+    # Validate offsets
+    if start_offset < 0 or end_offset > len(body_md) or start_offset >= end_offset:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid selection offsets"
+        )
+
+    # Create version snapshot BEFORE edit
+    version_num = len(post.get("versionHistory", [])) + 1
+    version = {
+        "versionNum": version_num,
+        "title": post.get("title"),
+        "bodyMd": body_md,
+        "seoMetadata": post.get("seoMetadata"),
+        "changedFields": ["bodyMd"],
+        "createdAt": datetime.utcnow(),
+        "createdBy": str(user_id)
+    }
+
+    # Replace selection in document
+    new_body_md = body_md[:start_offset] + new_text + body_md[end_offset:]
+
+    # Update post with new content and version history
+    version_history = post.get("versionHistory", [])
+    version_history.append(version)
+
+    # Keep only last 10 versions
+    if len(version_history) > 10:
+        version_history = version_history[-10:]
+
+    await db.posts.update_one(
+        {"_id": post_oid},
+        {
+            "$set": {
+                "bodyMd": new_body_md,
+                "versionHistory": version_history,
+                "updatedAt": datetime.utcnow()
+            }
+        }
+    )
+
+    # Increment quota - Magic Edit counts as post generation
+    subscription = await db.subscriptions.find_one({
+        "user_id": user_id,
+        "status": {"$in": ["active", "pending"]}
+    })
+
+    if subscription:
+        await db.subscriptions.update_one(
+            {"_id": subscription["_id"]},
+            {"$inc": {"posts_used": 1}}
+        )
+        logger.info(f"Magic Edit applied for user {user_id}, quota incremented")
+
+    return {
+        "success": True,
+        "versionNum": version_num,
+        "message": "Edit applied successfully"
+    }
+
+
+@router.get("/{post_id}/versions", response_model=List[PostVersionResponse])
+async def get_post_versions(
+    post_id: str,
+    current_user: dict = Depends(get_current_user),
+    db: Any = Depends(get_database),
+):
+    """
+    Get version history for a post.
+
+    Returns up to 10 most recent versions with snapshots.
+    """
+
+    user_id = current_user["_id"]
+
+    try:
+        post_oid = ObjectId(post_id)
+    except Exception:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid post ID format"
+        )
+
+    post = await db.posts.find_one({
+        "_id": post_oid,
+        "userId": user_id
+    }, {
+        "versionHistory": 1
+    })
+
+    if not post:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Post not found or access denied"
+        )
+
+    versions = post.get("versionHistory", [])
+
+    # Convert to response format
+    return [
+        PostVersionResponse(
+            versionNum=v["versionNum"],
+            title=v.get("title"),
+            bodyMd=v.get("bodyMd"),
+            seoMetadata=v.get("seoMetadata"),
+            changedFields=v.get("changedFields", []),
+            createdAt=v["createdAt"],
+            createdBy=v.get("createdBy")
+        )
+        for v in versions
+    ]
+
+
+@router.post("/{post_id}/restore-version/{version_num}")
+async def restore_post_version(
+    post_id: str,
+    version_num: int,
+    current_user: dict = Depends(get_current_user),
+    db: Any = Depends(get_database),
+):
+    """
+    Restore a post to a specific version.
+
+    Creates a new version snapshot before restoring.
+    """
+    user_id = current_user["_id"]
+
+    try:
+        post_oid = ObjectId(post_id)
+    except Exception:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid post ID format"
+        )
+
+    post = await db.posts.find_one({
+        "_id": post_oid,
+        "userId": user_id
+    })
+
+    if not post:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Post not found or access denied"
+        )
+
+    versions = post.get("versionHistory", [])
+    target_version = None
+
+    for v in versions:
+        if v["versionNum"] == version_num:
+            target_version = v
+            break
+
+    if not target_version:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Version {version_num} not found"
+        )
+
+    # Create snapshot of current state
+    new_version_num = len(versions) + 1
+    current_snapshot = {
+        "versionNum": new_version_num,
+        "title": post.get("title"),
+        "bodyMd": post.get("bodyMd"),
+        "seoMetadata": post.get("seoMetadata"),
+        "changedFields": ["bodyMd", "title"],
+        "createdAt": datetime.utcnow(),
+        "createdBy": str(user_id)
+    }
+
+    versions.append(current_snapshot)
+
+    # Keep only last 10 versions
+    if len(versions) > 10:
+        versions = versions[-10:]
+
+    # Restore to target version
+    await db.posts.update_one(
+        {"_id": post_oid},
+        {
+            "$set": {
+                "title": target_version.get("title"),
+                "bodyMd": target_version.get("bodyMd"),
+                "seoMetadata": target_version.get("seoMetadata"),
+                "versionHistory": versions,
+                "updatedAt": datetime.utcnow()
+            }
+        }
+    )
+
+    return {
+        "success": True,
+        "restoredVersionNum": version_num,
+        "newVersionNum": new_version_num
     }

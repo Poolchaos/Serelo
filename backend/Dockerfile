@@ -15,6 +15,7 @@ RUN --mount=type=cache,target=/root/.cache/pip \
 
 # Copy application code and tests
 COPY app/ ./app/
+COPY tests/ ./tests/
 COPY pyproject.toml .
 COPY verify_setup.py .
 COPY seed_test_data.py .

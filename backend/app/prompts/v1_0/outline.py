@@ -23,6 +23,7 @@ def get_outline_prompt(
     target_length: str = "feature",
     core_angle: str | None = None,
     custom_instructions: str | None = None,
+    source_context: str | None = None,
 ) -> str:
     """
     Generate prompt for Stage 1: Outline generation.
@@ -37,6 +38,7 @@ def get_outline_prompt(
         target_length: Target length preset
         core_angle: Specific angle to focus on (optional)
         custom_instructions: User-provided specific guidance (optional)
+        source_context: RAG-extracted source content (Sprint 2)
     """
     # Map target length to section count
     length_config = {
@@ -49,12 +51,15 @@ def get_outline_prompt(
 
     # Detect if this is a framework-style post
     # Framework enforcement is disabled if user provides custom structure in Additional Instructions
-    is_framework = is_framework_topic(topic, custom_instructions)
+    # OR if user explicitly specifies target_length (respect user's choice)
+    is_framework = is_framework_topic(topic, custom_instructions, target_length)
 
     # DIAGNOSTIC LOGGING
-    logger.info(f"[OUTLINE] Framework detection for topic '{topic}': {is_framework}")
+    logger.info(f"[OUTLINE] Framework detection for topic '{topic}': {is_framework}, target_length='{target_length}'")
     if custom_instructions and not is_framework:
         logger.info(f"[OUTLINE] Framework detection disabled - user provided custom structure")
+    if target_length and not is_framework:
+        logger.info(f"[OUTLINE] Framework detection disabled - user specified target_length='{target_length}'")
 
     # Add framework-specific instructions if detected
     framework_instructions = ""
@@ -165,6 +170,35 @@ THE 5 STAGES ARE THE ENTIRE BODY. NOTHING ELSE.
 5. Ensure outline flows logically and provides valuable insights
 6. **Voice-Specific Structure for "{voice}" voice**: {voice_guidance}"""
 
+    # Add source-grounded generation instructions (Sprint 2)
+    source_grounding_section = ""
+    if source_context:
+        source_grounding_section = f"""
+═══════════════════════════════════════════════════════════════════════════
+CRITICAL: SOURCE-GROUNDED GENERATION (Sprint 2)
+═══════════════════════════════════════════════════════════════════════════
+
+**Uploaded Source Content**:
+{source_context}
+
+**SOURCE-GROUNDING RULES** (MANDATORY):
+1. **USE ONLY the information provided in the uploaded source content above**
+2. **DO NOT** generate content based on your general knowledge
+3. If the sources lack sufficient information for a section, you MUST:
+   - Include that section in your outline
+   - Mark it by setting a flag in your response (we'll handle detection separately)
+4. **Examples of insufficient data**:
+   - Sources mention "pricing" but provide no actual prices
+   - Sources reference "case studies" but include no specific examples
+   - Sources list "benefits" without details or evidence
+   - Sources claim "integrations" but don't specify which systems
+
+**Your Responsibility**: Create an honest outline that reflects what CAN be written from sources.
+DO NOT hallucinate data. DO NOT invent statistics, case studies, or specific facts.
+
+═══════════════════════════════════════════════════════════════════════════
+"""
+
     prompt = f"""You are a structured-output generator. Your ONLY job is to return valid JSON.
 
 OUTPUT RULES (CRITICAL):
@@ -183,6 +217,7 @@ Voice: {voice}
 {f'**User Instructions**: {custom_instructions}' if custom_instructions else ''}
 
 {sources_section}
+{source_grounding_section}
 
 OUTPUT SCHEMA (return exactly these keys):
 - h1: string (engaging title, 50-70 characters)

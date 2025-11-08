@@ -24,6 +24,7 @@ import asyncio
 import json
 import logging
 import re
+import time
 from datetime import datetime
 from typing import Dict, List, Optional, Any
 from bson import ObjectId
@@ -31,10 +32,16 @@ from pymongo import MongoClient
 
 from app.core.celery_app import celery_app
 from app.core.config import settings
+from app.core.concurrency import release_job_slot_sync
 from app.core.llm import get_llm_provider, LLMMessage, LLMInsufficientDataError
+from app.core.llm.exceptions import LLMProviderError, LLMRateLimitError
 from app.core.redis_events import publish_job_event
 from app.core.linking import process_link_opportunities
+from app.db.redis_client import get_redis_client
+from app.services.circuit_breaker_service import get_circuit_breaker
 from app.security.prompt_injection import PromptInjectionFilter, validate_llm_output
+from app.core.error_categorization import categorize_error
+from app.services.quota_service import refund_quota_for_failed_post
 from app.core.quality import (
     SectionContext,
     calculate_section_budgets,
@@ -47,6 +54,7 @@ from app.core.quality import (
     extract_technical_metadata_from_section,
 )
 from app.schemas.linking import LinkingConfiguration, LinkMetadata
+from app.services.rag_service import rag_service
 from app.prompts import (
     get_system_prompt,
     get_outline_prompt,
@@ -59,6 +67,69 @@ from app.models.job import JobStatus, JobType
 from app.models.post import PostStatus
 
 logger = logging.getLogger(__name__)
+
+
+async def _generate_with_retry(provider, messages, temperature=0.7, max_tokens=None):
+    """
+    Make OpenAI API call with exponential backoff retry logic.
+
+    Retries only on transient errors:
+    - Network errors (ConnectionError, TimeoutError)
+    - 5xx server errors (APIError)
+    - Rate limits (RateLimitError)
+
+    Does NOT retry on:
+    - Authentication errors (invalid API key)
+    - Validation errors (bad request)
+
+    Args:
+        provider: LLM provider instance
+        messages: List of LLMMessage objects
+        temperature: Generation temperature
+        max_tokens: Optional max token limit
+
+    Returns:
+        LLMResponse on success
+
+    Raises:
+        LLMProviderError: On permanent failure after retries
+    """
+    max_retries = 2
+    retry_delays = [2, 4]  # Seconds: exponential backoff
+
+    last_error = None
+
+    for attempt in range(max_retries + 1):
+        try:
+            response = await provider.generate(
+                messages,
+                temperature=temperature,
+                max_tokens=max_tokens
+            )
+            return response  # Success!
+
+        except (LLMRateLimitError, LLMProviderError) as e:
+            last_error = e
+
+            # Check if error is retryable
+            if not e.retryable:
+                logger.error(f"Non-retryable error: {e}")
+                raise
+
+            # Check if we have retries left
+            if attempt < max_retries:
+                delay = retry_delays[attempt]
+                logger.warning(
+                    f"API call failed (attempt {attempt + 1}/{max_retries + 1}), "
+                    f"retrying in {delay}s: {e}"
+                )
+                time.sleep(delay)
+            else:
+                logger.error(f"All retries exhausted: {e}")
+                raise
+
+    # Should never reach here, but raise last error just in case
+    raise last_error
 
 
 def _publish_event_sync(user_id: str, job_id: str, event_type: str, **kwargs):
@@ -121,6 +192,49 @@ def _add_job_log(job_id: str, message: str):
         }
     )
     logger.info(f"Job {job_id}: {message}")
+
+
+def _update_bulk_job_status_if_needed(job_id: str, error_type: str):
+    """
+    Update bulk job's postsStatus array with error type if this is a retry.
+
+    Args:
+        job_id: The current job ID (may be a retry job)
+        error_type: 'retriable' or 'permanent'
+    """
+    try:
+        db = _get_mongo_db()
+
+        # Fetch current job to check if it's part of a bulk generation
+        job = db.jobs.find_one({"_id": ObjectId(job_id)})
+        if not job:
+            return
+
+        # Check if this job has bulk job metadata
+        result = job.get("result", {})
+        bulk_job_id = result.get("bulk_job_id")
+        row_index = result.get("row_index")
+
+        if bulk_job_id is None or row_index is None:
+            # Not a bulk job retry, skip
+            return
+
+        # Update the bulk job's postsStatus array
+        db.jobs.update_one(
+            {"_id": ObjectId(bulk_job_id)},
+            {
+                "$set": {
+                    f"postsStatus.{row_index}.errorType": error_type,
+                    "updatedAt": datetime.utcnow()
+                }
+            }
+        )
+
+        logger.info(f"✓ Updated bulk job {bulk_job_id} postsStatus[{row_index}].errorType = {error_type}")
+
+    except Exception as e:
+        # Don't fail the task if bulk job update fails
+        logger.error(f"Failed to update bulk job status for job {job_id}: {e}")
 
 
 def _format_for_social_media(
@@ -285,130 +399,173 @@ def _get_source_content(source_ids: List[str]) -> List[Dict[str, str]]:
 
 def validate_total_constraints(
     content_blocks: list,
-    target_length: str,
+    target_length: str | int,  # Can be word count (int) or legacy preset (str)
     custom_instructions: str | None = None,
     topic: str | None = None,
-) -> tuple[bool, list[str]]:
+) -> tuple[bool, list[str], list[str]]:
     """
     Validate entire post against constraints BEFORE saving.
 
-    This is the critical gatekeeper that blocks constraint-violating posts.
+    NEW BEHAVIOR (Soft Constraints Model):
+    - Word count deviations are WARNINGS, not failures
+    - Only structural/quality issues cause hard failures
+    - Posts complete successfully with warnings in metadata
 
     Checks:
-    - Total word count within target range
-    - Total section count within limits
-    - Framework post specific constraints (if applicable)
-    - Custom instruction constraints (if user provided them)
+    - Total word count within target range (SOFT WARNING if violated)
+    - Total section count within limits (HARD FAILURE if violated)
+    - Framework post specific constraints (SOFT WARNING for word count, HARD for structure)
+    - Custom instruction constraints (context-dependent)
 
     Args:
         content_blocks: List of section dicts with 'wordCount' key
-        target_length: Target length preset (snippet/feature/deep-dive/pillar)
+        target_length: Target word count (int) or legacy preset string (snippet/feature/deep-dive/pillar)
         custom_instructions: Optional user-provided constraints
         topic: Optional topic (for framework detection)
 
     Returns:
-        Tuple of (is_valid, list_of_violations)
-        - is_valid: True if all constraints met, False if any violated
-        - list_of_violations: Empty if valid, otherwise list of violation messages
+        Tuple of (is_valid, list_of_hard_violations, list_of_warnings)
+        - is_valid: True if no HARD violations, False if post should be rejected
+        - list_of_hard_violations: Structural issues that prevent post completion
+        - list_of_warnings: Informational warnings (e.g., word count deviations)
     """
-    violations = []
+    hard_violations = []
+    warnings = []
     total_words = sum(block["wordCount"] for block in content_blocks)
     total_sections = len(content_blocks)
 
-    # Target configurations with HARD limits
-    target_config = {
-        "snippet": {"min": 300, "max": 500, "max_sections": 7},
-        "feature": {"min": 800, "max": 1200, "max_sections": 10},
-        "deep-dive": {"min": 1500, "max": 2000, "max_sections": 12},
-        "pillar": {"min": 2500, "max": 3500, "max_sections": 15},
-    }
+    # ═══════════════════════════════════════════════════════════════════
+    # NORMALIZE TARGET TO WORD COUNT
+    # ═══════════════════════════════════════════════════════════════════
+    if isinstance(target_length, int):
+        # Direct word count - use it directly
+        target_min = int(target_length * 0.8)  # 20% tolerance below
+        target_max = target_length
+        max_allowed_sections = 15  # Reasonable default
+    else:
+        # Legacy preset string - map to ranges
+        target_config = {
+            "snippet": {"min": 300, "max": 500, "max_sections": 7},
+            "feature": {"min": 800, "max": 1200, "max_sections": 10},
+            "deep-dive": {"min": 1500, "max": 2000, "max_sections": 12},
+            "pillar": {"min": 2500, "max": 3500, "max_sections": 15},
+        }
+        config = target_config.get(target_length, target_config["feature"])
+        target_min = config["min"]
+        target_max = config["max"]
+        max_allowed_sections = config["max_sections"]
 
-    config = target_config.get(target_length, target_config["feature"])
+    # ═══════════════════════════════════════════════════════════════════
+    # WORD COUNT: Soft Warnings (Not Hard Failures)
+    # User Experience: Show warnings, let user decide if they want shorter/longer
+    # ═══════════════════════════════════════════════════════════════════
+    # Check if word count significantly deviates (>20% difference)
+    deviation_threshold = 0.20
+    min_with_threshold = target_min * (1 - deviation_threshold)
+    max_with_threshold = target_max * (1 + deviation_threshold)
 
-    # Check word count (allow 10% overflow tolerance)
-    max_allowed = int(config["max"] * 1.1)
-    if total_words < config["min"]:
-        violations.append(
-            f"Post too short: {total_words} words (minimum: {config['min']} words)"
+    if total_words < min_with_threshold:
+        warnings.append(
+            f"Generated post is {total_words} words, which is shorter than your {target_min}-word target. "
+            f"The AI determined this length fully covers the topic. Use Magic Edit if you need more content."
         )
-    elif total_words > max_allowed:
-        violations.append(
-            f"Post too long: {total_words} words (maximum: {config['max']} words, "
-            f"strict limit: {max_allowed} with 10% tolerance)"
+    elif total_words > max_with_threshold:
+        warnings.append(
+            f"Generated post is {total_words} words, which is longer than your {target_max}-word target. "
+            f"The AI needed more space to fully cover this topic. Use Magic Edit if you need it shorter."
         )
 
-    # Check section count
-    if total_sections > config["max_sections"]:
-        violations.append(
+    # ═══════════════════════════════════════════════════════════════════
+    # SECTION COUNT: Hard Failure (Structural Quality Issue)
+    # This indicates the AI failed to properly structure the content
+    # ═══════════════════════════════════════════════════════════════════
+    if total_sections > max_allowed_sections:
+        hard_violations.append(
             f"Too many sections: {total_sections} sections "
-            f"(maximum: {config['max_sections']} sections)"
+            f"(maximum: {max_allowed_sections} sections)"
         )
 
-    # Check framework-specific constraints
-    if topic and is_framework_topic(topic, custom_instructions):
-        # Framework posts must be 300-500 words and exactly 5 sections
-        if total_words < 300 or total_words > 550:  # 10% tolerance
-            violations.append(
-                f"Framework post word count violation: {total_words} words "
-                f"(required: 300-500 words for framework posts)"
+    # ═══════════════════════════════════════════════════════════════════
+    # FRAMEWORK POSTS: Special handling (word count = warning, structure = hard)
+    # Only apply framework validation if user hasn't specified explicit target_length
+    # ═══════════════════════════════════════════════════════════════════
+    if topic and is_framework_topic(topic, custom_instructions, target_length if isinstance(target_length, str) else None):
+        # Framework word count: Soft warning (user can adjust)
+        if total_words < 300 or total_words > 550:  # 10% tolerance on 300-500 range
+            warnings.append(
+                f"Framework post is {total_words} words (typical range: 300-500 words). "
+                f"This may affect readability. Consider using Magic Edit to adjust."
             )
-        # Framework can have more sections due to H3s under stages
-        # So we check H2 count separately if needed
+
+        # Framework H2 structure: Hard failure (affects framework functionality)
         h2_count = sum(1 for block in content_blocks if block.get("level") == "H2")
         if h2_count > 5:
-            violations.append(
+            hard_violations.append(
                 f"Framework post has too many H2 sections: {h2_count} "
                 f"(framework posts must have exactly 5 stages/H2s)"
             )
 
-    # Check custom instruction constraints (if user provided specific structure)
+    # ═══════════════════════════════════════════════════════════════════
+    # CUSTOM INSTRUCTIONS: Context-dependent (structure = hard, guidance = warning)
+    # ═══════════════════════════════════════════════════════════════════
     if custom_instructions:
-        custom_violations = _validate_custom_structure(
+        custom_hard, custom_warnings = _validate_custom_structure(
             content_blocks, custom_instructions
         )
-        violations.extend(custom_violations)
+        hard_violations.extend(custom_hard)
+        warnings.extend(custom_warnings)
 
-    is_valid = len(violations) == 0
+    is_valid = len(hard_violations) == 0
 
-    if not is_valid:
+    if hard_violations:
         logger.error(
-            f"[VALIDATION] Post constraint violations detected:\n  - "
-            + "\n  - ".join(violations)
+            f"[VALIDATION] ❌ Post has HARD constraint violations:\n  - "
+            + "\n  - ".join(hard_violations)
         )
-    else:
+    if warnings:
+        logger.warning(
+            f"[VALIDATION] ⚠️  Post has warnings (not failures):\n  - "
+            + "\n  - ".join(warnings)
+        )
+    if is_valid and not warnings:
         logger.info(
             f"[VALIDATION] ✅ Post passed all constraints: "
             f"{total_words} words, {total_sections} sections"
         )
 
-    return (is_valid, violations)
+    return (is_valid, hard_violations, warnings)
 
 
 def _validate_custom_structure(
     content_blocks: list,
     custom_instructions: str
-) -> list[str]:
+) -> tuple[list[str], list[str]]:
     """
     Validate content against user's EXPLICIT custom structure constraints.
 
+    NEW BEHAVIOR (Soft Constraints Model):
+    - Returns (hard_violations, warnings)
+    - Structural constraints become hard violations
+    - Guidance constraints become warnings
+
     Only validates clear, unambiguous constraints:
-    - "EXACTLY 5 sections" → checks section count
-    - "5 sections maximum" → checks section count
-    - "Maximum 2 sentences per section" → checks sentence count
+    - "EXACTLY 5 sections" → HARD violation if exceeded
+    - "5 sections maximum" → HARD violation if exceeded
+    - "Maximum 2 sentences per section" → WARNING if significantly exceeded
 
     Ignores descriptive/formatting instructions like:
     - "List 10 items" (content formatting, not structure)
     - "Group into 3 categories" (organizational guidance)
     - "each 1 sentence: what + KPI" (list item formatting)
 
-    Returns list of violation messages (empty if valid).
+    Returns tuple of (hard_violations, warnings).
     """
-    violations = []
+    hard_violations = []
+    warnings = []
     text = custom_instructions.lower()
     import re
 
-    # ONLY validate if user explicitly says "X sections" or "X areas" as structure constraint
-    # Pattern: "exactly N sections/areas" or "N sections/areas max/maximum"
+    # Section count constraints: HARD violations (structural)
     explicit_section_patterns = [
         r"exactly\s+(\d+)\s+(?:sections|areas)",
         r"(\d+)\s+(?:sections|areas)\s+(?:max|maximum|only)",
@@ -423,14 +580,13 @@ def _validate_custom_structure(
             # Allow 1 section tolerance (for intro/outro flexibility)
             max_allowed = expected_sections + 1
             if actual_sections > max_allowed:
-                violations.append(
+                hard_violations.append(
                     f"User requested maximum {expected_sections} sections, but post has "
-                    f"{actual_sections} sections"
+                    f"{actual_sections} sections (structural constraint violation)"
                 )
             break
 
-    # ONLY validate if user explicitly says "X sentences per section" as constraint
-    # Pattern: "N sentences per section" or "maximum N sentences per section"
+    # Sentence count constraints: WARNINGS (guidance, not structural)
     explicit_sentence_patterns = [
         r"(?:max|maximum)\s+(\d+)\s+sentences?\s+per\s+section",
         r"(\d+)\s+sentences?\s+per\s+section\s+(?:max|maximum)",
@@ -445,14 +601,14 @@ def _validate_custom_structure(
             for block in content_blocks:
                 sentence_count = len(re.findall(r'[.!?]+', block.get("content", "")))
                 if sentence_count > tolerance:
-                    violations.append(
+                    warnings.append(
                         f"Section '{block.get('heading', 'Untitled')}' has "
-                        f"{sentence_count} sentences (user maximum: {max_sentences}, "
-                        f"tolerance: {tolerance})"
+                        f"{sentence_count} sentences (target was {max_sentences}). "
+                        f"Consider using Magic Edit to shorten."
                     )
             break
 
-    return violations
+    return hard_violations, warnings
 
 
 def _generate_outline(
@@ -463,6 +619,7 @@ def _generate_outline(
     target_length: str = "feature",
     core_angle: Optional[str] = None,
     custom_instructions: Optional[str] = None,
+    source_context: Optional[str] = None,
 ) -> Dict:
     """
     Stage 1: Generate outline structure (H1, H2s, H3s).
@@ -480,7 +637,15 @@ def _generate_outline(
     import asyncio
 
     system = get_system_prompt()
-    outline_prompt = get_outline_prompt(topic, sources, voice, target_length, core_angle, custom_instructions)
+    outline_prompt = get_outline_prompt(
+        topic,
+        sources,
+        voice,
+        target_length,
+        core_angle,
+        custom_instructions,
+        source_context
+    )
 
     messages = [
         LLMMessage(role="system", content=system),
@@ -608,6 +773,7 @@ def _generate_sections(
     domain: Optional[str] = None,
     custom_instructions: Optional[str] = None,
     topic: Optional[str] = None,
+    source_context: Optional[str] = None,
 ) -> Dict:
     """
     Stage 2: Draft content for each section sequentially with quality controls.
@@ -693,6 +859,7 @@ def _generate_sections(
         domain=domain,
         custom_instructions=custom_instructions,
         topic=topic,
+        source_context=source_context,
     )
 
     messages = [
@@ -787,6 +954,7 @@ def _generate_sections(
                 domain=domain,
                 custom_instructions=custom_instructions,
                 topic=topic,
+                source_context=source_context,
             )
 
             # If retry due to constraint violation, add strong warning prefix
@@ -961,6 +1129,7 @@ Fix all issues above and regenerate the section.
                 target_length=target_length,
                 custom_instructions=custom_instructions,
                 topic=topic,
+                source_context=source_context,
             )
 
             messages = [
@@ -1000,8 +1169,8 @@ Fix all issues above and regenerate the section.
             previous_context = h3_content[-500:] if len(h3_content) > 500 else h3_content
 
     # For framework posts, add the mandatory CTA
-    # Framework enforcement is disabled if user provides custom structure in Additional Instructions
-    if topic and is_framework_topic(topic, custom_instructions):
+    # Framework enforcement is disabled if user provides custom structure or explicit target_length
+    if topic and is_framework_topic(topic, custom_instructions, target_length):
         logger.info("[GENERATION] ✅ Adding mandatory CTA for framework post")
         cta_text = "\n\n**Run this framework with one use case this week to avoid 12-month AI failures.**"
         full_draft_parts.append(cta_text)
@@ -1150,7 +1319,7 @@ def generate_post(
     source_ids: List[str],
     topic: str,
     voice: str,
-    target_length: str = "feature",
+    target_length: str | int = "feature",  # Can be int (word count) or str (legacy preset)
     custom_instructions: Optional[str] = None,
     linking_config: Optional[Dict[str, Any]] = None,
     channel: str = "blog",
@@ -1167,7 +1336,7 @@ def generate_post(
         source_ids: List of source document IDs to use
         topic: User-specified topic/title
         voice: Voice preset (Professional, Casual, Witty, Technical)
-        target_length: Target word count (snippet: 300-500, feature: 800-1200, deep-dive: 1500-2000, pillar: 2500+)
+        target_length: Target word count (int) or legacy preset string (snippet/feature/deep-dive/pillar)
         custom_instructions: Optional user-provided specific guidance for content structure, style, or requirements
         linking_config: Optional dict with linking configuration (enableInternalLinking, densities, etc.)
         channel: Content channel (blog, linkedin, facebook) - default: blog
@@ -1180,7 +1349,6 @@ def generate_post(
         3. Stage 2: Draft sections sequentially with context continuity
         4. Stage 3: Generate SEO metadata
         5. Stage 4: Process link opportunities (if enabled)
-
         6. Update post and job with results
 
     Error Handling:
@@ -1193,9 +1361,29 @@ def generate_post(
     """
     start_time = datetime.utcnow()
 
+    # ========== NORMALIZE TARGET_LENGTH TO WORD COUNT ==========
+    # Support both new int (word count) and legacy string (preset) formats
+    from app.core.defaults import get_default_word_count
+
+    if isinstance(target_length, int):
+        # New format: direct word count
+        target_word_count = target_length
+        logger.info(f"Using explicit target word count: {target_word_count}")
+    elif isinstance(target_length, str):
+        # Legacy format: preset string (snippet, feature, etc.)
+        target_word_count = get_default_word_count(
+            channel=channel,
+            target_length=target_length
+        )
+        logger.info(f"Converted legacy preset '{target_length}' to word count: {target_word_count}")
+    else:
+        # Fallback to channel default
+        target_word_count = get_default_word_count(channel=channel)
+        logger.warning(f"Invalid target_length type: {type(target_length)}, using channel default: {target_word_count}")
+
     logger.info(
         f"Starting post generation: post={post_id}, job={job_id}, "
-        f"topic='{topic}', voice={voice}, sources={len(source_ids)}"
+        f"topic='{topic}', voice={voice}, target={target_word_count} words, sources={len(source_ids)}"
     )
 
     try:
@@ -1266,6 +1454,52 @@ def generate_post(
             if injection_filter.sanitized_count > 0:
                 _add_job_log(job_id, "Security: Sanitized user input for safety")
 
+        # ========== CIRCUIT BREAKER CHECK ==========
+        # Check if OpenAI API is healthy before making expensive API calls
+        loop = asyncio.new_event_loop()
+        asyncio.set_event_loop(loop)
+        try:
+            redis_client = loop.run_until_complete(get_redis_client())
+            circuit_breaker = loop.run_until_complete(get_circuit_breaker(redis_client))
+            is_tripped = loop.run_until_complete(circuit_breaker.is_tripped())
+
+            if is_tripped:
+                # Circuit breaker is tripped - move to queued state
+                logger.warning(
+                    f"Circuit breaker TRIPPED - queueing job {job_id} for later processing"
+                )
+
+                _update_job(job_id, {
+                    "status": JobStatus.QUEUED_FOR_PROCESSING.value,
+                    "errorMessage": None,  # Clear any previous errors
+                    "logs": [
+                        "AI provider is currently experiencing issues.",
+                        "Your generation request has been queued and will be processed automatically when service is restored.",
+                        f"Queued at: {datetime.utcnow().isoformat()}"
+                    ]
+                })
+
+                _update_post(post_id, {
+                    "status": PostStatus.PENDING.value  # Back to pending
+                })
+
+                # Publish SSE event to notify frontend
+                loop.run_until_complete(
+                    publish_job_event(
+                        user_id,
+                        job_id,
+                        "queued_for_processing",
+                        message="AI provider experiencing issues. Your request is queued and will process automatically when restored.",
+                        status="queued_for_processing"
+                    )
+                )
+
+                # DO NOT raise exception - this is a successful outcome
+                # Job will be picked up by recovery task
+                return
+        finally:
+            loop.close()
+
         # Initialize LLM provider
         _add_job_log(job_id, "Initializing AI provider...")
         provider = get_llm_provider()
@@ -1308,6 +1542,11 @@ def generate_post(
 
         # Load source content (if provided)
         sources = []
+        source_context_text = None
+        source_tokens_used = None
+        source_truncated = False
+        source_filenames = []
+
         if source_ids and len(source_ids) > 0:
             _publish_event_sync(
                 user_id=user_id,
@@ -1322,6 +1561,44 @@ def generate_post(
                 "logs": ["Loading source documents..."]
             })
             sources = _get_source_content(source_ids)
+
+            # Extract RAG context from parsed sources (Sprint 2)
+            try:
+                logger.info(f"Extracting RAG context for {len(source_ids)} source(s)")
+                loop = asyncio.new_event_loop()
+                asyncio.set_event_loop(loop)
+                try:
+                    source_context = loop.run_until_complete(
+                        rag_service.get_source_context(
+                            source_ids=source_ids,
+                            topic=topic,
+                            max_tokens=8000
+                        )
+                    )
+                finally:
+                    loop.close()
+
+                source_context_text = source_context["combined_text"]
+                source_tokens_used = source_context["token_count"]
+                source_truncated = source_context["truncated"]
+                source_filenames = source_context.get("source_filenames", [])
+
+                _add_job_log(
+                    job_id,
+                    f"📄 Loaded {len(source_context['sources'])} source(s) "
+                    f"({source_tokens_used} tokens)"
+                )
+
+                if source_truncated:
+                    _add_job_log(
+                        job_id,
+                        "⚠ Sources truncated to fit token budget - consider splitting into multiple posts"
+                    )
+
+            except Exception as e:
+                logger.error(f"RAG service failed: {str(e)}", exc_info=True)
+                _add_job_log(job_id, f"⚠ Warning: Could not extract source context - {str(e)}")
+                source_context_text = None
         else:
             # Brief-first generation (no sources)
             _add_job_log(job_id, "Generating post from topic only (no source documents)")
@@ -1348,7 +1625,16 @@ def generate_post(
             "progress": 10,
             "logs": ["Generating outline..."]
         })
-        outline_result = _generate_outline(provider, safe_topic, sources, voice, target_length, core_angle=None, custom_instructions=safe_custom_instructions)
+        outline_result = _generate_outline(
+            provider,
+            safe_topic,
+            sources,
+            voice,
+            target_length,
+            core_angle=None,
+            custom_instructions=safe_custom_instructions,
+            source_context=source_context_text
+        )
         outline = outline_result["outline"]
         outline_tokens = outline_result["tokens"]
 
@@ -1368,7 +1654,8 @@ def generate_post(
             section_budgets=section_budgets,
             domain=domain,
             custom_instructions=safe_custom_instructions,
-            topic=safe_topic
+            topic=safe_topic,
+            source_context=source_context_text
         )
         content_blocks = sections_result["content_blocks"]
         full_draft = sections_result["full_draft"]
@@ -1377,20 +1664,22 @@ def generate_post(
         validation_stats = sections_result["validation_stats"]
 
         # ═══════════════════════════════════════════════════════════════════
-        # CRITICAL: POST-GENERATION CONSTRAINT VALIDATION (Fix #1)
-        # This is the gatekeeper that blocks constraint-violating posts
+        # CRITICAL: POST-GENERATION CONSTRAINT VALIDATION (Soft Constraints Model)
+        # NEW BEHAVIOR:
+        # - Word count deviations = WARNINGS (post completes)
+        # - Structural issues = HARD FAILURES (post rejected)
         # ═══════════════════════════════════════════════════════════════════
         logger.info("[VALIDATION] Validating total post constraints...")
-        is_valid, violations = validate_total_constraints(
+        is_valid, hard_violations, warnings = validate_total_constraints(
             content_blocks=content_blocks,
-            target_length=target_length,
+            target_length=target_word_count,  # Now using resolved word count
             custom_instructions=custom_instructions,
             topic=topic
         )
 
         if not is_valid:
-            # Post violates constraints - REJECT and fail the job
-            violation_msg = "Post violated constraints:\n  - " + "\n  - ".join(violations)
+            # Post has HARD violations (structural/quality issues) - REJECT and fail
+            violation_msg = "Post violated hard constraints:\n  - " + "\n  - ".join(hard_violations)
             logger.error(f"[VALIDATION] ❌ {violation_msg}")
 
             _publish_event_sync(
@@ -1398,7 +1687,7 @@ def generate_post(
                 job_id=job_id,
                 event_type="job_failed",
                 status="failed",
-                message=f"Generated post violated constraints. {violations[0]}"
+                message=f"Generated post violated structural constraints. {hard_violations[0]}"
             )
             _update_job(job_id, {
                 "status": JobStatus.FAILED,
@@ -1411,7 +1700,14 @@ def generate_post(
 
             raise ValueError(f"Post generation failed: {violation_msg}")
 
-        logger.info(f"[VALIDATION] ✅ Post passed all constraint checks")
+        # Post passed hard constraints! Continue to save it.
+        if warnings:
+            logger.warning(
+                f"[VALIDATION] ⚠️  Post has {len(warnings)} warning(s) but will complete:\n  - "
+                + "\n  - ".join(warnings)
+            )
+        else:
+            logger.info(f"[VALIDATION] ✅ Post passed all constraints with no warnings")
 
         # Stage 3: Generate metadata
         _publish_event_sync(
@@ -1626,6 +1922,48 @@ def generate_post(
             f"Decision: {output_moderation_result.decision}"
         )
 
+        # ═══════════════════════════════════════════════════════════════════
+        # [NEEDS_INPUT] DETECTION (Sprint 2 - Source-Grounded Generation)
+        # ═══════════════════════════════════════════════════════════════════
+        needs_input_markers = []
+        detected_status = PostStatus.GENERATED.value  # Default status
+
+        if source_context_text:  # Only check if sources were provided
+            try:
+                markers = rag_service.parse_needs_input_markers(final_body_md)
+
+                if markers:
+                    logger.info(f"Detected {len(markers)} [NEEDS_INPUT] marker(s)")
+                    _add_job_log(job_id, f"⚠ Detected {len(markers)} section(s) needing additional input")
+
+                    # Convert markers to NeedsInputMarker format
+                    for marker in markers:
+                        section_heading = rag_service.extract_section_from_location(
+                            final_body_md,
+                            marker["location"]
+                        )
+
+                        needs_input_markers.append({
+                            "section": section_heading,
+                            "reason": marker["reason"],
+                            "location": marker["location"],
+                            "markerText": marker["marker_text"],
+                            "detectedAt": datetime.utcnow(),
+                            "resolved": False,
+                            "resolvedAt": None,
+                            "resolvedBy": None
+                        })
+
+                    # Set status to REVIEW if markers detected
+                    detected_status = PostStatus.REVIEW.value
+                    _add_job_log(
+                        job_id,
+                        f"Status set to REVIEW - user input needed for {len(markers)} section(s)"
+                    )
+            except Exception as e:
+                logger.error(f"[NEEDS_INPUT] detection failed: {str(e)}", exc_info=True)
+                _add_job_log(job_id, f"⚠ Warning: Could not detect [NEEDS_INPUT] markers - {str(e)}")
+
         # Update post with generated content
         _publish_event_sync(
             user_id=user_id,
@@ -1642,12 +1980,16 @@ def generate_post(
 
         # Prepare post update data
         post_update = {
-            "status": PostStatus.GENERATED.value,
+            "status": detected_status,  # GENERATED or REVIEW if markers detected
             "title": outline["h1"],
             "slug": metadata_result["url_slug"],
             "bodyMd": final_body_md,  # Use linked content if available
             "wordCount": total_words,
             "contentBlocks": content_blocks,
+            "needsInput": needs_input_markers,  # Sprint 2: [NEEDS_INPUT] markers
+            "sourceTokensUsed": source_tokens_used,  # Sprint 2: RAG token usage
+            "sourceTruncated": source_truncated,  # Sprint 2: Whether sources were truncated
+            "generationWarnings": warnings if warnings else [],  # NEW: Soft constraint warnings
             "seoMetadata": {
                 "seoTitle": metadata_result["seo_title"],
                 "metaDescription": metadata_result["meta_description"],
@@ -1784,6 +2126,29 @@ def generate_post(
             # Continue to completion event
 
         # ========== COMPLETION: Publish final event ==========
+        # Record success with circuit breaker
+        loop = asyncio.new_event_loop()
+        asyncio.set_event_loop(loop)
+        try:
+            redis_client = loop.run_until_complete(get_redis_client())
+            circuit_breaker = loop.run_until_complete(get_circuit_breaker(redis_client))
+            loop.run_until_complete(circuit_breaker.record_success())
+        except Exception as breaker_error:
+            # Don't fail the task if breaker recording fails
+            logger.warning(f"Failed to record success with circuit breaker: {breaker_error}")
+        finally:
+            loop.close()
+
+        # ========== CONCURRENCY: Release job slot on success ==========
+        try:
+            released = release_job_slot_sync(user_id, job_id)
+            if released:
+                logger.info(f"Released concurrency slot for completed job {job_id}")
+            else:
+                logger.warning(f"Failed to release concurrency slot for job {job_id}")
+        except Exception as slot_error:
+            logger.error(f"Error releasing slot for job {job_id}: {slot_error}")
+
         _publish_event_sync(
             user_id=user_id,
             job_id=job_id,
@@ -1808,6 +2173,94 @@ def generate_post(
             "cost": estimated_cost,
         }
 
+    except LLMRateLimitError as e:
+        # ═══════════════════════════════════════════════════════════════════
+        # INTELLIGENT RATE LIMIT HANDLING (Celery-Native Retry)
+        #
+        # When OpenAI rate limit is hit, we DON'T fail the task.
+        # Instead, we use Celery's retry mechanism to:
+        # 1. Put the task back in the queue with a delay
+        # 2. Free up this worker to process other tasks immediately
+        # 3. Automatically stagger API calls without reducing concurrency
+        #
+        # This is production-grade, scalable, and self-healing.
+        # ═══════════════════════════════════════════════════════════════════
+        retry_count = self.request.retries
+        max_rate_limit_retries = 10  # Higher limit for rate limits vs general errors
+
+        # Calculate exponential backoff with jitter
+        # Start at 10s, double each time, max 120s
+        base_delay = min(10 * (2 ** retry_count), 120)
+        import random
+        jitter = random.uniform(0, 5)  # Add 0-5s jitter to prevent thundering herd
+        countdown = base_delay + jitter
+
+        logger.warning(
+            f"[RATE LIMIT] OpenAI rate limit hit for job {job_id} "
+            f"(attempt {retry_count + 1}/{max_rate_limit_retries}). "
+            f"Retrying in {countdown:.1f}s. Worker freed to process other tasks."
+        )
+
+        _add_job_log(
+            job_id,
+            f"⏳ API rate limit reached. Automatically retrying in {int(countdown)}s... "
+            f"(attempt {retry_count + 1}/{max_rate_limit_retries})"
+        )
+
+        # Update status to RETRYING to distinguish from actively running tasks
+        _update_post(post_id, {"status": PostStatus.RETRYING.value})
+        _update_job(job_id, {"status": JobStatus.RETRYING.value})
+
+        # Record with circuit breaker for monitoring
+        loop = asyncio.new_event_loop()
+        asyncio.set_event_loop(loop)
+        try:
+            redis_client = loop.run_until_complete(get_redis_client())
+            circuit_breaker = loop.run_until_complete(get_circuit_breaker(redis_client))
+            loop.run_until_complete(circuit_breaker.record_failure())
+        except Exception as breaker_error:
+            logger.warning(f"Failed to record rate limit with circuit breaker: {breaker_error}")
+        finally:
+            loop.close()
+
+        if retry_count < max_rate_limit_retries:
+            # Retry with exponential backoff - worker is immediately freed
+            raise self.retry(exc=e, countdown=countdown, max_retries=max_rate_limit_retries)
+        else:
+            # Even rate limits have limits - fail after 10 attempts
+            error_msg = f"Rate limit exceeded after {max_rate_limit_retries} retry attempts"
+            logger.error(f"[RATE LIMIT] {error_msg} for job {job_id}")
+
+            _update_post(post_id, {"status": PostStatus.FAILED.value})
+            _update_job(job_id, {
+                "status": JobStatus.FAILED.value,
+                "errorMessage": error_msg,
+                "errorType": "retriable",  # Still retriable, just exhausted auto-retries
+                "completedAt": datetime.utcnow(),
+                "logs": [f"✗ {error_msg}"]
+            })
+
+            _update_bulk_job_status_if_needed(job_id, "retriable")
+
+            # Release slot and refund quota
+            try:
+                released = release_job_slot_sync(user_id, job_id)
+                if released:
+                    logger.info(f"Released concurrency slot for rate-limited job {job_id}")
+            except Exception as slot_error:
+                logger.error(f"Error releasing slot: {slot_error}")
+
+            try:
+                refund_quota_for_failed_post(user_id, job_id)
+            except Exception as refund_error:
+                logger.error(f"Error refunding quota: {refund_error}")
+
+            return {
+                "post_id": post_id,
+                "status": "error",
+                "error": error_msg
+            }
+
     except LLMInsufficientDataError as e:
         # Source content insufficient - NOT retryable
         logger.warning(f"Insufficient source content: {str(e)}")
@@ -1817,13 +2270,30 @@ def generate_post(
             "Please add more sources or provide additional context."
         )
 
+        # Categorize error (always permanent for insufficient data)
+        error_type = "permanent"
+
         _update_post(post_id, {"status": PostStatus.FAILED.value})
         _update_job(job_id, {
             "status": JobStatus.FAILED.value,
             "errorMessage": error_msg,
+            "errorType": error_type,
             "completedAt": datetime.utcnow(),
             "logs": [f"✗ {error_msg}"]
         })
+
+        # Update bulk job postsStatus if this is a bulk generation retry
+        _update_bulk_job_status_if_needed(job_id, error_type)
+
+        # ========== CONCURRENCY: Release job slot on failure ==========
+        try:
+            released = release_job_slot_sync(user_id, job_id)
+            if released:
+                logger.info(f"Released concurrency slot for failed job {job_id}")
+            else:
+                logger.warning(f"Failed to release concurrency slot for job {job_id}")
+        except Exception as slot_error:
+            logger.error(f"Error releasing slot for job {job_id}: {slot_error}")
 
         # ========== FAILURE: Publish error event ==========
         _publish_event_sync(
@@ -1846,13 +2316,30 @@ def generate_post(
 
         error_msg = f"Generation failed due to validation error: {str(e)}"
 
+        # Categorize error (always permanent for validation errors)
+        error_type = "permanent"
+
         _update_post(post_id, {"status": PostStatus.FAILED.value})
         _update_job(job_id, {
             "status": JobStatus.FAILED.value,
             "errorMessage": error_msg,
+            "errorType": error_type,
             "completedAt": datetime.utcnow(),
             "logs": [f"✗ {error_msg}"]
         })
+
+        # Update bulk job postsStatus if this is a bulk generation retry
+        _update_bulk_job_status_if_needed(job_id, error_type)
+
+        # ========== CONCURRENCY: Release job slot on failure ==========
+        try:
+            released = release_job_slot_sync(user_id, job_id)
+            if released:
+                logger.info(f"Released concurrency slot for failed job {job_id}")
+            else:
+                logger.warning(f"Failed to release concurrency slot for job {job_id}")
+        except Exception as slot_error:
+            logger.error(f"Error releasing slot for job {job_id}: {slot_error}")
 
         # ========== FAILURE: Publish error event ==========
         _publish_event_sync(
@@ -1873,24 +2360,90 @@ def generate_post(
         # Unexpected errors - retry up to 2 times
         logger.error(f"Generation error (attempt {self.request.retries + 1}/3): {str(e)}")
 
+        # Record failure with circuit breaker if it's an LLM error (NOT rate limits - handled above)
+        if isinstance(e, LLMProviderError):
+            loop = asyncio.new_event_loop()
+            asyncio.set_event_loop(loop)
+            try:
+                redis_client = loop.run_until_complete(get_redis_client())
+                circuit_breaker = loop.run_until_complete(get_circuit_breaker(redis_client))
+                loop.run_until_complete(circuit_breaker.record_failure())
+            except Exception as breaker_error:
+                logger.warning(f"Failed to record failure with circuit breaker: {breaker_error}")
+            finally:
+                loop.close()
+
         if self.request.retries < 2:
             # Retry after delay
             _add_job_log(
                 job_id,
                 f"Error occurred, retrying in 60 seconds... (attempt {self.request.retries + 2}/3)"
             )
+
+            # Update status to RETRYING
+            _update_post(post_id, {"status": PostStatus.RETRYING.value})
+            _update_job(job_id, {"status": JobStatus.RETRYING.value})
+
             raise self.retry(exc=e, countdown=60)
         else:
             # Max retries exceeded, mark as FAILED
             error_msg = f"Generation failed after 3 attempts: {str(e)}"
 
+            # Categorize error to determine if retriable
+            error_code = None
+            if hasattr(e, 'status_code'):
+                error_code = e.status_code
+            elif hasattr(e, 'code'):
+                error_code = e.code
+
+            error_type = categorize_error(
+                error_message=str(e),
+                error_code=error_code,
+                error_type=type(e).__name__
+            )
+
+            logger.info(f"Error categorized as: {error_type} for job {job_id}")
+
             _update_post(post_id, {"status": PostStatus.FAILED.value})
             _update_job(job_id, {
                 "status": JobStatus.FAILED.value,
                 "errorMessage": error_msg,
+                "errorType": error_type,
                 "completedAt": datetime.utcnow(),
                 "logs": [f"✗ {error_msg}"]
             })
+
+            # Update bulk job postsStatus if this is a bulk generation retry
+            _update_bulk_job_status_if_needed(job_id, error_type)
+
+            # ========== CONCURRENCY: Release job slot on failure ==========
+            try:
+                released = release_job_slot_sync(user_id, job_id)
+                if released:
+                    logger.info(f"Released concurrency slot for failed job {job_id}")
+                else:
+                    logger.warning(f"Failed to release concurrency slot for job {job_id}")
+            except Exception as slot_error:
+                logger.error(f"Error releasing slot for job {job_id}: {slot_error}")
+
+            # Refund quota for retriable errors
+            if error_type == "retriable":
+                try:
+                    loop = asyncio.new_event_loop()
+                    asyncio.set_event_loop(loop)
+                    try:
+                        db = _get_mongo_db()
+                        refund_success = loop.run_until_complete(
+                            refund_quota_for_failed_post(db, user_id, 1, error_msg)
+                        )
+                        if refund_success:
+                            logger.info(f"✓ Refunded 1 quota credit for retriable failure: job {job_id}")
+                        else:
+                            logger.warning(f"Failed to refund quota for job {job_id}")
+                    finally:
+                        loop.close()
+                except Exception as refund_error:
+                    logger.error(f"Error during quota refund for job {job_id}: {refund_error}")
 
             # ========== FAILURE: Publish error event ==========
             _publish_event_sync(
@@ -1906,3 +2459,98 @@ def generate_post(
                 "status": "error",
                 "error": str(e),
             }
+
+
+@celery_app.task(name="recover_queued_jobs")
+def recover_queued_jobs():
+    """
+    Celery Beat task to automatically recover queued jobs.
+
+    Runs every 5 minutes. Checks if circuit breaker is OPEN,
+    and if so, re-enqueues all QUEUED_FOR_PROCESSING jobs.
+    """
+    logger.info("🔄 Running queued job recovery task...")
+
+    # Check circuit breaker status
+    loop = asyncio.new_event_loop()
+    asyncio.set_event_loop(loop)
+    try:
+        redis_client = loop.run_until_complete(get_redis_client())
+        circuit_breaker = loop.run_until_complete(get_circuit_breaker(redis_client))
+        is_tripped = loop.run_until_complete(circuit_breaker.is_tripped())
+
+        if is_tripped:
+            logger.info("Circuit breaker still TRIPPED - skipping recovery")
+            return
+
+        logger.info("✅ Circuit breaker is OPEN - recovering queued jobs...")
+    finally:
+        loop.close()
+
+    # Find all queued jobs
+    db = _get_mongo_db()
+    queued_jobs = db.jobs.find({
+        "status": JobStatus.QUEUED_FOR_PROCESSING.value
+    })
+
+    recovered_count = 0
+
+    for job_doc in queued_jobs:
+        try:
+            job_id = str(job_doc["_id"])
+
+            # Get post to extract generation parameters
+            post_id = job_doc.get("resultPostIds", [])[0] if job_doc.get("resultPostIds") else None
+            if not post_id:
+                logger.warning(f"Job {job_id} has no post ID - skipping")
+                continue
+
+            post_doc = db.posts.find_one({"_id": ObjectId(post_id)})
+            if not post_doc:
+                logger.warning(f"Post {post_id} not found for job {job_id} - skipping")
+                continue
+
+            # Extract parameters from post's generationConfig
+            gen_config = post_doc.get("generationConfig", {})
+
+            # Re-enqueue the generation task
+            task = generate_post.apply_async(
+                args=[
+                    post_id,
+                    job_id,
+                    str(job_doc["userId"]),
+                    gen_config.get("sourceIds", []),
+                    gen_config.get("topic", ""),
+                    gen_config.get("voice", "Professional"),
+                    gen_config.get("targetLength", "feature"),
+                    gen_config.get("customInstructions"),
+                    gen_config.get("linkingConfig"),
+                    gen_config.get("channel", "blog"),
+                    gen_config.get("includeImagePlaceholder", False),
+                    gen_config.get("linkAttachment"),
+                ],
+                queue="generation",
+            )
+
+            # Update job status back to PENDING
+            db.jobs.update_one(
+                {"_id": job_doc["_id"]},
+                {
+                    "$set": {
+                        "status": JobStatus.PENDING.value,
+                        "celeryTaskId": task.id,
+                        "updatedAt": datetime.utcnow()
+                    },
+                    "$push": {
+                        "logs": f"✅ Service restored - resuming generation at {datetime.utcnow().isoformat()}"
+                    }
+                }
+            )
+
+            logger.info(f"✅ Recovered job {job_id} - new task {task.id}")
+            recovered_count += 1
+
+        except Exception as e:
+            logger.error(f"Failed to recover job {job_id}: {e}")
+
+    logger.info(f"🎉 Recovered {recovered_count} queued jobs")

@@ -15,6 +15,7 @@ import { Header } from './Header';
 import { Footer } from './Footer';
 import { Breadcrumb } from '../common/Breadcrumb';
 import { BackToTopButton } from '../common/BackToTopButton';
+import { StatusBanner } from '../StatusBanner';
 import { AlertTriangle, X } from 'lucide-react';
 import { userService } from '../../services/userService';
 import { Link } from 'react-router-dom';
@@ -67,6 +68,9 @@ export function Layout({
   return (
     <div className="min-h-screen bg-gray-50">
       <Header />
+
+      {/* System Status Banner - Shows when services are degraded */}
+      <StatusBanner />
 
       {/* Global Account Deletion Warning Banner */}
       {userStatus?.status === 'pending_deletion' && userStatus.deletionScheduledAt && showBanner && (

@@ -71,7 +71,7 @@ test.describe('Accessibility - Auth Pages Compliance', () => {
     await page.click('button[type="submit"]');
 
     // Wait for validation
-    await page.waitForTimeout(500);
+    await page.waitForLoadState('domcontentloaded');
 
     // Focus should move to first error field
     const focusedElement = await page.evaluate(() => document.activeElement?.tagName);
@@ -180,7 +180,7 @@ test.describe('Accessibility - Color and Contrast', () => {
     await page.click('button[type="submit"]');
 
     // Wait for validation
-    await page.waitForTimeout(500);
+    await page.waitForLoadState('domcontentloaded');
 
     // Error states should not rely on color alone
     const errorFields = page.locator('input:invalid, .error input, .field-error input');

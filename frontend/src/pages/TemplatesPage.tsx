@@ -58,7 +58,7 @@ export function TemplatesPage() {
     setError(null);
     try {
       const response = await templateService.getTemplates({ pageSize: 100 });
-      setTemplates(response.templates);
+      setTemplates(response.items);  // Changed from response.templates to response.items
     } catch (err) {
       setError('Failed to load templates. Please try again.');
       console.error('Error loading templates:', err);
@@ -119,6 +119,8 @@ export function TemplatesPage() {
       const updated = await templateService.updateTemplate(editingTemplate._id, data as UpdateTemplateData);
       setTemplates((prev) => prev?.map((t) => (t._id === updated._id ? updated : t)) || []);
     }
+    // Close modal after state update (only reached if no error thrown)
+    setIsEditorOpen(false);
   };
 
   const handleDeleteTemplate = async (template: Template) => {
@@ -187,6 +189,7 @@ export function TemplatesPage() {
             {/* Category Filter */}
             <div>
               <select
+                name="category"
                 value={categoryFilter}
                 onChange={(e) => setCategoryFilter(e.target.value as TemplateCategory | 'all')}
                 className="block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm"
@@ -204,6 +207,7 @@ export function TemplatesPage() {
             {/* Type Filter */}
             <div>
               <select
+                name="type"
                 value={typeFilter}
                 onChange={(e) => setTypeFilter(e.target.value as typeof typeFilter)}
                 className="block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm"

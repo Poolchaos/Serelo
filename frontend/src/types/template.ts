@@ -37,7 +37,7 @@ export interface TemplateStructure {
 }
 
 export interface Template {
-  _id: string;
+  _id: string;  // Maps to 'id' from API response
   name: string;
   description: string;
   category: TemplateCategory;
@@ -69,11 +69,11 @@ export interface UpdateTemplateData {
 }
 
 export interface TemplateListResponse {
-  templates: Template[];
+  items: Template[];  // Maps from API 'items'
   total: number;
   page: number;
   pageSize: number;
-  totalPages: number;
+  hasMore: boolean;
 }
 
 export interface TemplateFilters {

@@ -25,6 +25,7 @@ celery_app = Celery(
         "app.tasks.social_publisher",  # Social media publishing worker
         "app.tasks.account_deletion",  # GDPR account deletion
         "app.tasks.inactive_accounts",  # Inactive account cleanup
+        "app.tasks.concurrency_cleanup",  # Concurrency lock cleanup (CRITICAL)
     ]
 )
 
@@ -89,5 +90,22 @@ celery_app.conf.beat_schedule = {
         'task': 'cleanup_inactive_accounts',
         'schedule': 2592000.0,  # 30 days (approximate monthly)
         'kwargs': {},
+    },
+    # OpenAI health check every 1 minute
+    'openai-health-check': {
+        'task': 'openai_health_check',
+        'schedule': 60.0,  # Every 1 minute
+    },
+    # Recover queued jobs every 5 minutes
+    'recover-queued-jobs': {
+        'task': 'recover_queued_jobs',
+        'schedule': 300.0,  # Every 5 minutes
+    },
+    # **CRITICAL** Cleanup stuck concurrency locks every 5 minutes
+    # This is a SAFETY NET that catches locks not properly released due to:
+    # - Worker crashes, Task exceptions, Container restarts, Network failures
+    'cleanup-concurrency-locks': {
+        'task': 'cleanup_concurrency_locks',
+        'schedule': 300.0,  # Every 5 minutes (CRITICAL)
     },
 }

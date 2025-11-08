@@ -184,7 +184,7 @@ export function TemplateEditorModal({
       };
 
       await onSave(data);
-      onClose();
+      // Modal will be closed by parent component after state update
     } catch (err) {
       const error = err as { response?: { data?: { detail?: string } } };
       setError(error.response?.data?.detail || 'Failed to save template. Please try again.');
@@ -330,6 +330,8 @@ export function TemplateEditorModal({
                           type="button"
                           onClick={() => handleRemoveVariable(index)}
                           className="text-red-600 hover:text-red-700"
+                          data-testid="remove-variable-button"
+                          aria-label="Remove variable"
                         >
                           <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -348,6 +350,7 @@ export function TemplateEditorModal({
                             onChange={(e) => handleUpdateVariable(index, { name: e.target.value })}
                             className="block w-full text-sm rounded border border-gray-300 px-2 py-1.5"
                             placeholder="productName"
+                            data-testid="variable-name-input"
                           />
                           <button
                             type="button"
@@ -368,6 +371,7 @@ export function TemplateEditorModal({
                             onChange={(e) => handleUpdateVariable(index, { label: e.target.value })}
                             className="block w-full text-sm rounded border border-gray-300 px-2 py-1.5"
                             placeholder="Product Name"
+                            data-testid="variable-label-input"
                           />
                         </div>
 
@@ -447,6 +451,7 @@ export function TemplateEditorModal({
                 className="block w-full rounded-md border border-gray-300 px-3 py-2 font-mono text-sm focus:border-blue-500 focus:ring-blue-500"
                 placeholder="Write a blog post about {{productName}}. The target audience is {{targetAudience}}. Include the following key features: {{keyFeatures}}."
                 required
+                data-testid="prompt-template-textarea"
               />
             </div>
           </form>
