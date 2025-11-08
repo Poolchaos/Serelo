@@ -18,7 +18,7 @@ class CsrfService {
   private readonly apiBaseUrl: string;
 
   constructor() {
-    this.apiBaseUrl = import.meta.env.VITE_API_URL || 'http://localhost:8000';
+    this.apiBaseUrl = import.meta.env.VITE_API_URL || 'http://localhost:8000/api/v1';
   }
 
   /**
@@ -27,7 +27,7 @@ class CsrfService {
    */
   async fetchToken(): Promise<string> {
     try {
-      const response = await fetch(`${this.apiBaseUrl}/api/v1/auth/csrf-token`, {
+      const response = await fetch(`${this.apiBaseUrl}/auth/csrf-token`, {
         method: 'GET',
         credentials: 'include', // Required to receive cookie
       });

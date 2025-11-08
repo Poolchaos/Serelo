@@ -67,7 +67,10 @@ class HttpClient {
   private refreshPromise: Promise<boolean> | null = null;
 
   constructor(options: HttpClientOptions = {}) {
-    this.baseURL = options.baseURL || import.meta.env.VITE_API_URL || 'http://localhost:8000';
+    // Use base URL without /api/v1 since paths include it
+    const baseUrl = options.baseURL || import.meta.env.VITE_API_URL || 'http://localhost:8000';
+    // Ensure baseURL ends with a slash for proper URL concatenation
+    this.baseURL = baseUrl.endsWith('/') ? baseUrl : `${baseUrl}/`;
     this.timeout = options.timeout || 30000; // 30 seconds
     this.retryConfig = options.retry || { attempts: 3, delay: 1000 };
   }
@@ -91,7 +94,9 @@ class HttpClient {
     );
 
     // Build full URL
-    const fullUrl = new URL(url, this.baseURL);
+    // Remove leading slash from url to ensure it's treated as relative to baseURL
+    const cleanUrl = url.startsWith('/') ? url.slice(1) : url;
+    const fullUrl = new URL(cleanUrl, this.baseURL);
     if (params) {
       Object.entries(params).forEach(([key, value]) => {
         fullUrl.searchParams.append(key, value);
@@ -272,7 +277,7 @@ class HttpClient {
 
     // Handle different content types
     const contentType = response.headers.get('content-type');
-    
+
     console.log('[HttpClient] Response content-type:', contentType, 'for URL:', response.url);
 
     if (contentType?.includes('application/json')) {
