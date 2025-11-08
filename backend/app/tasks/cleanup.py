@@ -13,6 +13,7 @@ from celery import shared_task
 from app.db.mongodb import get_database
 from app.models.job import JobStatus
 from app.models.post import PostStatus
+from app.core.concurrency import force_release_user_jobs_sync
 
 logger = logging.getLogger(__name__)
 
@@ -72,22 +73,36 @@ def cleanup_stale_jobs():
                 f"(pending/running for more than 15 minutes)"
             )
 
-            # Log details of cleaned jobs for monitoring
-            cleaned_jobs = db.jobs.find(
+            # Log details of cleaned jobs for monitoring + release concurrency slots
+            cleaned_jobs = list(db.jobs.find(
                 {
                     "status": JobStatus.FAILED.value,
                     "errorMessage": {"$regex": "background cleanup"},
                     "completedAt": {"$gte": datetime.utcnow() - timedelta(seconds=10)}
                 },
-                {"_id": 1, "jobType": 1, "projectId": 1, "createdAt": 1}
-            ).to_list(length=None)
+                {"_id": 1, "jobType": 1, "projectId": 1, "userId": 1, "createdAt": 1}
+            ))
 
+            slots_released = 0
             for job in cleaned_jobs:
                 job_age = datetime.utcnow() - job['createdAt']
                 logger.info(
                     f"Cleaned stale job: {job['_id']} "
                     f"(type: {job['jobType']}, age: {job_age})"
                 )
+
+                # Release concurrency slot for this stale job
+                if 'userId' in job:
+                    try:
+                        released = force_release_user_jobs_sync(str(job['userId']))
+                        if released > 0:
+                            slots_released += released
+                            logger.info(f"Released {released} concurrency slots for user {job['userId']}")
+                    except Exception as slot_error:
+                        logger.error(f"Failed to release slot for stale job {job['_id']}: {slot_error}")
+
+            if slots_released > 0:
+                logger.info(f"Released {slots_released} total concurrency slots from stale jobs")
         else:
             logger.debug(f"Found {stale_count} stale jobs but none were updated")
 

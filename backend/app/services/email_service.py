@@ -19,13 +19,13 @@ class EmailService:
 
     def __init__(self):
         # Email configuration from environment variables
-        self.smtp_server = os.getenv("SMTP_HOST", "smtp.gmail.com")  # Fixed: was SMTP_SERVER
+        self.smtp_server = os.getenv("SMTP_HOST", "smtp.gmail.com")
         self.smtp_port = int(os.getenv("SMTP_PORT", "587"))
         self.smtp_username = os.getenv("SMTP_USERNAME", "")
         self.smtp_password = os.getenv("SMTP_PASSWORD", "")
         self.smtp_use_ssl = os.getenv("SMTP_USE_SSL", "False").lower() == "true"
-        self.from_email = os.getenv("EMAIL_FROM", "noreply@artemisinnovations.co.za")  # Fixed: was FROM_EMAIL
-        self.from_name = os.getenv("EMAIL_FROM_NAME", "Serelo")  # Fixed: was FROM_NAME
+        self.from_email = os.getenv("EMAIL_FROM", "noreply@artemisinnovations.co.za")
+        self.from_name = os.getenv("EMAIL_FROM_NAME", "Serelo")
         self.frontend_url = os.getenv("FRONTEND_URL", "http://localhost:3000")
 
         # Debug logging
@@ -342,6 +342,125 @@ class EmailService:
         """
 
         return await self._send_email(to_email, subject, text_body, html_body)
+
+    async def send_downgrade_scheduled_email(
+        self,
+        to_email: str,
+        user_name: str,
+        current_plan: str,
+        new_plan: str,
+        effective_date: datetime
+    ) -> bool:
+        """Send email when user schedules a downgrade (NOT executed yet).
+
+        This email is sent IMMEDIATELY when user selects a lower-tier plan,
+        confirming the downgrade is scheduled for their billing period end.
+
+        Args:
+            to_email: Recipient email address
+            user_name: User's name
+            current_plan: Current plan they're on (will stay on until effective_date)
+            new_plan: Plan they're downgrading to (takes effect at effective_date)
+            effective_date: Date when downgrade will take effect (billing_cycle_end)
+
+        Returns:
+            True if email sent successfully, False otherwise
+        """
+        from app.models.billing import PLAN_DEFINITIONS
+
+        current_plan_info = PLAN_DEFINITIONS.get(current_plan.lower(), {})
+        new_plan_info = PLAN_DEFINITIONS.get(new_plan.lower(), {})
+
+        subject = f"Downgrade to {new_plan.title()} Scheduled"
+
+        html_body = f"""
+        <!DOCTYPE html>
+        <html>
+        <head>
+            <meta charset="utf-8">
+            <title>Downgrade Scheduled</title>
+        </head>
+        <body style="font-family: Arial, sans-serif; line-height: 1.6; color: #333;">
+            <div style="max-width: 600px; margin: 0 auto; padding: 20px;">
+                <h1 style="color: #2563eb;">Downgrade Scheduled</h1>
+
+                <p>Hello {user_name},</p>
+
+                <p>You've successfully scheduled a downgrade from <strong>{current_plan.title()}</strong> to <strong>{new_plan.title()}</strong>.</p>
+
+                <div style="background-color: #eff6ff; border-left: 4px solid #2563eb; padding: 15px; margin: 20px 0;">
+                    <h3 style="margin-top: 0; color: #2563eb;">Important Information:</h3>
+                    <ul style="margin: 10px 0;">
+                        <li>Your <strong>{current_plan.title()}</strong> plan remains active until <strong>{effective_date.strftime('%B %d, %Y')}</strong></li>
+                        <li>You keep full access to all {current_plan.title()} features until then</li>
+                        <li>On {effective_date.strftime('%B %d, %Y')}, your plan will automatically change to {new_plan.title()}</li>
+                        <li>No payment will be charged until the downgrade takes effect</li>
+                    </ul>
+                </div>
+
+                <div style="background-color: #fef3c7; border-left: 4px solid #f59e0b; padding: 15px; margin: 20px 0;">
+                    <h3 style="margin-top: 0; color: #f59e0b;">What Will Change on {effective_date.strftime('%B %d, %Y')}:</h3>
+                    <ul style="margin: 10px 0;">
+                        <li>Post limit: {current_plan_info.get('post_limit_display', 'Current')} → {new_plan_info.get('post_limit_display', 'New limit')}</li>
+                        <li>Connected accounts: {current_plan_info.get('max_users_display', 'Current')} → {new_plan_info.get('max_users_display', 'New limit')}</li>
+                        <li>Scheduled posts beyond the billing period may be cancelled</li>
+                        <li>Excess social accounts may be disconnected</li>
+                    </ul>
+                </div>
+
+                <h3>{new_plan.title()} Plan Features:</h3>
+                <ul style="margin: 10px 0; padding-left: 20px;">
+                    {self._format_features_list(new_plan_info.get('features', []))}
+                </ul>
+
+                <div style="background-color: #dcfce7; border-left: 4px solid #16a34a; padding: 15px; margin: 20px 0;">
+                    <h3 style="margin-top: 0; color: #16a34a;">Changed Your Mind?</h3>
+                    <p style="margin-bottom: 15px;">You can cancel the downgrade or upgrade to a different plan anytime before {effective_date.strftime('%B %d, %Y')}.</p>
+                    <a href="{self.frontend_url}/billing" style="display: inline-block; background-color: #16a34a; color: white; padding: 12px 24px; text-decoration: none; border-radius: 5px; margin-top: 10px;">Manage Your Plan</a>
+                </div>
+
+                <p style="margin-top: 30px; color: #666; font-size: 14px;">
+                    If you have any questions, please don't hesitate to contact our support team.
+                </p>
+
+                <p style="color: #666; font-size: 14px;">
+                    Best regards,<br>
+                    The Serelo Team
+                </p>
+            </div>
+        </body>
+        </html>
+        """
+
+        text_body = f"""
+        Downgrade Scheduled
+
+        Hello {user_name},
+
+        You've successfully scheduled a downgrade from {current_plan.title()} to {new_plan.title()}.
+
+        Important Information:
+        - Your {current_plan.title()} plan remains active until {effective_date.strftime('%B %d, %Y')}
+        - You keep full access to all {current_plan.title()} features until then
+        - On {effective_date.strftime('%B %d, %Y')}, your plan will automatically change to {new_plan.title()}
+        - No payment will be charged until the downgrade takes effect
+
+        Changed Your Mind?
+        You can cancel the downgrade or upgrade to a different plan anytime before {effective_date.strftime('%B %d, %Y')}.
+
+        Manage your plan at: {self.frontend_url}/billing
+
+        Best regards,
+        The Serelo Team
+        """
+
+        return await self._send_email(to_email, subject, text_body, html_body)
+
+    def _format_features_list(self, features: list) -> str:
+        """Helper to format features as HTML list items"""
+        if not features:
+            return ""
+        return "".join([f"<li>{feature}</li>" for feature in features])
 
     async def send_downgrade_confirmation_email(
         self,
@@ -1182,6 +1301,229 @@ class EmailService:
         Note: If payment continues to fail, your subscription may be cancelled and you'll lose access to {plan_name} features.
 
         Need help? Contact us at billing@serelo.com
+
+        Best regards,
+        The Serelo Team
+        """
+
+        return await self._send_email(to_email, subject, text_body, html_body)
+
+    async def send_downgrade_cancellation_email(
+        self,
+        to_email: str,
+        user_name: str,
+        current_plan: str,
+        cancelled_downgrade_to: str,
+        billing_cycle_end: datetime
+    ) -> bool:
+        """Send confirmation email when user cancels a scheduled downgrade.
+
+        Args:
+            to_email: Recipient email address
+            user_name: User's name
+            current_plan: Current plan user is staying on
+            cancelled_downgrade_to: The downgrade that was cancelled
+            billing_cycle_end: When current billing cycle ends
+
+        Returns:
+            True if email sent successfully, False otherwise
+        """
+        subject = "Downgrade Cancelled - You're Staying on Your Current Plan"
+
+        # Format plan names
+        current_plan_display = current_plan.upper()
+        cancelled_plan_display = cancelled_downgrade_to.upper()
+
+        html_body = f"""
+        <!DOCTYPE html>
+        <html>
+        <head>
+            <meta charset="utf-8">
+            <title>Downgrade Cancelled</title>
+        </head>
+        <body style="font-family: Arial, sans-serif; line-height: 1.6; color: #333;">
+            <div style="max-width: 600px; margin: 0 auto; padding: 20px;">
+                <h1 style="color: #2563eb;">Downgrade Cancelled Successfully</h1>
+
+                <p>Hello {user_name},</p>
+
+                <p>Good news! We've cancelled your scheduled downgrade. You'll continue enjoying all the benefits of your <strong>{current_plan_display}</strong> plan.</p>
+
+                <div style="background-color: #eff6ff; border-left: 4px solid #2563eb; padding: 15px; margin: 20px 0;">
+                    <h3 style="margin-top: 0; color: #2563eb;">What Changed:</h3>
+                    <ul style="margin: 10px 0;">
+                        <li>Your scheduled downgrade to <strong>{cancelled_plan_display}</strong> has been cancelled</li>
+                        <li>You'll remain on the <strong>{current_plan_display}</strong> plan</li>
+                        <li>Your current billing cycle continues as normal</li>
+                        <li>Your plan will automatically renew on <strong>{billing_cycle_end.strftime('%B %d, %Y')}</strong></li>
+                    </ul>
+                </div>
+
+                <h3>Your {current_plan_display} Plan Benefits:</h3>
+                <p>You'll continue to have access to all your current features including:</p>
+                <ul style="margin: 10px 0; padding-left: 20px;">
+                    <li>All connected social media accounts</li>
+                    <li>Current post generation limits</li>
+                    <li>Advanced AI features</li>
+                    <li>Priority support</li>
+                </ul>
+
+                <div style="background-color: #f0fdf4; border-left: 4px solid #16a34a; padding: 15px; margin: 20px 0;">
+                    <h3 style="margin-top: 0; color: #16a34a;">Next Steps:</h3>
+                    <p style="margin-bottom: 10px;">Nothing! Just keep creating amazing content. Your subscription will continue uninterrupted.</p>
+                    <a href="{self.frontend_url}/billing" style="display: inline-block; background-color: #2563eb; color: white; padding: 12px 24px; text-decoration: none; border-radius: 5px; margin-top: 10px;">View Billing Dashboard</a>
+                </div>
+
+                <p style="margin-top: 30px; color: #666; font-size: 14px;">
+                    If you have any questions or need assistance, please contact our support team.
+                </p>
+
+                <p style="color: #666; font-size: 14px;">
+                    Best regards,<br>
+                    The Serelo Team
+                </p>
+            </div>
+        </body>
+        </html>
+        """
+
+        text_body = f"""
+        Downgrade Cancelled Successfully
+
+        Hello {user_name},
+
+        Good news! We've cancelled your scheduled downgrade. You'll continue enjoying all the benefits of your {current_plan_display} plan.
+
+        What Changed:
+        - Your scheduled downgrade to {cancelled_plan_display} has been cancelled
+        - You'll remain on the {current_plan_display} plan
+        - Your current billing cycle continues as normal
+        - Your plan will automatically renew on {billing_cycle_end.strftime('%B %d, %Y')}
+
+        Your {current_plan_display} Plan Benefits:
+        You'll continue to have access to all your current features including:
+        - All connected social media accounts
+        - Current post generation limits
+        - Advanced AI features
+        - Priority support
+
+        Next Steps:
+        Nothing! Just keep creating amazing content. Your subscription will continue uninterrupted.
+
+        View your billing dashboard: {self.frontend_url}/billing
+
+        If you have any questions, please contact our support team.
+
+        Best regards,
+        The Serelo Team
+        """
+
+        return await self._send_email(to_email, subject, text_body, html_body)
+
+    async def send_subscription_reactivation_email(
+        self,
+        to_email: str,
+        user_name: str,
+        plan_type: str,
+        billing_cycle_end: datetime,
+        posts_limit: int
+    ) -> bool:
+        """Send confirmation email when user reactivates a cancelled subscription.
+
+        Args:
+            to_email: Recipient email address
+            user_name: User's name
+            plan_type: Reactivated plan type
+            billing_cycle_end: When billing cycle ends
+            posts_limit: Monthly post limit
+
+        Returns:
+            True if email sent successfully, False otherwise
+        """
+        subject = "Welcome Back! Your Subscription Has Been Reactivated"
+
+        # Format plan name
+        plan_display = plan_type.upper()
+
+        html_body = f"""
+        <!DOCTYPE html>
+        <html>
+        <head>
+            <meta charset="utf-8">
+            <title>Subscription Reactivated</title>
+        </head>
+        <body style="font-family: Arial, sans-serif; line-height: 1.6; color: #333;">
+            <div style="max-width: 600px; margin: 0 auto; padding: 20px;">
+                <h1 style="color: #16a34a;">Welcome Back! 🎉</h1>
+
+                <p>Hello {user_name},</p>
+
+                <p>Great news! Your <strong>{plan_display}</strong> subscription has been successfully reactivated. We're excited to have you back!</p>
+
+                <div style="background-color: #f0fdf4; border-left: 4px solid #16a34a; padding: 15px; margin: 20px 0;">
+                    <h3 style="margin-top: 0; color: #16a34a;">Your Subscription Details:</h3>
+                    <ul style="margin: 10px 0;">
+                        <li><strong>Plan:</strong> {plan_display}</li>
+                        <li><strong>Status:</strong> Active</li>
+                        <li><strong>Monthly Posts:</strong> {posts_limit} posts</li>
+                        <li><strong>Next Billing Date:</strong> {billing_cycle_end.strftime('%B %d, %Y')}</li>
+                    </ul>
+                </div>
+
+                <h3>What This Means:</h3>
+                <ul style="margin: 10px 0; padding-left: 20px;">
+                    <li>✅ Your subscription will continue automatically</li>
+                    <li>✅ All your premium features are restored</li>
+                    <li>✅ Your scheduled posts will continue as planned</li>
+                    <li>✅ Your connected social accounts remain active</li>
+                    <li>✅ You'll be billed on your next renewal date</li>
+                </ul>
+
+                <div style="background-color: #eff6ff; border-left: 4px solid #2563eb; padding: 15px; margin: 20px 0;">
+                    <h3 style="margin-top: 0; color: #2563eb;">Ready to Create?</h3>
+                    <p style="margin-bottom: 15px;">Jump back in and continue creating amazing content for your audience.</p>
+                    <a href="{self.frontend_url}/dashboard" style="display: inline-block; background-color: #2563eb; color: white; padding: 12px 24px; text-decoration: none; border-radius: 5px; margin-top: 10px;">Go to Dashboard</a>
+                </div>
+
+                <p style="margin-top: 30px; color: #666; font-size: 14px;">
+                    If you have any questions or need assistance, we're here to help!
+                </p>
+
+                <p style="color: #666; font-size: 14px;">
+                    Best regards,<br>
+                    The Serelo Team
+                </p>
+            </div>
+        </body>
+        </html>
+        """
+
+        text_body = f"""
+        Welcome Back! Your Subscription Has Been Reactivated
+
+        Hello {user_name},
+
+        Great news! Your {plan_display} subscription has been successfully reactivated. We're excited to have you back!
+
+        Your Subscription Details:
+        - Plan: {plan_display}
+        - Status: Active
+        - Monthly Posts: {posts_limit} posts
+        - Next Billing Date: {billing_cycle_end.strftime('%B %d, %Y')}
+
+        What This Means:
+        ✅ Your subscription will continue automatically
+        ✅ All your premium features are restored
+        ✅ Your scheduled posts will continue as planned
+        ✅ Your connected social accounts remain active
+        ✅ You'll be billed on your next renewal date
+
+        Ready to Create?
+        Jump back in and continue creating amazing content for your audience.
+
+        Go to Dashboard: {self.frontend_url}/dashboard
+
+        If you have any questions or need assistance, we're here to help!
 
         Best regards,
         The Serelo Team

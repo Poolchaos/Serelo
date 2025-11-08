@@ -92,83 +92,89 @@ test.describe('Voice Presets - Manual Testing Checklist', () => {
 });
 
 // Example of actual E2E test (commented out - requires test data):
-/*
-test.describe('Voice Presets - Free Plan User', () => {
+// test.describe('Voice Presets - Free Plan User', () => {
+//   test.beforeEach(async ({ page }) => {
+//     await page.goto('http://localhost:5173/login');
+//     await page.fill('input[name="email"]', 'test@example.com');
+//     await page.fill('input[name="password"]', 'password123');
+//     await page.click('button[type="submit"]');
+//     await page.waitForURL('**/projects');
+//   });
+//
+//   test('sees only 4 free voices', async ({ page }) => {
+//     await page.goto('http://localhost:5173/projects/new/generate');
+//
+//     const voiceSelect = page.locator('select#voice');
+//     await expect(voiceSelect).toBeVisible();
+//
+//     // Count enabled vs disabled options
+//     const options = await voiceSelect.locator('option').all();
+//     let enabledCount = 0;
+//     let disabledCount = 0;
+//
+//     for (const option of options) {
+//       const isDisabled = await option.getAttribute('disabled');
+//       if (isDisabled === null) {
+//         enabledCount++;
+//       } else {
+//         disabledCount++;
+//       }
+//     }
+//
+//     expect(enabledCount).toBe(4);
+//     expect(disabledCount).toBe(7);
+//   });
+//
+//   test('sees upgrade prompt', async ({ page }) => {
+//     await page.goto('http://localhost:5173/projects/new/generate');
+//
+//     const upgradeMessage = page.locator('text=Some voices require Starter plan');
+//     await expect(upgradeMessage).toBeVisible();
+//
+//     const upgradeLink = page.locator('a[href="/settings/billing"]');
+//     await expect(upgradeLink).toBeVisible();
+//   });
+// });
+//
+// test.describe('Voice Presets - Starter Plan User', () => {
+//   test.beforeEach(async ({ page }) => {
+//     await page.goto('http://localhost:5173/login');
+//     await page.fill('input[name="email"]', 'starter@example.com');
+//     await page.fill('input[name="password"]', 'password123');
+//     await page.click('button[type="submit"]');
+//     await page.waitForURL('**/projects');
+//   });
+//
+//   test('sees all 11 voices enabled', async ({ page }) => {
+//     await page.goto('http://localhost:5173/projects/new/generate');
+//
+//     const voiceSelect = page.locator('select#voice');
+//     const options = await voiceSelect.locator('option').all();
+//
+//     for (const option of options) {
+//       const isDisabled = await option.getAttribute('disabled');
+//       expect(isDisabled).toBeNull();
+//     }
+//
+//     expect(options.length).toBe(11);
+//   });
+//
+//   test('does not see upgrade prompt', async ({ page }) => {
+//     await page.goto('http://localhost:5173/projects/new/generate');
+//
+//     const upgradeMessage = page.locator('text=Some voices require Starter plan');
+//     await expect(upgradeMessage).not.toBeVisible();
+//   });
+// });
+
+test.describe('Voice Presets - Free Plan User E2E', () => {
   test.beforeEach(async ({ page }) => {
-    await page.goto('http://localhost:5173/login');
-    await page.fill('input[name="email"]', 'test@example.com');
+    await page.goto('/login');
+    await page.fill('input[name="email"]', 'free@example.com');
     await page.fill('input[name="password"]', 'password123');
     await page.click('button[type="submit"]');
-    await page.waitForURL('**/projects');
+    await page.waitForURL('/dashboard');
   });
-
-  test('sees only 4 free voices', async ({ page }) => {
-    await page.goto('http://localhost:5173/projects/new/generate');
-
-    const voiceSelect = page.locator('select#voice');
-    await expect(voiceSelect).toBeVisible();
-
-    // Count enabled vs disabled options
-    const options = await voiceSelect.locator('option').all();
-    let enabledCount = 0;
-    let disabledCount = 0;
-
-    for (const option of options) {
-      const isDisabled = await option.getAttribute('disabled');
-      if (isDisabled === null) {
-        enabledCount++;
-      } else {
-        disabledCount++;
-      }
-    }
-
-    expect(enabledCount).toBe(4);
-    expect(disabledCount).toBe(7);
-  });
-
-  test('sees upgrade prompt', async ({ page }) => {
-    await page.goto('http://localhost:5173/projects/new/generate');
-
-    const upgradeMessage = page.locator('text=Some voices require Starter plan');
-    await expect(upgradeMessage).toBeVisible();
-
-    const upgradeLink = page.locator('a[href="/settings/billing"]');
-    await expect(upgradeLink).toBeVisible();
-  });
-});
-
-test.describe('Voice Presets - Starter Plan User', () => {
-  test.beforeEach(async ({ page }) => {
-    await page.goto('http://localhost:5173/login');
-    await page.fill('input[name="email"]', 'starter@example.com');
-    await page.fill('input[name="password"]', 'password123');
-    await page.click('button[type="submit"]');
-    await page.waitForURL('**/projects');
-  });
-
-  test('sees all 11 voices enabled', async ({ page }) => {
-    await page.goto('http://localhost:5173/projects/new/generate');
-
-    const voiceSelect = page.locator('select#voice');
-    const options = await voiceSelect.locator('option').all();
-
-    for (const option of options) {
-      const isDisabled = await option.getAttribute('disabled');
-      expect(isDisabled).toBeNull();
-    }
-
-    expect(options.length).toBe(11);
-  });
-
-  test('does not see upgrade prompt', async ({ page }) => {
-    await page.goto('http://localhost:5173/projects/new/generate');
-
-    const upgradeMessage = page.locator('text=Some voices require Starter plan');
-    await expect(upgradeMessage).not.toBeVisible();
-  });
-});
-*/
-
 
   test('Free plan user sees only 4 free voices', async ({ page }) => {
     // Navigate to generation page
@@ -415,7 +421,7 @@ test.describe('Voice Presets - Starter Plan User', () => {
     ];
 
     for (const voice of allVoices) {
-      await voiceSelect.selectOption({ label: new RegExp(voice) });
+      await voiceSelect.selectOption(voice);
       const selectedValue = await voiceSelect.inputValue();
       expect(selectedValue).toBe(voice);
     }

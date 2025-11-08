@@ -9,7 +9,7 @@
 import { useState, useEffect } from 'react';
 import { useOutletContext, useParams, useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
-import { Sparkles, Loader2, Lightbulb, Lock } from 'lucide-react';
+import { Sparkles, Loader2, Lightbulb, Lock, FileText, X } from 'lucide-react';
 import { postService, Post } from '../../services/postService';
 import { jobService } from '../../services/jobService';
 import { linkService } from '../../services/linkService';
@@ -18,8 +18,10 @@ import { useUserPlan } from '../../hooks/useUserPlan';
 import { GenerationBlockingModal } from '../../components/generation/GenerationBlockingModal';
 import { LinkingConfigForm } from '../../components/generation/LinkingConfigForm';
 import { PostGenerationSuccessModal } from '../../components/generation/PostGenerationSuccessModal';
+import { TemplateSelector } from '../../components/templates/TemplateSelector';
 import { ProjectContextType } from './ProjectLayout';
 import { getVoiceOptions, VoicePreset } from '../../config/voices';
+import type { Template, VariableValues } from '../../types/template';
 
 /**
  * Validates user input for topic and custom instructions
@@ -106,6 +108,12 @@ export function ProjectGenerate() {
     externalLinksPerK: { min: 1, max: 2 },
   });
 
+  // Template state
+  const [showTemplateSelector, setShowTemplateSelector] = useState(false);
+  const [selectedTemplate, setSelectedTemplate] = useState<Template | null>(null);
+  const [templateVariables, setTemplateVariables] = useState<VariableValues>({});
+  const [generationMode, setGenerationMode] = useState<'scratch' | 'template'>('scratch');
+
   // Generation state
   const [generating, setGenerating] = useState(false);
   const [activeJobId, setActiveJobId] = useState<string | null>(null);
@@ -137,9 +145,9 @@ export function ProjectGenerate() {
     fetchLinksCount();
   }, [projectId]);
 
-  // Redirect to billing if quota exceeded
+  // Redirect to billing if quota exceeded (but not for unlimited plans)
   useEffect(() => {
-    if (usage && usage.posts_remaining <= 0) {
+    if (usage && usage.posts_limit !== -1 && usage.posts_remaining <= 0) {
       toast.error('You have reached your monthly post limit. Please upgrade your plan.');
       navigate('/billing');
     }
@@ -161,6 +169,14 @@ export function ProjectGenerate() {
     if (lastEvent.type === 'job_update') {
       setProgress((lastEvent.progress || 0) * 100);
       setProgressMessage(lastEvent.message || '');
+    } else if (lastEvent.type === 'queued_for_processing') {
+      // AI provider is experiencing issues - job is queued
+      setProgress(0);
+      setProgressMessage(lastEvent.message || 'AI provider experiencing issues. Your request is queued and will process automatically when restored.');
+      toast('Generation queued due to service issues. Will resume automatically.', {
+        duration: 5000,
+        icon: '⏳'
+      });
     } else if (lastEvent.type === 'job_complete') {
       if (lastEvent.postId) {
         postService.getPost(lastEvent.postId)
@@ -193,7 +209,7 @@ export function ProjectGenerate() {
     try {
       const activeJobs = await jobService.getActiveJobs(projectId);
       const activeGenerationJob = activeJobs.find(
-        job => job.jobType === 'POST_GENERATION' && (job.status === 'RUNNING' || job.status === 'PENDING')
+        job => job.jobType === 'POST_GENERATION' && (job.status === 'RUNNING' || job.status === 'PENDING' || job.status === 'QUEUED_FOR_PROCESSING')
       );
 
       if (activeGenerationJob) {
@@ -220,28 +236,67 @@ export function ProjectGenerate() {
     setGenerationStartTime(null);
   };
 
+  // Validate if form is ready to submit
+  const isFormValid = (): boolean => {
+    if (generationMode === 'template') {
+      // Template mode: check if template is selected and all required variables are filled
+      if (!selectedTemplate) return false;
+
+      const requiredVariables = selectedTemplate.structure.variables.filter(v => v.required);
+      return requiredVariables.every(variable => {
+        const value = templateVariables[variable.name];
+        return value !== undefined && value !== null && String(value).trim() !== '';
+      });
+    } else {
+      // Scratch mode: check if topic is filled
+      return topic.trim() !== '';
+    }
+  };
+
   const handleGeneratePost = async () => {
     if (!projectId) return;
 
-    if (!topic.trim()) {
-      toast.error('Please enter a topic for your post');
-      return;
-    }
+    // Build the final topic/prompt based on generation mode
+    let finalTopic = '';
 
-    // Validate topic for corruption/invalid patterns
-    const topicValidation = validateInput(topic, 'Topic');
-    if (!topicValidation.isValid) {
-      toast.error(topicValidation.error || 'Invalid topic');
-      return;
-    }
-
-    // Validate custom instructions if provided
-    if (customInstructions.trim()) {
-      const instructionsValidation = validateInput(customInstructions, 'Additional Instructions');
-      if (!instructionsValidation.isValid) {
-        toast.error(instructionsValidation.error || 'Invalid additional instructions');
+    if (generationMode === 'template') {
+      // Template mode: Apply variables to template
+      if (!selectedTemplate) {
+        toast.error('Please select a template');
         return;
       }
+
+      // Apply variables to template prompt
+      let templatePrompt = selectedTemplate.structure.promptTemplate;
+      Object.entries(templateVariables).forEach(([key, value]) => {
+        templatePrompt = templatePrompt.replace(new RegExp(`{{${key}}}`, 'g'), String(value));
+      });
+
+      finalTopic = templatePrompt;
+    } else {
+      // Scratch mode: Use topic field
+      if (!topic.trim()) {
+        toast.error('Please enter a topic for your post');
+        return;
+      }
+
+      // Validate topic for corruption/invalid patterns
+      const topicValidation = validateInput(topic, 'Topic');
+      if (!topicValidation.isValid) {
+        toast.error(topicValidation.error || 'Invalid topic');
+        return;
+      }
+
+      // Validate custom instructions if provided
+      if (customInstructions.trim()) {
+        const instructionsValidation = validateInput(customInstructions, 'Additional Instructions');
+        if (!instructionsValidation.isValid) {
+          toast.error(instructionsValidation.error || 'Invalid additional instructions');
+          return;
+        }
+      }
+
+      finalTopic = topic.trim();
     }
 
     try {
@@ -252,10 +307,10 @@ export function ProjectGenerate() {
 
       const response = await postService.generatePost({
         projectId,
-        topic: topic.trim(),
+        topic: finalTopic,
         sourceIds: selectedSources.length > 0 ? selectedSources : undefined,
         voice,
-        customInstructions: customInstructions.trim() || undefined,
+        customInstructions: generationMode === 'scratch' ? (customInstructions.trim() || undefined) : undefined,
         targetLength,
         // Disable linking for free users
         linkingConfig: subscription?.plan_type === 'free' ? {
@@ -287,6 +342,24 @@ export function ProjectGenerate() {
     setSelectedSources([]);
     setVoice('Professional');
     setTargetLength('feature');
+    // Reset template state
+    setSelectedTemplate(null);
+    setTemplateVariables({});
+    setGenerationMode('scratch');
+  };
+
+  // Template handlers
+  const handleTemplateSelect = (template: Template, variables: VariableValues) => {
+    setSelectedTemplate(template);
+    setTemplateVariables(variables);
+    setGenerationMode('template');
+    setShowTemplateSelector(false);
+  };
+
+  const handleClearTemplate = () => {
+    setSelectedTemplate(null);
+    setTemplateVariables({});
+    setGenerationMode('scratch');
   };
 
   const handleViewPost = () => {
@@ -322,26 +395,106 @@ export function ProjectGenerate() {
     <div className="max-w-4xl mx-auto">
       {/* Main Generation Form */}
       <div className="card border-2 border-blue-200 bg-blue-50">
-        <h2 className="text-xl font-bold text-gray-900 mb-4">Generate Post</h2>
+        <h2 className="text-xl font-bold text-gray-900 mb-6">Generate Post</h2>
 
-        {/* Topic Input */}
-        <div className="mb-4">
-          <label htmlFor="topic" className="block text-sm font-semibold text-gray-900 mb-2">
-            What do you want to write about? <span className="text-red-500">*</span>
-          </label>
-          <input
-            id="topic"
-            type="text"
-            value={topic}
-            onChange={(e) => setTopic(e.target.value)}
-            placeholder="E.g., 'The benefits of AI in healthcare' or 'How to optimize your workflow'"
-            className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-            maxLength={200}
-            disabled={generating}
-          />
-          <p className="text-xs text-gray-500 mt-1">{topic.length}/200 characters</p>
+        {/* Two-Path Generation: Template OR Scratch */}
+        {subscription && subscription.plan_type !== 'free' && (
+          <>
+            {/* PATH 1: Start with a Template (STARTER+ only) */}
+            <div className={`mb-6 transition-all ${generationMode === 'template' ? 'opacity-100' : 'opacity-60 hover:opacity-80'}`}>
+              <div className="p-4 bg-white rounded-lg border-2 border-blue-300">
+                <div className="flex items-center justify-between mb-3">
+                  <div className="flex items-center gap-2">
+                    <FileText className="w-5 h-5 text-blue-600" />
+                    <h3 className="font-semibold text-gray-900">Start with a Template</h3>
+                    <span className="text-xs px-2 py-0.5 bg-blue-100 text-blue-700 rounded-full font-medium">
+                      STARTER+
+                    </span>
+                  </div>
+                  {selectedTemplate && (
+                    <button
+                      onClick={handleClearTemplate}
+                      className="text-sm text-red-600 hover:text-red-700 flex items-center gap-1"
+                      disabled={generating}
+                    >
+                      <X className="w-4 h-4" />
+                      Clear Template
+                    </button>
+                  )}
+                </div>
+
+                {!selectedTemplate ? (
+                  <>
+                    <p className="text-sm text-gray-600 mb-3">
+                      Use a pre-built template to speed up your content creation
+                    </p>
+                    <button
+                      onClick={() => setShowTemplateSelector(true)}
+                      className="inline-flex items-center px-4 py-2 text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                      disabled={generating}
+                    >
+                      <FileText className="w-4 h-4 mr-2" />
+                      Browse Templates
+                    </button>
+                  </>
+                ) : (
+                  <div className="space-y-2">
+                    <div className="flex items-center gap-2">
+                      <span className="text-sm font-medium text-blue-700 bg-blue-50 px-3 py-1 rounded">
+                        {selectedTemplate.name}
+                      </span>
+                      <span className="text-xs text-gray-500">
+                        {selectedTemplate.structure.variables.length} variable{selectedTemplate.structure.variables.length !== 1 ? 's' : ''} configured
+                      </span>
+                    </div>
+                    <p className="text-xs text-gray-600">{selectedTemplate.description}</p>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* OR Divider */}
+            <div className="relative mb-6">
+              <div className="absolute inset-0 flex items-center">
+                <div className="w-full border-t border-gray-300"></div>
+              </div>
+              <div className="relative flex justify-center text-sm">
+                <span className="px-4 bg-blue-50 text-gray-500 font-medium">OR</span>
+              </div>
+            </div>
+          </>
+        )}
+
+        {/* PATH 2: Start from Scratch */}
+        <div className={`transition-all ${generationMode === 'scratch' || !selectedTemplate ? 'opacity-100' : 'opacity-50'}`}>
+          <div className="mb-4">
+            {subscription && subscription.plan_type !== 'free' && (
+              <h3 className="text-sm font-semibold text-gray-700 mb-3">Start from Scratch</h3>
+            )}
+
+            {/* Topic Input - Only show in scratch mode or if no template selected */}
+            {(generationMode === 'scratch' || !selectedTemplate) && (
+              <div className="mb-4">
+                <label htmlFor="topic" className="block text-sm font-semibold text-gray-900 mb-2">
+                  What do you want to write about? <span className="text-red-500">*</span>
+                </label>
+                <input
+                  id="topic"
+                  type="text"
+                  value={topic}
+                  onChange={(e) => setTopic(e.target.value)}
+                  placeholder="E.g., 'The benefits of AI in healthcare' or 'How to optimize your workflow'"
+                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                  maxLength={200}
+                  disabled={generating}
+                />
+                <p className="text-xs text-gray-500 mt-1">{topic.length}/200 characters</p>
+              </div>
+            )}
+          </div>
         </div>
 
+        {/* Common Fields (Channel, Voice, etc.) - Always visible */}
         {/* Channel Selection */}
         <div className="mb-4">
           <label htmlFor="channel" className="block text-sm font-semibold text-gray-900 mb-2">
@@ -462,23 +615,25 @@ export function ProjectGenerate() {
           )}
         </div>
 
-        {/* Custom Instructions */}
-        <div className="mb-4">
-          <label htmlFor="customInstructions" className="block text-sm font-semibold text-gray-900 mb-2">
-            Additional Instructions (Optional)
-          </label>
-          <textarea
-            id="customInstructions"
-            value={customInstructions}
-            onChange={(e) => setCustomInstructions(e.target.value)}
-            placeholder="E.g., 'Focus on practical examples' or 'Include statistics from recent studies'"
-            className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-            rows={3}
-            maxLength={2000}
-            disabled={generating}
-          />
-          <p className="text-xs text-gray-500 mt-1">{customInstructions.length}/2000 characters</p>
-        </div>
+        {/* Custom Instructions - Only show in scratch mode */}
+        {(generationMode === 'scratch' || !selectedTemplate) && (
+          <div className="mb-4">
+            <label htmlFor="customInstructions" className="block text-sm font-semibold text-gray-900 mb-2">
+              Additional Instructions (Optional)
+            </label>
+            <textarea
+              id="customInstructions"
+              value={customInstructions}
+              onChange={(e) => setCustomInstructions(e.target.value)}
+              placeholder="E.g., 'Focus on practical examples' or 'Include statistics from recent studies'"
+              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+              rows={3}
+              maxLength={2000}
+              disabled={generating}
+            />
+            <p className="text-xs text-gray-500 mt-1">{customInstructions.length}/2000 characters</p>
+          </div>
+        )}
 
         {/* Social Media Specific Fields */}
         {channel !== 'blog' && (
@@ -599,7 +754,7 @@ export function ProjectGenerate() {
         {/* Generate Button */}
         <button
           onClick={handleGeneratePost}
-          disabled={!topic.trim() || generating}
+          disabled={!isFormValid() || generating}
           className="btn btn-primary w-full text-lg flex items-center justify-center gap-2"
         >
           {generating ? (
@@ -644,6 +799,13 @@ export function ProjectGenerate() {
         onViewPost={handleViewPost}
         onGenerateAnother={handleGenerateAnother}
         onClose={() => setShowSuccessModal(false)}
+      />
+
+      {/* Template Selector Modal */}
+      <TemplateSelector
+        isOpen={showTemplateSelector}
+        onClose={() => setShowTemplateSelector(false)}
+        onSelect={handleTemplateSelect}
       />
     </div>
   );

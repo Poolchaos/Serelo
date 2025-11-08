@@ -21,6 +21,19 @@ import type {
   TemplateFilters,
 } from '../types/template';
 
+/**
+ * Map API response (id) to frontend interface (_id)
+ */
+function mapApiResponse(data: any): any {
+  if (Array.isArray(data)) {
+    return data.map(item => ({ ...item, _id: item.id }));
+  }
+  if (data && typeof data === 'object' && data.id) {
+    return { ...data, _id: data.id };
+  }
+  return data;
+}
+
 class TemplateService {
   /**
    * Get all templates (system + personal) with optional filters
@@ -47,6 +60,12 @@ class TemplateService {
     const response = await apiClient.get<TemplateListResponse>(
       `/templates${params.toString() ? `?${params.toString()}` : ''}`
     );
+
+    // Map id to _id for all items
+    if (response.data.items) {
+      response.data.items = mapApiResponse(response.data.items);
+    }
+
     return response.data;
   }
 
@@ -55,23 +74,23 @@ class TemplateService {
    */
   async getTemplate(id: string): Promise<Template> {
     const response = await apiClient.get<Template>(`/templates/${id}`);
-    return response.data;
+    return mapApiResponse(response.data);
   }
 
   /**
    * Create a new custom template (STARTER+ only)
    */
   async createTemplate(data: CreateTemplateData): Promise<Template> {
-    const response = await apiClient.post<Template>('/templates', data);
-    return response.data;
+    const response = await apiClient.post<any>('/templates', data);
+    return mapApiResponse(response.data);
   }
 
   /**
    * Update an existing template (owner only)
    */
   async updateTemplate(id: string, data: UpdateTemplateData): Promise<Template> {
-    const response = await apiClient.patch<Template>(`/templates/${id}`, data);
-    return response.data;
+    const response = await apiClient.patch<any>(`/templates/${id}`, data);
+    return mapApiResponse(response.data);
   }
 
   /**
@@ -88,7 +107,7 @@ class TemplateService {
     const response = await this.getTemplates({
       category: category as Template['category']
     });
-    return response.templates;
+    return response.items || [];
   }
 
   /**
@@ -96,7 +115,7 @@ class TemplateService {
    */
   async searchByTags(tags: string[]): Promise<Template[]> {
     const response = await this.getTemplates({ tags });
-    return response.templates;
+    return response.items || [];
   }
 }
 

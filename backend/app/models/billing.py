@@ -1,9 +1,3 @@
-# Copyright (c) 2024-2025 ARTEMIS INNOVATIONS (PTY) LTD
-# All Rights Reserved
-#
-# This software is the confidential and proprietary information of
-# ARTEMIS INNOVATIONS (PTY) LTD.
-
 """Billing and subscription models for MongoDB."""
 from datetime import datetime
 from decimal import Decimal
@@ -61,17 +55,13 @@ class Subscription(BaseModel):
     currency: str = "ZAR"  # Currency code (ZAR, USD, etc.)
     next_billing_date: Optional[datetime] = None
 
-    # Cancellation handling
-    cancel_at_period_end: bool = False  # If True, subscription remains active until billing_cycle_end
-    cancelled_at: Optional[datetime] = None
-    cancellation_reason: Optional[str] = None
-
-    # Downgrade handling
-    downgrade_to: Optional[PlanType] = None  # If set, subscription will downgrade to this plan at billing_cycle_end
-
     # Metadata
     created_at: datetime = Field(default_factory=datetime.utcnow)
     updated_at: datetime = Field(default_factory=datetime.utcnow)
+    cancelled_at: Optional[datetime] = None
+    cancellation_reason: Optional[str] = None
+    cancel_at_period_end: bool = False  # True if subscription is marked for cancellation at period end
+    downgrade_to: Optional[PlanType] = None  # Target plan for scheduled downgrade at period end
 
     class Config:
         """Pydantic config."""
@@ -146,6 +136,7 @@ PLAN_DEFINITIONS = {
         "currency": "ZAR",
         "price_usd": Decimal("0.00"),
         "post_limit": 10,
+        "max_words_per_post": 1500,  # NEW: Prevent cost overruns
         "features": [
             "10 posts per month",
             "Basic AI content generation",
@@ -160,6 +151,7 @@ PLAN_DEFINITIONS = {
         "currency": "ZAR",
         "price_usd": Decimal("19.00"),
         "post_limit": 50,
+        "max_words_per_post": 3000,  # NEW: Prevent cost overruns
         "features": [
             "50 posts per month",
             "AI social post generation",
@@ -179,6 +171,7 @@ PLAN_DEFINITIONS = {
         "currency": "ZAR",
         "price_usd": Decimal("49.00"),
         "post_limit": 150,
+        "max_words_per_post": 10000,  # NEW: Support long-form content
         "features": [
             "150 posts per month",
             "Advanced AI content generation",
@@ -199,6 +192,7 @@ PLAN_DEFINITIONS = {
         "currency": "ZAR",
         "price_usd": Decimal("99.00"),
         "post_limit": 500,
+        "max_words_per_post": 10000,  # NEW: Support long-form content
         "max_users": 5,
         "features": [
             "500 posts per month",
@@ -237,4 +231,30 @@ PLAN_DEFINITIONS = {
         "paystack_plan_code": "PLN_u2ybd8cj1itdwq5",
         "stripe_price_id": None,  # TODO: Add Stripe price ID when created
     },
+}
+
+
+def get_max_words_for_plan(plan_type: PlanType) -> int:
+    """
+    Get the maximum word count allowed per post for a given plan.
+
+    This prevents cost overruns by limiting extremely long generations.
+
+    Args:
+        plan_type: The user's subscription plan
+
+    Returns:
+        Maximum words per post for this plan
+    """
+    plan_def = PLAN_DEFINITIONS.get(plan_type, PLAN_DEFINITIONS[PlanType.FREE])
+    return plan_def.get("max_words_per_post", 1500)
+
+
+# Plan tier hierarchy for upgrade/downgrade logic
+PLAN_HIERARCHY = {
+    PlanType.FREE: 0,
+    PlanType.STARTER: 1,
+    PlanType.PRO: 2,
+    PlanType.BUSINESS: 3,
+    PlanType.ENTERPRISE: 4,
 }

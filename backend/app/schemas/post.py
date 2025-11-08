@@ -22,13 +22,14 @@ class PostGenerateRequest(BaseModel):
     source_ids: Optional[List[str]] = Field(default=None, alias="sourceIds")  # Optional: enables brief-first workflow
     voice: str  # Professional, Casual, Witty, Technical
     custom_instructions: Optional[str] = Field(default=None, alias="customInstructions")
-    target_length: Optional[str] = Field(default="feature", alias="targetLength")  # snippet, feature, deep-dive, pillar
+    target_length: Optional[str] = Field(default=None, alias="targetLength")  # DEPRECATED: Use targetWordCount instead (snippet, feature, deep-dive, pillar)
+    target_word_count: Optional[int] = Field(default=None, alias="targetWordCount", description="Target word count for the post. If not provided, defaults based on channel.")
     linking_config: Optional[LinkingConfiguration] = Field(
         default=None,
         alias="linkingConfig",
         description="Configuration for automatic link insertion"
     )
-    channel: Optional[str] = Field(default="blog")  # blog, linkedin, facebook
+    channel: Optional[str] = Field(default="blog")  # blog, linkedin, facebook, twitter
     include_image_placeholder: Optional[bool] = Field(default=False, alias="includeImagePlaceholder")
     link_attachment: Optional[str] = Field(default=None, alias="linkAttachment")
 
@@ -49,6 +50,19 @@ class PostUpdateRequest(BaseModel):
 class PostStatusUpdateRequest(BaseModel):
     """Request body for PATCH /posts/{id}/status endpoint."""
     status: str  # New status to transition to
+
+    class Config:
+        populate_by_name = True
+
+
+class MagicEditRequest(BaseModel):
+    """Request body for POST /posts/{id}/edit-selection endpoint."""
+    selection_text: str = Field(alias="selectionText", description="The selected text to edit")
+    start_offset: int = Field(alias="startOffset", description="Character offset where selection starts")
+    end_offset: int = Field(alias="endOffset", description="Character offset where selection ends")
+    action: str = Field(description="Action to perform: rewrite, expand, shorten, simplify, or custom")
+    custom_instruction: Optional[str] = Field(default=None, alias="customInstruction", description="Custom instruction when action=custom")
+    tone: Optional[str] = Field(default=None, description="Optional tone override: professional, casual, witty, technical")
 
     class Config:
         populate_by_name = True
@@ -206,6 +220,11 @@ class BulkPostStatus(BaseModel):
     job_id: Optional[str] = Field(default=None, alias="jobId")  # Individual job ID
     error_message: Optional[str] = Field(default=None, alias="errorMessage")  # If failed
     progress_message: Optional[str] = Field(default=None, alias="progressMessage")  # Current step
+
+    # NEW: Retry support fields
+    error_type: Optional[str] = Field(default=None, alias="errorType")  # 'retriable' or 'permanent'
+    retry_count: int = Field(default=0, alias="retryCount")  # Number of retry attempts
+    last_retry_at: Optional[datetime] = Field(default=None, alias="lastRetryAt")  # Last retry timestamp
 
     class Config:
         populate_by_name = True

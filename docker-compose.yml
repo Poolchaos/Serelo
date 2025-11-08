@@ -21,6 +21,11 @@ services:
       - REFRESH_TOKEN_EXPIRE_DAYS=30
       - TEST_MODE=true
       - TESTING=1
+      # OpenAI Configuration for LLM features
+      - OPENAI_API_KEY=${OPENAI_API_KEY}
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}
+      - LLM_PROVIDER=${LLM_PROVIDER:-openai}
+      # Payments
       - PAYSTACK_SECRET_KEY=${PAYSTACK_SECRET_KEY:-}
       - PAYSTACK_PUBLIC_KEY=${PAYSTACK_PUBLIC_KEY:-}
       # User Authentication OAuth (Google, GitHub)
@@ -62,6 +67,7 @@ services:
       - ./backend/scripts:/app/scripts
       - ./backend/tests:/app/tests
       - ./backend/seed_test_data.py:/app/seed_test_data.py
+      - ./backend/seed_system_templates.py:/app/seed_system_templates.py
     depends_on:
       - mongodb
       - redis
@@ -114,7 +120,7 @@ services:
           memory: 2G
         reservations:
           memory: 512M
-    command: celery -A app.core.celery_app worker --loglevel=info --queues=parsing,generation,maintenance
+    command: celery -A app.core.celery_app worker --loglevel=info --concurrency=3 --queues=parsing,generation,maintenance
 
   celery_beat:
     build:

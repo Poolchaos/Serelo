@@ -119,8 +119,11 @@ async def list_projects(
         # Count sources for this project
         sources_count = await db.sources.count_documents({"projectId": project_id})
 
-        # Count total posts for this project
-        posts_count = await db.posts.count_documents({"projectId": project_id})
+        # Count total posts for this project (only successfully generated posts)
+        posts_count = await db.posts.count_documents({
+            "projectId": project_id,
+            "status": {"$in": ["generated", "review", "scheduled", "published"]}
+        })
 
         # Count published posts
         published_count = await db.posts.count_documents({
@@ -204,8 +207,11 @@ async def get_project(
     # Count sources for this project
     sources_count = await db.sources.count_documents({"projectId": ObjectId(project_id)})
 
-    # Count total posts for this project
-    posts_count = await db.posts.count_documents({"projectId": ObjectId(project_id)})
+    # Count total posts for this project (only successfully generated posts)
+    posts_count = await db.posts.count_documents({
+        "projectId": ObjectId(project_id),
+        "status": {"$in": ["generated", "review", "scheduled", "published"]}
+    })
 
     # Count published posts
     published_count = await db.posts.count_documents({
@@ -312,8 +318,11 @@ async def update_project(
     # Count sources for this project
     sources_count = await db.sources.count_documents({"projectId": ObjectId(project_id)})
 
-    # Count total posts for this project
-    posts_count = await db.posts.count_documents({"projectId": ObjectId(project_id)})
+    # Count total posts for this project (only successfully generated posts)
+    posts_count = await db.posts.count_documents({
+        "projectId": ObjectId(project_id),
+        "status": {"$in": ["generated", "review", "scheduled", "published"]}
+    })
 
     # Count published posts
     published_count = await db.posts.count_documents({

@@ -8,20 +8,23 @@
 
 import { useState, FormEvent, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { Loader2, Lock } from 'lucide-react';
+import { Loader2, Lock, Mail } from 'lucide-react';
 import { authService } from '../services/authService';
+import { AuthLayout, AuthFormField } from '../components/auth';
 
 export function ForgotPasswordPage() {
+  // === STATE ===
   const [email, setEmail] = useState('');
   const [loading, setLoading] = useState(false);
   const [sent, setSent] = useState(false);
   const [error, setError] = useState('');
 
+  // === EFFECTS ===
   useEffect(() => {
-    // Set page title
     document.title = 'Forgot Password - Serelo';
   }, []);
 
+  // === HANDLERS ===
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setError('');
@@ -37,128 +40,148 @@ export function ForgotPasswordPage() {
     }
   };
 
+  // === RENDER: SUCCESS STATE ===
   if (sent) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-50 to-indigo-100 px-4 pb-20">
-        <div className="card max-w-md w-full shadow-lg border-0 text-center">
-          <div className="success alert-success bg-green-50 border border-green-200 rounded-md p-4 mb-6" data-testid="success-message">
-            <div className="mx-auto flex items-center justify-center h-16 w-16 rounded-full bg-green-100 mb-4">
-              <svg className="h-8 w-8 text-green-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 8l7.89 4.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
-              </svg>
-            </div>
-            <h1 className="text-2xl font-bold text-gray-900 mb-2">Check Your Email</h1>
-            <p className="text-gray-600">
-              We've sent a password reset link to <strong>{email}</strong>
-            </p>
+      <AuthLayout
+        maxWidth="md"
+        showSocialProof={false}
+        title="Check Your Email"
+        subtitle="We've sent you a password reset link"
+      >
+        {/* Success message */}
+        <div
+          className="bg-green-50 border border-green-200 rounded-lg p-6 mb-6 text-center"
+          data-testid="success-message"
+          role="alert"
+          aria-live="polite"
+        >
+          <div className="mx-auto flex items-center justify-center h-16 w-16 rounded-full bg-green-100 mb-4">
+            <Mail className="h-8 w-8 text-green-600" />
           </div>
-
-          <div className="space-y-4">
-            <p className="text-sm text-gray-500">
-              Didn't receive the email? Check your spam folder or try again in a few minutes.
-            </p>
-
-            <div className="flex flex-col space-y-3">
-              <button
-                onClick={() => {
-                  setSent(false);
-                  setEmail('');
-                }}
-                className="btn btn-outline w-full"
-              >
-                Try Different Email
-              </button>
-
-              <Link to="/login" className="btn btn-primary w-full">
-                Back to Login
-              </Link>
-            </div>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-50 to-indigo-100 px-4 pb-20">
-      <div className="card max-w-md w-full shadow-lg border-0">
-        <div className="text-center mb-8">
-          <h1 className="text-3xl font-bold text-gray-900 mb-2">Forgot Password?</h1>
-          <p className="text-gray-600">
-            No worries! Enter your email and we'll send you a reset link.
+          <p className="text-gray-700 mb-1">
+            We've sent a password reset link to
           </p>
+          <p className="text-gray-900 font-semibold">{email}</p>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-6" data-testid="forgot-password-form">
-          <div>
-            <label htmlFor="email" className="block text-sm font-medium text-gray-700 mb-2">
-              Email Address
-            </label>
-            <input
-              id="email"
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className="input focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-              placeholder="Enter your email address"
-              required
-              disabled={loading}
-              autoComplete="email"
-            />
-          </div>
+        {/* Instructions */}
+        <div className="space-y-4">
+          <p className="text-sm text-gray-600 text-center">
+            Didn't receive the email? Check your spam folder or try again in a few minutes.
+          </p>
 
-          {error && (
-            <div className="bg-red-50 border border-red-200 rounded-md p-4">
-              <div className="flex">
-                <div className="ml-3">
-                  <h3 className="text-sm font-medium text-red-800">
-                    Error
-                  </h3>
-                  <div className="mt-1 text-sm text-red-700">
-                    {error}
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
+          {/* Action buttons */}
+          <div className="flex flex-col gap-3">
+            <button
+              onClick={() => {
+                setSent(false);
+                setEmail('');
+              }}
+              className="btn btn-outline w-full"
+              aria-label="Try a different email address"
+            >
+              Try Different Email
+            </button>
 
-          <button
-            type="submit"
-            className="btn btn-primary w-full text-base font-medium transition-all duration-200 hover:shadow-lg disabled:opacity-50 disabled:cursor-not-allowed"
-            disabled={loading}
-          >
-            {loading ? (
-              <div className="flex items-center justify-center gap-2">
-                <Loader2 className="w-5 h-5 animate-spin" />
-                Sending reset link...
-              </div>
-            ) : (
-              'Send Reset Link'
-            )}
-          </button>
-        </form>
-
-        <div className="mt-8 text-center">
-          <p className="text-sm text-gray-600">
-            Remember your password?{' '}
             <Link
               to="/login"
-              className="font-medium text-blue-600 hover:text-blue-500 transition-colors duration-200"
+              className="btn btn-primary w-full text-center bg-brand-artemis hover:bg-brand-artemis-dark focus:ring-brand-artemis"
             >
               Back to Login
             </Link>
-          </p>
-        </div>
+          </div>
 
-        <div className="mt-8 pt-6 border-t border-gray-200">
-          <div className="text-xs text-gray-500 text-center">
-            <p className="flex items-center justify-center gap-2">
+          {/* Security note */}
+          <div className="mt-6 pt-6 border-t border-gray-200">
+            <p className="flex items-center justify-center gap-2 text-xs text-gray-500">
               <Lock className="h-3 w-3" />
               <span>Reset links expire after 1 hour for security</span>
             </p>
           </div>
         </div>
+      </AuthLayout>
+    );
+  }
+
+  // === RENDER: FORM STATE ===
+  return (
+    <AuthLayout
+      maxWidth="md"
+      showSocialProof={false}
+      title="Forgot Password?"
+      subtitle="No worries! Enter your email and we'll send you a reset link."
+    >
+      <form onSubmit={handleSubmit} className="space-y-6" data-testid="forgot-password-form">
+        {/* Email input */}
+        <AuthFormField
+          id="email"
+          label="Email Address"
+          type="email"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          placeholder="Enter your email address"
+          required
+          disabled={loading}
+          autoComplete="email"
+        />
+
+        {/* Error message */}
+        {error && (
+          <div
+            className="bg-red-50 border border-red-200 rounded-lg p-4"
+            role="alert"
+            aria-live="assertive"
+          >
+            <div className="flex items-start gap-3">
+              <svg className="w-5 h-5 text-red-600 flex-shrink-0 mt-0.5" fill="currentColor" viewBox="0 0 20 20">
+                <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clipRule="evenodd" />
+              </svg>
+              <div>
+                <h3 className="text-sm font-semibold text-red-800">Error</h3>
+                <p className="mt-1 text-sm text-red-700">{error}</p>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Submit button */}
+        <button
+          type="submit"
+          disabled={loading}
+          className="btn btn-primary w-full text-base font-semibold bg-brand-artemis hover:bg-brand-artemis-dark focus:ring-brand-artemis"
+        >
+          {loading ? (
+            <div className="flex items-center justify-center gap-2">
+              <Loader2 className="w-5 h-5 animate-spin" />
+              Sending reset link...
+            </div>
+          ) : (
+            'Send Reset Link'
+          )}
+        </button>
+      </form>
+
+      {/* Login link */}
+      <div className="mt-6 text-center">
+        <p className="text-sm text-gray-600">
+          Remember your password?{' '}
+          <Link
+            to="/login"
+            className="font-semibold text-brand-artemis hover:text-brand-artemis-dark transition-colors"
+          >
+            Back to Login
+          </Link>
+        </p>
       </div>
-    </div>
+
+      {/* Security note */}
+      <div className="mt-6 pt-6 border-t border-gray-200">
+        <p className="flex items-center justify-center gap-2 text-xs text-gray-500">
+          <Lock className="h-3 w-3" />
+          <span>Reset links expire after 1 hour for security</span>
+        </p>
+      </div>
+    </AuthLayout>
   );
 }

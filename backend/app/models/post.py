@@ -20,6 +20,7 @@ class PostStatus(str, Enum):
     """Status of post generation."""
     DRAFT = "draft"  # Manually created or placeholder
     GENERATING = "generating"  # AI generation in progress
+    RETRYING = "retrying"  # Waiting to retry after rate limit or transient error
     GENERATED = "generated"  # AI generation completed successfully
     REVIEW = "review"  # Awaiting user review
     SCHEDULED = "scheduled"  # Scheduled for publishing
@@ -51,6 +52,21 @@ class SEOData(BaseModel):
     og_json: Optional[dict] = Field(default=None, alias="ogJson")
     twitter_json: Optional[dict] = Field(default=None, alias="twitterJson")
     schema_json: Optional[dict] = Field(default=None, alias="schemaJson")
+
+    class Config:
+        populate_by_name = True
+
+
+class NeedsInputMarker(BaseModel):
+    """Marker for content sections that need user input due to insufficient source data."""
+    section: Optional[str] = None  # Section heading where marker was found
+    reason: str  # Explanation of why content couldn't be generated
+    location: int  # Character position in markdown
+    marker_text: str = Field(alias="markerText")  # Full [NEEDS_INPUT: ...] text
+    detected_at: datetime = Field(default_factory=datetime.utcnow, alias="detectedAt")
+    resolved: bool = False  # Whether user has addressed this marker
+    resolved_at: Optional[datetime] = Field(default=None, alias="resolvedAt")
+    resolved_by: Optional[PyObjectId] = Field(default=None, alias="resolvedBy")
 
     class Config:
         populate_by_name = True
@@ -260,6 +276,11 @@ class Post(BaseModel):
     # SEO Analysis (Phase 1 & 3)
     internal_seo_analysis: Optional[InternalSEOAnalysis] = Field(default=None, alias="internalSeoAnalysis")
     premium_seo_audit: Optional[PremiumSEOAudit] = Field(default=None, alias="premiumSeoAudit")
+
+    # Source-Grounded Generation (Sprint 2)
+    needs_input: List[NeedsInputMarker] = Field(default_factory=list, alias="needsInput")  # Markers for insufficient data
+    source_tokens_used: Optional[int] = Field(default=None, alias="sourceTokensUsed")  # Tokens from RAG retrieval
+    source_truncated: bool = Field(default=False, alias="sourceTruncated")  # Whether sources were truncated
 
     # Embedded documents
     seo: Optional[SEOData] = None

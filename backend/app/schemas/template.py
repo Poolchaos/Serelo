@@ -19,7 +19,7 @@ class TemplateVariable(BaseModel):
     """Single variable definition within a template"""
     name: str = Field(..., min_length=1, max_length=50)
     label: str = Field(..., min_length=1, max_length=100)
-    type: Literal["text", "textarea", "select"]
+    type: Literal["text", "textarea", "select", "number"]
     required: bool = True
     placeholder: Optional[str] = Field(None, max_length=200)
     defaultValue: Optional[str] = Field(None, max_length=500)
@@ -79,7 +79,7 @@ class TemplateCreate(BaseModel):
     """Request schema for creating a new template"""
     name: str = Field(..., min_length=1, max_length=100)
     description: str = Field(..., min_length=1, max_length=500)
-    category: Literal["social_media", "blog", "email", "landing_page"]
+    category: Literal["social_media", "blog", "email", "landing_page", "product", "other"]
     tags: List[str] = Field(default_factory=list, max_items=10)
     structure: TemplateStructure
 
@@ -106,7 +106,7 @@ class TemplateUpdate(BaseModel):
     """Request schema for updating an existing template"""
     name: Optional[str] = Field(None, min_length=1, max_length=100)
     description: Optional[str] = Field(None, min_length=1, max_length=500)
-    category: Optional[Literal["social_media", "blog", "email", "landing_page"]] = None
+    category: Optional[Literal["social_media", "blog", "email", "landing_page", "product", "other"]] = None
     tags: Optional[List[str]] = Field(None, max_items=10)
     structure: Optional[TemplateStructure] = None
 

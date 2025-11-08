@@ -1,0 +1,122 @@
+/**
+ * Auth-specific styles for authentication pages
+ * Part of the "Quietly Confident Tool" design system
+ */
+
+/* Texture overlay utility (applied via GradientBackground component) */
+.texture-overlay {
+  position: absolute;
+  inset: 0;
+  background-image: url('/patterns/subtle-texture.svg');
+  background-repeat: repeat;
+  pointer-events: none;
+  opacity: 0.4;
+  z-index: 0;
+}
+
+/* Glassmorphic effect for auth cards */
+.glass-card {
+  background: rgba(255, 255, 255, 0.9);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+}
+
+/* Auth form field enhancements */
+.auth-input {
+  transition: all 0.2s ease-in-out;
+}
+
+.auth-input:focus {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(20, 184, 166, 0.15);
+}
+
+/* Password strength meter animations */
+.strength-bar {
+  transition: width 0.3s ease-out, background-color 0.3s ease-out;
+}
+
+/* Social proof badge hover effect */
+.social-proof-badge {
+  transition: transform 0.2s ease-out;
+}
+
+.social-proof-badge:hover {
+  transform: translateY(-2px);
+}
+
+/* Animated gradient orb pulse */
+@keyframes pulse-glow {
+  0%, 100% {
+    opacity: 0.3;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.5;
+    transform: scale(1.05);
+  }
+}
+
+.gradient-orb {
+  animation: pulse-glow 3s ease-in-out infinite;
+}
+
+/* Auth button hover states */
+.auth-button {
+  position: relative;
+  overflow: hidden;
+  transition: all 0.3s ease;
+}
+
+.auth-button:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 20px rgba(20, 184, 166, 0.25);
+}
+
+.auth-button:active {
+  transform: translateY(0);
+}
+
+/* Smooth page transitions */
+.auth-page-enter {
+  animation: slideUp 0.4s ease-out;
+}
+
+@keyframes slideUp {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Focus states for accessibility */
+.auth-input:focus-visible,
+.auth-button:focus-visible {
+  outline: 3px solid #14B8A6;
+  outline-offset: 2px;
+}
+
+/* Reduced motion support */
+@media (prefers-reduced-motion: reduce) {
+  .auth-input,
+  .auth-button,
+  .strength-bar,
+  .gradient-orb,
+  .auth-page-enter {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* Mobile responsive adjustments */
+@media (max-width: 768px) {
+  .glass-card {
+    backdrop-filter: blur(5px);
+    -webkit-backdrop-filter: blur(5px);
+  }
+}

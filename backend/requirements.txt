@@ -41,6 +41,7 @@ pypdf==3.17.4
 pandas==2.1.4
 chardet==5.2.0
 reportlab==4.0.7
+openpyxl==3.1.2  # Excel template generation with data validation
 
 # AI/LLM integration (Release 0.5)
 openai==1.12.0

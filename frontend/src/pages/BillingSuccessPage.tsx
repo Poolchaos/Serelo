@@ -35,11 +35,6 @@ export function BillingSuccessPage() {
       if (response.ok) {
         setVerificationStatus('success');
         toast.success('Payment successful! Your subscription has been activated.');
-
-        // Redirect to billing page after 3 seconds
-        setTimeout(() => {
-          navigate('/billing');
-        }, 3000);
       } else {
         const errorData = await response.json().catch(() => ({}));
         const errorMessage = errorData.detail || 'Payment verification failed';
@@ -53,7 +48,7 @@ export function BillingSuccessPage() {
     } finally {
       setIsVerifying(false);
     }
-  }, [navigate]);
+  }, []);
 
   useEffect(() => {
     document.title = 'Payment Processing - Serelo';
@@ -101,12 +96,15 @@ export function BillingSuccessPage() {
                 </svg>
               </div>
               <h2 className="text-2xl font-bold text-gray-900 mb-2">Payment Successful!</h2>
-              <p className="text-gray-600 mb-4">
+              <p className="text-gray-600 mb-6">
                 Your subscription has been activated. You now have access to all premium features.
               </p>
-              <p className="text-sm text-gray-500">
-                Redirecting you to the billing page...
-              </p>
+              <button
+                onClick={() => navigate('/billing')}
+                className="px-6 py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-md font-medium transition-colors shadow-sm"
+              >
+                Go to Billing Dashboard
+              </button>
             </div>
           )}
 

@@ -116,11 +116,12 @@ export class AuthUtils {
     // Wait for React to finish state update by observing DOM/URL changes
     console.log('[AUTH] Waiting for React state update (navigation or error)...');
     try {
-      // If API succeeded, wait for navigation
+      // If API succeeded, wait for either navigation OR for login button to disappear
       if (apiSucceeded) {
         await Promise.race([
-          this.page.waitForURL(/\/(?!login)/, { timeout: 20000 }), // Wait for URL to change from /login
-          this.page.waitForSelector('[data-testid="error-message"], .error, .alert-error', { timeout: 20000 })
+          this.page.waitForURL(/\/(?!login)/, { timeout: 5000 }), // Wait for URL to change from /login
+          this.page.waitForSelector('button[type="submit"]', { state: 'hidden', timeout: 5000 }), // Or wait for button to disappear
+          this.page.waitForSelector('[data-testid="error-message"], .error, .alert-error', { timeout: 5000 })
         ]);
       } else {
         // If API failed or unknown, wait for error message or URL change
@@ -130,12 +131,39 @@ export class AuthUtils {
             const errorVisible = document.querySelector('[data-testid="error-message"], .error, .alert-error');
             return !url.includes('/login') || errorVisible !== null;
           },
-          { timeout: 20000 }
+          { timeout: 5000 }
         );
       }
     } catch (error) {
-      console.log('[AUTH] Login wait timed out:', error instanceof Error ? error.message : error);
-      // Let test assertions handle the failure
+      // Timeout is OK - tests will navigate manually after login
+      console.log('[AUTH] Login wait timed out (this is OK if test navigates manually):', error instanceof Error ? error.message : error);
+    }
+
+    // CRITICAL: Wait for localStorage to have access token before returning
+    // This ensures auth state is persisted before test continues
+    // Note: refresh token is in HTTP-only cookie, not localStorage
+    try {
+      await this.page.waitForFunction(
+        () => {
+          const accessToken = localStorage.getItem('access_token');
+          return accessToken !== null && accessToken !== '';
+        },
+        { timeout: 10000 }
+      );
+      console.log('[AUTH] Access token confirmed in localStorage');
+    } catch (error) {
+      console.log('[AUTH] WARNING: Access token not found in localStorage after login');
+    }
+
+    // CRITICAL: Wait for navigation to dashboard to complete
+    // This ensures React state has propagated and user is authenticated
+    // before test navigates to protected routes
+    try {
+      console.log('[AUTH] Waiting for dashboard navigation...');
+      await this.page.waitForURL('**/dashboard', { timeout: 10000 });
+      console.log('[AUTH] Dashboard navigation complete');
+    } catch (error) {
+      console.log('[AUTH] WARNING: Dashboard navigation did not complete, current URL:', this.page.url());
     }
 
     // Check current URL after wait

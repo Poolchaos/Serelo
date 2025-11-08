@@ -130,6 +130,11 @@ export function useUserPlan(): UserPlanData {
       // For now, we'll just check current usage vs limits
       if (!usage) return false;
 
+      // Unlimited plans always have usage available
+      if (usage.posts_limit === -1 || usage.posts_remaining === -1) {
+        return true;
+      }
+
       return usage.posts_remaining > 0;
     } catch (err) {
       console.error('Error checking usage limit:', err);
@@ -141,6 +146,11 @@ export function useUserPlan(): UserPlanData {
     if (!usage) return null;
 
     const { usage_percentage, posts_remaining, posts_used, posts_limit } = usage;
+
+    // Skip warnings for unlimited plans
+    if (posts_limit === -1) {
+      return null;
+    }
 
     // If user has exceeded limit (after downgrade/cancellation)
     if (posts_used > posts_limit) {

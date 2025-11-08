@@ -18,6 +18,7 @@ import { useUserPlan } from '../../hooks/useUserPlan';
 import { ProjectTabNavigation } from '../../components/projects/ProjectTabNavigation';
 import { Skeleton } from '../../components/common/Skeleton';
 import { Header } from '../../components/layout/Header';
+import { Breadcrumb } from '../../components/common/Breadcrumb';
 
 /**
  * Context type for project data shared across all tabs
@@ -203,19 +204,21 @@ export function ProjectLayout() {
       {/* Main App Header with navigation */}
       <Header />
 
-      {/* Project Context Bar */}
+      {/* Project Context Bar with Breadcrumbs */}
       <div className="bg-white shadow-sm border-b border-gray-200">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center gap-4 py-4">
-            <Link
-              to="/dashboard"
-              className="text-blue-600 hover:text-blue-700 flex items-center gap-2 text-sm"
-            >
-              <ArrowLeft className="w-4 h-4" />
-              <span className="hidden sm:inline">Back to Dashboard</span>
-            </Link>
-            <div className="border-l border-gray-300 h-6" />
-            <h1 className="text-xl font-bold text-gray-900">{project.name}</h1>
+          <div className="py-4 space-y-2">
+            {/* Enhanced Breadcrumb Navigation */}
+            <Breadcrumb
+              customItems={[
+                { label: 'Dashboard', path: '/dashboard' },
+                { label: 'Projects', path: '/projects' },
+                { label: project.name, current: true }
+              ]}
+            />
+
+            {/* Project Name - Prominent Display */}
+            <h1 className="text-2xl font-bold text-gray-900">{project.name}</h1>
           </div>
         </div>
       </div>

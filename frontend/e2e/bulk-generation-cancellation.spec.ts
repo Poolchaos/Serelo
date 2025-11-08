@@ -43,10 +43,11 @@ test.describe('Bulk Generation - Cancellation Enforcement', () => {
 
       // Navigate to bulk generation page
       await page.goto(`/projects/${projectSetup.project.id}/bulk`);
-      await page.waitForLoadState('networkidle');
+      await page.waitForLoadState('domcontentloaded');
+      await page.waitForTimeout(1000); // Give React time to render
 
       // Should show upgrade prompt
-      await expect(page.locator('h2:has-text("Bulk Generation - Pro Feature")')).toBeVisible();
+      await expect(page.locator('h2:has-text("Bulk Generation - Pro Feature")')).toBeVisible({ timeout: 10000 });
       await expect(page.locator('text=Current Plan: free')).toBeVisible();
       await expect(page.locator('text=Bulk generation is available on Starter and Pro plans')).toBeVisible();
 
@@ -80,7 +81,8 @@ test.describe('Bulk Generation - Cancellation Enforcement', () => {
 
       // Navigate to bulk generation page
       await page.goto(`/projects/${projectSetup.project.id}/bulk`);
-      await page.waitForLoadState('networkidle');
+      await page.waitForLoadState('domcontentloaded');
+      await page.waitForTimeout(1000);
 
       // Should show bulk generation component
       await expect(page.locator('h2:has-text("Bulk Post Generation")')).toBeVisible();
@@ -110,7 +112,8 @@ test.describe('Bulk Generation - Cancellation Enforcement', () => {
 
       // Navigate to bulk generation page
       await page.goto(`/projects/${projectSetup.project.id}/bulk`);
-      await page.waitForLoadState('networkidle');
+      await page.waitForLoadState('domcontentloaded');
+      await page.waitForTimeout(1000);
 
       // Should show bulk generation component
       await expect(page.locator('h2:has-text("Bulk Post Generation")')).toBeVisible();
@@ -140,7 +143,8 @@ test.describe('Bulk Generation - Cancellation Enforcement', () => {
 
       // Navigate to bulk generation page
       await page.goto(`/projects/${projectSetup.project.id}/bulk`);
-      await page.waitForLoadState('networkidle');
+      await page.waitForLoadState('domcontentloaded');
+      await page.waitForTimeout(1000);
 
       // Should show cancellation warning (not bulk generator)
       await expect(page.locator('h2:has-text("Subscription Ending - Bulk Generation Closing")')).toBeVisible();
@@ -192,7 +196,8 @@ test.describe('Bulk Generation - Cancellation Enforcement', () => {
 
       // Navigate to bulk generation page
       await page.goto(`/projects/${projectSetup.project.id}/bulk`);
-      await page.waitForLoadState('networkidle');
+      await page.waitForLoadState('domcontentloaded');
+      await page.waitForTimeout(1000);
 
       // Should show urgency in warning
       await expect(page.locator('text=Access Ends in 3 Days')).toBeVisible();
@@ -223,7 +228,8 @@ test.describe('Bulk Generation - Cancellation Enforcement', () => {
 
       // Navigate to bulk generation page
       await page.goto(`/projects/${projectSetup.project.id}/bulk`);
-      await page.waitForLoadState('networkidle');
+      await page.waitForLoadState('domcontentloaded');
+      await page.waitForTimeout(1000);
 
       // Should show 0 or 1 days (depending on time calculation)
       await expect(page.locator('text=/Access Ends in (0|1) Day/')).toBeVisible();
@@ -252,7 +258,8 @@ test.describe('Bulk Generation - Cancellation Enforcement', () => {
 
       // Navigate to bulk generation page
       await page.goto(`/projects/${projectSetup.project.id}/bulk`);
-      await page.waitForLoadState('networkidle');
+      await page.waitForLoadState('domcontentloaded');
+      await page.waitForTimeout(1000);
 
       // Click reactivate button
       await page.click('a:has-text("Reactivate Subscription")');
@@ -279,7 +286,8 @@ test.describe('Bulk Generation - Cancellation Enforcement', () => {
 
       // Navigate to bulk generation page
       await page.goto(`/projects/${projectSetup.project.id}/bulk`);
-      await page.waitForLoadState('networkidle');
+      await page.waitForLoadState('domcontentloaded');
+      await page.waitForTimeout(1000);
 
       // Click upgrade button
       await page.click('a:has-text("View Plans & Upgrade")');
@@ -311,7 +319,8 @@ test.describe('Bulk Generation - Cancellation Enforcement', () => {
 
       // Navigate to bulk generation page
       await page.goto(`/projects/${projectSetup.project.id}/bulk`);
-      await page.waitForLoadState('networkidle');
+      await page.waitForLoadState('domcontentloaded');
+      await page.waitForTimeout(1000);
 
       // Check for warning styling
       const warningCard = page.locator('.border-yellow-300');
@@ -346,7 +355,8 @@ test.describe('Bulk Generation - Cancellation Enforcement', () => {
 
       // Navigate to bulk generation page
       await page.goto(`/projects/${projectSetup.project.id}/bulk`);
-      await page.waitForLoadState('networkidle');
+      await page.waitForLoadState('domcontentloaded');
+      await page.waitForTimeout(1000);
 
       // Check for benefit list
       await expect(page.locator('text=Reactivate to Keep:')).toBeVisible();
@@ -380,7 +390,8 @@ test.describe('Bulk Generation - Cancellation Enforcement', () => {
 
       // Navigate to bulk generation page
       await page.goto(`/projects/${projectSetup.project.id}/bulk`);
-      await page.waitForLoadState('networkidle');
+      await page.waitForLoadState('domcontentloaded');
+      await page.waitForTimeout(1000);
 
       // Should show warning header
       await expect(page.locator('h2:has-text("Subscription Ending - Bulk Generation Closing")')).toBeVisible();

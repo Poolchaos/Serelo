@@ -51,10 +51,10 @@ export function PrivacyPolicyPage() {
           {/* Title */}
           <div className="bg-gradient-to-r from-blue-600 to-indigo-600 px-8 py-8">
             <h1 className="text-4xl font-bold text-white mb-2">Privacy Policy</h1>
-            <p className="text-blue-100 text-sm">Last updated: October 22, 2025 | POPIA & GDPR Compliant</p>
+            <p className="text-blue-100 text-sm">Last updated: November 8, 2025 | POPIA & GDPR Compliant</p>
             <p className="text-blue-100 text-xs mt-1">
-              Disclaimer: This Privacy Policy is a living document. We will update it as our operations evolve and after review by qualified
-              legal counsel. When material changes occur, we will notify users via in-app notice and/or email and update the date above.
+              This Privacy Policy is based on official information from our Information Officer and reflects our current data practices.
+              As our operations evolve, we will update this policy and notify users via in-app notice and/or email.
             </p>
           </div>
 
@@ -192,28 +192,28 @@ export function PrivacyPolicyPage() {
                   <p className="font-semibold text-yellow-900 mb-2">We share data with trusted partners:</p>
                   <ul className="space-y-2 text-yellow-800">
                     <li>
-                      <strong>Paystack (Paystack (Pty) Ltd) — ZA/EU:</strong> Payment processing (PCI-DSS compliant). We share billing metadata
+                      <strong>Paystack (Paystack (Pty) Ltd) — ZA:</strong> Payment processing (PCI-DSS compliant). We share billing metadata
                       to process payments securely; card details are handled by Paystack.
                     </li>
                     <li>
                       <strong>OpenAI (OpenAI, L.L.C.) — US:</strong> We send your Input Content (prompts and selected file text) for content generation under a DPA.
-                      Training is disabled under our agreement.
+                      Training is disabled under our agreement. Data is processed transiently and not stored by OpenAI.
                     </li>
                     <li>
                       <strong>OAuth Providers:</strong> Google, GitHub authentication. We receive basic profile information
                       to create your account.
                     </li>
                     <li>
-                      <strong>Cloud Providers (e.g., AWS EMEA SARL):</strong> Hosting and database services in EU/ZA to store your data securely.
+                      <strong>Afrihost (Afrihost (Pty) Ltd) — ZA:</strong> Hosting and database services to store your data securely in South Africa.
                     </li>
                     <li>
                       <strong>Resend (Resend Inc.) — US:</strong> Transactional email delivery.
                     </li>
                     <li>
-                      <strong>Analytics (e.g., Plausible Insights OÜ) — EU:</strong> Privacy‑friendly analytics.
+                      <strong>Plausible (Plausible Insights OÜ) — EU:</strong> Privacy-friendly cookieless analytics.
                     </li>
                     <li>
-                      <strong>Error monitoring (e.g., Functional Software, Inc. (Sentry)) — US:</strong> Application error monitoring.
+                      <strong>Sentry (Functional Software, Inc.) — US:</strong> Application error monitoring.
                     </li>
                   </ul>
                 </div>
@@ -222,12 +222,12 @@ export function PrivacyPolicyPage() {
                   <p className="font-semibold text-blue-900 mb-2">International Data Transfers:</p>
                   <div className="text-blue-800 space-y-2">
                     <p>
-                      Transfers outside the EEA/UK are protected using EU <strong>Standard Contractual Clauses (SCCs)</strong> and, where applicable,
-                      the UK International Data Transfer Addendum. We also conduct transfer impact assessments (TIAs).
+                      Transfers outside South Africa to the US (OpenAI, Resend, Sentry) and EU (Plausible) are protected using EU <strong>Standard Contractual Clauses (SCCs)</strong>
+                      incorporated into our Data Processing Agreements. We conduct Transfer Impact Assessments (TIAs) to ensure adequate data protection.
                     </p>
                     <p>
-                      Data locations by type: Core application data — EU (Ireland) or ZA (Cape Town) primary region; AI prompts/outputs — processed in the US by OpenAI;
-                      Transactional email — processed in the US by Resend; Analytics — processed in the EU (if Plausible is used).
+                      <strong>Data locations by type:</strong> Core application data (database, user content) — South Africa (Afrihost); AI prompts/outputs — transiently processed in the US by OpenAI;
+                      Transactional email — processed in the US by Resend; Analytics — processed in the EU by Plausible; Error monitoring — processed in the US by Sentry.
                     </p>
                   </div>
                 </div>
@@ -260,16 +260,18 @@ export function PrivacyPolicyPage() {
                   <p className="font-semibold text-gray-900">5.2. Data Retention</p>
                   <div className="mt-1 space-y-2">
                     <p>
-                      We retain your personal data only for as long as necessary for the purposes outlined in this Policy. Typical retention by category:
+                      We retain your personal data only for as long as necessary for the purposes outlined in this Policy. Retention by category:
                     </p>
                     <ul className="list-disc list-inside space-y-1">
-                      <li>Account Data — for the lifetime of your account; deleted within <strong>30 days</strong> of account deletion.</li>
-                      <li>Server logs (incl. IP) — deleted or anonymized within <strong>90 days</strong>.</li>
-                      <li>OAuth tokens — retained until you disconnect the provider or the token is revoked.</li>
-                      <li>User‑Generated Content — for the lifetime of your account; deleted within <strong>30 days</strong> of account deletion.</li>
-                      <li>Payment records — retained for <strong>5–7 years</strong> to comply with financial laws.</li>
-                      <li>Support tickets — retained for <strong>2 years</strong> after closure.</li>
-                      <li>Analytics — aggregated/anonymized retained indefinitely; user‑identifiable analytics deleted upon account deletion.</li>
+                      <li><strong>Account Data & User-Generated Content</strong> — retained for the lifetime of your active account. Upon account deletion,
+                      data is scheduled for irreversible deletion from active systems within <strong>30 days</strong> and from backups within <strong>90 days</strong>.</li>
+                      <li><strong>Server logs (including IP addresses)</strong> — retained for <strong>90 days</strong> for security and troubleshooting purposes,
+                      after which they are deleted.</li>
+                      <li><strong>Payment records</strong> — retained for the legally required financial record-keeping period in South Africa
+                      (typically <strong>5–7 years</strong>), even after account deletion.</li>
+                      <li><strong>Support tickets</strong> — retained for <strong>2 years</strong> after resolution to maintain a history of user interactions.</li>
+                      <li><strong>OAuth tokens</strong> — retained until you disconnect the provider or the token is revoked.</li>
+                      <li><strong>Analytics</strong> — aggregated/anonymized data retained indefinitely; user-identifiable analytics deleted upon account deletion.</li>
                     </ul>
                   </div>
                 </div>
