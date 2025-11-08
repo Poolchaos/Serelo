@@ -54,7 +54,7 @@ class AuthService {
   constructor() {
     // In development, use empty string to utilize Vite's proxy
     // In production, use the full API URL
-    this.apiBaseUrl = import.meta.env.VITE_API_URL || '';
+    this.apiBaseUrl = import.meta.env.VITE_API_URL || 'http://localhost:8000/api/v1';
   }
 
   /**
@@ -72,7 +72,7 @@ class AuthService {
         }
       );
 
-      const response = await fetch(`${this.apiBaseUrl}/api/v1/auth/login`, {
+      const response = await fetch(`${this.apiBaseUrl}/auth/login`, {
         method: 'POST',
         credentials: 'include', // CRITICAL: Required for cookies
         headers: {
@@ -155,8 +155,8 @@ class AuthService {
         }
       );
 
-      console.log('[AuthService] Making fetch request to /api/v1/auth/register');
-      const response = await fetch(`${this.apiBaseUrl}/api/v1/auth/register`, {
+      console.log('[AuthService] Making fetch request to /auth/register');
+      const response = await fetch(`${this.apiBaseUrl}/auth/register`, {
         method: 'POST',
         credentials: 'include',
         headers: {
@@ -231,7 +231,7 @@ class AuthService {
 
     try {
       // Call logout endpoint to clear cookie
-      await fetch(`${this.apiBaseUrl}/api/v1/auth/logout`, {
+      await fetch(`${this.apiBaseUrl}/auth/logout`, {
         method: 'POST',
         credentials: 'include',
       });
@@ -273,7 +273,7 @@ class AuthService {
         }
       );
 
-      const response = await fetch(`${this.apiBaseUrl}/api/v1/auth/refresh`, {
+      const response = await fetch(`${this.apiBaseUrl}/auth/refresh`, {
         method: 'POST',
         credentials: 'include', // Browser sends cookie automatically
       });
@@ -383,7 +383,7 @@ class AuthService {
         { email }
       );
 
-      const response = await fetch(`${this.apiBaseUrl}/api/v1/auth/password-reset/request`, {
+      const response = await fetch(`${this.apiBaseUrl}/auth/password-reset/request`, {
         method: 'POST',
         credentials: 'include',
         headers: {
@@ -416,7 +416,7 @@ class AuthService {
         {}
       );
 
-      const response = await fetch(`${this.apiBaseUrl}/api/v1/auth/password-reset/confirm`, {
+      const response = await fetch(`${this.apiBaseUrl}/auth/password-reset/confirm`, {
         method: 'POST',
         credentials: 'include',
         headers: {

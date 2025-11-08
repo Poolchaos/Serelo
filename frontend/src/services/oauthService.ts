@@ -74,8 +74,8 @@ class OAuthService {
 
     // Direct navigation to backend OAuth endpoint
     // Backend will redirect to OAuth provider (302)
-    const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:8000';
-    window.location.href = `${apiUrl}/api/v1/auth/oauth/${provider}`;
+    const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:8000/api/v1';
+    window.location.href = `${apiUrl}/auth/oauth/${provider}`;
   }
 
   /**
@@ -92,8 +92,8 @@ class OAuthService {
 
     // Direct navigation to backend OAuth endpoint with linking parameter
     // Backend will redirect to OAuth provider (302)
-    const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:8000';
-    window.location.href = `${apiUrl}/api/v1/auth/oauth/${provider}?linking=true`;
+    const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:8000/api/v1';
+    window.location.href = `${apiUrl}/auth/oauth/${provider}?linking=true`;
   }
 
   /**
@@ -110,7 +110,7 @@ class OAuthService {
       );
 
       const response = await httpClient.delete<{ message: string }>(
-        `/api/v1/auth/oauth/${provider}/unlink`
+        `/auth/oauth/${provider}/unlink`
       );
 
       auditLogger.logAuthEvent(

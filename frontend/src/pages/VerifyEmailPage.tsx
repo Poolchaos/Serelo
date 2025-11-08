@@ -20,7 +20,7 @@ export function VerifyEmailPage() {
 
   const verifyEmail = useCallback(async (token: string) => {
     try {
-      const response = await fetch(`${import.meta.env.VITE_API_URL}/api/v1/auth/verify-email`, {
+      const response = await fetch(`${import.meta.env.VITE_API_URL}/auth/verify-email`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -74,7 +74,7 @@ export function VerifyEmailPage() {
     setResending(true);
 
     try {
-      const response = await fetch(`${import.meta.env.VITE_API_URL}/api/v1/auth/resend-verification`, {
+      const response = await fetch(`${import.meta.env.VITE_API_URL}/auth/resend-verification`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
