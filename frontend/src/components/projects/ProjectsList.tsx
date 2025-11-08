@@ -155,6 +155,7 @@ export function ProjectsList({
         isOpen={isCreateModalOpen}
         onClose={() => setIsCreateModalOpen(false)}
         onSubmit={handleCreateProject}
+        existingProjects={projects}
       />
 
       {/* Edit Modal */}
@@ -168,6 +169,7 @@ export function ProjectsList({
             description: editingProject.description || '',
           }}
           mode="edit"
+          existingProjects={projects}
         />
       )}
     </div>
