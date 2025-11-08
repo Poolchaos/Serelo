@@ -19,8 +19,11 @@ class JobStatus(str, Enum):
     """Status of async job."""
     PENDING = "pending"
     RUNNING = "running"
+    RETRYING = "retrying"  # Waiting to retry after rate limit or transient error
     COMPLETED = "completed"
     FAILED = "failed"
+    CANCELLED = "cancelled"
+    QUEUED_FOR_PROCESSING = "queued_for_processing"  # Waiting for OpenAI recovery
 
 
 class JobType(str, Enum):

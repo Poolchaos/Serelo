@@ -15,7 +15,7 @@ from slowapi.errors import RateLimitExceeded
 from fastapi_csrf_protect import CsrfProtect
 from fastapi_csrf_protect.exceptions import CsrfProtectError
 
-from app.api.v1 import auth, users, projects, sources, jobs, posts, events, admin_bulk, billing, links, social, incidents
+from app.api.v1 import auth, users, projects, sources, jobs, posts, events, admin_bulk, billing, links, social, incidents, test, status
 from app.routers import templates
 from app.core.config import settings
 from app.core.csrf import csrf_settings
@@ -44,6 +44,52 @@ async def lifespan(app: FastAPI):
     """
     # Startup
     print("🚀 Starting Serelo API...")
+
+    # CRITICAL: Validate production configuration
+    if settings.ENVIRONMENT == "production":
+        print("🔒 Validating production configuration...")
+        validation_errors = []
+
+        # JWT Secret validation
+        if not settings.JWT_SECRET_KEY or len(settings.JWT_SECRET_KEY) < 32:
+            validation_errors.append("JWT_SECRET_KEY must be at least 32 characters")
+        if "CHANGE_ME" in settings.JWT_SECRET_KEY:
+            validation_errors.append("JWT_SECRET_KEY contains placeholder value")
+
+        # OpenAI API Key validation
+        if not settings.OPENAI_API_KEY:
+            validation_errors.append("OPENAI_API_KEY is required for content generation")
+        elif not settings.OPENAI_API_KEY.startswith("sk-"):
+            validation_errors.append("OPENAI_API_KEY format is invalid (must start with 'sk-')")
+
+        # Paystack validation (required for billing)
+        if not settings.PAYSTACK_SECRET_KEY:
+            validation_errors.append("PAYSTACK_SECRET_KEY is required for billing")
+        elif not settings.PAYSTACK_SECRET_KEY.startswith("sk_"):
+            validation_errors.append("PAYSTACK_SECRET_KEY format is invalid (must start with 'sk_')")
+
+        if not settings.PAYSTACK_PUBLIC_KEY:
+            validation_errors.append("PAYSTACK_PUBLIC_KEY is required for billing")
+        elif not settings.PAYSTACK_PUBLIC_KEY.startswith("pk_"):
+            validation_errors.append("PAYSTACK_PUBLIC_KEY format is invalid (must start with 'pk_')")
+
+        # Redis password validation
+        if "CHANGE_ME" in settings.REDIS_URL:
+            validation_errors.append("REDIS_URL contains placeholder password")
+
+        # Frontend URL validation
+        if not settings.FRONTEND_URL or settings.FRONTEND_URL == "http://localhost:3000":
+            validation_errors.append("FRONTEND_URL must be set to production domain")
+
+        if validation_errors:
+            error_msg = "\n".join([f"  ❌ {err}" for err in validation_errors])
+            raise RuntimeError(
+                f"🚨 PRODUCTION CONFIGURATION ERRORS:\n{error_msg}\n\n"
+                "Fix these issues before starting in production mode."
+            )
+
+        print("✅ Production configuration validated")
+
     await connect_to_mongo()
     await connect_to_redis()
 
@@ -142,6 +188,13 @@ allowed_origins = (
     ]
 )
 
+# CRITICAL SECURITY CHECK: Prevent wildcard CORS in production
+if settings.ENVIRONMENT == "production" and "*" in allowed_origins:
+    raise RuntimeError(
+        "SECURITY ERROR: Wildcard CORS ('*') is not allowed in production with credentials. "
+        "Set ENVIRONMENT to a non-development value or configure specific FRONTEND_URL."
+    )
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=allowed_origins,
@@ -180,6 +233,8 @@ app.include_router(links.router, prefix="/api/v1")  # Link library management (R
 app.include_router(social.router, prefix="/api/v1")  # Social media account management
 app.include_router(incidents.router, prefix="/api/v1")  # Security incident management and breach register
 app.include_router(templates.router, prefix="/api/v1")  # Content templates (custom templates for STARTER+)
+app.include_router(status.router, prefix="/api/v1")  # System status and health monitoring
+app.include_router(test.router, prefix="/api/v1")  # Test utilities for E2E testing
 
 
 @app.get(

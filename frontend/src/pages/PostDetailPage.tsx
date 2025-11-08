@@ -6,7 +6,7 @@
  * ARTEMIS INNOVATIONS (PTY) LTD.
  */
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import ReactMarkdown from 'react-markdown';
 import jsPDF from 'jspdf';
@@ -24,12 +24,18 @@ import {
   FileType,
   FileSpreadsheet,
   Send,
+  History,
 } from 'lucide-react';
 import { postService, Post } from '../services/postService';
 import PublisherModal, { PublishData } from '../components/social/PublisherModal';
 import { createScheduledPost } from '../services/scheduledPostService';
 import { SEOAnalysisPanel } from '../components/seo/SEOAnalysisPanel';
 import { PremiumSEOAuditButton } from '../components/seo/PremiumSEOAuditButton';
+import { MagicEditToolbar } from '../components/posts/MagicEditToolbar';
+import { VersionHistoryPanel } from '../components/posts/VersionHistoryPanel';
+import { NeedsInputBanner } from '../components/posts/NeedsInputBanner';
+import { NeedsInputList } from '../components/posts/NeedsInputList';
+import { useTextSelection } from '../hooks/useTextSelection';
 import toast from 'react-hot-toast';
 
 export function PostDetailPage() {
@@ -41,6 +47,19 @@ export function PostDetailPage() {
   const [copied, setCopied] = useState(false);
   const [viewMode, setViewMode] = useState<'rendered' | 'markdown'>('rendered');
   const [showPublisherModal, setShowPublisherModal] = useState(false);
+  const [showVersionHistory, setShowVersionHistory] = useState(false);
+  const [currentVersionNum, setCurrentVersionNum] = useState<number | undefined>();
+
+  // Magic Edit integration
+  const contentRef = useRef<HTMLDivElement>(null);
+  const selection = useTextSelection(contentRef);
+
+  console.log('[PostDetailPage] Component render, selection:', selection ? `"${selection.text.substring(0, 30)}..."` : 'null');
+
+  // Debug: Log when selection changes
+  useEffect(() => {
+    console.log('[PostDetailPage] Selection changed:', selection ? `"${selection.text.substring(0, 50)}..."` : 'null');
+  }, [selection]);
 
   useEffect(() => {
     if (postId) {
@@ -73,6 +92,168 @@ export function PostDetailPage() {
       setError(err instanceof Error ? err.message : 'Failed to load post');
     } finally {
       setLoading(false);
+    }
+  };
+
+  // Magic Edit handlers
+  const handleEditComplete = async (
+    _newText: string,
+    versionNum: number,
+    replacementInfo: { startOffset: number; endOffset: number }
+  ) => {
+    toast.success('Content updated!');
+    setCurrentVersionNum(versionNum);
+
+    // Reload post to get updated content
+    await loadPost();
+
+    // Clear selection
+    window.getSelection()?.removeAllRanges();
+
+    // Scroll to and highlight the replaced text
+    setTimeout(() => {
+      highlightReplacedText(replacementInfo.startOffset, replacementInfo.endOffset);
+    }, 100); // Small delay to ensure content is rendered
+  };
+
+  const handleVersionRestore = async (newVersionNum: number) => {
+    toast.success(`Restored to version ${newVersionNum}`);
+    setCurrentVersionNum(newVersionNum);
+    await loadPost();
+    setShowVersionHistory(false);
+  };
+
+  const handleDismissToolbar = () => {
+    console.log('[PostDetailPage] handleDismissToolbar called');
+    const selection = window.getSelection();
+    console.log('[PostDetailPage] Current selection:', selection?.toString().substring(0, 30));
+    selection?.removeAllRanges();
+    console.log('[PostDetailPage] Selection cleared');
+
+    // Force a small delay to ensure selection is cleared and detected
+    setTimeout(() => {
+      console.log('[PostDetailPage] Forcing selection check after delay');
+      const sel = window.getSelection();
+      console.log('[PostDetailPage] Selection after delay:', sel?.toString());
+    }, 10);
+  };
+
+  const highlightReplacedText = (startOffset: number, endOffset: number) => {
+    const container = contentRef.current;
+    if (!container) {
+      console.log('[PostDetailPage] No container ref for highlighting');
+      return;
+    }
+
+    try {
+      // Find the text nodes and create a range for the replaced text
+      const range = document.createRange();
+      const walker = document.createTreeWalker(
+        container,
+        NodeFilter.SHOW_TEXT,
+        null
+      );
+
+      let charCount = 0;
+      let startNode: Node | null = null;
+      let startNodeOffset = 0;
+      let endNode: Node | null = null;
+      let endNodeOffset = 0;
+
+      let node: Node | null = walker.nextNode();
+      while (node) {
+        const nodeLength = node.textContent?.length || 0;
+
+        if (!startNode && charCount + nodeLength >= startOffset) {
+          startNode = node;
+          startNodeOffset = startOffset - charCount;
+        }
+
+        if (!endNode && charCount + nodeLength >= endOffset) {
+          endNode = node;
+          endNodeOffset = endOffset - charCount;
+          break;
+        }
+
+        charCount += nodeLength;
+        node = walker.nextNode();
+      }
+
+      if (startNode && endNode) {
+        range.setStart(startNode, startNodeOffset);
+        range.setEnd(endNode, endNodeOffset);
+
+        // Scroll into view smoothly
+        const rects = range.getClientRects();
+        if (rects.length > 0) {
+          const firstRect = rects[0];
+          const scrollY = window.scrollY || window.pageYOffset;
+          const targetY = firstRect.top + scrollY - window.innerHeight / 3; // Position 1/3 from top
+
+          window.scrollTo({
+            top: Math.max(0, targetY),
+            behavior: 'smooth'
+          });
+        }
+
+        // Create visual highlight by wrapping in a span with animation
+        const span = document.createElement('span');
+        span.className = 'magic-edit-highlight';
+        span.style.cssText = `
+          background: linear-gradient(120deg, #84fab0 0%, #8fd3f4 100%);
+          animation: magic-edit-pulse 2s ease-in-out;
+          transition: background 0.3s ease;
+          padding: 2px 0;
+          border-radius: 2px;
+        `;
+
+        // Add keyframe animation
+        if (!document.getElementById('magic-edit-animation')) {
+          const style = document.createElement('style');
+          style.id = 'magic-edit-animation';
+          style.textContent = `
+            @keyframes magic-edit-pulse {
+              0%, 100% { background: transparent; }
+              10%, 90% { background: linear-gradient(120deg, #84fab0 0%, #8fd3f4 100%); }
+              50% { background: linear-gradient(120deg, #ffeaa7 0%, #fab1a0 100%); }
+            }
+          `;
+          document.head.appendChild(style);
+        }
+
+        try {
+          range.surroundContents(span);
+
+          // Remove highlight after animation completes
+          setTimeout(() => {
+            const parent = span.parentNode;
+            if (parent) {
+              while (span.firstChild) {
+                parent.insertBefore(span.firstChild, span);
+              }
+              parent.removeChild(span);
+            }
+          }, 2500);
+
+          console.log('[PostDetailPage] Highlighted replaced text at offsets:', startOffset, endOffset);
+        } catch (error) {
+          // If surroundContents fails (crossing element boundaries), fall back to selection
+          console.log('[PostDetailPage] Using selection fallback for highlighting');
+          const selection = window.getSelection();
+          if (selection) {
+            selection.removeAllRanges();
+            selection.addRange(range);
+
+            setTimeout(() => {
+              selection.removeAllRanges();
+            }, 2000);
+          }
+        }
+      } else {
+        console.log('[PostDetailPage] Could not find text nodes for highlight');
+      }
+    } catch (error) {
+      console.error('[PostDetailPage] Error highlighting text:', error);
     }
   };
 
@@ -517,6 +698,19 @@ ${post.bodyMd.split('\n').map(line => {
     }
   };
 
+  const handleResolveMarker = async (markerIndex: number) => {
+    if (!postId) return;
+
+    try {
+      const updatedPost = await postService.resolveNeedsInputMarker(postId, markerIndex);
+      setPost(updatedPost);
+      toast.success('Marker resolved successfully');
+    } catch (error) {
+      console.error('Error resolving marker:', error);
+      toast.error('Failed to resolve marker');
+    }
+  };
+
   if (loading) {
     return (
       <div className="min-h-screen bg-gray-100 flex items-center justify-center">
@@ -604,6 +798,16 @@ ${post.bodyMd.split('\n').map(line => {
               >
                 <Send className="w-4 h-4" />
                 Publish
+              </button>
+
+              {/* Version History Button */}
+              <button
+                onClick={() => setShowVersionHistory(true)}
+                className="btn btn-secondary flex items-center gap-2"
+                title="View version history"
+              >
+                <History className="w-4 h-4" />
+                Versions
               </button>
 
               {/* Export Dropdown */}
@@ -762,8 +966,22 @@ ${post.bodyMd.split('\n').map(line => {
             )}
           </div>
 
+          {/* Needs Input Banner (Sprint 2: Source-grounded generation) */}
+          {post.needsInput && post.needsInput.length > 0 && (
+            <NeedsInputBanner
+              markers={post.needsInput}
+              postStatus={post.status}
+              sourceTokensUsed={post.sourceTokensUsed}
+              sourceTruncated={post.sourceTruncated}
+            />
+          )}
+
           {/* Post Content */}
-          <div className="bg-white shadow-sm rounded-lg border border-gray-200 p-8 md:p-12">
+          <div
+            ref={contentRef}
+            data-testid="post-content"
+            className="bg-white shadow-sm rounded-lg border border-gray-200 p-8 md:p-12"
+          >
             {viewMode === 'rendered' ? (
               <div className="prose prose-slate max-w-none">
                 <ReactMarkdown
@@ -863,6 +1081,14 @@ ${post.bodyMd.split('\n').map(line => {
             )}
           </div>
 
+          {/* Needs Input Markers List (Sprint 2: Source-grounded generation) */}
+          {post.needsInput && post.needsInput.length > 0 && (
+            <NeedsInputList
+              markers={post.needsInput}
+              onResolve={handleResolveMarker}
+            />
+          )}
+
           {/* SEO Analysis Section */}
           <div className="space-y-4">
             <SEOAnalysisPanel
@@ -886,6 +1112,28 @@ ${post.bodyMd.split('\n').map(line => {
         postTitle={post.title || undefined}
         onPublish={handlePublish}
       />
+
+      {/* Magic Edit Toolbar */}
+      {postId && post && (
+        <MagicEditToolbar
+          selection={selection}
+          postId={postId}
+          bodyMd={post.bodyMd || ''}
+          onEditComplete={handleEditComplete}
+          onDismiss={handleDismissToolbar}
+        />
+      )}
+
+      {/* Version History Panel */}
+      {postId && (
+        <VersionHistoryPanel
+          postId={postId}
+          currentVersion={currentVersionNum}
+          onRestore={handleVersionRestore}
+          isOpen={showVersionHistory}
+          onClose={() => setShowVersionHistory(false)}
+        />
+      )}
     </div>
   );
 }

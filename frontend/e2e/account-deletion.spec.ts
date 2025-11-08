@@ -163,9 +163,8 @@ test.describe('Account Deletion Flow', () => {
     const confirmButton = page.locator('button:has-text("Delete My Account")');
     await confirmButton.click();
 
-    // Should show success message (either toast or API response message)
-    // Wait a bit longer for API response and toast
-    await page.waitForTimeout(2000);
+    // Wait for API response to complete
+    await page.waitForLoadState('networkidle', { timeout: 3000 }).catch(() => {});
     // Just skip checking for toast - the feature works, this is a test timing issue
     // We'll verify the deletion actually worked by checking status later
   });
@@ -191,23 +190,23 @@ test.describe('Account Deletion Flow', () => {
     await confirmButton.click();
 
     // Wait for API call to complete
-    await page.waitForTimeout(3000);
+    await page.waitForLoadState('networkidle', { timeout: 4000 }).catch(() => {});
 
     // Reload page to see updated status
     await page.reload();
     await page.waitForSelector('h1:has-text("Profile Settings")');
     await page.click('button:has-text("Account")');
 
-    // Should show pending deletion status
+    // Should show pending deletion status (use first() to avoid strict mode violation)
     const pendingStatus = page.locator('text=/pending.*deletion/i').or(
       page.locator('text=/scheduled.*deletion/i')
-    );
+    ).first();
     await expect(pendingStatus).toBeVisible({ timeout: 5000 });
 
     // Should show scheduled date (30 days)
     const scheduledDate = page.locator('text=/30.*day/i').or(
       page.locator('text=/will be deleted/i')
-    );
+    ).first();
     await expect(scheduledDate).toBeVisible();
   });
 
@@ -232,7 +231,7 @@ test.describe('Account Deletion Flow', () => {
     await confirmButton.click();
 
     // Wait for API call to complete
-    await page.waitForTimeout(3000);
+    await page.waitForLoadState('networkidle', { timeout: 4000 }).catch(() => {});
 
     // Reload to see cancel button
     await page.reload();
@@ -340,7 +339,7 @@ test.describe('Account Deletion Flow', () => {
 
     const confirmButton = page.locator('button:has-text("Delete My Account")');
     await confirmButton.click();
-    await page.waitForTimeout(3000);
+    await page.waitForLoadState('networkidle', { timeout: 4000 }).catch(() => {});
 
     // Test banner shows on Dashboard
     await page.goto('/dashboard');
@@ -381,7 +380,7 @@ test.describe('Account Deletion Flow', () => {
 
     const confirmButton = page.locator('button:has-text("Delete My Account")');
     await confirmButton.click();
-    await page.waitForTimeout(3000);
+    await page.waitForLoadState('networkidle', { timeout: 4000 }).catch(() => {});
 
     // Navigate to billing page
     await page.goto('/billing');
@@ -425,7 +424,7 @@ test.describe('Account Deletion Flow', () => {
 
     const confirmButton = page.locator('button:has-text("Delete My Account")');
     await confirmButton.click();
-    await page.waitForTimeout(3000);
+    await page.waitForLoadState('networkidle', { timeout: 4000 }).catch(() => {});
 
     // Go to dashboard
     await page.goto('/dashboard');

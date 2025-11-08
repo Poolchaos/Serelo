@@ -29,6 +29,7 @@ def get_section_prompt(
     domain: str | None = None,
     custom_instructions: str | None = None,
     topic: str | None = None,
+    source_context: str | None = None,
 ) -> str:
     """
     Generate prompt for Stage 2: Section content drafting.
@@ -56,18 +57,22 @@ def get_section_prompt(
         technical_requirements: Optional dict with needsDataInputs, needsIntegrations, needsKPIs
         domain: Optional domain for compliance notes (healthcare, finance, legal)
         custom_instructions: Optional user-provided specific guidance
+        topic: Optional topic for framework detection
+        source_context: RAG-extracted source content (Sprint 2)
 
     Returns:
         Formatted prompt string for LLM
     """
     # Detect if this is a framework post
-    # Framework enforcement is disabled if user provides custom structure in Additional Instructions
+    # Framework enforcement is disabled if user provides custom structure or explicit target_length
     is_framework = False
     if topic:
-        is_framework = is_framework_topic(topic, custom_instructions)
-        logger.info(f"[SECTION] Framework detection for topic '{topic}': {is_framework}, heading='{heading}'")
+        is_framework = is_framework_topic(topic, custom_instructions, target_length)
+        logger.info(f"[SECTION] Framework detection for topic '{topic}': {is_framework}, heading='{heading}', target_length='{target_length}'")
         if custom_instructions and not is_framework:
             logger.info(f"[SECTION] Framework detection disabled - user provided custom structure")
+        if target_length and not is_framework:
+            logger.info(f"[SECTION] Framework detection disabled - user specified target_length='{target_length}'")
 
     # Add framework-specific enforcement if detected
     framework_enforcement = ""
@@ -172,6 +177,49 @@ YOUR OUTPUT MUST MATCH THIS EXACT STRUCTURE: 2 sentences + 1 KPI line. NOTHING M
         insufficient_check = ""
         sources_section = """**Source Materials**: None (use your knowledge)"""
 
+    # Add source-grounded generation instructions (Sprint 2)
+    source_grounding_section = ""
+    if source_context:
+        source_grounding_section = f"""
+═══════════════════════════════════════════════════════════════════════════
+CRITICAL: SOURCE-GROUNDED GENERATION (Sprint 2)
+═══════════════════════════════════════════════════════════════════════════
+
+**Uploaded Source Content**:
+{source_context}
+
+**SOURCE-GROUNDING RULES** (MANDATORY):
+1. **USE ONLY** the information provided in the uploaded source content above
+2. **DO NOT** generate content based on your general knowledge or assumptions
+3. If sources lack specific information for this section, you MUST use inline markers:
+
+   **Format**: [NEEDS_INPUT: explanation of what's missing]
+
+   **Examples**:
+   - "Our pricing starts at [NEEDS_INPUT: specific pricing tiers not provided in sources]"
+   - "Companies like [NEEDS_INPUT: specific customer names not mentioned in sources] have seen success"
+   - "Integration with [NEEDS_INPUT: specific systems not detailed in sources] is straightforward"
+   - "The ROI averages [NEEDS_INPUT: no ROI data or statistics in sources]"
+
+4. **When to use [NEEDS_INPUT]**:
+   - Sources mention a topic but provide no details (e.g., "we offer integrations" but don't list them)
+   - Sources make claims without supporting evidence (e.g., "high performance" with no benchmarks)
+   - Sources reference case studies/testimonials but don't include actual examples
+   - You would normally add specific data, but sources don't contain it
+
+5. **Continue writing** after placing a marker - don't stop the section mid-sentence
+6. **Be specific** in your markers - explain exactly what information is missing
+7. **Don't apologize** or break character - maintain the article's tone and voice
+
+**Your Responsibility**:
+- Write as much as you can from sources
+- Mark gaps honestly and specifically
+- DO NOT invent facts, statistics, case studies, or technical specifications
+- Better to have [NEEDS_INPUT] than hallucinated content
+
+═══════════════════════════════════════════════════════════════════════════
+"""
+
     # Include previous context if available
     context_section = ""
     if previous_context:
@@ -271,6 +319,7 @@ Follow these instructions precisely while maintaining the structure and requirem
 **Word Budget**: {words_range} words (STRICT LIMIT - do not exceed)
 
 {sources_section}
+{source_grounding_section}
 {context_section}
 {exclusions_section}
 {technical_section}

@@ -10,6 +10,7 @@ import io
 from typing import List, Dict, Any, Tuple, Optional
 
 from app.schemas.post import BulkPostItem
+from app.core.error_helpers import CSVErrorHelper
 
 
 class CSVValidationError(Exception):
@@ -30,8 +31,8 @@ def parse_bulk_csv(csv_content: str, allowed_voices: List[str]) -> Tuple[List[Bu
         allowed_voices: List of valid voice presets
 
     Returns:
-        Tuple of (parsed_posts, validation_errors)
-        validation_errors is list of dicts with keys: row, column, message
+        Tuple of (parsed_posts, enhanced_validation_errors)
+        validation_errors includes: row, column, message, suggestion, docsUrl, category, severity
 
     Raises:
         CSVValidationError: For critical parsing errors
@@ -149,7 +150,13 @@ def parse_bulk_csv(csv_content: str, allowed_voices: List[str]) -> Tuple[List[Bu
     except Exception as e:
         raise CSVValidationError(f"Unexpected error parsing CSV: {str(e)}")
 
-    return parsed_posts, validation_errors
+    # Enhance errors with suggestions and documentation links
+    enhanced_errors = [
+        CSVErrorHelper.enhance_csv_error(error, allowed_voices)
+        for error in validation_errors
+    ]
+
+    return parsed_posts, enhanced_errors
 
 
 def generate_csv_template() -> str:
@@ -186,6 +193,112 @@ def generate_csv_template() -> str:
     writer.writerows(template_data)
 
     return output.getvalue()
+
+
+def generate_excel_template(allowed_voices: List[str]) -> bytes:
+    """
+    Generate an Excel template with dropdown validation for voice presets.
+
+    Features:
+    - Voice column has data validation dropdown (locked to valid values)
+    - Example rows with sample data
+    - Column headers with descriptions
+    - Protected structure to prevent accidental modification
+
+    Args:
+        allowed_voices: List of valid voice preset names
+
+    Returns:
+        Excel file as bytes
+    """
+    from openpyxl import Workbook
+    from openpyxl.styles import Font, PatternFill, Alignment
+    from openpyxl.worksheet.datavalidation import DataValidation
+    from openpyxl.comments import Comment
+    import io
+
+    # Create workbook
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Bulk Generation Template"
+
+    # Define headers
+    headers = ["topic", "voice", "custom_instructions", "source_filenames"]
+    header_descriptions = [
+        "Main topic/title for the post (REQUIRED)",
+        f"Voice preset (Optional: {', '.join(allowed_voices[:3])}...)",
+        "Specific guidance for this post (Optional)",
+        "Comma-separated source file names (Optional)"
+    ]
+
+    # Style headers
+    header_fill = PatternFill(start_color="4472C4", end_color="4472C4", fill_type="solid")
+    header_font = Font(bold=True, color="FFFFFF")
+
+    for col_idx, (header, description) in enumerate(zip(headers, header_descriptions), start=1):
+        cell = ws.cell(row=1, column=col_idx)
+        cell.value = header
+        cell.fill = header_fill
+        cell.font = header_font
+        cell.alignment = Alignment(horizontal="center", vertical="center")
+
+        # Add description as comment/note
+        cell.comment = Comment(description, "Serelo")
+
+    # Set column widths
+    ws.column_dimensions['A'].width = 50  # topic
+    ws.column_dimensions['B'].width = 20  # voice
+    ws.column_dimensions['C'].width = 50  # custom_instructions
+    ws.column_dimensions['D'].width = 40  # source_filenames
+
+    # Add data validation dropdown for voice column (B2:B1000)
+    voice_validation = DataValidation(
+        type="list",
+        formula1=f'"{",".join(allowed_voices)}"',
+        allow_blank=True,
+        showErrorMessage=True,
+        errorTitle="Invalid Voice",
+        error=f"Please select a voice from the dropdown. Valid options: {', '.join(allowed_voices)}"
+    )
+    ws.add_data_validation(voice_validation)
+    voice_validation.add(f"B2:B1000")  # Apply to all rows
+
+    # Add example data rows
+    example_data = [
+        {
+            "topic": "The benefits of using asynchronous APIs",
+            "voice": "Technical",
+            "custom_instructions": "Focus on Python implementation examples",
+            "source_filenames": "api_spec_v2.pdf"
+        },
+        {
+            "topic": "Getting started with our new dashboard feature",
+            "voice": "Professional",
+            "custom_instructions": "",
+            "source_filenames": "dashboard_guide.docx"
+        },
+        {
+            "topic": "Best practices for API security",
+            "voice": "",  # Empty to show optional
+            "custom_instructions": "Include common vulnerabilities and how to prevent them",
+            "source_filenames": "security_checklist.pdf, owasp_guide.md"
+        }
+    ]
+
+    for row_idx, data in enumerate(example_data, start=2):
+        ws.cell(row=row_idx, column=1, value=data["topic"])
+        ws.cell(row=row_idx, column=2, value=data["voice"])
+        ws.cell(row=row_idx, column=3, value=data["custom_instructions"])
+        ws.cell(row=row_idx, column=4, value=data["source_filenames"])
+
+    # Save to bytes
+    output = io.BytesIO()
+    wb.save(output)
+    output.seek(0)
+
+    return output.getvalue()
+
+
 def validate_source_filenames(filenames_str: str, available_sources: List[Dict[str, Any]]) -> Tuple[List[str], List[str]]:
     """
     Validate that source filenames exist in the project.

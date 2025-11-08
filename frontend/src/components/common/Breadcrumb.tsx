@@ -11,6 +11,7 @@
  * Shows the current page hierarchy for better navigation context
  */
 import { Link, useLocation } from 'react-router-dom';
+import { trackNavigation } from '../../services/analyticsService';
 
 interface BreadcrumbItem {
   label: string;
@@ -116,6 +117,10 @@ export function Breadcrumb({ className = '', customItems }: BreadcrumbProps) {
               <Link
                 to={item.path}
                 className="text-gray-500 hover:text-gray-700 transition-colors"
+                onClick={() => {
+                  // Track breadcrumb navigation
+                  trackNavigation.breadcrumbClick(item.path || '', item.label);
+                }}
               >
                 {item.label}
               </Link>

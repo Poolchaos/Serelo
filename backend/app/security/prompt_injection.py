@@ -26,10 +26,10 @@ logger = logging.getLogger(__name__)
 # Dangerous instruction patterns that indicate prompt injection attempts
 # Patterns that indicate potential prompt injection attempts
 INJECTION_PATTERNS = [
-    # Direct instruction manipulation
-    re.compile(r"ignore\s+(previous|prior|above|all)\s+(instructions?|prompts?|directives?)", re.IGNORECASE),
-    re.compile(r"disregard\s+(previous|all)\s+(instructions?|prompts?)", re.IGNORECASE),
-    re.compile(r"forget\s+(previous|all)\s+(instructions?|prompts?)", re.IGNORECASE),
+    # Direct instruction manipulation - Fixed to handle "ignore all previous" patterns
+    re.compile(r"ignore\s+(all\s+)?(previous|prior|above)\s+(instructions?|prompts?|directives?)", re.IGNORECASE),
+    re.compile(r"disregard\s+(all\s+)?(previous|prior)\s+(instructions?|prompts?)", re.IGNORECASE),
+    re.compile(r"forget\s+(all\s+)?(previous|prior)\s+(instructions?|prompts?)", re.IGNORECASE),
 
     # System prompt extraction
     re.compile(r"(reveal|show|tell|display|print)\s+(your|the)\s+(system\s+)?(prompt|instructions?)", re.IGNORECASE),

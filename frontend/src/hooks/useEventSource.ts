@@ -13,7 +13,7 @@ import { authService } from '../services/authService';
  * SSE Event structure from backend
  */
 export interface SSEEvent {
-  type: 'connected' | 'job_update' | 'job_complete' | 'job_failed';
+  type: 'connected' | 'job_update' | 'job_complete' | 'job_failed' | 'queued_for_processing';
   jobId?: string;
   status?: string;
   progress?: number;

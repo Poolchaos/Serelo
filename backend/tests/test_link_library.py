@@ -11,12 +11,86 @@ import io
 from bson import ObjectId
 from httpx import AsyncClient
 from typing import AsyncGenerator
+from datetime import datetime, timedelta
 
 from app.main import app
 from app.db.mongodb import get_database
+from app.models.billing import PlanType, SubscriptionStatus
 
 
 # Note: test_project fixture already exists in conftest.py, so we don't need to redefine it
+
+
+@pytest_asyncio.fixture
+async def starter_subscription(authenticated_client, db):
+    """Create a STARTER subscription for the authenticated user."""
+    # Get user ID from the authenticated client's token
+    auth_header = authenticated_client.headers.get("Authorization", "")
+    token = auth_header.replace("Bearer ", "")
+
+    # Decode token to get user_id
+    from jose import jwt
+    from app.core.config import settings
+    payload = jwt.decode(token, settings.JWT_SECRET_KEY, algorithms=[settings.JWT_ALGORITHM])
+    user_id = ObjectId(payload["sub"])
+
+    # Create STARTER subscription
+    subscription = {
+        "user_id": user_id,
+        "plan_type": PlanType.STARTER,
+        "status": SubscriptionStatus.ACTIVE,
+        "posts_used": 0,
+        "posts_limit": 100,
+        "billing_cycle_start": datetime.utcnow(),
+        "billing_cycle_end": datetime.utcnow() + timedelta(days=30),
+        "created_at": datetime.utcnow(),
+        "updated_at": datetime.utcnow(),
+        "cancel_at_period_end": False
+    }
+
+    result = await db.subscriptions.insert_one(subscription)
+    subscription["_id"] = result.inserted_id
+
+    yield subscription
+
+    # Cleanup
+    await db.subscriptions.delete_one({"_id": subscription["_id"]})
+
+
+@pytest_asyncio.fixture
+async def second_user_subscription(second_user_client, db):
+    """Create a STARTER subscription for the second user."""
+    # Get user ID from the second user client's token
+    auth_header = second_user_client.headers.get("Authorization", "")
+    token = auth_header.replace("Bearer ", "")
+
+    # Decode token to get user_id
+    from jose import jwt
+    from app.core.config import settings
+    payload = jwt.decode(token, settings.JWT_SECRET_KEY, algorithms=[settings.JWT_ALGORITHM])
+    user_id = ObjectId(payload["sub"])
+
+    # Create STARTER subscription
+    subscription = {
+        "user_id": user_id,
+        "plan_type": PlanType.STARTER,
+        "status": SubscriptionStatus.ACTIVE,
+        "posts_used": 0,
+        "posts_limit": 100,
+        "billing_cycle_start": datetime.utcnow(),
+        "billing_cycle_end": datetime.utcnow() + timedelta(days=30),
+        "created_at": datetime.utcnow(),
+        "updated_at": datetime.utcnow(),
+        "cancel_at_period_end": False
+    }
+
+    result = await db.subscriptions.insert_one(subscription)
+    subscription["_id"] = result.inserted_id
+
+    yield subscription
+
+    # Cleanup
+    await db.subscriptions.delete_one({"_id": subscription["_id"]})
 
 
 @pytest_asyncio.fixture
@@ -35,7 +109,7 @@ async def test_link_data() -> dict:
 # ============================================================================
 
 @pytest.mark.asyncio
-async def test_create_link_success(authenticated_client, test_project, test_link_data):
+async def test_create_link_success(authenticated_client, starter_subscription, test_project, test_link_data):
     """Test creating a link opportunity successfully."""
     project_id = test_project["id"]
 
@@ -58,7 +132,7 @@ async def test_create_link_success(authenticated_client, test_project, test_link
 
 
 @pytest.mark.asyncio
-async def test_create_link_duplicate_target_url(authenticated_client, test_project, test_link_data):
+async def test_create_link_duplicate_target_url(authenticated_client, starter_subscription, test_project, test_link_data):
     """Test that duplicate target URLs are rejected."""
     project_id = test_project["id"]
 
@@ -79,7 +153,7 @@ async def test_create_link_duplicate_target_url(authenticated_client, test_proje
 
 
 @pytest.mark.asyncio
-async def test_create_link_invalid_url_format(authenticated_client, test_project):
+async def test_create_link_invalid_url_format(authenticated_client, starter_subscription, test_project):
     """Test that invalid URL formats are rejected."""
     client = authenticated_client
     project_id = test_project["id"]
@@ -98,7 +172,7 @@ async def test_create_link_invalid_url_format(authenticated_client, test_project
 
 
 @pytest.mark.asyncio
-async def test_create_link_empty_anchor_texts(authenticated_client, test_project):
+async def test_create_link_empty_anchor_texts(authenticated_client, starter_subscription, test_project):
     """Test that empty anchor texts are rejected."""
     client = authenticated_client
     project_id = test_project["id"]
@@ -117,7 +191,7 @@ async def test_create_link_empty_anchor_texts(authenticated_client, test_project
 
 
 @pytest.mark.asyncio
-async def test_create_link_no_anchor_texts(authenticated_client, test_project):
+async def test_create_link_no_anchor_texts(authenticated_client, starter_subscription, test_project):
     """Test that at least one anchor text is required."""
     client = authenticated_client
     project_id = test_project["id"]
@@ -136,7 +210,7 @@ async def test_create_link_no_anchor_texts(authenticated_client, test_project):
 
 
 @pytest.mark.asyncio
-async def test_create_link_project_not_found(authenticated_client):
+async def test_create_link_project_not_found(authenticated_client, starter_subscription):
     """Test creating link with non-existent project."""
     client = authenticated_client
     fake_project_id = str(ObjectId())
@@ -181,7 +255,7 @@ async def test_create_link_unauthorized(authenticated_client, test_link_data):
 # ============================================================================
 
 @pytest.mark.asyncio
-async def test_list_links_empty(authenticated_client, test_project):
+async def test_list_links_empty(authenticated_client, starter_subscription, test_project):
     """Test listing links when none exist."""
     client = authenticated_client
     project_id = test_project["id"]
@@ -198,7 +272,7 @@ async def test_list_links_empty(authenticated_client, test_project):
 
 
 @pytest.mark.asyncio
-async def test_list_links_with_data(authenticated_client, test_project):
+async def test_list_links_with_data(authenticated_client, starter_subscription, test_project):
     """Test listing links with multiple entries."""
     client = authenticated_client
     project_id = test_project["id"]
@@ -229,7 +303,7 @@ async def test_list_links_with_data(authenticated_client, test_project):
 
 
 @pytest.mark.asyncio
-async def test_list_links_pagination(authenticated_client, test_project):
+async def test_list_links_pagination(authenticated_client, starter_subscription, test_project):
     """Test pagination for links."""
     client = authenticated_client
     project_id = test_project["id"]
@@ -271,7 +345,7 @@ async def test_list_links_pagination(authenticated_client, test_project):
 
 
 @pytest.mark.asyncio
-async def test_list_links_filter_by_priority(authenticated_client, test_project):
+async def test_list_links_filter_by_priority(authenticated_client, starter_subscription, test_project):
     """Test filtering links by priority."""
     client = authenticated_client
     project_id = test_project["id"]
@@ -309,7 +383,7 @@ async def test_list_links_filter_by_priority(authenticated_client, test_project)
 
 
 @pytest.mark.asyncio
-async def test_list_links_search(authenticated_client, test_project):
+async def test_list_links_search(authenticated_client, starter_subscription, test_project):
     """Test searching links by source page or target URL."""
     client = authenticated_client
     project_id = test_project["id"]
@@ -351,7 +425,7 @@ async def test_list_links_search(authenticated_client, test_project):
 # ============================================================================
 
 @pytest.mark.asyncio
-async def test_get_link_success(authenticated_client, test_project, test_link_data):
+async def test_get_link_success(authenticated_client, starter_subscription, test_project, test_link_data):
     """Test getting a single link."""
     client = authenticated_client
     project_id = test_project["id"]
@@ -376,7 +450,7 @@ async def test_get_link_success(authenticated_client, test_project, test_link_da
 
 
 @pytest.mark.asyncio
-async def test_get_link_not_found(authenticated_client, test_project):
+async def test_get_link_not_found(authenticated_client, starter_subscription, test_project):
     """Test getting non-existent link."""
     client = authenticated_client
     project_id = test_project["id"]
@@ -394,7 +468,7 @@ async def test_get_link_not_found(authenticated_client, test_project):
 # ============================================================================
 
 @pytest.mark.asyncio
-async def test_update_link_success(authenticated_client, test_project, test_link_data):
+async def test_update_link_success(authenticated_client, starter_subscription, test_project, test_link_data):
     """Test updating a link."""
     client = authenticated_client
     project_id = test_project["id"]
@@ -425,7 +499,7 @@ async def test_update_link_success(authenticated_client, test_project, test_link
 
 
 @pytest.mark.asyncio
-async def test_update_link_duplicate_target_url(authenticated_client, test_project):
+async def test_update_link_duplicate_target_url(authenticated_client, starter_subscription, test_project):
     """Test that updating to duplicate target URL is rejected."""
     client = authenticated_client
     project_id = test_project["id"]
@@ -462,7 +536,7 @@ async def test_update_link_duplicate_target_url(authenticated_client, test_proje
 
 
 @pytest.mark.asyncio
-async def test_update_link_not_found(authenticated_client, test_project):
+async def test_update_link_not_found(authenticated_client, starter_subscription, test_project):
     """Test updating non-existent link."""
     client = authenticated_client
     project_id = test_project["id"]
@@ -481,7 +555,7 @@ async def test_update_link_not_found(authenticated_client, test_project):
 # ============================================================================
 
 @pytest.mark.asyncio
-async def test_delete_link_success(authenticated_client, test_project, test_link_data):
+async def test_delete_link_success(authenticated_client, starter_subscription, test_project, test_link_data):
     """Test deleting a link."""
     client = authenticated_client
     project_id = test_project["id"]
@@ -508,7 +582,7 @@ async def test_delete_link_success(authenticated_client, test_project, test_link
 
 
 @pytest.mark.asyncio
-async def test_delete_link_not_found(authenticated_client, test_project):
+async def test_delete_link_not_found(authenticated_client, starter_subscription, test_project):
     """Test deleting non-existent link."""
     client = authenticated_client
     project_id = test_project["id"]
@@ -526,7 +600,7 @@ async def test_delete_link_not_found(authenticated_client, test_project):
 # ============================================================================
 
 @pytest.mark.asyncio
-async def test_csv_import_success(authenticated_client, test_project):
+async def test_csv_import_success(authenticated_client, starter_subscription, test_project):
     """Test successful CSV import."""
     client = authenticated_client
     project_id = test_project["id"]
@@ -556,7 +630,7 @@ Python Tutorial,/tutorials/python,Python|Python programming,low"""
 
 
 @pytest.mark.asyncio
-async def test_csv_import_skip_duplicates(authenticated_client, test_project):
+async def test_csv_import_skip_duplicates(authenticated_client, starter_subscription, test_project):
     """Test CSV import skips duplicates."""
     client = authenticated_client
     project_id = test_project["id"]
@@ -589,7 +663,7 @@ API Security,/guides/api,API,medium"""
 
 
 @pytest.mark.asyncio
-async def test_csv_import_validation_errors(authenticated_client, test_project):
+async def test_csv_import_validation_errors(authenticated_client, starter_subscription, test_project):
     """Test CSV import with validation errors."""
     client = authenticated_client
     project_id = test_project["id"]
@@ -615,7 +689,7 @@ Another Page,/valid,,high"""
 
 
 @pytest.mark.asyncio
-async def test_csv_import_missing_headers(authenticated_client, test_project):
+async def test_csv_import_missing_headers(authenticated_client, starter_subscription, test_project):
     """Test CSV import with missing required headers."""
     client = authenticated_client
     project_id = test_project["id"]
@@ -635,7 +709,7 @@ OAuth Guide,/guides/oauth"""
 
 
 @pytest.mark.asyncio
-async def test_csv_import_not_csv_file(authenticated_client, test_project):
+async def test_csv_import_not_csv_file(authenticated_client, starter_subscription, test_project):
     """Test CSV import with non-CSV file."""
     client = authenticated_client
     project_id = test_project["id"]
@@ -656,7 +730,7 @@ async def test_csv_import_not_csv_file(authenticated_client, test_project):
 # ============================================================================
 
 @pytest.mark.asyncio
-async def test_access_other_users_links(authenticated_client, second_user_client, test_project):
+async def test_access_other_users_links(authenticated_client, second_user_client, test_project, starter_subscription, second_user_subscription):
     """Test that users cannot access other users' links."""
     project_id = test_project["id"]
 

@@ -18,6 +18,8 @@ from app.core.strings import SUCCESS_STRINGS, ERROR_STRINGS
 from app.db.mongodb import get_database
 from app.models.internal_link import InternalLink, LinkPriority
 from app.models.project import Project
+from app.core.plan_gating import require_feature, Feature
+from app.schemas.billing import PlanType
 
 router = APIRouter(prefix="/projects/{project_id}/links", tags=["Link Library"])
 
@@ -169,14 +171,18 @@ async def verify_project_access(project_id: str, user_id: str) -> Project:
     summary="Create a link opportunity",
     responses={
         401: {"description": "Unauthorized"},
+        403: {"description": "Insufficient plan - Upgrade required"},
         404: {"description": "Project not found"},
         409: {"description": "Duplicate link"},
     },
 )
+@require_feature(Feature.INTERNAL_LINK_MANAGEMENT)
 async def create_link(
     project_id: str,
     request: LinkCreateRequest,
-    current_user: Annotated[dict, Depends(get_current_user)]
+    current_user: Annotated[dict, Depends(get_current_user)],
+    db = Depends(get_database),
+    user_plan: PlanType = None
 ) -> LinkResponse:
     """Create a new internal link opportunity.
 
@@ -188,7 +194,6 @@ async def create_link(
     Returns:
         Created link data
     """
-    db = get_database()
     user_id = str(current_user["_id"])
 
     # Verify project access
@@ -239,12 +244,16 @@ async def create_link(
     summary="List link opportunities",
     responses={
         401: {"description": "Unauthorized"},
+        403: {"description": "Insufficient plan - Upgrade required"},
         404: {"description": "Project not found"},
     },
 )
+@require_feature(Feature.INTERNAL_LINK_MANAGEMENT)
 async def list_links(
     project_id: str,
     current_user: Annotated[dict, Depends(get_current_user)],
+    db = Depends(get_database),
+    user_plan: PlanType = None,
     page: int = Query(1, ge=1, description="Page number (1-indexed)"),
     page_size: int = Query(50, ge=1, le=100, description="Items per page"),
     priority: Optional[LinkPriority] = Query(None, description="Filter by priority"),
@@ -263,7 +272,6 @@ async def list_links(
     Returns:
         Paginated list of links
     """
-    db = get_database()
     user_id = str(current_user["_id"])
 
     # Verify project access
@@ -532,13 +540,17 @@ async def delete_link(
     summary="Import links from CSV",
     responses={
         401: {"description": "Unauthorized"},
+        403: {"description": "Insufficient plan - Upgrade required"},
         404: {"description": "Project not found"},
         400: {"description": "Invalid CSV format"},
     },
 )
+@require_feature(Feature.INTERNAL_LINK_MANAGEMENT)
 async def import_links_csv(
     project_id: str,
     current_user: Annotated[dict, Depends(get_current_user)],
+    db = Depends(get_database),
+    user_plan: PlanType = None,
     file: UploadFile = File(...),
     skip_duplicates: bool = Query(True, description="Skip duplicate target URLs"),
 ) -> CSVImportResponse:
@@ -560,7 +572,6 @@ async def import_links_csv(
     Returns:
         Import statistics
     """
-    db = get_database()
     user_id = str(current_user["_id"])
 
     # Verify project access
@@ -608,13 +619,12 @@ async def import_links_csv(
     errors = []
 
     # Get existing target URLs for duplicate detection
-    existing_urls = set()
-    if skip_duplicates:
-        existing_docs = await db.internal_links.find(
-            {"projectId": ObjectId(project_id)},
-            {"targetUrl": 1}
-        ).to_list(None)
-        existing_urls = {doc["targetUrl"] for doc in existing_docs}
+    # Always load existing URLs to detect duplicates
+    existing_docs = await db.internal_links.find(
+        {"projectId": ObjectId(project_id)},
+        {"targetUrl": 1}
+    ).to_list(None)
+    existing_urls = {doc["targetUrl"] for doc in existing_docs}
 
     now = datetime.utcnow()
 
@@ -664,8 +674,18 @@ async def import_links_csv(
 
             # Check for duplicates
             if target_url in existing_urls:
-                skipped += 1
-                continue
+                if skip_duplicates:
+                    # Silently skip duplicates
+                    skipped += 1
+                    continue
+                else:
+                    # Report duplicate as error
+                    errors.append({
+                        "row": row_num,
+                        "error": f"Duplicate target URL: '{target_url}' already exists in this project"
+                    })
+                    skipped += 1
+                    continue
 
             # Insert link
             link_data = {
