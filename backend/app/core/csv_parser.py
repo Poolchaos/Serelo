@@ -10,6 +10,7 @@ import io
 from typing import List, Dict, Any, Tuple, Optional
 
 from app.schemas.post import BulkPostItem
+from app.core.error_helpers import CSVErrorHelper
 
 
 class CSVValidationError(Exception):
@@ -30,8 +31,8 @@ def parse_bulk_csv(csv_content: str, allowed_voices: List[str]) -> Tuple[List[Bu
         allowed_voices: List of valid voice presets
 
     Returns:
-        Tuple of (parsed_posts, validation_errors)
-        validation_errors is list of dicts with keys: row, column, message
+        Tuple of (parsed_posts, enhanced_validation_errors)
+        validation_errors includes: row, column, message, suggestion, docsUrl, category, severity
 
     Raises:
         CSVValidationError: For critical parsing errors
@@ -149,7 +150,13 @@ def parse_bulk_csv(csv_content: str, allowed_voices: List[str]) -> Tuple[List[Bu
     except Exception as e:
         raise CSVValidationError(f"Unexpected error parsing CSV: {str(e)}")
 
-    return parsed_posts, validation_errors
+    # Enhance errors with suggestions and documentation links
+    enhanced_errors = [
+        CSVErrorHelper.enhance_csv_error(error, allowed_voices)
+        for error in validation_errors
+    ]
+
+    return parsed_posts, enhanced_errors
 
 
 def generate_csv_template() -> str:

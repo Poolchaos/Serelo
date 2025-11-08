@@ -1,0 +1,11 @@
+topic,voice,custom_instructions
+,Professional,This row is missing a topic - should show error
+Valid topic here,InvalidVoiceOption,This has an invalid voice - should show warning
+Another valid topic,Casual,This should work fine
+,Witty,Another missing topic - should show error
+SQL injection prevention,Technical,Valid row with technical voice
+,,Both topic and voice missing - should show error
+Performance optimization tips,,Valid topic without voice - should work (uses default)
+Docker best practices,Professional,Another valid row
+Kubernetes deployment strategies,WrongVoice,Invalid voice again - should show warning
+Cloud architecture patterns,Technical,Final valid row

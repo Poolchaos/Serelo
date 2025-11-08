@@ -13,6 +13,7 @@ import { useSseJobProgress } from '../hooks/useSseJobProgress';
 import { TemplateSelector } from './templates/TemplateSelector';
 import { useUserPlan } from '../hooks/useUserPlan';
 import type { Template, VariableValues } from '../types/template';
+import { CSVErrorModal, type CSVError, type ErrorSummary } from './bulk/CSVErrorModal';
 
 // Types for bulk generation
 interface BulkJobResponse {
@@ -52,6 +53,12 @@ export function BulkGenerationComponent({ projectId, onJobCreated }: BulkGenerat
   // Template state
   const [showTemplateSelector, setShowTemplateSelector] = useState(false);
   const [selectedTemplate, setSelectedTemplate] = useState<Template | null>(null);
+
+  // CSV Error Modal state
+  const [showErrorModal, setShowErrorModal] = useState(false);
+  const [csvErrors, setCsvErrors] = useState<CSVError[]>([]);
+  const [errorSummary, setErrorSummary] = useState<ErrorSummary | null>(null);
+  const [errorDocsUrl, setErrorDocsUrl] = useState<string | undefined>(undefined);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -380,9 +387,19 @@ export function BulkGenerationComponent({ projectId, onJobCreated }: BulkGenerat
             toast.error('Access denied. Please check your subscription status.');
           }
         } else if (response.status === 400) {
-          // CSV validation errors
+          // CSV validation errors - show enhanced error modal if available
           const errors = errorData.detail?.errors || [];
-          if (errors.length > 0) {
+          const summary = errorData.detail?.summary;
+          const docsUrl = errorData.detail?.docs_url;
+
+          if (errors.length > 0 && summary) {
+            // Show enhanced error modal
+            setCsvErrors(errors);
+            setErrorSummary(summary);
+            setErrorDocsUrl(docsUrl);
+            setShowErrorModal(true);
+          } else if (errors.length > 0) {
+            // Fallback: Show first error as toast
             toast.error(`CSV validation failed: ${errors[0].message}`);
           } else {
             toast.error(errorData.detail?.message || errorData.detail || 'Invalid CSV format');
@@ -835,6 +852,17 @@ export function BulkGenerationComponent({ projectId, onJobCreated }: BulkGenerat
           isOpen={showTemplateSelector}
           onClose={() => setShowTemplateSelector(false)}
           onSelect={handleTemplateSelect}
+        />
+      )}
+
+      {/* CSV Error Modal */}
+      {showErrorModal && errorSummary && (
+        <CSVErrorModal
+          isOpen={showErrorModal}
+          onClose={() => setShowErrorModal(false)}
+          errors={csvErrors}
+          summary={errorSummary}
+          docsUrl={errorDocsUrl}
         />
       )}
     </div>

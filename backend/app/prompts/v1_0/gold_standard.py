@@ -211,13 +211,14 @@ When generating framework-style posts, USE THIS EXAMPLE AS YOUR BENCHMARK.
 """
 
 
-def is_framework_topic(topic: str, custom_instructions: str | None = None) -> bool:
+def is_framework_topic(topic: str, custom_instructions: str | None = None, target_length: str | None = None) -> bool:
     """
     Detects if a topic is requesting a framework-style post.
 
-    Framework enforcement is DISABLED if user provides detailed custom instructions
-    that specify their own structure (e.g., "5 areas", "10 items", numbered lists).
-    This ensures Additional Instructions always take precedence.
+    Framework enforcement is DISABLED if:
+    1. User provides detailed custom instructions with their own structure
+    2. User explicitly specifies a target_length (snippet, feature, deep-dive, pillar)
+       - Framework constraints should NOT override explicit length choices
 
     Framework indicators:
     - Strong: "framework", "steps", "stages", "process"
@@ -227,14 +228,20 @@ def is_framework_topic(topic: str, custom_instructions: str | None = None) -> bo
     - Lists: "10 deployments", "top 5", "best practices"
     - Single actions without process: "deploy AI", "implement system"
     - User has provided custom structure in Additional Instructions
+    - User has explicitly set target_length parameter
 
     Args:
         topic: The post topic string
         custom_instructions: Optional user-provided Additional Instructions
+        target_length: Optional explicit target length (snippet, feature, deep-dive, pillar)
 
     Returns:
-        bool: True if topic appears to be requesting a framework post AND user hasn't provided custom structure
+        bool: True if topic appears to be requesting a framework post AND user hasn't provided custom structure or explicit length
     """
+    # If user explicitly specifies a target length, respect it - don't enforce framework
+    if target_length and target_length in ["snippet", "feature", "deep-dive", "pillar"]:
+        return False  # User chose explicit length, disable framework enforcement
+
     # If user provides detailed custom structure, respect it - don't enforce framework
     if custom_instructions:
         custom_lower = custom_instructions.lower()

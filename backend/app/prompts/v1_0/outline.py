@@ -51,12 +51,15 @@ def get_outline_prompt(
 
     # Detect if this is a framework-style post
     # Framework enforcement is disabled if user provides custom structure in Additional Instructions
-    is_framework = is_framework_topic(topic, custom_instructions)
+    # OR if user explicitly specifies target_length (respect user's choice)
+    is_framework = is_framework_topic(topic, custom_instructions, target_length)
 
     # DIAGNOSTIC LOGGING
-    logger.info(f"[OUTLINE] Framework detection for topic '{topic}': {is_framework}")
+    logger.info(f"[OUTLINE] Framework detection for topic '{topic}': {is_framework}, target_length='{target_length}'")
     if custom_instructions and not is_framework:
         logger.info(f"[OUTLINE] Framework detection disabled - user provided custom structure")
+    if target_length and not is_framework:
+        logger.info(f"[OUTLINE] Framework detection disabled - user specified target_length='{target_length}'")
 
     # Add framework-specific instructions if detected
     framework_instructions = ""
