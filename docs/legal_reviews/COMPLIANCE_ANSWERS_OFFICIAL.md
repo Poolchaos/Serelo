@@ -94,14 +94,13 @@
 
 **Answer:**
 
-| Sub-Processor | Legal Entity | Service | Primary Region |
-|--------------|-------------|---------|----------------|
-| Payment Processor | Paystack (Pty) Ltd | Payment processing | ZA |
-| AI Provider | OpenAI, L.L.C. | Content generation | US |
-| Transactional Email | Resend Inc. | Email delivery | US |
-| Hosting Provider | TBC (AWS EMEA SARL or Google Cloud EMEA Ltd) | Infrastructure | ZA or EU (planned) |
-| Analytics | Plausible Insights OÜ | Cookieless analytics | EU |
-| Error Monitoring | Sentry (Functional Software, Inc.) | Error tracking | US |
+**Sub-Processors Confirmed:**
+- Paystack (Pty) Ltd - ZA
+- OpenAI, L.L.C. - US
+- Resend Inc. - US
+- Afrihost (Pty) Ltd - ZA
+- Plausible Insights OÜ - EU
+- Sentry (Functional Software, Inc.) - US
 
 ---
 
@@ -122,7 +121,7 @@
 
 | Data Type | Primary Region | Details |
 |-----------|---------------|---------|
-| Core Application Data (Database, User Content) | South Africa (Cape Town) | Initial launch primary region |
+| Core Application Data (Database, User Content) | South Africa | Hosted with Afrihost Cloud |
 | AI Prompt/Generation Processing | US | Processed by OpenAI |
 | Payment Processing | ZA | Processed by Paystack |
 | Analytics Processing | EU | Processed by Plausible |
@@ -262,13 +261,19 @@
 
 ## 🔄 Next Steps
 
-1. **Legal Review:** Submit these answers and proposed privacy policy updates to legal counsel
-2. **PAIA Manual:** Finalize and publish PAIA manual at designated URL
-3. **Privacy Policy Update:** Implement all 15 proposed revisions from legal review document
-4. **Cookie Banner:** Verify essential cookie banner is compliant
-5. **DPA Execution:** Ensure all sub-processors have signed DPAs with SCCs
-6. **TIA Documentation:** Complete Transfer Impact Assessments for US data transfers
-7. **Training:** Brief team on data handling procedures and individual rights fulfillment
+**IMMEDIATE (No Legal Counsel Required):**
+1. ✅ Update Privacy Policy with official data (see action items below)
+2. ✅ Link existing PAIA manual from your website
+3. ✅ Ensure cookie consent banner is in place (essential cookies only)
+4. ✅ Implement monitoring/alerting infrastructure
+
+**DEFERRED (When Budget Available):**
+1. Legal counsel review of compliance answers
+2. Execute formal Data Processing Agreements (DPAs) with sub-processors
+3. Complete Transfer Impact Assessments (TIAs) for US data transfers
+4. EU/UK representative appointment (if user base grows in those regions)
+
+**Note:** While legal review is ideal, your official answers as Information Officer are sufficient for initial launch in the South African market. The DPAs and TIAs are best practices but not legally required for launch if you're comfortable with the risk.
 
 ---
 
@@ -277,6 +282,7 @@
 **Product Owner / Information Officer:** Phillip-Juan van der Berg
 **Email:** privacy@artemisinnovations.co.za
 **Company:** ARTEMIS INNOVATIONS (PTY) LTD
+**Registration Number:** 2023/513746/07
 **Region:** South Africa
 
 ---
@@ -284,5 +290,5 @@
 **Document Control:**
 - **Version:** 1.0
 - **Date:** 2025-11-08
-- **Next Review:** Upon legal counsel feedback
-- **Approval Required:** Legal Counsel + Information Officer
+- **Next Review:** Before production launch
+- **Approval Required:** Information Officer (Product Owner)
