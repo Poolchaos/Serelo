@@ -20,7 +20,7 @@ import apiClient from './apiClient';
  */
 export async function fetchUserWithRetry(userId: string) {
   return withRetry(
-    () => apiClient.get(`/api/v1/users/${userId}`),
+    () => apiClient.get(`/users/${userId}`),
     { maxRetries: 3 }
   );
 }
@@ -30,7 +30,7 @@ export async function fetchUserWithRetry(userId: string) {
  */
 export async function fetchCriticalData() {
   return withRetry(
-    () => apiClient.get('/api/v1/critical-data'),
+    () => apiClient.get('/critical-data'),
     RetryPresets.aggressive // 5 retries, 30s max delay
   );
 }
@@ -56,7 +56,7 @@ export async function fetchWithProgress(url: string, onProgress: (attempt: numbe
  * Example 4: Wrapping a function with retry logic
  */
 export const fetchProjectWithRetry = withRetryWrapper(
-  (projectId: string) => apiClient.get(`/api/v1/projects/${projectId}`),
+  (projectId: string) => apiClient.get(`/projects/${projectId}`),
   RetryPresets.standard
 );
 
@@ -81,7 +81,7 @@ export async function fetchExternalAPI(url: string) {
  */
 export async function deleteResource(id: string) {
   return withRetry(
-    () => apiClient.delete(`/api/v1/resources/${id}`),
+    () => apiClient.delete(`/resources/${id}`),
     RetryPresets.none // Don't retry deletes
   );
 }
@@ -101,7 +101,7 @@ export async function quickHealthCheck() {
  */
 export async function fetchWithCustomRetry() {
   return withRetry(
-    () => apiClient.get('/api/v1/data'),
+    () => apiClient.get('/data'),
     {
       maxRetries: 2,
       retryableStatuses: [408, 429, 503], // Only retry these statuses
