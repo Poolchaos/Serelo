@@ -14,6 +14,7 @@ interface CreateProjectModalProps {
   onSubmit: (data: { name: string; description: string }) => Promise<void>;
   initialData?: { name: string; description: string };
   mode?: 'create' | 'edit';
+  existingProjects?: Array<{ id?: string; name: string }>;
 }
 
 export function CreateProjectModal({
@@ -21,12 +22,14 @@ export function CreateProjectModal({
   onClose,
   onSubmit,
   initialData,
-  mode = 'create'
+  mode = 'create',
+  existingProjects = []
 }: CreateProjectModalProps) {
   const [name, setName] = useState(initialData?.name || '');
   const [description, setDescription] = useState(initialData?.description || '');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [nameError, setNameError] = useState('');
 
   // Update form when initialData changes (for edit mode)
   useEffect(() => {
@@ -36,11 +39,50 @@ export function CreateProjectModal({
     }
   }, [initialData]);
 
+  // Validate name for duplicates
+  const validateName = (value: string) => {
+    if (!value.trim()) {
+      setNameError('');
+      return;
+    }
+
+    const trimmedName = value.trim().toLowerCase();
+    const originalName = initialData?.name?.toLowerCase();
+
+    // Skip validation if the name hasn't changed (edit mode)
+    if (mode === 'edit' && trimmedName === originalName) {
+      setNameError('');
+      return;
+    }
+
+    const isDuplicate = existingProjects.some(
+      project => project.name.toLowerCase() === trimmedName
+    );
+
+    if (isDuplicate) {
+      setNameError('A project with this name already exists');
+    } else {
+      setNameError('');
+    }
+  };
+
+  const handleNameChange = (value: string) => {
+    setName(value);
+    validateName(value);
+  };
+
   if (!isOpen) return null;
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setError('');
+
+    // Re-validate before submit
+    validateName(name);
+    if (nameError) {
+      return;
+    }
+
     setLoading(true);
 
     try {
@@ -48,6 +90,7 @@ export function CreateProjectModal({
       // Reset form and close modal on success
       setName('');
       setDescription('');
+      setNameError('');
       onClose();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to create project');
@@ -61,6 +104,7 @@ export function CreateProjectModal({
       setName('');
       setDescription('');
       setError('');
+      setNameError('');
       onClose();
     }
   };
@@ -91,13 +135,16 @@ export function CreateProjectModal({
                 id="name"
                 type="text"
                 value={name}
-                onChange={(e) => setName(e.target.value)}
-                className="input"
+                onChange={(e) => handleNameChange(e.target.value)}
+                className={`input ${nameError ? 'border-red-500 focus:border-red-500 focus:ring-red-500' : ''}`}
                 placeholder="Enter project name"
                 required
                 disabled={loading}
                 maxLength={100}
               />
+              {nameError && (
+                <p className="mt-1 text-sm text-red-600">{nameError}</p>
+              )}
             </div>
 
             <div>
@@ -133,7 +180,7 @@ export function CreateProjectModal({
               </button>
               <button
                 type="submit"
-                disabled={loading || !name.trim()}
+                disabled={loading || !name.trim() || !!nameError}
                 className="btn btn-primary flex-1"
               >
                 {loading
