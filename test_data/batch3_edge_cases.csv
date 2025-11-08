@@ -1,0 +1,11 @@
+topic,voice,custom_instructions
+Test with extra spaces   ,  Professional  ,  Instructions with spaces
+Topic with "quotes" and special chars!@#,Casual,Test special characters
+Very long topic that goes on and on and on and on to test if the system can handle really long topic names that might cause issues with display or processing in the UI components,Witty,Testing length limits
+,,,All fields empty - should error
+<script>alert('xss')</script>,Professional,Testing XSS injection attempt
+'; DROP TABLE posts;--,Technical,Testing SQL injection in topic
+../../../etc/passwd,Casual,Testing path traversal
+Normal topic after attacks,Professional,Should work normally
+Topic_with_underscores_and-dashes,Witty,Testing various characters
+TOPIC IN ALL CAPS,PROFESSIONAL,Testing case sensitivity
