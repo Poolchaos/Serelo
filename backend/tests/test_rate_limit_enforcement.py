@@ -34,7 +34,7 @@ class TestRateLimitIdentifier:
         """Verify identifier is extracted from request IP."""
         mock_request = MagicMock(spec=Request)
         mock_request.client.host = "192.168.1.100"
-        
+
         # Mock get_remote_address to return IP
         with patch('app.core.rate_limit.get_remote_address', return_value="192.168.1.100"):
             identifier = get_identifier_for_rate_limit(mock_request)
@@ -46,7 +46,7 @@ class TestRateLimitIdentifier:
         mock_request = MagicMock(spec=Request)
         mock_request.headers = {"X-Forwarded-For": "203.0.113.5"}
         mock_request.client.host = "192.168.1.1"  # Internal proxy IP
-        
+
         # get_remote_address checks X-Forwarded-For
         with patch('app.core.rate_limit.get_remote_address', return_value="203.0.113.5"):
             identifier = get_identifier_for_rate_limit(mock_request)
@@ -61,18 +61,18 @@ class TestRateLimitStorage:
         """Verify Redis correctly stores request counts per identifier."""
         # Simulate rate limit tracking
         identifier = "rate_limit_test:192.168.1.100:auth_login"
-        
+
         # Clean up any previous test data
         await redis.delete(identifier)
-        
+
         # Increment counter
         await redis.incr(identifier)
         await redis.incr(identifier)
         await redis.incr(identifier)
-        
+
         count = await redis.get(identifier)
         assert int(count) == 3
-        
+
         # Cleanup
         await redis.delete(identifier)
 
@@ -81,15 +81,15 @@ class TestRateLimitStorage:
     async def test_redis_sets_expiration(self, redis):
         """Verify Redis keys expire after the time window."""
         identifier = "rate_limit_test:192.168.1.101:auth_login"
-        
+
         # Clean up any previous test data
         await redis.delete(identifier)
-        
+
         try:
             # Set counter with 10 second expiration
             await redis.setex(identifier, 10, 1)
-            
-            # Check TTL immediately  
+
+            # Check TTL immediately
             ttl = await redis.ttl(identifier)
             assert 8 <= ttl <= 10  # Should be close to 10 seconds
         finally:
@@ -105,17 +105,17 @@ class TestRateLimitStorage:
     async def test_redis_handles_window_reset(self, redis):
         """Verify counter resets when time window expires."""
         identifier = "rate_limit_test:192.168.1.102:auth_login"
-        
+
         # Clean up any previous test data
         await redis.delete(identifier)
-        
+
         # Set counter with 1 second expiration
         await redis.setex(identifier, 1, 5)
-        
+
         # Wait for expiration
         import asyncio
         await asyncio.sleep(1.2)
-        
+
         # Counter should be gone
         count = await redis.get(identifier)
         assert count is None
@@ -135,21 +135,21 @@ class TestRateLimitEnforcement:
             storage_uri="memory://",  # In-memory for testing
             strategy="fixed-window"
         )
-        
+
         @app.get("/test")
         @limiter.limit("3/minute")  # Low limit for testing
         async def test_endpoint(request: Request):
             return {"status": "ok"}
-        
+
         app.state.limiter = limiter
-        
+
         # Make requests from same IP
         async with AsyncClient(app=app, base_url="http://test") as client:
             # First 3 requests should succeed
             for i in range(3):
                 response = await client.get("/test")
                 assert response.status_code == 200, f"Request {i+1} should succeed"
-            
+
             # 4th request should be rate limited
             response = await client.get("/test")
             assert response.status_code == 429, "4th request should be rate limited"
@@ -166,7 +166,7 @@ class TestRateLimitEnforcement:
             storage_uri="memory://",
             strategy="fixed-window"
         )
-        
+
         # Verify limiter is configured correctly
         assert limiter.enabled is True
         assert limiter._key_func == get_remote_address
@@ -186,7 +186,7 @@ class TestRateLimitHeaders:
             strategy="fixed-window",
             headers_enabled=True
         )
-        
+
         # Verify configuration
         assert limiter._headers_enabled is True
 
@@ -204,22 +204,22 @@ class TestRateLimitErrorResponse:
             storage_uri="memory://",
             strategy="fixed-window"
         )
-        
+
         @app.get("/test")
         @limiter.limit("1/minute")
         async def test_endpoint(request: Request):
             return {"status": "ok"}
-        
+
         app.state.limiter = limiter
-        
+
         async with AsyncClient(app=app, base_url="http://test") as client:
             # First request succeeds
             await client.get("/test")
-            
+
             # Second request gets 429
             response = await client.get("/test")
             assert response.status_code == 429
-            
+
             # Check error message
             data = response.json()
             assert "detail" in data or "error" in data, \
@@ -235,19 +235,19 @@ class TestRateLimitErrorResponse:
             storage_uri="memory://",
             strategy="fixed-window"
         )
-        
+
         @app.get("/test")
         @limiter.limit("1/minute")
         async def test_endpoint(request: Request):
             return {"status": "ok"}
-        
+
         app.state.limiter = limiter
-        
+
         async with AsyncClient(app=app, base_url="http://test") as client:
             # Hit rate limit
             await client.get("/test")
             response = await client.get("/test")
-            
+
             # Check for Retry-After
             assert response.status_code == 429
             # Some rate limiters include Retry-After header

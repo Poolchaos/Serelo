@@ -37,14 +37,14 @@ class TestAuditLogDateRangeQueries:
         - Uses timestamp field with $gte and $lt operators
         """
         user_id = str(ObjectId())
-        
+
         # Insert logs across 7 days with custom timestamps
         base_date = datetime.utcnow() - timedelta(days=7)
-        
+
         for day in range(7):
             timestamp = base_date + timedelta(days=day)
             ttl_expire_at = timestamp + timedelta(days=90)
-            
+
             # Insert directly to DB with custom timestamp
             await db.audit_logs.insert_one({
                 "event_type": "login",
@@ -56,11 +56,11 @@ class TestAuditLogDateRangeQueries:
                 "timestamp": timestamp,
                 "ttl_expire_at": ttl_expire_at
             })
-        
+
         # Query for days 2-5 (4 days total)
         start_date = base_date + timedelta(days=2)
         end_date = base_date + timedelta(days=6)  # Exclusive upper bound
-        
+
         query = {
             "user_id": user_id,
             "timestamp": {
@@ -68,12 +68,12 @@ class TestAuditLogDateRangeQueries:
                 "$lt": end_date
             }
         }
-        
+
         results = await db.audit_logs.find(query).to_list(length=100)
-        
+
         # Should return logs from days 2, 3, 4, 5 (4 logs)
         assert len(results) == 4, f"Expected 4 logs, got {len(results)}"
-        
+
         # Verify all results within range (use inclusive start, since we set exact timestamps)
         for result in results:
             # Allow for slight timing variations (microseconds)
@@ -91,7 +91,7 @@ class TestAuditLogDateRangeQueries:
         - Older logs should not be returned
         """
         user_id = str(ObjectId())
-        
+
         # Insert old log (5 hours ago) - directly to DB
         old_timestamp = datetime.utcnow() - timedelta(hours=5)
         await db.audit_logs.insert_one({
@@ -104,7 +104,7 @@ class TestAuditLogDateRangeQueries:
             "timestamp": old_timestamp,
             "ttl_expire_at": old_timestamp + timedelta(days=90)
         })
-        
+
         # Insert recent log (1 hour ago)
         recent_timestamp = datetime.utcnow() - timedelta(hours=1)
         await db.audit_logs.insert_one({
@@ -117,7 +117,7 @@ class TestAuditLogDateRangeQueries:
             "timestamp": recent_timestamp,
             "ttl_expire_at": recent_timestamp + timedelta(days=90)
         })
-        
+
         # Insert current log (now)
         current_timestamp = datetime.utcnow()
         await db.audit_logs.insert_one({
@@ -130,16 +130,16 @@ class TestAuditLogDateRangeQueries:
             "timestamp": current_timestamp,
             "ttl_expire_at": current_timestamp + timedelta(days=90)
         })
-        
+
         # Query last 2 hours
         since = datetime.utcnow() - timedelta(hours=2)
         query = {
             "user_id": user_id,
             "timestamp": {"$gte": since}
         }
-        
+
         results = await db.audit_logs.find(query).to_list(length=100)
-        
+
         # Should return only 2 recent logs
         assert len(results) == 2, f"Expected 2 recent logs, got {len(results)}"
 
@@ -159,7 +159,7 @@ class TestAuditLogActionFiltering:
         """
         audit_service = AuditLogService(db)
         user_id = str(ObjectId())
-        
+
         # Insert logs with different actions
         actions = [
             AuditAction.ALLOW,
@@ -170,25 +170,25 @@ class TestAuditLogActionFiltering:
             AuditAction.BLOCK,  # Another block
             AuditAction.FLAG     # Another flag
         ]
-        
+
         for action in actions:
             await audit_service.log_event(
                 event_type=AuditEventType.MODERATION_INPUT,
                 action=action,
                 user_id=user_id
             )
-        
+
         # Query for BLOCK and FLAG only
         query = {
             "user_id": user_id,
             "action": {"$in": [AuditAction.BLOCK.value, AuditAction.FLAG.value]}
         }
-        
+
         results = await db.audit_logs.find(query).to_list(length=100)
-        
+
         # Should return 4 logs (2 block + 2 flag)
         assert len(results) == 4
-        
+
         # Verify all results are block or flag
         for result in results:
             assert result["action"] in [AuditAction.BLOCK.value, AuditAction.FLAG.value]
@@ -205,7 +205,7 @@ class TestAuditLogActionFiltering:
         """
         audit_service = AuditLogService(db)
         user_id = str(ObjectId())
-        
+
         # Insert 3 allow and 2 block actions
         for _ in range(3):
             await audit_service.log_event(
@@ -213,22 +213,22 @@ class TestAuditLogActionFiltering:
                 action=AuditAction.ALLOW,
                 user_id=user_id
             )
-        
+
         for _ in range(2):
             await audit_service.log_event(
                 event_type=AuditEventType.LOGIN,
                 action=AuditAction.BLOCK,
                 user_id=user_id
             )
-        
+
         # Query excluding ALLOW
         query = {
             "user_id": user_id,
             "action": {"$nin": [AuditAction.ALLOW.value]}
         }
-        
+
         results = await db.audit_logs.find(query).to_list(length=100)
-        
+
         # Should return 2 BLOCK logs
         assert len(results) == 2
         for result in results:
@@ -252,7 +252,7 @@ class TestAuditLogPagination:
         """
         audit_service = AuditLogService(db)
         user_id = str(ObjectId())
-        
+
         # Insert 25 logs with sequence numbers
         for i in range(25):
             await audit_service.log_event(
@@ -261,7 +261,7 @@ class TestAuditLogPagination:
                 user_id=user_id,
                 metadata={"sequence": i}
             )
-        
+
         # Fetch page 1 (0-9)
         page1 = await audit_service.get_user_events(
             user_id=user_id,
@@ -269,7 +269,7 @@ class TestAuditLogPagination:
             skip=0
         )
         assert len(page1) == 10
-        
+
         # Fetch page 2 (10-19)
         page2 = await audit_service.get_user_events(
             user_id=user_id,
@@ -277,7 +277,7 @@ class TestAuditLogPagination:
             skip=10
         )
         assert len(page2) == 10
-        
+
         # Fetch page 3 (20-24)
         page3 = await audit_service.get_user_events(
             user_id=user_id,
@@ -285,7 +285,7 @@ class TestAuditLogPagination:
             skip=20
         )
         assert len(page3) == 5  # Only 5 remaining
-        
+
         # Verify no duplicates
         all_ids = [log["_id"] for log in page1 + page2 + page3]
         assert len(all_ids) == 25
@@ -303,7 +303,7 @@ class TestAuditLogPagination:
         """
         audit_service = AuditLogService(db)
         user_id = str(ObjectId())
-        
+
         # Insert 5 logs
         for i in range(5):
             await audit_service.log_event(
@@ -311,7 +311,7 @@ class TestAuditLogPagination:
                 action=AuditAction.ALLOW,
                 user_id=user_id
             )
-        
+
         # Test limit=0 (edge case)
         results = await audit_service.get_user_events(
             user_id=user_id,
@@ -319,7 +319,7 @@ class TestAuditLogPagination:
             skip=0
         )
         assert len(results) == 0, "limit=0 should return empty"
-        
+
         # Test skip > total (should return empty)
         results = await audit_service.get_user_events(
             user_id=user_id,
@@ -327,7 +327,7 @@ class TestAuditLogPagination:
             skip=100
         )
         assert len(results) == 0, "skip beyond total should return empty"
-        
+
         # Test limit > total (should return all 5)
         results = await audit_service.get_user_events(
             user_id=user_id,
@@ -352,29 +352,29 @@ class TestAuditLogTTLEnforcement:
         - MongoDB TTL index will auto-delete after expiration
         """
         audit_service = AuditLogService(db)
-        
+
         before_insert = datetime.utcnow()
-        
+
         log_id = await audit_service.log_event(
             event_type=AuditEventType.LOGIN,
             action=AuditAction.ALLOW,
             user_id=str(ObjectId())
         )
-        
+
         after_insert = datetime.utcnow()
-        
+
         # Fetch the inserted log
         log = await db.audit_logs.find_one({"_id": ObjectId(log_id)})
-        
+
         assert log is not None
         assert "ttl_expire_at" in log, "ttl_expire_at field missing"
-        
+
         # Calculate expected TTL (90 days from timestamp)
         expected_ttl_min = before_insert + timedelta(days=90)
         expected_ttl_max = after_insert + timedelta(days=90)
-        
+
         actual_ttl = log["ttl_expire_at"]
-        
+
         assert expected_ttl_min <= actual_ttl <= expected_ttl_max, \
             f"TTL should be ~90 days from now: {actual_ttl}"
 
@@ -389,15 +389,15 @@ class TestAuditLogTTLEnforcement:
         - Verify expireAfterSeconds=0 (use document field value)
         """
         audit_service = AuditLogService(db)
-        
+
         # Trigger index creation through ensure_indexes
         await audit_service.ensure_indexes()
-        
+
         # Get collection indexes
         indexes = await db.audit_logs.index_information()
-        
+
         assert "ttl_expire_at_index" in indexes, "TTL index not found"
-        
+
         ttl_index = indexes["ttl_expire_at_index"]
         assert ttl_index["key"] == [("ttl_expire_at", 1)]
         assert ttl_index.get("expireAfterSeconds") == 0, \
@@ -419,9 +419,9 @@ class TestAuditLogIndexPerformance:
         """
         audit_service = AuditLogService(db)
         await audit_service.ensure_indexes()
-        
+
         indexes = await db.audit_logs.index_information()
-        
+
         assert "user_id_timestamp_index" in indexes
         index = indexes["user_id_timestamp_index"]
         assert index["key"] == [("user_id", 1), ("timestamp", -1)]
@@ -437,9 +437,9 @@ class TestAuditLogIndexPerformance:
         """
         audit_service = AuditLogService(db)
         await audit_service.ensure_indexes()
-        
+
         indexes = await db.audit_logs.index_information()
-        
+
         assert "event_type_timestamp_index" in indexes
         index = indexes["event_type_timestamp_index"]
         assert index["key"] == [("event_type", 1), ("timestamp", -1)]
@@ -455,9 +455,9 @@ class TestAuditLogIndexPerformance:
         """
         audit_service = AuditLogService(db)
         await audit_service.ensure_indexes()
-        
+
         indexes = await db.audit_logs.index_information()
-        
+
         assert "action_index" in indexes
         index = indexes["action_index"]
         assert index["key"] == [("action", 1)]
@@ -473,9 +473,9 @@ class TestAuditLogIndexPerformance:
         """
         audit_service = AuditLogService(db)
         await audit_service.ensure_indexes()
-        
+
         indexes = await db.audit_logs.index_information()
-        
+
         assert "ip_address_index" in indexes
         index = indexes["ip_address_index"]
         assert index["key"] == [("ip_address", 1)]
@@ -496,12 +496,12 @@ class TestAuditLogHighVolumePerformance:
         - No errors or dropped logs
         """
         import time
-        
+
         audit_service = AuditLogService(db)
         user_id = str(ObjectId())
-        
+
         start_time = time.time()
-        
+
         # Insert 1000 logs
         for i in range(1000):
             await audit_service.log_event(
@@ -510,11 +510,11 @@ class TestAuditLogHighVolumePerformance:
                 user_id=user_id,
                 metadata={"sequence": i}
             )
-        
+
         elapsed = time.time() - start_time
-        
+
         assert elapsed < 10.0, f"1000 inserts took {elapsed:.2f}s (should be < 10s)"
-        
+
         # Verify all inserted
         count = await db.audit_logs.count_documents({"user_id": user_id})
         assert count == 1000, f"Expected 1000 logs, found {count}"
@@ -530,10 +530,10 @@ class TestAuditLogHighVolumePerformance:
         - Verify indexes are being used
         """
         import time
-        
+
         audit_service = AuditLogService(db)
         user_id = str(ObjectId())
-        
+
         # Insert 10,000 logs
         for i in range(10000):
             await audit_service.log_event(
@@ -541,18 +541,18 @@ class TestAuditLogHighVolumePerformance:
                 action=AuditAction.ALLOW if i % 3 == 0 else AuditAction.BLOCK,
                 user_id=user_id
             )
-        
+
         # Query with filters
         start_time = time.time()
-        
+
         results = await audit_service.get_user_events(
             user_id=user_id,
             event_type=AuditEventType.LOGIN,
             action=AuditAction.ALLOW,
             limit=100
         )
-        
+
         elapsed = time.time() - start_time
-        
+
         assert elapsed < 1.0, f"Query took {elapsed:.2f}s (should be < 1s)"
         assert len(results) > 0, "Should return some results"
