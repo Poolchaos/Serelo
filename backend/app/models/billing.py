@@ -162,7 +162,6 @@ PLAN_DEFINITIONS = {
             "Save 60% vs hiring writers"
         ],
         "paystack_plan_code": "PLN_wji3yk722495nu4",
-        "stripe_price_id": None,  # TODO: Add Stripe price ID when created
         "is_popular": True,
     },
     PlanType.PRO: {
@@ -184,7 +183,6 @@ PLAN_DEFINITIONS = {
             "46% cheaper than competitors"
         ],
         "paystack_plan_code": "PLN_0204dphkwgu6umd",
-        "stripe_price_id": None,  # TODO: Add Stripe price ID when created
     },
     PlanType.BUSINESS: {
         "name": "Business",
@@ -207,7 +205,6 @@ PLAN_DEFINITIONS = {
             "Cost-effective per team member"
         ],
         "paystack_plan_code": "PLN_a5tis9hr0bio7ck",
-        "stripe_price_id": None,  # TODO: Add Stripe price ID when created
     },
     PlanType.ENTERPRISE: {
         "name": "Enterprise",
@@ -230,7 +227,6 @@ PLAN_DEFINITIONS = {
             "4-hour response time guarantee"
         ],
         "paystack_plan_code": "PLN_u2ybd8cj1itdwq5",
-        "stripe_price_id": None,  # TODO: Add Stripe price ID when created
     },
 }
 

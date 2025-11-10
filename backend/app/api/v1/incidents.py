@@ -12,7 +12,7 @@ from typing import Optional, List
 from fastapi import APIRouter, HTTPException, status, Depends
 from pydantic import BaseModel, Field
 
-from app.api.v1.users import get_current_user
+from app.api.deps import get_admin_user
 from app.db.mongodb import get_database
 from app.models.security_incident import (
     SecurityIncident,
@@ -27,22 +27,6 @@ from app.services.incident_service import IncidentService
 
 router = APIRouter(prefix="/incidents", tags=["Security Incidents"])
 logger = logging.getLogger(__name__)
-
-
-def require_admin(current_user: dict = Depends(get_current_user)):
-    """Require admin access for incident management endpoints."""
-    if not current_user:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Authentication required"
-        )
-    # TODO: Add actual admin role check when roles are implemented
-    # if current_user.get("role") != "admin":
-    #     raise HTTPException(
-    #         status_code=status.HTTP_403_FORBIDDEN,
-    #         detail="Admin access required"
-    #     )
-    return current_user
 
 
 # Request schemas
@@ -95,7 +79,7 @@ class MarkAuthorityNotifiedRequest(BaseModel):
 @router.post("/", response_model=IncidentResponse, status_code=status.HTTP_201_CREATED)
 async def create_incident(
     request: CreateIncidentRequest,
-    current_user: dict = Depends(require_admin),
+    current_user: dict = Depends(get_admin_user),
     db = Depends(get_database),
 ):
     """
@@ -132,7 +116,7 @@ async def create_incident(
 async def update_incident_status(
     incident_id: str,
     request: UpdateIncidentStatusRequest,
-    current_user: dict = Depends(require_admin),
+    current_user: dict = Depends(get_admin_user),
     db = Depends(get_database),
 ):
     """Update incident status and add timeline entry."""
@@ -159,7 +143,7 @@ async def update_incident_status(
 async def resolve_incident(
     incident_id: str,
     request: ResolveIncidentRequest,
-    current_user: dict = Depends(require_admin),
+    current_user: dict = Depends(get_admin_user),
     db = Depends(get_database),
 ):
     """Mark incident as resolved with root cause and actions taken."""
@@ -184,7 +168,7 @@ async def resolve_incident(
 @router.get("/{incident_id}", response_model=SecurityIncident)
 async def get_incident(
     incident_id: str,
-    current_user: dict = Depends(require_admin),
+    current_user: dict = Depends(get_admin_user),
     db = Depends(get_database),
 ):
     """Retrieve a specific incident by ID."""
@@ -205,7 +189,7 @@ async def list_incidents(
     status_filter: Optional[IncidentStatus] = None,
     severity: Optional[IncidentSeverity] = None,
     limit: int = 50,
-    current_user: dict = Depends(require_admin),
+    current_user: dict = Depends(get_admin_user),
     db = Depends(get_database),
 ):
     """List security incidents with optional filtering."""
@@ -223,7 +207,7 @@ async def list_incidents(
 @router.post("/breaches", response_model=BreachResponse, status_code=status.HTTP_201_CREATED)
 async def create_breach_record(
     request: CreateBreachRequest,
-    current_user: dict = Depends(require_admin),
+    current_user: dict = Depends(get_admin_user),
     db = Depends(get_database),
 ):
     """
@@ -265,7 +249,7 @@ async def create_breach_record(
 async def mark_authority_notified(
     breach_id: str,
     request: MarkAuthorityNotifiedRequest,
-    current_user: dict = Depends(require_admin),
+    current_user: dict = Depends(get_admin_user),
     db = Depends(get_database),
 ):
     """
@@ -296,7 +280,7 @@ async def mark_authority_notified(
 @router.post("/breaches/{breach_id}/notify-subjects")
 async def mark_subjects_notified(
     breach_id: str,
-    current_user: dict = Depends(require_admin),
+    current_user: dict = Depends(get_admin_user),
     db = Depends(get_database),
 ):
     """Mark that affected data subjects have been notified."""
@@ -315,7 +299,7 @@ async def mark_subjects_notified(
 
 @router.get("/breaches/pending", response_model=dict)
 async def get_pending_notifications(
-    current_user: dict = Depends(require_admin),
+    current_user: dict = Depends(get_admin_user),
     db = Depends(get_database),
 ):
     """
@@ -357,7 +341,7 @@ async def get_pending_notifications(
 @router.get("/breaches/{breach_id}", response_model=BreachRecord)
 async def get_breach(
     breach_id: str,
-    current_user: dict = Depends(require_admin),
+    current_user: dict = Depends(get_admin_user),
     db = Depends(get_database),
 ):
     """Retrieve a specific breach record."""
@@ -376,7 +360,7 @@ async def get_breach(
 @router.get("/breaches", response_model=List[BreachRecord])
 async def list_breaches(
     limit: int = 50,
-    current_user: dict = Depends(require_admin),
+    current_user: dict = Depends(get_admin_user),
     db = Depends(get_database),
 ):
     """List breach register records."""
