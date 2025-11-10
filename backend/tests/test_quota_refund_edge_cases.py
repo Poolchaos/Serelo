@@ -36,7 +36,7 @@ class TestQuotaRefundEdgeCases:
         # Create test user and subscription
         user_id = ObjectId()
         subscription_id = ObjectId()
-        
+
         await db.subscriptions.insert_one({
             "_id": subscription_id,
             "userId": user_id,
@@ -60,7 +60,7 @@ class TestQuotaRefundEdgeCases:
         # Verify quota increased correctly
         updated_sub = await db.subscriptions.find_one({"_id": subscription_id})
         assert updated_sub["posts_remaining"] == 8, "Should refund full amount: 5 + 3 = 8"
-        
+
         # Verify refund history tracked
         assert len(updated_sub["refund_history"]) == 1
         assert updated_sub["refund_history"][0]["amount"] == 3
@@ -79,7 +79,7 @@ class TestQuotaRefundEdgeCases:
         """
         user_id = ObjectId()
         subscription_id = ObjectId()
-        
+
         await db.subscriptions.insert_one({
             "_id": subscription_id,
             "userId": user_id,
@@ -98,7 +98,7 @@ class TestQuotaRefundEdgeCases:
         )
 
         assert result is True
-        
+
         updated_sub = await db.subscriptions.find_one({"_id": subscription_id})
         assert updated_sub["posts_remaining"] == 11, "Should increment from current value"
         assert updated_sub["posts_used"] == 5, "posts_used should not change on refund"
@@ -117,7 +117,7 @@ class TestQuotaRefundEdgeCases:
         """
         user_id = ObjectId()
         subscription_id = ObjectId()
-        
+
         await db.subscriptions.insert_one({
             "_id": subscription_id,
             "userId": user_id,
@@ -147,7 +147,7 @@ class TestQuotaRefundEdgeCases:
         # Verify both refunds applied
         updated_sub = await db.subscriptions.find_one({"_id": subscription_id})
         assert updated_sub["posts_remaining"] == 12, "Both refunds should apply: 10 + 1 + 1 = 12"
-        
+
         # Verify refund history contains both entries
         assert len(updated_sub["refund_history"]) == 2
         assert updated_sub["refund_history"][0]["reason"] == "first_refund_post_123"
@@ -170,7 +170,7 @@ class TestQuotaRefundEdgeCases:
         user_id = ObjectId()
         old_subscription_id = ObjectId()
         new_subscription_id = ObjectId()
-        
+
         # Old subscription (cancelled after upgrade - but still eligible for refund)
         await db.subscriptions.insert_one({
             "_id": old_subscription_id,
@@ -180,7 +180,7 @@ class TestQuotaRefundEdgeCases:
             "posts_remaining": 9,  # Had 1 deducted before upgrade
             "refund_history": []
         })
-        
+
         # New subscription (active after upgrade)
         await db.subscriptions.insert_one({
             "_id": new_subscription_id,
@@ -198,16 +198,16 @@ class TestQuotaRefundEdgeCases:
             amount=1,
             reason="refund_after_upgrade"
         )
-        
+
         assert result is True
 
         # Verify ONE subscription received refund (either old or new is valid)
         old_sub = await db.subscriptions.find_one({"_id": old_subscription_id})
         new_sub = await db.subscriptions.find_one({"_id": new_subscription_id})
-        
+
         total_refunds = len(old_sub.get("refund_history", [])) + len(new_sub.get("refund_history", []))
         assert total_refunds == 1, "Exactly one subscription should receive refund"
-        
+
         # Verify total posts_remaining increased by 1
         total_remaining = old_sub["posts_remaining"] + new_sub["posts_remaining"]
         assert total_remaining == 60, "Total quota should increase: (9 or 10) + (50 or 51) = 60"
@@ -225,7 +225,7 @@ class TestQuotaRefundEdgeCases:
         """
         user_id = ObjectId()
         subscription_id = ObjectId()
-        
+
         # Expired subscription
         await db.subscriptions.insert_one({
             "_id": subscription_id,
@@ -264,7 +264,7 @@ class TestQuotaRefundEdgeCases:
         """
         user_id = ObjectId()
         subscription_id = ObjectId()
-        
+
         await db.subscriptions.insert_one({
             "_id": subscription_id,
             "userId": user_id,
@@ -300,7 +300,7 @@ class TestQuotaRefundEdgeCases:
         """
         user_id = ObjectId()
         subscription_id = ObjectId()
-        
+
         await db.subscriptions.insert_one({
             "_id": subscription_id,
             "userId": user_id,
@@ -335,7 +335,7 @@ class TestQuotaRefundEdgeCases:
         """
         user_id = ObjectId()
         subscription_id = ObjectId()
-        
+
         await db.subscriptions.insert_one({
             "_id": subscription_id,
             "userId": user_id,
@@ -352,6 +352,6 @@ class TestQuotaRefundEdgeCases:
         )
 
         assert result is True
-        
+
         updated_sub = await db.subscriptions.find_one({"_id": subscription_id})
         assert updated_sub["posts_remaining"] == 6, "Trialing subscription should receive refund"
