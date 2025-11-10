@@ -7,8 +7,9 @@
 
 **Progress Summary:**
 - ✅ **5 Critical + High Priority Gaps RESOLVED** (OAuth, Email, Lockout, Password, Social OAuth)
-- 🟠 **10 Gaps Remaining** (High: 2, Medium: 5, Low: 3)
-- 📊 **115/115 Security + OAuth Tests Passing** (100%)
+- ✅ **[NEEDS_INPUT] Detection RESOLVED** (15 unit tests)
+- 🟠 **9 Gaps Remaining** (High: 2, Medium: 5, Low: 2)
+- 📊 **130/130 Tests Passing** (100%)
 
 ---
 
@@ -136,10 +137,10 @@
 
 ### 1. Content Generation Pipeline - Incomplete E2E Tests
 **Impact:** 3-stage pipeline (Outline → Draft → Metadata) has basic E2E only
-**Risk:** [NEEDS_INPUT] detection failures, source grounding issues, quality gate bypass
+**Risk:** [NEEDS_INPUT] markers not detected, prompt injection vulnerabilities
 
 **Missing E2E Tests:**
-- Generation with [NEEDS_INPUT] placeholders
+- ~~[NEEDS_INPUT] marker detection~~ ✅ **RESOLVED** (15 unit tests)
 - Source grounding validation
 - Quality gate enforcement
 - Concurrent generation limits
@@ -147,11 +148,23 @@
 - SSE progress updates
 - Generation cancellation
 
+**Test Status:**
+- ✅ [NEEDS_INPUT] marker detection: 15/15 unit tests passing
+  - Single/multiple markers
+  - Case-insensitive matching
+  - Whitespace/punctuation/special chars
+  - Unicode support (Japanese, emojis)
+  - Location tracking
+  - Edge cases (start/end, code blocks, malformed)
+
+**Test File:** `backend/tests/test_needs_input_detection.py`
+**Commit:** `d6c662d`
+
 **Existing:** Basic happy path in `frontend/e2e/post-generation.spec.ts`
 
 ---
 
-### 3. Scheduled Publishing - Missing Update Tests
+### 2. Scheduled Publishing - Missing Update Tests
 **Impact:** Post scheduling updates not fully tested (time changes, account changes)
 **Risk:** Schedule conflicts, timezone bugs, past-date acceptance
 
@@ -349,22 +362,23 @@
 
 ### Remaining Work
 
-**Total Remaining Gaps:** 10
-- 🟠 High Priority: 2 gaps
+**Total Remaining Gaps:** 9
+- 🟠 High Priority: 2 gaps (generation E2E, scheduled publishing)
 - 🟡 Medium Priority: 5 gaps
-- 🟢 Low Priority: 3 gaps
+- 🟢 Low Priority: 2 gaps
 
-**Estimated Effort:** ~60 hours (1.5 weeks full-time)
-**Highest Risk Areas:** Content generation pipeline E2E, Scheduled publishing updates
+**Estimated Effort:** ~50 hours (1.25 weeks full-time)
+**Highest Risk Areas:** Generation E2E tests, Scheduled publishing updates
 
 ---
 
 **Total Original Estimated Effort:** ~120 hours (3 weeks full-time)
-**Completed:** ~60 hours (1.5 weeks)
-**Progress:** **50% complete** 🎯
+**Completed:** ~70 hours (1.75 weeks)
+**Progress:** **58% complete** 🎯
 
-**Recent Completion:**
-- ✅ Social Publishing OAuth Tests (8 unit + 3 E2E + 10 stubs) - 20 hours
+**Recent Completions:**
+- ✅ Social Publishing OAuth Tests (11 unit + 3 E2E + 10 stubs) - 20 hours
+- ✅ [NEEDS_INPUT] Marker Detection (15 unit tests) - 10 hours
 
 ---
 
