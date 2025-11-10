@@ -37,7 +37,7 @@ Python is a programming language. [NEEDS_INPUT: Need specific version history an
 Python has many features.
 """
         markers = rag_service.parse_needs_input_markers(content)
-        
+
         assert len(markers) == 1
         assert markers[0]["reason"] == "Need specific version history and release dates"
         assert markers[0]["marker_text"] == "[NEEDS_INPUT: Need specific version history and release dates]"
@@ -60,7 +60,7 @@ Python has many features.
 [NEEDS_INPUT: Code examples with actual syntax]
 """
         markers = rag_service.parse_needs_input_markers(content)
-        
+
         assert len(markers) == 3
         assert markers[0]["reason"] == "Version history needed"
         assert markers[1]["reason"] == "Platform-specific installation steps required"
@@ -69,7 +69,7 @@ Python has many features.
     def test_case_insensitive_detection(self):
         """Test [NEEDS_INPUT] marker is case-insensitive."""
         rag_service = RAGService()
-        
+
         # Test various casings
         test_cases = [
             "[NEEDS_INPUT: test]",
@@ -77,7 +77,7 @@ Python has many features.
             "[Needs_Input: test]",
             "[NeEdS_InPuT: test]"
         ]
-        
+
         for case_text in test_cases:
             content = f"# Title\n\n{case_text}\n\nMore content"
             markers = rag_service.parse_needs_input_markers(content)
@@ -87,7 +87,7 @@ Python has many features.
     def test_whitespace_handling(self):
         """Test [NEEDS_INPUT] markers with various whitespace."""
         rag_service = RAGService()
-        
+
         test_cases = [
             "[NEEDS_INPUT:no space]",
             "[NEEDS_INPUT: single space]",
@@ -95,7 +95,7 @@ Python has many features.
             "[NEEDS_INPUT:\ttab character]",
             "[NEEDS_INPUT: \t mixed whitespace ]"
         ]
-        
+
         for case_text in test_cases:
             content = f"# Title\n\n{case_text}\n\nMore content"
             markers = rag_service.parse_needs_input_markers(content)
@@ -107,9 +107,9 @@ Python has many features.
         """Test [NEEDS_INPUT] markers with punctuation in reason."""
         rag_service = RAGService()
         content = "[NEEDS_INPUT: Need data from 2020-2025 (including Q4 2024)]"
-        
+
         markers = rag_service.parse_needs_input_markers(content)
-        
+
         assert len(markers) == 1
         assert "2020-2025" in markers[0]["reason"]
         assert "(including Q4 2024)" in markers[0]["reason"]
@@ -118,9 +118,9 @@ Python has many features.
         """Test [NEEDS_INPUT] markers with special characters."""
         rag_service = RAGService()
         content = "[NEEDS_INPUT: Add chart/graph showing 50% improvement & cost analysis]"
-        
+
         markers = rag_service.parse_needs_input_markers(content)
-        
+
         assert len(markers) == 1
         assert "chart/graph" in markers[0]["reason"]
         assert "&" in markers[0]["reason"]
@@ -141,14 +141,14 @@ Content here.
 More content here.
 """
         markers = rag_service.parse_needs_input_markers(content)
-        
+
         assert len(markers) == 0
         assert markers == []
 
     def test_empty_string_raises_error(self):
         """Test that empty string raises ValueError."""
         rag_service = RAGService()
-        
+
         with pytest.raises(ValueError, match="text cannot be empty"):
             rag_service.parse_needs_input_markers("")
 
@@ -156,9 +156,9 @@ More content here.
         """Test that marker locations are accurately tracked."""
         rag_service = RAGService()
         content = "Start [NEEDS_INPUT: first] middle [NEEDS_INPUT: second] end"
-        
+
         markers = rag_service.parse_needs_input_markers(content)
-        
+
         assert len(markers) == 2
         # First marker should come before second marker
         assert markers[0]["location"] < markers[1]["location"]
@@ -171,9 +171,9 @@ More content here.
         rag_service = RAGService()
         long_reason = "Need comprehensive data including historical trends from 2015-2024, market analysis, competitor comparison, pricing strategies, customer feedback, and future projections for Q1-Q4 2025"
         content = f"[NEEDS_INPUT: {long_reason}]"
-        
+
         markers = rag_service.parse_needs_input_markers(content)
-        
+
         assert len(markers) == 1
         assert markers[0]["reason"] == long_reason
 
@@ -181,9 +181,9 @@ More content here.
         """Test [NEEDS_INPUT] marker at very beginning of content."""
         rag_service = RAGService()
         content = "[NEEDS_INPUT: Introduction needed]# Title\n\nContent follows."
-        
+
         markers = rag_service.parse_needs_input_markers(content)
-        
+
         assert len(markers) == 1
         assert markers[0]["location"] == 0
         assert markers[0]["reason"] == "Introduction needed"
@@ -192,9 +192,9 @@ More content here.
         """Test [NEEDS_INPUT] marker at very end of content."""
         rag_service = RAGService()
         content = "# Title\n\nSome content here.\n\n[NEEDS_INPUT: Conclusion needed]"
-        
+
         markers = rag_service.parse_needs_input_markers(content)
-        
+
         assert len(markers) == 1
         assert markers[0]["reason"] == "Conclusion needed"
         # Location should be near end
@@ -203,7 +203,7 @@ More content here.
     def test_malformed_markers_ignored(self):
         """Test that malformed markers are not detected."""
         rag_service = RAGService()
-        
+
         malformed_cases = [
             "NEEDS_INPUT: missing brackets",
             "[NEEDS_INPUT missing colon]",
@@ -212,7 +212,7 @@ More content here.
             "[NEEDS_INPUT ]",  # Missing colon and reason
             "[NEEDS_INPUT:",  # Missing closing bracket
         ]
-        
+
         for malformed in malformed_cases:
             content = f"# Title\n\n{malformed}\n\nMore content"
             markers = rag_service.parse_needs_input_markers(content)
@@ -238,7 +238,7 @@ result = calculate() # [NEEDS_INPUT: not a real marker]
 More text.
 """
         markers = rag_service.parse_needs_input_markers(content)
-        
+
         # Should detect both (regex doesn't parse markdown context)
         # This is expected behavior - parsing is simple regex-based
         assert len(markers) >= 1
@@ -250,9 +250,9 @@ More text.
         """Test [NEEDS_INPUT] markers with Unicode characters."""
         rag_service = RAGService()
         content = "[NEEDS_INPUT: データが必要 (Japanese: data needed) with émojis 🎯📊]"
-        
+
         markers = rag_service.parse_needs_input_markers(content)
-        
+
         assert len(markers) == 1
         assert "データが必要" in markers[0]["reason"]
         assert "émojis" in markers[0]["reason"]
