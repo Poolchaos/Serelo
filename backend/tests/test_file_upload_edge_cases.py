@@ -27,14 +27,14 @@ class TestMalformedFileParsing:
         # Create minimal DOCX structure with no text
         import zipfile
         from io import BytesIO
-        
+
         docx_bytes = BytesIO()
         with zipfile.ZipFile(docx_bytes, 'w') as zf:
             # Minimal DOCX structure without content
             zf.writestr('_rels/.rels', '<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"></Relationships>')
             zf.writestr('[Content_Types].xml', '<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"></Types>')
             zf.writestr('word/document.xml', '<?xml version="1.0"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body></w:body></w:document>')
-        
+
         # Malformed DOCX will raise error about relationships
         with pytest.raises(ValueError, match="Failed to parse DOCX"):
             _parse_docx(docx_bytes.getvalue())
@@ -42,7 +42,7 @@ class TestMalformedFileParsing:
     def test_parse_corrupted_docx_raises_error(self):
         """Test parsing corrupted DOCX file raises ValueError."""
         corrupted_bytes = b"This is not a valid DOCX file"
-        
+
         with pytest.raises(ValueError, match="Failed to parse DOCX"):
             _parse_docx(corrupted_bytes)
 
@@ -50,7 +50,7 @@ class TestMalformedFileParsing:
         """Test parsing PDF with no pages raises ValueError."""
         # Create minimal PDF with no pages (corrupted structure)
         pdf_bytes = b"%PDF-1.4\n%%EOF"
-        
+
         with pytest.raises(ValueError, match="Failed to parse PDF|corrupted"):
             _parse_pdf(pdf_bytes)
 
@@ -63,7 +63,7 @@ class TestMalformedFileParsing:
             mock_pdf = Mock()
             mock_pdf.pages = [mock_page]
             mock_reader.return_value = mock_pdf
-            
+
             with pytest.raises(ValueError, match="image-based.*no extractable text"):
                 _parse_pdf(b"dummy pdf bytes")
 
@@ -72,7 +72,7 @@ class TestMalformedFileParsing:
         with patch('app.tasks.parsing.pypdf.PdfReader') as mock_reader:
             import pypdf.errors
             mock_reader.side_effect = pypdf.errors.PdfReadError("File is encrypted")
-            
+
             with pytest.raises(ValueError, match="corrupted or password-protected"):
                 _parse_pdf(b"encrypted pdf bytes")
 
@@ -84,7 +84,7 @@ class TestMalformedFileParsing:
             mock_pdf = Mock()
             mock_pdf.pages = [mock_page]
             mock_reader.return_value = mock_pdf
-            
+
             with pytest.raises(ValueError, match="image-based.*no extractable text"):
                 _parse_pdf(b"minimal pdf bytes")
 
@@ -92,7 +92,7 @@ class TestMalformedFileParsing:
         """Test parsing markdown file with binary/non-UTF8 content."""
         # Binary content that's not valid UTF-8
         binary_bytes = bytes([0xFF, 0xFE, 0xFD, 0x00, 0x01, 0x02])
-        
+
         # chardet may detect an encoding and decode successfully
         # or fail with encoding error - both are acceptable
         try:
