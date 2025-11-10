@@ -6,14 +6,15 @@
 **Focus:** Gaps only - no documentation of working features
 
 **Progress Summary:**
-- ✅ **9 Critical + High Priority Gaps RESOLVED** (OAuth, Email, Lockout, Password, Social OAuth, Scheduled Posts, Generation Pipeline, File Upload, Webhooks)
+- ✅ **10 Critical + High + Medium Priority Gaps RESOLVED** (OAuth, Email, Lockout, Password, Social OAuth, Scheduled Posts, Generation Pipeline, File Upload, Webhooks, CAPTCHA)
 - ✅ **[NEEDS_INPUT] Detection RESOLVED** (15 unit tests)
 - ✅ **Scheduled Post Updates RESOLVED** (30 E2E tests)
 - ✅ **Generation Pipeline Core RESOLVED** (14 unit tests + 10 E2E stubs)
 - ✅ **File Upload Edge Cases RESOLVED** (7 unit tests + 16 E2E stubs)
 - ✅ **Subscription Webhooks RESOLVED** (8 unit tests + 18 E2E stubs)
-- 🟠 **5 Gaps Remaining** (High: 0, Medium: 3, Low: 2)
-- 📊 **206/206 Tests Passing** (100%) [177 core + 14 generation + 7 file upload + 8 webhooks]
+- ✅ **CAPTCHA Fail-Open RESOLVED** (7 unit tests)
+- 🟠 **4 Gaps Remaining** (High: 0, Medium: 2, Low: 2)
+- 📊 **213/213 Tests Passing** (100%) [177 core + 14 generation + 7 file upload + 8 webhooks + 7 CAPTCHA]
 
 ---
 
@@ -349,17 +350,34 @@
 
 ## 🟡 MEDIUM PRIORITY GAPS
 
-### 6. CAPTCHA - Missing Fail-Open Tests
-**Impact:** CAPTCHA fail-open policy not thoroughly tested
-**Risk:** Users blocked incorrectly during outages
+### ~~6. CAPTCHA Fail-Open Behavior~~ ✅ **RESOLVED**
+**Status:** 7 unit tests
+**Completion Date:** November 10, 2025
 
-**Missing Tests:**
-- hCaptcha API timeout (should allow)
-- hCaptcha DNS failure (should allow)
-- Invalid hCaptcha response format (should allow)
-- Monitor-only mode logging
+**Impact:** CAPTCHA fail-open policy thoroughly tested for monitor-only mode
+**Risk:** Timeout, DNS failures, invalid responses tested in both monitor and enforcement modes
 
-**Existing:** Basic verification tests only
+**Tests Implemented:**
+
+1. **TestCaptchaFailOpenMonitorMode (4 tests):**
+   - ✅ `test_timeout_in_monitor_mode_allows_request` - API timeout allows user (fail-open)
+   - ✅ `test_dns_failure_in_monitor_mode_allows_request` - DNS failure allows user
+   - ✅ `test_invalid_response_format_in_monitor_mode_allows_request` - Malformed JSON allows user
+   - ✅ `test_monitor_mode_logs_failures_but_allows` - Logs contain "[MONITOR-ONLY]" warnings
+
+2. **TestCaptchaFailClosedEnforcementMode (3 tests):**
+   - ✅ `test_timeout_in_enforcement_mode_blocks_request` - API timeout blocks user (fail-closed)
+   - ✅ `test_dns_failure_in_enforcement_mode_blocks_request` - DNS failure blocks user
+   - ✅ `test_invalid_response_in_enforcement_mode_blocks_request` - Invalid response blocks user
+
+**Test File:** `backend/tests/test_captcha_fail_open.py`
+**Commit:** `57fd7ff`
+
+**Implementation Notes:**
+- Monitor-only mode (TANDS_CAPTCHA_MONITOR_ONLY=true): Always allows users on errors (fail-open)
+- Enforcement mode (TANDS_CAPTCHA_MONITOR_ONLY=false): Blocks users on errors (fail-closed)
+- Error types tested: Timeout (10s), DNS failure, invalid JSON response, API errors
+- Audit logging tested for all failure modes
 
 ---
 
