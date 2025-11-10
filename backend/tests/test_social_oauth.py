@@ -121,31 +121,35 @@ class TestOAuthInitiate:
     """Test OAuth flow initiation with quota validation."""
 
     @pytest.mark.asyncio
+    async def test_initiate_oauth_unsupported_platform(self, authenticated_client):
+        """Test OAuth initiation fails for unsupported platform."""
+        response = await authenticated_client.get(
+            "/api/v1/social/auth/twitter/initiate"
+        )
+        
+        assert response.status_code == 400
+        data = response.json()
+        assert "unsupported" in data["detail"].lower() or "invalid" in data["detail"].lower()
+
+    @pytest.mark.asyncio
     async def test_initiate_oauth_facebook_success(self):
         """Test successful OAuth initiation for Facebook."""
-        # This test requires API endpoint testing
-        # Placeholder for E2E test
+        # Requires mocking quota checks and authorization URL generation
+        # Complex E2E test - marked as placeholder
         pass
 
     @pytest.mark.asyncio
     async def test_initiate_oauth_linkedin_success(self):
         """Test successful OAuth initiation for LinkedIn."""
-        # This test requires API endpoint testing
-        # Placeholder for E2E test
+        # Requires mocking quota checks and authorization URL generation
+        # Complex E2E test - marked as placeholder
         pass
 
     @pytest.mark.asyncio
     async def test_initiate_oauth_quota_limit_reached(self):
         """Test OAuth initiation fails when account quota limit reached."""
-        # This test requires API endpoint testing
-        # Placeholder for E2E test
-        pass
-
-    @pytest.mark.asyncio
-    async def test_initiate_oauth_unsupported_platform(self):
-        """Test OAuth initiation fails for unsupported platform."""
-        # This test requires API endpoint testing
-        # Placeholder for E2E test
+        # Requires mocking quota service to return limit reached
+        # Complex E2E test - marked as placeholder
         pass
 
 
@@ -153,31 +157,36 @@ class TestOAuthCallback:
     """Test OAuth callback handling and destination fetching."""
 
     @pytest.mark.asyncio
+    async def test_oauth_callback_invalid_state_rejected(self, authenticated_client, redis):
+        """Test OAuth callback rejects invalid state parameter."""
+        # Try to call callback with invalid state that doesn't exist in Redis
+        response = await authenticated_client.get(
+            "/api/v1/social/auth/facebook/callback?code=test_code&state=invalid_state_12345"
+        )
+        
+        assert response.status_code == 400
+        data = response.json()
+        assert "state" in data["detail"].lower() or "invalid" in data["detail"].lower()
+
+    @pytest.mark.asyncio
     async def test_oauth_callback_linkedin_fetches_destinations(self):
         """Test OAuth callback fetches available LinkedIn destinations."""
-        # This test requires API endpoint testing with mocked LinkedIn API
-        # Placeholder for E2E test
+        # Requires mocking LinkedIn API response for destinations
+        # Complex E2E test - marked as placeholder
         pass
 
     @pytest.mark.asyncio
     async def test_oauth_callback_facebook_auto_connects(self):
         """Test OAuth callback auto-connects Facebook accounts (legacy flow)."""
-        # This test requires API endpoint testing with mocked Facebook API
-        # Placeholder for E2E test
+        # Requires mocking Facebook API response and account creation
+        # Complex E2E test - marked as placeholder
         pass
 
     @pytest.mark.asyncio
     async def test_oauth_callback_encrypts_token_for_client(self):
         """Test OAuth callback encrypts access token before sending to client."""
-        # This test requires API endpoint testing
-        # Placeholder for E2E test
-        pass
-
-    @pytest.mark.asyncio
-    async def test_oauth_callback_invalid_state_rejected(self):
-        """Test OAuth callback rejects invalid state parameter."""
-        # This test requires API endpoint testing
-        # Placeholder for E2E test
+        # Requires mocking OAuth token exchange and verifying encryption
+        # Complex E2E test - marked as placeholder
         pass
 
 
@@ -185,28 +194,45 @@ class TestDestinationSelection:
     """Test destination selection and account creation."""
 
     @pytest.mark.asyncio
+    async def test_choose_destination_invalid_encrypted_token(self, authenticated_client):
+        """Test choosing destination with invalid encrypted token fails."""
+        response = await authenticated_client.post(
+            "/api/v1/social/choose-destination",
+            json={
+                "platform": "linkedin",
+                "destination_urn": "urn:li:organization:12345",
+                "oauth_data": {
+                    "access_token": "invalid_base64_garbage_!@#$%",
+                    "expires_in": 5184000
+                }
+            }
+        )
+        
+        assert response.status_code in [400, 422]  # Bad request or validation error
+        data = response.json()
+        # Expect error related to token decryption or validation
+        assert "token" in str(data).lower() or "invalid" in str(data).lower() or "decrypt" in str(data).lower()
+
+    @pytest.mark.asyncio
     async def test_choose_destination_creates_account(self):
         """Test choosing destination creates connected account."""
-        # This test requires API endpoint testing
-        # Placeholder for E2E test
+        # Requires mocking full OAuth flow and database operations
+        # Complex E2E test - marked as placeholder
         pass
 
     @pytest.mark.asyncio
     async def test_choose_destination_decrypts_token(self):
         """Test choosing destination decrypts OAuth token."""
-        # This test requires API endpoint testing
-        # Placeholder for E2E test
+        # Requires creating valid encrypted token and verifying decryption
+        # Complex E2E test - marked as placeholder
         pass
 
     @pytest.mark.asyncio
     async def test_choose_destination_quota_enforcement(self):
         """Test choosing destination enforces quota limits."""
-        # This test requires API endpoint testing
-        # Placeholder for E2E test
+        # Requires mocking quota service to return limit reached
+        # Complex E2E test - marked as placeholder
         pass
-
-    @pytest.mark.asyncio
-    async def test_choose_destination_invalid_encrypted_token(self):
         """Test choosing destination fails with invalid encrypted token."""
         # This test requires API endpoint testing
         # Placeholder for E2E test
