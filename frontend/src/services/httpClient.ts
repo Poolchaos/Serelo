@@ -204,8 +204,16 @@ class HttpClient {
 
         // Handle 401 (token expired) with automatic refresh
         if (response.status === 401 && !this.isRefreshing) {
+          const timestamp = new Date().toISOString();
+          console.warn(`[HTTP-AUTH] 401 received at ${timestamp}`, {
+            url,
+            method: config.method,
+            attempt
+          });
+
           const refreshed = await this.handleTokenRefresh();
           if (refreshed && config.headers) {
+            console.log('[HTTP-AUTH] ✓ Token refresh successful, retrying request');
             // Update Authorization header with new token
             const token = authService.getAccessToken();
             if (token) {
@@ -215,6 +223,11 @@ class HttpClient {
             }
           } else {
             // Refresh failed - logout and redirect to login
+            console.error(`[HTTP-AUTH] 🚪 TRIGGERING AUTO-LOGOUT at ${new Date().toISOString()}`, {
+              reason: 'Token refresh failed in httpClient',
+              url,
+              userInitiated: false
+            });
             authService.logout();
             window.location.href = '/login';
             throw new TokenExpiredError();
