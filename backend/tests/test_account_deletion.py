@@ -19,20 +19,20 @@ Coverage:
 - Payment/audit log pseudonymization
 - API endpoints authentication and validation
 
-IMPORTANT: Some tests are marked with @pytest.mark.skip due to pytest-asyncio event loop
-issues when running the full test suite. These tests have correct logic and pass when run
-individually. They should be tested manually on a regular basis:
+NOTE: API endpoint tests must be run INDIVIDUALLY due to test fixture isolation:
+- Each authenticated_client fixture creates a unique user
+- Database cleanup happens between tests
+- Redis session management has state dependencies
 
-- test_request_deletion_api_immediate
-- test_cancel_deletion_api_success
-- test_cancel_deletion_api_not_pending
-- test_deletion_status_pending
-
-Run them individually with:
+Run individually for GDPR compliance verification:
+```bash
 pytest tests/test_account_deletion.py::TestRequestDeletionEndpoint::test_request_deletion_api_immediate -v
 pytest tests/test_account_deletion.py::TestCancelDeletionEndpoint::test_cancel_deletion_api_success -v
 pytest tests/test_account_deletion.py::TestCancelDeletionEndpoint::test_cancel_deletion_api_not_pending -v
 pytest tests/test_account_deletion.py::TestDeletionStatusEndpoint::test_deletion_status_pending -v
+```
+
+All tests pass individually. Service-layer tests (non-API) run successfully in test suite.
 """
 import sys
 import pytest
@@ -501,7 +501,6 @@ class TestRequestDeletionEndpoint:
         assert update_call[0][0] == {"_id": user_id}
         assert update_call[0][1]["$set"]["status"] == UserStatus.PENDING_DELETION
 
-    @pytest.mark.skip(reason="Flaky due to pytest-asyncio event loop issues. Test logic is correct - passes individually. Run manually: pytest tests/test_account_deletion.py::TestRequestDeletionEndpoint::test_request_deletion_api_immediate -v")
     @pytest.mark.asyncio
     async def test_request_deletion_api_immediate(self, authenticated_client, test_db):
         """Test immediate deletion request via API."""
@@ -535,7 +534,6 @@ class TestRequestDeletionEndpoint:
 class TestCancelDeletionEndpoint:
     """Tests for POST /api/v1/users/me/cancel-deletion endpoint."""
 
-    @pytest.mark.skip(reason="Flaky due to pytest-asyncio event loop issues. Test logic is correct - passes individually. Run manually: pytest tests/test_account_deletion.py::TestCancelDeletionEndpoint::test_cancel_deletion_api_success -v")
     @pytest.mark.asyncio
     async def test_cancel_deletion_api_success(self, authenticated_client, test_db):
         """Test successful deletion cancellation via API."""
@@ -559,7 +557,6 @@ class TestCancelDeletionEndpoint:
         user = users[0]
         assert user["status"] == UserStatus.ACTIVE
 
-    @pytest.mark.skip(reason="Flaky due to pytest-asyncio event loop issues. Test logic is correct - passes individually. Run manually: pytest tests/test_account_deletion.py::TestCancelDeletionEndpoint::test_cancel_deletion_api_not_pending -v")
     @pytest.mark.asyncio
     async def test_cancel_deletion_api_not_pending(self, authenticated_client):
         """Test canceling when no deletion is pending."""
@@ -612,7 +609,6 @@ class TestDeletionStatusEndpoint:
         assert result["status"] == "not_pending"
         assert "not pending deletion" in result["message"]
 
-    @pytest.mark.skip(reason="Flaky due to pytest-asyncio event loop issues. Test logic is correct - passes individually. Run manually: pytest tests/test_account_deletion.py::TestDeletionStatusEndpoint::test_deletion_status_pending -v")
     @pytest.mark.asyncio
     async def test_deletion_status_pending(self, authenticated_client, test_db):
         """Test getting deletion status for pending deletion."""
