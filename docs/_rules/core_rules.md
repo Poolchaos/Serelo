@@ -278,9 +278,44 @@ Restricted/Personal data must have explicit retention and deletion workflows def
   * `test(integration): add user isolation test suite`
   * `chore(deps): update dependencies to latest stable`
 
-**12.1 Commit Validation Rule:** All commits must pass automated checks (lint, tests, security scans) before being merged. Commits that do not follow `type(scope): description` must be rejected by CI.
+**12.1 Test-Before-Commit Rule (MANDATORY):**
 
-**12.2 Branch Naming Rule:** Feature branches must follow `feature/<area>-<short-name>`, fixes must follow `fix/<area>-<short-name>`, and release branches must follow `release/<version>`.
+**NO CODE OR TEST FILES MAY BE COMMITTED UNTIL ALL AFFECTED TESTS PASS.**
+
+**Process:**
+1. After creating or modifying code/tests, **RUN THE TESTS IMMEDIATELY**
+2. If tests fail, **FIX THE CODE OR TESTS** until all pass
+3. Only commit once test suite shows 100% pass rate for affected tests
+4. Document test execution results before committing
+
+**Rationale:** Prevents committing broken code that blocks other work and maintains codebase quality. Every commit should represent a working, tested state.
+
+**Exceptions:** NONE. If tests cannot pass due to missing dependencies or environment issues, those issues must be resolved first before any commit.
+
+**12.1.1 Test Integrity Rule (CRITICAL):**
+
+**TESTS MUST VALIDATE CORRECTNESS, NOT ACCOMMODATE BROKEN CODE.**
+
+**When tests fail:**
+1. **FIRST:** Assume the production code is broken, not the test
+2. **Investigate:** Understand what the test is validating and why it fails
+3. **Fix the code:** Modify production code to meet the test's requirements
+4. **Only modify tests if:**
+   - Test expectations are factually wrong (based on misunderstanding of requirements)
+   - Test is checking for incorrect behavior
+   - Service API legitimately changed and tests need updating to match new contract
+
+**NEVER:**
+- Change test assertions to make broken code pass
+- Weaken test coverage to avoid failures
+- Add conditional logic to tests to bypass legitimate failures
+- Lower test standards to accommodate poor implementation
+
+**The goal of tests is to find broken code, not to validate whatever code exists.**
+
+**12.2 Commit Validation Rule:** All commits must pass automated checks (lint, tests, security scans) before being merged. Commits that do not follow `type(scope): description` must be rejected by CI.
+
+**12.3 Branch Naming Rule:** Feature branches must follow `feature/<area>-<short-name>`, fixes must follow `fix/<area>-<short-name>`, and release branches must follow `release/<version>`.
 
 ---
 
