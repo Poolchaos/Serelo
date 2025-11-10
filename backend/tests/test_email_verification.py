@@ -357,12 +357,12 @@ class TestVerificationDuringRegistration:
                     # Check user in database
                     user = await db.users.find_one({"email": "newuser@example.com"})
                     assert user is not None
-                    
+
                     # In test mode (TEST_MODE=true env var), users are auto-verified
                     # Check TEST_MODE to adjust expectations
                     import os
                     test_mode = os.getenv("TEST_MODE", "false").lower() == "true"
-                    
+
                     if test_mode:
                         # In test mode: users auto-verified, no token needed
                         assert user["is_verified"] is True
@@ -382,7 +382,7 @@ class TestVerificationDuringRegistration:
         """Test that login is blocked for unverified users."""
         # Create unverified user with correct password hash
         from app.core.security import hash_password
-        
+
         user_id = ObjectId()
         password_hash = hash_password("password")
 
