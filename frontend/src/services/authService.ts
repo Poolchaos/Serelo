@@ -223,6 +223,15 @@ class AuthService {
    * Backend clears HttpOnly cookie
    */
   async logout(): Promise<void> {
+    const timestamp = new Date().toISOString();
+    const stackTrace = new Error().stack;
+
+    console.log(`[AUTH-LOGOUT] Logout initiated at ${timestamp}`, {
+      caller: stackTrace?.split('\n')[2]?.trim() || 'unknown',
+      hasAccessToken: !!localStorage.getItem('access_token'),
+      hasRefreshCookie: document.cookie.includes('refresh_token')
+    });
+
     auditLogger.logAuthEvent(
       'logout',
       'User logout initiated',
@@ -236,13 +245,15 @@ class AuthService {
         credentials: 'include',
       });
 
+      console.log(`[AUTH-LOGOUT] Backend logout successful at ${new Date().toISOString()}`);
+
       auditLogger.logAuthEvent(
         'logout',
         'User logout successful',
         {}
       );
     } catch (error) {
-      console.error('[Auth] Logout request failed:', error);
+      console.error(`[AUTH-LOGOUT] Backend logout failed at ${new Date().toISOString()}:`, error);
 
       auditLogger.logAuthEvent(
         'logout',
@@ -255,7 +266,7 @@ class AuthService {
       localStorage.removeItem('access_token');
       csrfService.clearToken();
       this.stopTokenRefresh();
-      console.log('[Auth] Logout complete');
+      console.log(`[AUTH-LOGOUT] ✓ Logout complete at ${new Date().toISOString()} - all tokens cleared`);
     }
   }
 
@@ -264,12 +275,15 @@ class AuthService {
    * No request body needed - cookie sent automatically
    */
   async refreshAccessToken(): Promise<boolean> {
+    const startTime = new Date().toISOString();
+    console.log(`[AUTH-REFRESH] Starting token refresh at ${startTime}`);
+
     try {
       auditLogger.logAuthEvent(
         'token_refresh',
         'Token refresh attempt',
         {
-          tokenType: 'access_token',
+          tokenType: 'access_token'
         }
       );
 
@@ -278,15 +292,36 @@ class AuthService {
         credentials: 'include', // Browser sends cookie automatically
       });
 
+      const endTime = new Date().toISOString();
+      console.log(`[AUTH-REFRESH] Response received at ${endTime}`, {
+        status: response.status,
+        ok: response.ok,
+        statusText: response.statusText
+      });
+
       if (!response.ok) {
-        console.error('[Auth] Token refresh failed');
+        // Try to get error details from response body
+        let errorDetail = 'Unknown error';
+        try {
+          const errorData = await response.json();
+          errorDetail = errorData.detail || errorData.message || JSON.stringify(errorData);
+        } catch (e) {
+          errorDetail = `HTTP ${response.status} ${response.statusText}`;
+        }
+
+        console.error(`[AUTH-REFRESH] ✗ FAILED at ${endTime}`, {
+          status: response.status,
+          statusText: response.statusText,
+          errorDetail,
+          hasCookies: document.cookie.includes('refresh_token')
+        });
 
         auditLogger.logAuthEvent(
           'token_refresh',
           'Token refresh failed - invalid refresh token',
           {
             tokenType: 'access_token',
-            failureReason: `HTTP ${response.status}`,
+            failureReason: `HTTP ${response.status}: ${errorDetail}`
           },
           'warn'
         );
@@ -299,30 +334,38 @@ class AuthService {
       // Update access token
       localStorage.setItem('access_token', data.access_token);
 
+      console.log(`[AUTH-REFRESH] ✓ SUCCESS at ${endTime}`, {
+        tokenType: data.token_type,
+        expiresIn: data.expires_in
+      });
+
       auditLogger.logAuthEvent(
         'token_refresh',
         'Token refresh successful',
         {
-          tokenType: data.token_type,
+          tokenType: data.token_type
         }
       );
 
-      console.log('[Auth] Token refreshed successfully');
       return true;
     } catch (error) {
-      console.error('[Auth] Token refresh error:', error);
+      const errorTime = new Date().toISOString();
+      console.error(`[AUTH-REFRESH] ✗ EXCEPTION at ${errorTime}:`, error, {
+        errorType: error instanceof Error ? error.constructor.name : typeof error,
+        message: error instanceof Error ? error.message : String(error),
+        stack: error instanceof Error ? error.stack : undefined
+      });
 
       auditLogger.logAuthEvent(
         'token_refresh',
         'Token refresh error',
         {
           tokenType: 'access_token',
-          failureReason: error instanceof Error ? error.message : 'Unknown error',
+          failureReason: error instanceof Error ? error.message : 'Unknown error'
         },
         'error'
       );
 
-      this.stopTokenRefresh();
       return false;
     }
   }

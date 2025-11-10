@@ -1365,12 +1365,27 @@ def generate_post(
     # Support both new int (word count) and legacy string (preset) formats
     from app.core.defaults import get_default_word_count
 
+    # NEW: Preserve the original preset string for prompts that need it
+    target_length_preset = None  # Will be set if we can determine the preset
+
     if isinstance(target_length, int):
-        # New format: direct word count
+        # New format: direct word count from API
         target_word_count = target_length
-        logger.info(f"Using explicit target word count: {target_word_count}")
+
+        # Map word count back to preset for prompts (best-effort)
+        if target_word_count <= 500:
+            target_length_preset = "snippet"
+        elif target_word_count <= 1200:
+            target_length_preset = "feature"
+        elif target_word_count <= 2000:
+            target_length_preset = "deep-dive"
+        else:
+            target_length_preset = "pillar"
+
+        logger.info(f"Using explicit target word count: {target_word_count}, mapped to preset: '{target_length_preset}'")
     elif isinstance(target_length, str):
         # Legacy format: preset string (snippet, feature, etc.)
+        target_length_preset = target_length
         target_word_count = get_default_word_count(
             channel=channel,
             target_length=target_length
@@ -1378,6 +1393,7 @@ def generate_post(
         logger.info(f"Converted legacy preset '{target_length}' to word count: {target_word_count}")
     else:
         # Fallback to channel default
+        target_length_preset = "feature"
         target_word_count = get_default_word_count(channel=channel)
         logger.warning(f"Invalid target_length type: {type(target_length)}, using channel default: {target_word_count}")
 
@@ -1630,7 +1646,7 @@ def generate_post(
             safe_topic,
             sources,
             voice,
-            target_length,
+            target_length_preset,  # Use preset string for prompt configuration
             core_angle=None,
             custom_instructions=safe_custom_instructions,
             source_context=source_context_text
@@ -1641,7 +1657,7 @@ def generate_post(
         # Calculate section budgets after outline generated
         section_headings = [outline["h1"]] + [s["h2"] for s in outline["sections"]]
         section_budgets = calculate_section_budgets(
-            target_length=target_length,
+            target_length=target_length_preset,  # Use preset string for budget lookup
             num_sections=len(section_headings),
             section_headings=section_headings
         )
@@ -1650,7 +1666,7 @@ def generate_post(
         # Stage 2: Draft sections with quality controls
         # Progress 10-80% handled inside _generate_sections (with SSE events)
         sections_result = _generate_sections(
-            provider, outline, sources, voice, job_id, user_id, target_length,
+            provider, outline, sources, voice, job_id, user_id, target_length_preset,  # Use preset string
             section_budgets=section_budgets,
             domain=domain,
             custom_instructions=safe_custom_instructions,
