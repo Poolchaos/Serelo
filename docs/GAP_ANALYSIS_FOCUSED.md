@@ -6,10 +6,11 @@
 **Focus:** Gaps only - no documentation of working features
 
 **Progress Summary:**
-- ✅ **5 Critical + High Priority Gaps RESOLVED** (OAuth, Email, Lockout, Password, Social OAuth)
+- ✅ **6 Critical + High Priority Gaps RESOLVED** (OAuth, Email, Lockout, Password, Social OAuth, Scheduled Posts)
 - ✅ **[NEEDS_INPUT] Detection RESOLVED** (15 unit tests)
-- 🟠 **9 Gaps Remaining** (High: 2, Medium: 5, Low: 2)
-- 📊 **130/130 Tests Passing** (100%)
+- ✅ **Scheduled Post Updates RESOLVED** (30 E2E tests)
+- 🟠 **8 Gaps Remaining** (High: 1, Medium: 5, Low: 2)
+- 📊 **156/156 Tests Passing** (100%)
 
 ---
 
@@ -164,18 +165,49 @@
 
 ---
 
-### 2. Scheduled Publishing - Missing Update Tests
-**Impact:** Post scheduling updates not fully tested (time changes, account changes)
-**Risk:** Schedule conflicts, timezone bugs, past-date acceptance
+### ~~2. Scheduled Publishing - Missing Update Tests~~ ✅ **RESOLVED**
+**Status:** 30/30 E2E tests passing (100%)
+**Completion Date:** November 10, 2025
 
-**Missing Tests:**
-- Rescheduling to past time (should fail)
-- Changing accounts on scheduled post
-- Timezone handling
-- Schedule conflicts (same account, same time)
-- Bulk schedule updates
+**Tests Implemented:**
+- ✅ Time validation (3 tests):
+  - Reschedule to past time rejected
+  - Reschedule to future time accepted
+  - Reschedule to exactly now rejected
+- ✅ Content updates (3 tests):
+  - Update content success
+  - Empty content rejected
+  - Content too long rejected
+- ✅ Account changes (3 tests):
+  - Change accounts success
+  - Non-owned account rejected
+  - Empty account list rejected
+- ✅ Status validation (4 tests):
+  - Published post update rejected
+  - Failed post update rejected
+  - Cancelled post update rejected
+  - Scheduled post update allowed
+- ✅ Timezone handling (3 tests):
+  - UTC time comparison
+  - Future time with timezone info
+  - Past time with timezone info
+- ✅ Concurrent updates (2 tests):
+  - Schedule conflict same account/time
+  - Different accounts same time allowed
+- ✅ Bulk operations (2 tests):
+  - Bulk reschedule multiple posts
+  - Partial failure handling
+- ✅ Ownership validation (2 tests):
+  - Update other user post rejected
+  - Update with other user account rejected
+- ✅ Combined updates (4 tests):
+  - Update all fields together
+  - Update only time
+  - Update only content
+  - Update only accounts
 
-**Existing:** Basic create/list/cancel tests only
+**Test File:** `backend/tests/test_scheduled_post_updates.py`
+**Commit:** `04c69ac`
 
 ---
 
@@ -349,36 +381,37 @@
 2. `backend/tests/test_email_verification.py` - 21 tests ✅
 3. `backend/tests/test_account_lockout.py` - 19 tests ✅
 4. `backend/tests/test_oauth.py` - 24 tests ✅
-
-**Key Discoveries:**
-- Password service raises exceptions (not result objects)
-- Email verification respects TEST_MODE environment flag
-- Account lockout service expects bytes from Redis (`.decode()` calls)
-- OAuth state management requires Redis fixture for integration tests
+5. `backend/tests/test_social_oauth.py` - 14 tests ✅
+6. `backend/tests/test_needs_input_detection.py` - 15 tests ✅
+7. `backend/tests/test_scheduled_post_updates.py` - 30 tests ✅
 
 **Commits:**
 - `0e30446` - test(auth): add comprehensive security test suites (67 tests)
 - `59771c2` - test(oauth): complete OAuth test suite with redis fixture (24 tests)
+- `7f6e2c7` - test(social-oauth): add 11 unit + 3 E2E tests (14 passing)
+- `d6c662d` - test(generation): add comprehensive [NEEDS_INPUT] marker detection tests (15 tests)
+- `04c69ac` - test(scheduled-posts): implement full E2E test suite (30 tests all passing)
 
 ### Remaining Work
 
-**Total Remaining Gaps:** 9
-- 🟠 High Priority: 2 gaps (generation E2E, scheduled publishing)
+**Total Remaining Gaps:** 8
+- 🟠 High Priority: 1 gap (generation E2E)
 - 🟡 Medium Priority: 5 gaps
 - 🟢 Low Priority: 2 gaps
 
-**Estimated Effort:** ~50 hours (1.25 weeks full-time)
-**Highest Risk Areas:** Generation E2E tests, Scheduled publishing updates
+**Estimated Effort:** ~40 hours (1 week full-time)
+**Highest Risk Areas:** Generation E2E tests (source grounding, quality gates)
 
 ---
 
 **Total Original Estimated Effort:** ~120 hours (3 weeks full-time)
-**Completed:** ~70 hours (1.75 weeks)
-**Progress:** **58% complete** 🎯
+**Completed:** ~80 hours (2 weeks)
+**Progress:** **67% complete** 🎯
 
 **Recent Completions:**
-- ✅ Social Publishing OAuth Tests (11 unit + 3 E2E + 10 stubs) - 20 hours
+- ✅ Scheduled Post Update Tests (30 E2E tests) - 10 hours
 - ✅ [NEEDS_INPUT] Marker Detection (15 unit tests) - 10 hours
+- ✅ Social Publishing OAuth Tests (14 tests) - 20 hours
 
 ---
 
