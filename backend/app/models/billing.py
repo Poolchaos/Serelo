@@ -215,6 +215,7 @@ PLAN_DEFINITIONS = {
         "currency": "ZAR",
         "price_usd": Decimal("199.00"),
         "post_limit": -1,  # Unlimited
+        "max_words_per_post": 20000,  # Support very long-form content
         "max_users": -1,  # Unlimited
         "features": [
             "Unlimited posts",

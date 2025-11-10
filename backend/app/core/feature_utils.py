@@ -44,11 +44,14 @@ async def get_user_plan(current_user: dict, db: Any = None) -> PlanType:
     if isinstance(user_id, str):
         user_id = ObjectId(user_id)
 
-    # Look up active subscription
-    subscription = await db.subscriptions.find_one({
-        "user_id": user_id,
-        "status": "active"
-    })
+    # Look up active subscription (get most recent if multiple exist)
+    subscription = await db.subscriptions.find_one(
+        {
+            "user_id": user_id,
+            "status": "active"
+        },
+        sort=[("created_at", -1)]  # Get most recent active subscription
+    )
 
     if not subscription:
         return PlanType.FREE

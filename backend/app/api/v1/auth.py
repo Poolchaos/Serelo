@@ -378,7 +378,7 @@ async def login_user(request: Request, body: LoginRequest, response: Response, d
             value=refresh_token,
             httponly=True,
             secure=True,  # Enable for HTTPS in production
-            samesite="strict",
+            samesite="lax",  # Changed from "strict" to allow cookies after tab wake-up
             max_age=7 * 24 * 60 * 60,  # 7 days
         )
 
@@ -497,7 +497,7 @@ async def refresh_token(
         max_age=30 * 24 * 60 * 60,  # 30 days in seconds
         httponly=True,
         secure=True,
-        samesite="strict",
+        samesite="lax",  # Lax allows cookies after tab wake-up while maintaining CSRF protection
         path="/",
     )
 

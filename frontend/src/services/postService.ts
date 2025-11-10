@@ -102,9 +102,12 @@ class PostService {
 
   /**
    * Get job status for post generation
+   * Uses silent auth failure mode to prevent logout during polling
    */
   async getJobStatus(jobId: string): Promise<JobStatus> {
-    const response = await apiClient.get<JobStatus>(`/jobs/${jobId}`);
+    const response = await apiClient.get<JobStatus>(`/jobs/${jobId}`, {
+      silentAuthFailure: true, // Don't logout if auth fails during polling
+    });
     return response.data;
   }
 
@@ -128,6 +131,7 @@ class PostService {
 
   /**
    * Poll job status until completion
+   * Handles authentication failures gracefully without logging user out
    */
   async pollJobStatus(
     jobId: string,
@@ -160,7 +164,14 @@ class PostService {
           }
         } catch (error) {
           clearInterval(interval);
-          reject(error);
+
+          // Check if this is an authentication error
+          const errorMessage = error instanceof Error ? error.message : String(error);
+          if (errorMessage.includes('Authentication failed') || errorMessage.includes('401')) {
+            reject(new Error('Your session expired during generation. Please refresh the page and try again.'));
+          } else {
+            reject(error);
+          }
         }
       }, intervalMs);
     });
