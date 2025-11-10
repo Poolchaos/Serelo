@@ -117,12 +117,12 @@ async def async_client(test_db) -> AsyncGenerator:
 @pytest_asyncio.fixture
 async def redis() -> AsyncGenerator:
     """Create Redis client for testing.
-    
+
     Note: Uses actual Redis instance from docker-compose.
     Tests should use test-specific key prefixes to avoid conflicts.
     """
     from app.db.redis_client import get_redis_client
-    
+
     client = await get_redis_client()
     yield client
     # No cleanup needed - Redis keys will naturally expire

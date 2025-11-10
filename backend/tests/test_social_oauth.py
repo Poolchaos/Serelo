@@ -126,7 +126,7 @@ class TestOAuthInitiate:
         response = await authenticated_client.get(
             "/api/v1/social/auth/twitter/initiate"
         )
-        
+
         assert response.status_code == 400
         data = response.json()
         assert "unsupported" in data["detail"].lower() or "invalid" in data["detail"].lower()
@@ -163,7 +163,7 @@ class TestOAuthCallback:
         response = await authenticated_client.get(
             "/api/v1/social/auth/facebook/callback?code=test_code&state=invalid_state_12345"
         )
-        
+
         assert response.status_code == 400
         data = response.json()
         assert "state" in data["detail"].lower() or "invalid" in data["detail"].lower()
@@ -207,7 +207,7 @@ class TestDestinationSelection:
                 }
             }
         )
-        
+
         assert response.status_code in [400, 422]  # Bad request or validation error
         data = response.json()
         # Expect error related to token decryption or validation

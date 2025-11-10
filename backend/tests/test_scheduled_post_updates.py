@@ -115,32 +115,32 @@ class TestScheduledPostTimezoneHandling:
         # Test that timezone-aware and timezone-naive datetimes are handled correctly
         now_utc = datetime.utcnow()
         future_time = now_utc + timedelta(hours=2)
-        
+
         # Both should be treated as UTC
         assert future_time > now_utc
 
     def test_future_time_with_timezone_info(self):
         """Test future time validation with timezone info."""
         from datetime import timezone
-        
+
         now_utc = datetime.utcnow()
         future_aware = datetime.now(timezone.utc) + timedelta(hours=2)
-        
+
         # Strip timezone for comparison (as done in the code)
         future_naive = future_aware.replace(tzinfo=None)
-        
+
         assert future_naive > now_utc
 
     def test_past_time_with_timezone_info(self):
         """Test past time rejection with timezone info."""
         from datetime import timezone
-        
+
         now_utc = datetime.utcnow()
         past_aware = datetime.now(timezone.utc) - timedelta(hours=1)
-        
+
         # Strip timezone for comparison
         past_naive = past_aware.replace(tzinfo=None)
-        
+
         assert past_naive < now_utc
 
 
