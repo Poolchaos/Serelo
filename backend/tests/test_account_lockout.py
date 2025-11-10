@@ -101,7 +101,7 @@ class TestAccountLockoutBasics:
         # - Second incr: lockout count (1st lockout)
         mock_redis.incr.side_effect = [5, 1]
         mock_redis.get.return_value = None  # No existing lockout
-        
+
         result = await lockout_service.record_failed_attempt("user@example.com", "1.2.3.4")
 
         assert result["locked"] is True
