@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException, status, Query
 from typing import Optional, List, Dict, Any
 from datetime import datetime
 
-from app.api.v1.users import get_current_user
+from app.api.deps import get_admin_user
 from app.db.mongodb import get_database
 from app.core.feature_flags import feature_flags, rollout_manager, FeatureFlag, emergency_disable, emergency_enable
 from app.monitoring.bulk_monitoring import metrics_collector, HealthChecker, bulk_logger
@@ -18,31 +18,11 @@ from app.core.safeguards import get_system_safeguards
 router = APIRouter(prefix="/admin/bulk", tags=["Admin - Bulk Generation"])
 
 
-def require_admin_access(current_user: dict = Depends(get_current_user)):
-    """Require admin access for admin endpoints."""
-    # In production, check actual admin role/permissions
-    # For now, allow any authenticated user (would be restricted in production)
-    if not current_user:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Authentication required"
-        )
-
-    # TODO: Add actual admin role check
-    # if current_user.get("role") != "admin":
-    #     raise HTTPException(
-    #         status_code=status.HTTP_403_FORBIDDEN,
-    #         detail="Admin access required"
-    #     )
-
-    return current_user
-
-
 @router.get("/health")
 async def get_bulk_system_health(
     include_metrics: bool = Query(default=True),
     include_resources: bool = Query(default=False),
-    admin_user: dict = Depends(require_admin_access),
+    admin_user: dict = Depends(get_admin_user),
     db=Depends(get_database),
 ):
     """
@@ -120,7 +100,7 @@ async def get_bulk_system_health(
 @router.get("/metrics")
 async def get_bulk_metrics(
     reset: bool = Query(default=False),
-    admin_user: dict = Depends(require_admin_access),
+    admin_user: dict = Depends(get_admin_user),
 ):
     """
     Get operational metrics for bulk generation system.
@@ -145,7 +125,7 @@ async def get_bulk_metrics(
 
 @router.get("/feature-flags")
 async def get_feature_flags(
-    admin_user: dict = Depends(require_admin_access),
+    admin_user: dict = Depends(get_admin_user),
 ):
     """Get current feature flag configuration."""
     return feature_flags.get_all_flags()
@@ -155,7 +135,7 @@ async def get_feature_flags(
 async def update_feature_flag(
     flag_name: str,
     enabled: bool,
-    admin_user: dict = Depends(require_admin_access),
+    admin_user: dict = Depends(get_admin_user),
 ):
     """Update a feature flag value."""
     try:
@@ -191,7 +171,7 @@ async def update_feature_flag(
 @router.post("/emergency-disable")
 async def emergency_disable_bulk_generation(
     reason: str = Query(..., description="Reason for emergency disable"),
-    admin_user: dict = Depends(require_admin_access),
+    admin_user: dict = Depends(get_admin_user),
 ):
     """Emergency disable all bulk generation features."""
     emergency_disable()
@@ -217,7 +197,7 @@ async def emergency_disable_bulk_generation(
 
 @router.post("/emergency-enable")
 async def emergency_enable_bulk_generation(
-    admin_user: dict = Depends(require_admin_access),
+    admin_user: dict = Depends(get_admin_user),
 ):
     """Re-enable bulk generation features after emergency disable."""
     emergency_enable()
@@ -243,7 +223,7 @@ async def emergency_enable_bulk_generation(
 async def get_active_bulk_jobs(
     limit: int = Query(default=50, le=200),
     status_filter: Optional[str] = Query(default=None),
-    admin_user: dict = Depends(require_admin_access),
+    admin_user: dict = Depends(get_admin_user),
     db=Depends(get_database),
 ):
     """Get list of active bulk generation jobs."""
@@ -306,7 +286,7 @@ async def get_active_bulk_jobs(
 async def cancel_bulk_job(
     job_id: str,
     reason: str = Query(..., description="Reason for cancellation"),
-    admin_user: dict = Depends(require_admin_access),
+    admin_user: dict = Depends(get_admin_user),
     db=Depends(get_database),
 ):
     """Cancel a specific bulk generation job."""
@@ -363,7 +343,7 @@ async def cancel_bulk_job(
 async def get_user_bulk_stats(
     user_id: Optional[str] = Query(default=None),
     days: int = Query(default=7, le=90),
-    admin_user: dict = Depends(require_admin_access),
+    admin_user: dict = Depends(get_admin_user),
     db=Depends(get_database),
 ):
     """Get bulk generation statistics by user."""
