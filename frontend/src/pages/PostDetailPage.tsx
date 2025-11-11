@@ -713,15 +713,15 @@ ${post.bodyMd.split('\n').map(line => {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-gray-100 flex items-center justify-center">
-        <p className="text-gray-600">Loading post...</p>
+      <div className="min-h-screen bg-neutral-50 dark:bg-neutral-900 flex items-center justify-center">
+        <p className="text-neutral-600 dark:text-neutral-400">Loading post...</p>
       </div>
     );
   }
 
   if (error || !post) {
     return (
-      <div className="min-h-screen bg-gray-100 flex items-center justify-center">
+      <div className="min-h-screen bg-neutral-50 dark:bg-neutral-900 flex items-center justify-center">
         <div className="text-center">
           <p className="error-text mb-4">{error || 'Post not found'}</p>
           <Link to="/dashboard" className="btn btn-primary flex items-center justify-center gap-2">
@@ -734,27 +734,27 @@ ${post.bodyMd.split('\n').map(line => {
   }
 
   return (
-    <div className="min-h-screen bg-gray-100">
+    <div className="min-h-screen bg-neutral-50 dark:bg-neutral-900">
       {/* Navigation Bar */}
-      <nav className="bg-white shadow-sm">
+      <nav className="bg-white dark:bg-neutral-800 shadow-sm border-b border-neutral-200 dark:border-neutral-700">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex justify-between h-16">
             <div className="flex items-center">
-              <Link to={`/projects/${post.projectId}`} className="text-blue-600 hover:text-blue-700 mr-4 flex items-center gap-2">
+              <Link to={`/projects/${post.projectId}`} className="text-primary-600 hover:text-primary-700 dark:text-primary-400 dark:hover:text-primary-300 mr-4 flex items-center gap-2">
                 <ArrowLeft className="w-4 h-4" />
                 Back to Project
               </Link>
-              <h1 className="text-xl font-bold text-gray-900">Post Details</h1>
+              <h1 className="text-xl font-bold text-neutral-900 dark:text-white">Post Details</h1>
             </div>
             <div className="flex items-center gap-3">
               {/* View Mode Toggle */}
-              <div className="flex rounded-lg border border-gray-300 overflow-hidden">
+              <div className="flex rounded-lg border border-neutral-300 dark:border-neutral-600 overflow-hidden">
                 <button
                   onClick={() => setViewMode('rendered')}
                   className={`px-4 py-2 text-sm font-medium transition-colors ${
                     viewMode === 'rendered'
-                      ? 'bg-blue-600 text-white'
-                      : 'bg-white text-gray-700 hover:bg-gray-50'
+                      ? 'bg-primary-600 text-white dark:bg-primary-500'
+                      : 'bg-white dark:bg-neutral-700 text-neutral-700 dark:text-neutral-200 hover:bg-neutral-50 dark:hover:bg-neutral-600'
                   }`}
                 >
                   Rendered
@@ -763,8 +763,8 @@ ${post.bodyMd.split('\n').map(line => {
                   onClick={() => setViewMode('markdown')}
                   className={`px-4 py-2 text-sm font-medium transition-colors ${
                     viewMode === 'markdown'
-                      ? 'bg-blue-600 text-white'
-                      : 'bg-white text-gray-700 hover:bg-gray-50'
+                      ? 'bg-primary-600 text-white dark:bg-primary-500'
+                      : 'bg-white dark:bg-neutral-700 text-neutral-700 dark:text-neutral-200 hover:bg-neutral-50 dark:hover:bg-neutral-600'
                   }`}
                 >
                   Markdown
@@ -819,83 +819,83 @@ ${post.bodyMd.split('\n').map(line => {
                 </button>
 
                 {/* Dropdown Menu */}
-                <div className="absolute right-0 mt-2 w-56 bg-white rounded-lg shadow-lg border border-gray-200 opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200 z-10">
+                <div className="absolute right-0 mt-2 w-56 bg-white dark:bg-neutral-800 rounded-lg shadow-lg border border-neutral-200 dark:border-neutral-700 opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200 z-10">
                   <div className="py-2">
                     <button
                       onClick={handleDownloadMarkdown}
-                      className="w-full text-left px-4 py-2 hover:bg-gray-100 flex items-center gap-3"
+                      className="w-full text-left px-4 py-2 hover:bg-neutral-100 dark:hover:bg-neutral-700 flex items-center gap-3"
                     >
-                      <FileText className="w-5 h-5 text-gray-600" />
+                      <FileText className="w-5 h-5 text-neutral-600 dark:text-neutral-400" />
                       <div>
-                        <div className="font-medium text-gray-900">Markdown (.md)</div>
-                        <div className="text-xs text-gray-500">GitHub, Dev.to, etc.</div>
+                        <div className="font-medium text-neutral-900 dark:text-white">Markdown (.md)</div>
+                        <div className="text-xs text-neutral-500 dark:text-neutral-400">GitHub, Dev.to, etc.</div>
                       </div>
                     </button>
 
                     <button
                       onClick={handleDownloadHTML}
-                      className="w-full text-left px-4 py-2 hover:bg-gray-100 flex items-center gap-3"
+                      className="w-full text-left px-4 py-2 hover:bg-neutral-100 dark:hover:bg-neutral-700 flex items-center gap-3"
                     >
-                      <Globe className="w-5 h-5 text-gray-600" />
+                      <Globe className="w-5 h-5 text-neutral-600 dark:text-neutral-400" />
                       <div>
-                        <div className="font-medium text-gray-900">HTML (.html)</div>
-                        <div className="text-xs text-gray-500">Standalone webpage</div>
+                        <div className="font-medium text-neutral-900 dark:text-white">HTML (.html)</div>
+                        <div className="text-xs text-neutral-500 dark:text-neutral-400">Standalone webpage</div>
                       </div>
                     </button>
 
                     <button
                       onClick={handleDownloadTXT}
-                      className="w-full text-left px-4 py-2 hover:bg-gray-100 flex items-center gap-3"
+                      className="w-full text-left px-4 py-2 hover:bg-neutral-100 dark:hover:bg-neutral-700 flex items-center gap-3"
                     >
-                      <FileCode className="w-5 h-5 text-gray-600" />
+                      <FileCode className="w-5 h-5 text-neutral-600 dark:text-neutral-400" />
                       <div>
-                        <div className="font-medium text-gray-900">Plain Text (.txt)</div>
-                        <div className="text-xs text-gray-500">No formatting</div>
+                        <div className="font-medium text-neutral-900 dark:text-white">Plain Text (.txt)</div>
+                        <div className="text-xs text-neutral-500 dark:text-neutral-400">No formatting</div>
                       </div>
                     </button>
 
-                    <div className="border-t border-gray-200 my-2"></div>
+                    <div className="border-t border-neutral-200 dark:border-neutral-700 my-2"></div>
 
                     <button
                       onClick={handleCopyHTML}
-                      className="w-full text-left px-4 py-2 hover:bg-gray-100 flex items-center gap-3"
+                      className="w-full text-left px-4 py-2 hover:bg-neutral-100 dark:hover:bg-neutral-700 flex items-center gap-3"
                     >
-                      <Code2 className="w-5 h-5 text-gray-600" />
+                      <Code2 className="w-5 h-5 text-neutral-600 dark:text-neutral-400" />
                       <div>
-                        <div className="font-medium text-gray-900">Copy as HTML</div>
-                        <div className="text-xs text-gray-500">For rich editors</div>
+                        <div className="font-medium text-neutral-900 dark:text-white">Copy as HTML</div>
+                        <div className="text-xs text-neutral-500 dark:text-neutral-400">For rich editors</div>
                       </div>
                     </button>
 
-                    <div className="border-t border-gray-200 my-2"></div>
+                    <div className="border-t border-neutral-200 dark:border-neutral-700 my-2"></div>
 
                     <button
                       onClick={handleDownloadPDF}
-                      className="w-full text-left px-4 py-2 hover:bg-gray-100 flex items-center gap-3"
+                      className="w-full text-left px-4 py-2 hover:bg-neutral-100 dark:hover:bg-neutral-700 flex items-center gap-3"
                     >
-                      <FileType className="w-5 h-5 text-gray-600" />
+                      <FileType className="w-5 h-5 text-neutral-600 dark:text-neutral-400" />
                       <div>
-                        <div className="font-medium text-gray-900">PDF (.pdf)</div>
-                        <div className="text-xs text-gray-500">Portable document</div>
+                        <div className="font-medium text-neutral-900 dark:text-white">PDF (.pdf)</div>
+                        <div className="text-xs text-neutral-500 dark:text-neutral-400">Portable document</div>
                       </div>
                     </button>
 
                     <button
                       onClick={handleDownloadDOCX}
-                      className="w-full text-left px-4 py-2 hover:bg-gray-100 flex items-center gap-3"
+                      className="w-full text-left px-4 py-2 hover:bg-neutral-100 dark:hover:bg-neutral-700 flex items-center gap-3"
                     >
-                      <FileSpreadsheet className="w-5 h-5 text-gray-600" />
+                      <FileSpreadsheet className="w-5 h-5 text-neutral-600 dark:text-neutral-400" />
                       <div>
-                        <div className="font-medium text-gray-900">Word (.docx)</div>
-                        <div className="text-xs text-gray-500">Microsoft Word</div>
+                        <div className="font-medium text-neutral-900 dark:text-white">Word (.docx)</div>
+                        <div className="text-xs text-neutral-500 dark:text-neutral-400">Microsoft Word</div>
                       </div>
                     </button>
 
-                    <div className="border-t border-gray-200 my-2"></div>
+                    <div className="border-t border-neutral-200 dark:border-neutral-700 my-2"></div>
 
                     <div className="px-4 py-2">
-                      <div className="text-xs text-gray-400 mb-1">Coming Soon:</div>
-                      <div className="text-xs text-gray-500 space-y-1">
+                      <div className="text-xs text-neutral-400 dark:text-neutral-500 mb-1">Coming Soon:</div>
+                      <div className="text-xs text-neutral-500 dark:text-neutral-400 space-y-1">
                         <div>• Publish to WordPress</div>
                         <div>• Cross-post to Medium</div>
                         <div>• Share to LinkedIn</div>
@@ -912,17 +912,17 @@ ${post.bodyMd.split('\n').map(line => {
       <main className="max-w-5xl mx-auto py-8 sm:px-6 lg:px-8">
         <div className="px-4 sm:px-0 space-y-8">
           {/* Post Title and Metadata */}
-          <div className="bg-white shadow-sm rounded-lg border border-gray-200 p-8">
-            <h1 className="text-4xl font-bold text-gray-900 mb-6 leading-tight">
+          <div className="bg-white dark:bg-neutral-800 shadow-sm rounded-lg border border-neutral-200 dark:border-neutral-700 p-8">
+            <h1 className="text-4xl font-bold text-neutral-900 dark:text-white mb-6 leading-tight">
               {post.title || 'Untitled Post'}
             </h1>
 
             {/* Metadata */}
             <div className="flex flex-wrap gap-3 mb-6">
-              <span className="px-3 py-1.5 bg-blue-100 text-blue-700 rounded-full text-sm font-medium">
+              <span className="px-3 py-1.5 bg-primary-100 dark:bg-primary-900/30 text-primary-700 dark:text-primary-300 rounded-full text-sm font-medium">
                 {post.status}
               </span>
-              <span className="px-3 py-1.5 bg-gray-100 text-gray-700 rounded-full text-sm font-medium">
+              <span className="px-3 py-1.5 bg-neutral-100 dark:bg-neutral-700 text-neutral-700 dark:text-neutral-300 rounded-full text-sm font-medium">
                 {new Date(post.createdAt).toLocaleDateString('en-US', {
                   year: 'numeric',
                   month: 'long',
@@ -930,7 +930,7 @@ ${post.bodyMd.split('\n').map(line => {
                 })}
               </span>
               {post.wordCount > 0 && (
-                <span className="px-3 py-1.5 bg-green-100 text-green-700 rounded-full text-sm font-medium">
+                <span className="px-3 py-1.5 bg-success-100 dark:bg-success-900/30 text-success-700 dark:text-success-300 rounded-full text-sm font-medium">
                   {post.wordCount.toLocaleString()} words · {Math.ceil(post.wordCount / 200)} min read
                 </span>
               )}
@@ -938,25 +938,25 @@ ${post.bodyMd.split('\n').map(line => {
 
             {/* Meta Description */}
             {post.metaDescription && (
-              <div className="mb-6 p-4 bg-blue-50 border-l-4 border-blue-500 rounded">
-                <h3 className="font-semibold text-gray-900 mb-2 text-sm uppercase tracking-wide">
+              <div className="mb-6 p-4 bg-info-50 dark:bg-info-900/20 border-l-4 border-info-500 dark:border-info-400 rounded">
+                <h3 className="font-semibold text-neutral-900 dark:text-white mb-2 text-sm uppercase tracking-wide">
                   Meta Description
                 </h3>
-                <p className="text-gray-700 leading-relaxed">{post.metaDescription}</p>
+                <p className="text-neutral-700 dark:text-neutral-300 leading-relaxed">{post.metaDescription}</p>
               </div>
             )}
 
             {/* Keywords */}
             {post.keywords && post.keywords.length > 0 && (
               <div>
-                <h3 className="font-semibold text-gray-900 mb-3 text-sm uppercase tracking-wide">
+                <h3 className="font-semibold text-neutral-900 dark:text-white mb-3 text-sm uppercase tracking-wide">
                   Keywords
                 </h3>
                 <div className="flex flex-wrap gap-2">
                   {post.keywords.map((keyword, index) => (
                     <span
                       key={index}
-                      className="px-3 py-1 bg-gray-100 text-gray-700 rounded-full text-sm font-medium hover:bg-gray-200 transition-colors"
+                      className="px-3 py-1 bg-neutral-100 dark:bg-neutral-700 text-neutral-700 dark:text-neutral-300 rounded-full text-sm font-medium hover:bg-neutral-200 dark:hover:bg-neutral-600 transition-colors"
                     >
                       {keyword}
                     </span>
@@ -980,44 +980,44 @@ ${post.bodyMd.split('\n').map(line => {
           <div
             ref={contentRef}
             data-testid="post-content"
-            className="bg-white shadow-sm rounded-lg border border-gray-200 p-8 md:p-12"
+            className="bg-white dark:bg-neutral-800 shadow-sm rounded-lg border border-neutral-200 dark:border-neutral-700 p-8 md:p-12"
           >
             {viewMode === 'rendered' ? (
-              <div className="prose prose-slate max-w-none">
+              <div className="prose prose-slate dark:prose-invert max-w-none">
                 <ReactMarkdown
                   components={{
                     h1: ({ children }) => (
-                      <h1 className="text-3xl font-bold mt-8 mb-4 text-gray-900 border-b border-gray-200 pb-2">
+                      <h1 className="text-3xl font-bold mt-8 mb-4 text-neutral-900 dark:text-white border-b border-neutral-200 dark:border-neutral-700 pb-2">
                         {children}
                       </h1>
                     ),
                     h2: ({ children }) => (
-                      <h2 className="text-2xl font-bold mt-8 mb-4 text-gray-900">
+                      <h2 className="text-2xl font-bold mt-8 mb-4 text-neutral-900 dark:text-white">
                         {children}
                       </h2>
                     ),
                     h3: ({ children }) => (
-                      <h3 className="text-xl font-semibold mt-6 mb-3 text-gray-800">
+                      <h3 className="text-xl font-semibold mt-6 mb-3 text-neutral-800 dark:text-neutral-200">
                         {children}
                       </h3>
                     ),
                     h4: ({ children }) => (
-                      <h4 className="text-lg font-semibold mt-4 mb-2 text-gray-800">
+                      <h4 className="text-lg font-semibold mt-4 mb-2 text-neutral-800 dark:text-neutral-200">
                         {children}
                       </h4>
                     ),
                     p: ({ children }) => (
-                      <p className="mb-4 text-gray-700 leading-relaxed text-lg">
+                      <p className="mb-4 text-neutral-700 dark:text-neutral-300 leading-relaxed text-lg">
                         {children}
                       </p>
                     ),
                     ul: ({ children }) => (
-                      <ul className="list-disc pl-6 mb-6 space-y-2 text-gray-700 text-lg">
+                      <ul className="list-disc pl-6 mb-6 space-y-2 text-neutral-700 dark:text-neutral-300 text-lg">
                         {children}
                       </ul>
                     ),
                     ol: ({ children }) => (
-                      <ol className="list-decimal pl-6 mb-6 space-y-2 text-gray-700 text-lg">
+                      <ol className="list-decimal pl-6 mb-6 space-y-2 text-neutral-700 dark:text-neutral-300 text-lg">
                         {children}
                       </ol>
                     ),
@@ -1025,16 +1025,16 @@ ${post.bodyMd.split('\n').map(line => {
                       <li className="leading-relaxed">{children}</li>
                     ),
                     strong: ({ children }) => (
-                      <strong className="font-semibold text-gray-900">{children}</strong>
+                      <strong className="font-semibold text-neutral-900 dark:text-white">{children}</strong>
                     ),
                     em: ({ children }) => (
-                      <em className="italic text-gray-800">{children}</em>
+                      <em className="italic text-neutral-800 dark:text-neutral-200">{children}</em>
                     ),
                     code: ({ children, className }) => {
                       // Inline code only (no className means inline)
                       if (!className) {
                         return (
-                          <code className="bg-blue-50 text-blue-700 px-2 py-0.5 rounded text-base font-mono">
+                          <code className="bg-primary-50 dark:bg-primary-900/30 text-primary-700 dark:text-primary-300 px-2 py-0.5 rounded text-base font-mono">
                             {children}
                           </code>
                         );
@@ -1043,21 +1043,21 @@ ${post.bodyMd.split('\n').map(line => {
                       return <code className={className}>{children}</code>;
                     },
                     pre: ({ children }) => (
-                      <pre className="bg-gray-50 border border-gray-200 p-4 rounded-lg my-6 overflow-x-auto">
-                        <code className="text-sm text-gray-800 font-mono block">
+                      <pre className="bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-700 p-4 rounded-lg my-6 overflow-x-auto">
+                        <code className="text-sm text-neutral-800 dark:text-neutral-200 font-mono block">
                           {children}
                         </code>
                       </pre>
                     ),
                     blockquote: ({ children }) => (
-                      <blockquote className="border-l-4 border-blue-500 bg-blue-50 pl-4 pr-4 py-3 my-6 italic text-gray-700">
+                      <blockquote className="border-l-4 border-primary-500 dark:border-primary-400 bg-primary-50 dark:bg-primary-900/20 pl-4 pr-4 py-3 my-6 italic text-neutral-700 dark:text-neutral-300">
                         {children}
                       </blockquote>
                     ),
                     a: ({ href, children }) => (
                       <a
                         href={href}
-                        className="text-blue-600 hover:text-blue-800 underline font-medium"
+                        className="text-primary-600 dark:text-primary-400 hover:text-primary-800 dark:hover:text-primary-300 underline font-medium"
                         target="_blank"
                         rel="noopener noreferrer"
                       >
@@ -1065,7 +1065,7 @@ ${post.bodyMd.split('\n').map(line => {
                       </a>
                     ),
                     hr: () => (
-                      <hr className="my-8 border-t border-gray-300" />
+                      <hr className="my-8 border-t border-neutral-300 dark:border-neutral-700" />
                     ),
                   }}
                 >
@@ -1073,8 +1073,8 @@ ${post.bodyMd.split('\n').map(line => {
                 </ReactMarkdown>
               </div>
             ) : (
-              <div className="bg-gray-50 p-6 rounded-lg border border-gray-200">
-                <pre className="text-sm text-gray-800 whitespace-pre-wrap font-mono leading-relaxed">
+              <div className="bg-neutral-50 dark:bg-neutral-900 p-6 rounded-lg border border-neutral-200 dark:border-neutral-700">
+                <pre className="text-sm text-neutral-800 dark:text-neutral-200 whitespace-pre-wrap font-mono leading-relaxed">
                   {post.bodyMd || 'No content available'}
                 </pre>
               </div>
