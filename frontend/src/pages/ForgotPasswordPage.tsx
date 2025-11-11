@@ -8,9 +8,10 @@
 
 import { useState, FormEvent, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { Loader2, Lock, Mail } from 'lucide-react';
+import { Loader2, Lock } from 'lucide-react';
 import { authService } from '../services/authService';
 import { AuthLayout, AuthFormField } from '../components/auth';
+import { Banner } from '../components/common';
 
 export function ForgotPasswordPage() {
   // === STATE ===
@@ -49,25 +50,20 @@ export function ForgotPasswordPage() {
         title="Check Your Email"
         subtitle="We've sent you a password reset link"
       >
-        {/* Success message */}
-        <div
-          className="bg-success-50 dark:bg-success-900/20 border border-success-200 dark:border-success-700 rounded-lg p-6 mb-6 text-center"
-          data-testid="success-message"
-          role="alert"
-          aria-live="polite"
-        >
-          <div className="mx-auto flex items-center justify-center h-16 w-16 rounded-full bg-success-100 dark:bg-success-900/30 mb-4">
-            <Mail className="h-8 w-8 text-success-600 dark:text-success-400" />
-          </div>
-          <p className="text-gray-700 dark:text-gray-300 mb-1">
-            We've sent a password reset link to
-          </p>
-          <p className="text-gray-900 dark:text-white font-semibold">{email}</p>
-        </div>
+        <Banner
+          variant="success"
+          title="Check Your Email"
+          message={
+            <>
+              <p>We've sent a password reset link to</p>
+              <p className="font-semibold mt-1">{email}</p>
+            </>
+          }
+        />
 
         {/* Instructions */}
         <div className="space-y-4">
-          <p className="text-sm text-gray-600 dark:text-gray-400 text-center">
+          <p className="text-sm text-neutral-600 dark:text-neutral-400 text-center">
             Didn't receive the email? Check your spam folder or try again in a few minutes.
           </p>
 
@@ -128,21 +124,11 @@ export function ForgotPasswordPage() {
 
         {/* Error message */}
         {error && (
-          <div
-            className="bg-error-50 dark:bg-error-900/20 border border-error-200 dark:border-error-700 rounded-lg p-4"
-            role="alert"
-            aria-live="assertive"
-          >
-            <div className="flex items-start gap-3">
-              <svg className="w-5 h-5 text-error-600 dark:text-error-400 flex-shrink-0 mt-0.5" fill="currentColor" viewBox="0 0 20 20">
-                <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clipRule="evenodd" />
-              </svg>
-              <div>
-                <h3 className="text-sm font-semibold text-error-800 dark:text-error-200">Error</h3>
-                <p className="mt-1 text-sm text-error-700 dark:text-error-300">{error}</p>
-              </div>
-            </div>
-          </div>
+          <Banner
+            variant="error"
+            title="Error"
+            message={error}
+          />
         )}
 
         {/* Submit button */}
