@@ -14,6 +14,7 @@ import { useState } from 'react';
 import { useEffect } from 'react';
 import { Layout } from '../components/layout/Layout';
 import { UsageGate } from '../components/common/UsageGate';
+import { Banner } from '../components/common';
 import { TemplateSelector } from '../components/templates/TemplateSelector';
 import type { Template, VariableValues } from '../types/template';
 
@@ -260,17 +261,20 @@ export function GeneratePage() {
           )}
 
           {/* Tips */}
-          <div className="bg-info-50 dark:bg-info-900/20 border border-info-200 dark:border-info-700 rounded-lg p-6">
-            <h3 className="text-lg font-semibold text-info-900 dark:text-info-300 mb-4">Generation Tips</h3>
-            <ul className="space-y-2 text-sm text-info-800 dark:text-info-400">
-              <li>• Use templates for consistent, structured content</li>
-              <li>• Be specific about your topic and target audience</li>
-              <li>• Include key points or requirements you want covered</li>
-              <li>• Mention the desired length (snippet, feature, deep-dive, or pillar)</li>
-              <li>• Specify any keywords or phrases to include</li>
-              <li>• Consider your brand voice and style preferences</li>
-            </ul>
-          </div>
+          <Banner
+            variant="info"
+            title="Generation Tips"
+            message={
+              <ul className="space-y-2 text-sm list-disc list-inside">
+                <li>Use templates for consistent, structured content</li>
+                <li>Be specific about your topic and target audience</li>
+                <li>Include key points or requirements you want covered</li>
+                <li>Mention the desired length (snippet, feature, deep-dive, or pillar)</li>
+                <li>Specify any keywords or phrases to include</li>
+                <li>Consider your brand voice and style preferences</li>
+              </ul>
+            }
+          />
         </div>
 
         {/* Template Selector Modal */}
