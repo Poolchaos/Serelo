@@ -80,18 +80,18 @@ export function Modal({
   if (!isOpen) return null;
 
   return createPortal(
-    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+    <div className="fixed inset-0 bg-black bg-opacity-50 dark:bg-opacity-70 flex items-center justify-center z-50 p-4">
       <div
-        className={`bg-white rounded-lg shadow-xl ${sizeClasses[size]} w-full flex flex-col max-h-[90vh]`}
+        className={`bg-white dark:bg-neutral-800 rounded-lg shadow-xl ${sizeClasses[size]} w-full flex flex-col max-h-[90vh]`}
         onClick={(e) => e.stopPropagation()} // Prevent backdrop click from bubbling
       >
         {/* Static Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-gray-200 flex-shrink-0">
-          <h2 className="text-xl font-semibold text-gray-900">{title}</h2>
+        <div className="flex items-center justify-between px-6 py-4 border-b border-neutral-200 dark:border-neutral-700 flex-shrink-0">
+          <h2 className="text-xl font-semibold text-neutral-900 dark:text-white">{title}</h2>
           <button
             onClick={onClose}
             disabled={loading}
-            className="text-gray-400 hover:text-gray-600 transition-colors p-1 disabled:opacity-50 disabled:cursor-not-allowed"
+            className="text-neutral-400 dark:text-neutral-500 hover:text-neutral-600 dark:hover:text-neutral-300 transition-colors p-1 disabled:opacity-50 disabled:cursor-not-allowed"
             aria-label="Close modal"
           >
             <X className="w-5 h-5" />
@@ -104,10 +104,10 @@ export function Modal({
 
           {/* Loading Overlay */}
           {loading && (
-            <div className="absolute inset-0 bg-white bg-opacity-75 backdrop-blur-sm flex items-center justify-center">
+            <div className="absolute inset-0 bg-white dark:bg-neutral-800 bg-opacity-75 dark:bg-opacity-90 backdrop-blur-sm flex items-center justify-center">
               <div className="flex flex-col items-center gap-3">
-                <Loader2 className="w-8 h-8 text-blue-600 animate-spin" />
-                <p className="text-sm font-medium text-gray-700">Processing...</p>
+                <Loader2 className="w-8 h-8 text-primary-600 dark:text-primary-400 animate-spin" />
+                <p className="text-sm font-medium text-neutral-700 dark:text-neutral-300">Processing...</p>
               </div>
             </div>
           )}
@@ -115,7 +115,7 @@ export function Modal({
 
         {/* Static Footer */}
         {footer && (
-          <div className="px-6 py-4 border-t border-gray-200 flex-shrink-0 bg-gray-50 rounded-b-lg">
+          <div className="px-6 py-4 border-t border-neutral-200 dark:border-neutral-700 flex-shrink-0 bg-neutral-50 dark:bg-neutral-900 rounded-b-lg">
             {footer}
           </div>
         )}
