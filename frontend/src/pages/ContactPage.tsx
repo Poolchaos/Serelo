@@ -12,6 +12,7 @@
  */
 import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
+import { Banner } from '../components/common';
 import { siteConfig } from '../config/site';
 
 export function ContactPage() {
@@ -242,20 +243,19 @@ export function ContactPage() {
             </div>
 
             {/* Response Time */}
-            <div className="bg-warning-50 dark:bg-warning-900/20 border border-warning-200 dark:border-warning-700 rounded-lg p-6">
-              <div className="flex items-start">
-                <svg className="w-6 h-6 text-warning-600 dark:text-warning-400 mr-3 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <Banner
+              variant="warning"
+              title="Response Time"
+              message={<>
+                We typically respond within <strong>24-48 hours</strong> during business days.
+                For urgent security issues, we aim to respond within <strong>4 hours</strong>.
+              </>}
+              icon={
+                <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
                 </svg>
-                <div>
-                  <h3 className="font-semibold text-gray-900 dark:text-gray-100 mb-1">Response Time</h3>
-                  <p className="text-sm text-gray-700 dark:text-gray-300">
-                    We typically respond within <strong>24-48 hours</strong> during business days.
-                    For urgent security issues, we aim to respond within <strong>4 hours</strong>.
-                  </p>
-                </div>
-              </div>
-            </div>
+              }
+            />
           </div>
         </div>
       </div>

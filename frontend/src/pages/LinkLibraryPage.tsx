@@ -15,6 +15,7 @@ import { useParams, Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { Layout } from '../components/layout/Layout';
 import { Skeleton } from '../components/common/Skeleton';
+import { Banner } from '../components/common';
 import { LinkLibraryTable } from '../components/links/LinkLibraryTable';
 import { AddLinkModal } from '../components/links/AddLinkModal';
 import { EditLinkModal } from '../components/links/EditLinkModal';
@@ -147,29 +148,19 @@ export function LinkLibraryPage() {
     return (
       <Layout>
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-          <div className="bg-error-50 dark:bg-error-900/20 border border-error-200 dark:border-error-700 rounded-lg p-6 text-center">
-            <svg
-              className="mx-auto h-12 w-12 text-error-600 dark:text-error-400 mb-4"
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
-              />
-            </svg>
-            <h3 className="text-lg font-medium text-red-900 mb-2">Error Loading Links</h3>
-            <p className="text-red-700 mb-4">{error}</p>
-            <button
-              onClick={() => window.location.reload()}
-              className="btn btn-primary"
-            >
-              Try Again
-            </button>
-          </div>
+          <Banner
+            variant="error"
+            title="Error Loading Links"
+            message={error}
+            actions={
+              <button
+                onClick={() => window.location.reload()}
+                className="btn btn-primary"
+              >
+                Try Again
+              </button>
+            }
+          />
         </div>
       </Layout>
     );
@@ -195,19 +186,12 @@ export function LinkLibraryPage() {
             </div>
 
             {/* Current Plan Notice */}
-            <div className="bg-warning-50 dark:bg-warning-900/20 border border-warning-200 dark:border-warning-700 rounded-lg p-4 mb-6">
-              <div className="flex items-start gap-3">
-                <Zap className="w-5 h-5 text-warning-600 dark:text-warning-400 mt-0.5 flex-shrink-0" />
-                <div>
-                  <h3 className="font-semibold text-gray-900 dark:text-white mb-1">
-                    Current Plan: <span className="capitalize">{currentPlan}</span>
-                  </h3>
-                  <p className="text-sm text-gray-700 dark:text-gray-300">
-                    Link management is available on Starter and higher plans. Upgrade to unlock this feature.
-                  </p>
-                </div>
-              </div>
-            </div>
+            <Banner
+              variant="warning"
+              title={`Current Plan: ${currentPlan.charAt(0).toUpperCase() + currentPlan.slice(1)}`}
+              message="Link management is available on Starter and higher plans. Upgrade to unlock this feature."
+              icon={<Zap className="w-5 h-5" />}
+            />
 
             {/* Features List */}
             <div className="bg-white rounded-lg p-6 mb-6">
