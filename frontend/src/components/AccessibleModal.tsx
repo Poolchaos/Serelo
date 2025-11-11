@@ -16,7 +16,6 @@ export interface AccessibleModalProps {
   title: string;
   children: React.ReactNode;
   size?: 'sm' | 'md' | 'lg' | 'xl';
-  closeOnOverlayClick?: boolean;
   closeOnEscape?: boolean;
   initialFocus?: React.RefObject<HTMLElement>;
 }
@@ -27,7 +26,6 @@ export const AccessibleModal: React.FC<AccessibleModalProps> = ({
   title,
   children,
   size = 'md',
-  closeOnOverlayClick = true,
   closeOnEscape = true,
   initialFocus,
 }) => {
@@ -92,10 +90,10 @@ export const AccessibleModal: React.FC<AccessibleModalProps> = ({
     }
   }, [isOpen, onClose, closeOnEscape, title, announce, saveFocus, restoreFocus, focusFirst, trapFocus, initialFocus]);
 
+  // Background clicks should NOT close modal (per core_rules.md modal standards)
   const handleOverlayClick = (event: React.MouseEvent) => {
-    if (closeOnOverlayClick && event.target === event.currentTarget) {
-      onClose();
-    }
+    // Intentionally do nothing - modals only close via ESC or close button
+    event.stopPropagation();
   };
 
   if (!isOpen) {
