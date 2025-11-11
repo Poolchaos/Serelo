@@ -45,10 +45,10 @@ export function BulkGenerationPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+      <div className="min-h-screen bg-neutral-50 dark:bg-neutral-900 flex items-center justify-center">
         <div className="text-center">
-          <div className="w-8 h-8 border-4 border-blue-600 border-t-transparent rounded-full animate-spin mx-auto"></div>
-          <p className="mt-2 text-gray-600">Loading project...</p>
+          <div className="w-8 h-8 border-4 border-primary-600 dark:border-primary-400 border-t-transparent rounded-full animate-spin mx-auto"></div>
+          <p className="mt-2 text-neutral-600 dark:text-neutral-400">Loading project...</p>
         </div>
       </div>
     );
@@ -56,13 +56,13 @@ export function BulkGenerationPage() {
 
   if (error || !project) {
     return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+      <div className="min-h-screen bg-neutral-50 dark:bg-neutral-900 flex items-center justify-center">
         <div className="text-center">
-          <h1 className="text-2xl font-bold text-gray-900 mb-4">Error</h1>
-          <p className="text-gray-600 mb-4">{error || 'Project not found'}</p>
+          <h1 className="text-2xl font-bold text-neutral-900 dark:text-white mb-4">Error</h1>
+          <p className="text-neutral-600 dark:text-neutral-400 mb-4">{error || 'Project not found'}</p>
           <button
             onClick={() => navigate('/dashboard')}
-            className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
+            className="px-4 py-2 bg-primary-600 hover:bg-primary-700 text-white rounded-lg transition-colors"
           >
             Back to Dashboard
           </button>
@@ -72,25 +72,25 @@ export function BulkGenerationPage() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className="min-h-screen bg-neutral-50 dark:bg-neutral-900">
       {/* Header */}
-      <div className="bg-white border-b border-gray-200">
+      <div className="bg-white dark:bg-neutral-800 border-b border-neutral-200 dark:border-neutral-700">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between h-16">
             <div className="flex items-center gap-4">
               <Link
                 to={`/projects/${projectId}`}
-                className="flex items-center gap-2 text-gray-600 hover:text-gray-900 transition-colors"
+                className="flex items-center gap-2 text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white transition-colors"
               >
                 <ArrowLeft className="w-5 h-5" />
                 Back to Project
               </Link>
-              <div className="h-6 border-l border-gray-300"></div>
+              <div className="h-6 border-l border-neutral-300 dark:border-neutral-600"></div>
               <div>
-                <h1 className="text-xl font-semibold text-gray-900">
+                <h1 className="text-xl font-semibold text-neutral-900 dark:text-white">
                   Bulk Generation
                 </h1>
-                <p className="text-sm text-gray-600">{project.name}</p>
+                <p className="text-sm text-neutral-600 dark:text-neutral-400">{project.name}</p>
               </div>
             </div>
           </div>
