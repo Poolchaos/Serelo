@@ -404,6 +404,12 @@ Restricted/Personal data must have explicit retention and deletion workflows def
   * Multiple spinner/loading implementations
   * Duplicate form validation logic
 
+* **Modal Component Standards:**
+  * **Structure:** Static header (title + close button), scrollable content area, static footer (action buttons if needed, otherwise no footer)
+  * **Keyboard behavior:** ESC key must close modal, focus trap within modal while open
+  * **Click behavior:** Background/overlay clicks must NOT close modal (prevents accidental dismissal)
+  * **Accessibility:** `role="dialog"`, `aria-labelledby` for title, `aria-describedby` for content, return focus to trigger element on close
+
 ### Proactive Refactoring Authority
 
 * **When detecting duplication or inconsistency, the AI must:**
