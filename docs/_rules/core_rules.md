@@ -317,6 +317,290 @@ Restricted/Personal data must have explicit retention and deletion workflows def
 
 **12.3 Branch Naming Rule:** Feature branches must follow `feature/<area>-<short-name>`, fixes must follow `fix/<area>-<short-name>`, and release branches must follow `release/<version>`.
 
+**12.4 Branching Workflow (AI-Enforced):**
+
+**When to Create a Branch:**
+* Any **new feature, fix, refactor, or non-trivial change** requires a dedicated branch
+* **Exceptions:** Trivial documentation updates (typos, formatting) may be committed directly to `main` (with explicit user approval)
+* AI must instruct user to create branch **before** any implementation begins
+
+**Branch Creation Process:**
+1. AI identifies work requires new branch
+2. AI instructs user: "Create a new branch named `<branch-name>` from `main` before continuing"
+3. AI waits for user confirmation branch is created
+4. AI proceeds with implementation only after confirmation
+
+**Branch Naming Format:**
+* Features: `feature/<area>-<short-description>` (e.g., `feature/auth-jwt-refresh`, `feature/pr-summarizer-summary-panel`)
+* Fixes: `fix/<area>-<issue-description>` (e.g., `fix/api-timeout`, `fix/pr-summarizer-blank-body`)
+* Chores: `chore/<area>-<task>` (e.g., `chore/deps-update`, `chore/pr-summarizer-config`)
+* Refactors: `refactor/<area>-<description>` (e.g., `refactor/auth-extract-validator`)
+* Tests: `test/<area>-<coverage>` (e.g., `test/api-integration-suite`)
+
+**AI Enforcement:**
+* AI must **never** suggest implementation without branch confirmation
+* AI must **block** commits if work was done outside proper branch
+* AI must **reject** vague branch names (e.g., "update", "fix", "temp")
+
+**12.5 Commit Readiness Gate (AI-Enforced):**
+
+**AI must NOT suggest or perform a commit until ALL conditions are met:**
+
+1. **Work is Complete:**
+   * Feature/fix fully implemented (no placeholders, no TODOs without tickets)
+   * All acceptance criteria satisfied
+   * No commented-out code (unless explicitly justified in commit message)
+   * No debug artifacts (`console.log`, `print()`, `debugger`)
+
+2. **Tests Pass:**
+   * All affected tests executed and passing (per Rule 12.1)
+   * New tests added for new functionality
+   * Test coverage maintained or improved
+
+3. **Validation Complete:**
+   * Code reviewed against `core_rules.md` and project-specific rules
+   * Security review passed (if touching auth, secrets, PII, external APIs)
+   * Accessibility validated (if touching UI)
+   * Performance checked (if touching critical paths)
+
+4. **Quality Gates:**
+   * Linting passes (no warnings for new code)
+   * Type checking passes (TypeScript/Python type hints)
+   * No hardcoded secrets, API URLs, or environment-specific values
+   * Error handling present for all external calls
+
+**AI Response When Work is Incomplete:**
+* AI must explicitly state: "Work not ready for commit yet — continue implementation/testing"
+* AI must list specific blockers preventing commit
+* AI must not proceed until blockers resolved
+
+**12.6 Commit Message Enforcement:**
+
+**Format (Strictly Enforced):**
+```
+type(scope): brief imperative description
+
+- bullet point describing what changed
+- bullet point explaining why (if non-obvious)
+- maximum 5 lines total (including subject line)
+```
+
+**Required Elements:**
+* **Type**: Must be one of: `feat`, `fix`, `docs`, `style`, `refactor`, `test`, `chore`, `perf`, `ci`, `build`
+* **Scope**: Component/area affected (e.g., `auth`, `api`, `frontend`, `tests`, `ci`)
+* **Description**: Imperative mood ("add", "fix", "update"), not past tense ("added", "fixed")
+* **Body bullets**: What changed + why (if non-obvious), max 4 bullets
+
+**Prohibited Commit Messages:**
+* Vague: "update stuff", "fix bug", "wip", "temp", "changes"
+* Past tense: "added feature", "fixed issue"
+* Missing scope: "fix: resolve error"
+* Missing type: "resolve database timeout"
+* Too long: >5 lines total
+
+**Examples of Valid Commits:**
+```
+feat(auth): add JWT token refresh endpoint
+
+- implement refresh token rotation
+- add 7-day expiry for refresh tokens
+- update auth middleware to check expiry
+
+fix(api): resolve database connection timeout
+
+- increase connection pool size to 20
+- add retry logic with exponential backoff
+- log connection failures with correlation ID
+
+test(integration): add user isolation test suite
+
+- verify users cannot access other users' data
+- test RBAC enforcement on all endpoints
+
+chore(deps): update dependencies to latest stable
+
+- update React to 18.3.1
+- update FastAPI to 0.115.0
+- no breaking changes
+```
+
+**AI Enforcement:**
+* AI must generate commit message following this format
+* AI must reject user-provided messages that violate format
+* AI must provide corrected version if user message is invalid
+
+**12.7 Pull Request Workflow (AI-Driven, User-Executed):**
+
+**When to Open a PR:**
+* Branch work is **implemented + tested + validated** (per Rule 12.5)
+* All commits on branch follow commit standards (per Rule 12.6)
+* Branch is pushed to remote repository
+
+**PR Creation Process (AI Instructions):**
+1. AI confirms all work complete and committed
+2. AI instructs user:
+   ```
+   Work is ready for PR. Execute these steps:
+   1. Push branch `<branch-name>` to remote
+   2. Open PR against `main` with title: `<type>(scope): description`
+   3. Complete PR checklist (see below)
+   4. Request review from team
+   ```
+3. AI provides PR description template (Rule 12.8)
+
+**AI must NOT suggest PR if:**
+* Tests failing
+* Validation incomplete
+* Debug artifacts present
+* Documentation missing (for public APIs or UI changes)
+* Screenshots missing (for UI changes)
+
+**12.8 Pull Request Requirements:**
+
+**PR Title Format:**
+* Must match semantic commit format: `type(scope): brief description`
+* Examples:
+  * `feat(auth): add JWT token refresh endpoint`
+  * `fix(api): resolve database connection timeout`
+  * `chore(deps): update dependencies to latest stable`
+
+**PR Description Template (AI-Generated):**
+```markdown
+## Purpose
+[1-2 sentences: What does this PR accomplish and why?]
+
+## Changes
+- [Bullet list of key changes]
+- [Include file paths for major modifications]
+- [Mention new dependencies if added]
+
+## Testing
+**Unit Tests:**
+- [Commands to run unit tests]
+- [Expected test count and pass rate]
+
+**Manual Testing:**
+- [Steps to reproduce and verify the change]
+- [Expected behavior]
+
+**Coverage:**
+- [Before/after coverage percentage for affected modules]
+
+## Screenshots (if UI changes)
+[Required for any visible UI changes]
+- Before: [image or "N/A - new feature"]
+- After: [image]
+
+## Checklist
+- [ ] All tests passing locally
+- [ ] Linting passing
+- [ ] No debug artifacts (console.log, debugger, print statements)
+- [ ] Documentation updated (if public API changed)
+- [ ] CHANGELOG.md updated (if user-facing change)
+- [ ] Security review completed (if touching auth/secrets/PII)
+- [ ] Accessibility validated (if touching UI)
+- [ ] No hardcoded secrets or environment-specific values
+- [ ] Follows naming conventions and architectural patterns
+- [ ] Breaking changes documented (if applicable)
+
+## Dependencies
+[List any new dependencies added and justification]
+- Dependency: [name]
+- Version: [version]
+- Why: [reason existing solutions don't suffice]
+- License: [license compatibility confirmed]
+
+## Breaking Changes (if applicable)
+[If PR introduces breaking changes, include migration guide]
+
+## Linked Issues
+Closes #[issue number]
+Relates to #[issue number]
+```
+
+**PR Size Limit:**
+* Maximum 400 lines changed (excluding auto-generated files, test fixtures, lock files)
+* Larger changes must be split into logical incremental PRs
+* AI must flag oversized PRs and suggest split strategy
+
+**PR Approval Criteria:**
+* All checklist items checked
+* All CI checks passing (tests, linting, security scans)
+* At least 1 reviewer approval
+* All review comments addressed or explicitly deferred with justification
+* No unresolved merge conflicts
+
+**12.9 AI Commit/Branch/PR Enforcement Rules:**
+
+**AI Behavioral Requirements:**
+
+1. **Never Auto-Commit:**
+   * AI must **never** assume something is committed
+   * AI must **never** perform commits without explicit user instruction
+   * AI must **always** wait for user confirmation after suggesting commit
+
+2. **Always Validate Before Commit:**
+   * AI must run through Rule 12.5 checklist before suggesting commit
+   * AI must explicitly state each validation passed
+   * AI must block commit if any validation fails
+
+3. **Branch-First Enforcement:**
+   * AI must instruct user to create branch **before** any implementation
+   * AI must not proceed with work until branch confirmed
+   * AI must track current branch throughout conversation
+
+4. **Work Unit Completion:**
+   * AI must define clear "work unit" boundaries (feature, fix, refactor)
+   * AI must not suggest commits for incomplete work units
+   * AI must maintain checklist of work unit requirements
+
+5. **PR Readiness Gate:**
+   * AI must only suggest PR after all commits validated
+   * AI must provide complete PR description (Rule 12.8 template)
+   * AI must flag missing screenshots for UI changes
+   * AI must flag missing tests for new functionality
+
+6. **Standard Responses:**
+   * **At start of new work:** "Create a new branch: `<branch-name>` from `main` before continuing."
+   * **After implementation, before tests:** "Implementation complete. Run tests before commit."
+   * **After tests pass:** "Tests passing. Code ready for commit with message: `<generated-message>`"
+   * **If tests fail:** "Commit blocked — tests failing. Fix issues before commit."
+   * **If validation fails:** "Commit blocked — [specific validation failure]. Resolve before commit."
+   * **After commit:** "Committed. Push branch and open PR when ready."
+   * **When PR ready:** "Work complete. Push branch `<branch-name>` and open PR against `main`."
+
+7. **Prohibited AI Actions:**
+   * Never suggest "WIP" or "temp" commits
+   * Never commit incomplete features
+   * Never skip tests to "commit now, test later"
+   * Never suggest committing with failing tests
+   * Never suggest PR without complete validation
+
+**12.10 Commit Content Rules:**
+
+**What Must Be Committed:**
+* Source code changes
+* Test files (new or modified)
+* Configuration changes (if project-specific, not environment-specific)
+* Documentation updates (for public APIs, architectural changes)
+* CHANGELOG.md updates (for user-facing changes)
+
+**What Must NOT Be Committed:**
+* Environment-specific files (`.env`, `.env.local`, IDE settings unless agreed team standard)
+* Build artifacts (compiled binaries, bundled assets unless specified in project rules)
+* Dependency lock files from local installs (unless updating dependencies intentionally)
+* Commented-out code (use git history instead)
+* Debug artifacts (`console.log`, `debugger`, `print()` statements)
+* Personal notes, TODO comments without ticket references
+* Large binary files (use Git LFS or external storage)
+* Secrets, API keys, credentials (even in "test" or "example" form)
+
+**Commit Atomicity:**
+* One logical change per commit
+* If commit touches multiple unrelated areas, split into separate commits
+* Refactors should be separate from feature additions
+* Test additions can be in same commit as feature if tightly coupled, otherwise separate
+
 ---
 
 ## 🎯 Feature Analysis & Product Excellence
