@@ -345,9 +345,9 @@ export function ProjectDetailPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-gray-100">
+      <div className="min-h-screen bg-gray-50 dark:bg-gray-900">
         {/* Navigation Bar Skeleton */}
-        <nav className="bg-white shadow-sm">
+        <nav className="bg-white dark:bg-gray-800 shadow-sm">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div className="flex justify-between h-16 items-center">
               <div className="flex items-center gap-4">
@@ -408,7 +408,7 @@ export function ProjectDetailPage() {
 
   if (error || !project) {
     return (
-      <div className="min-h-screen bg-gray-100 flex items-center justify-center">
+      <div className="min-h-screen bg-gray-50 dark:bg-gray-900 flex items-center justify-center">
         <div className="text-center">
           <p className="error-text mb-4">{error || 'Project not found'}</p>
           <Link to="/dashboard" className="btn btn-primary flex items-center justify-center gap-2">
@@ -518,17 +518,17 @@ export function ProjectDetailPage() {
   };
 
   return (
-    <div className="min-h-screen bg-gray-100">
+    <div className="min-h-screen bg-gray-50 dark:bg-gray-900">
       {/* Navigation Bar */}
-      <nav className="bg-white shadow-sm">
+      <nav className="bg-white dark:bg-gray-800 shadow-sm">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex justify-between h-16">
             <div className="flex items-center">
-              <Link to="/dashboard" className="text-blue-600 hover:text-blue-700 mr-4 flex items-center gap-2">
+              <Link to="/dashboard" className="text-primary-600 dark:text-primary-400 hover:text-primary-700 dark:hover:text-primary-300 mr-4 flex items-center gap-2">
                 <ArrowLeft className="w-4 h-4" />
                 Back
               </Link>
-              <h1 className="text-xl font-bold text-gray-900">{project.name}</h1>
+              <h1 className="heading-3">{project.name}</h1>
             </div>
           </div>
         </div>
@@ -543,15 +543,15 @@ export function ProjectDetailPage() {
           </div>
 
           {/* Tab Navigation */}
-          <div className="bg-white rounded-lg shadow-sm border border-gray-200">
-            <div className="border-b border-gray-200">
+          <div className="bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700">
+            <div className="border-b border-gray-200 dark:border-gray-700">
               <nav className="flex -mb-px">
                 <button
                   onClick={() => setActiveTab('posts')}
                   className={`px-6 py-3 text-sm font-medium border-b-2 transition-colors ${
                     activeTab === 'posts'
-                      ? 'border-blue-500 text-blue-600'
-                      : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
+                      ? 'border-primary-500 text-primary-600 dark:border-primary-400 dark:text-primary-400'
+                      : 'border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300 hover:border-gray-300 dark:hover:border-gray-600'
                   }`}
                 >
                   <div className="flex items-center gap-2">
@@ -563,8 +563,8 @@ export function ProjectDetailPage() {
                   onClick={() => setActiveTab('generate')}
                   className={`px-6 py-3 text-sm font-medium border-b-2 transition-colors ${
                     activeTab === 'generate'
-                      ? 'border-blue-500 text-blue-600'
-                      : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
+                      ? 'border-primary-500 text-primary-600 dark:border-primary-400 dark:text-primary-400'
+                      : 'border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300 hover:border-gray-300 dark:hover:border-gray-600'
                   }`}
                 >
                   <div className="flex items-center gap-2">
@@ -576,8 +576,8 @@ export function ProjectDetailPage() {
                   onClick={() => setActiveTab('sources')}
                   className={`px-6 py-3 text-sm font-medium border-b-2 transition-colors ${
                     activeTab === 'sources'
-                      ? 'border-blue-500 text-blue-600'
-                      : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
+                      ? 'border-primary-500 text-primary-600 dark:border-primary-400 dark:text-primary-400'
+                      : 'border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300 hover:border-gray-300 dark:hover:border-gray-600'
                   }`}
                 >
                   <div className="flex items-center gap-2">
@@ -589,8 +589,8 @@ export function ProjectDetailPage() {
                   onClick={() => setActiveTab('advanced')}
                   className={`px-6 py-3 text-sm font-medium border-b-2 transition-colors ${
                     activeTab === 'advanced'
-                      ? 'border-blue-500 text-blue-600'
-                      : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
+                      ? 'border-primary-500 text-primary-600 dark:border-primary-400 dark:text-primary-400'
+                      : 'border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300 hover:border-gray-300 dark:hover:border-gray-600'
                   }`}
                 >
                   <div className="flex items-center gap-2">
@@ -646,13 +646,13 @@ export function ProjectDetailPage() {
               {activeTab === 'generate' && (
                 <div className="space-y-6">
           {/* Generate Post Section - Primary Focus */}
-          <div className="border-2 border-blue-200 bg-blue-50 rounded-lg p-6">
-            <h2 className="text-xl font-bold text-gray-900 mb-4">Generate Post</h2>
+          <div className="border-2 border-info-200 dark:border-info-700 bg-info-50 dark:bg-info-900/20 rounded-lg p-6">
+            <h2 className="heading-3 mb-4">Generate Post</h2>
 
             {/* Topic Input - Required */}
             <div className="mb-4">
-              <label htmlFor="topic" className="block text-sm font-semibold text-gray-900 mb-2">
-                What do you want to write about? <span className="text-red-500">*</span>
+              <label htmlFor="topic" className="block text-sm font-semibold text-gray-900 dark:text-gray-100 mb-2">
+                What do you want to write about? <span className="text-error-500 dark:text-error-400">*</span>
               </label>
               <input
                 id="topic"
@@ -660,10 +660,10 @@ export function ProjectDetailPage() {
                 value={topic}
                 onChange={(e) => setTopic(e.target.value)}
                 placeholder="E.g., 'The benefits of AI in healthcare' or 'How to optimize your workflow'"
-                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 dark:bg-gray-800 dark:text-gray-100"
                 maxLength={200}
               />
-              <p className="text-xs text-gray-500 mt-1">{topic.length}/200 characters</p>
+              <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">{topic.length}/200 characters</p>
             </div>
 
             {/* Voice Selection */}
@@ -752,8 +752,8 @@ export function ProjectDetailPage() {
 
             {/* Source Selection Hint */}
             {sources.length > 0 && (
-              <div className="mb-4 p-4 bg-blue-100 border border-blue-200 rounded-lg">
-                <p className="text-sm text-blue-800 flex items-start gap-2">
+              <div className="mb-4 p-4 bg-info-100 dark:bg-info-900/20 border border-info-200 dark:border-info-700 rounded-lg">
+                <p className="text-sm text-info-800 dark:text-info-200 flex items-start gap-2">
                   <Lightbulb className="w-4 h-4 flex-shrink-0 mt-0.5" />
                   <span><strong>Tip:</strong> Switch to the <button onClick={() => setActiveTab('sources')} className="underline font-semibold">Sources tab</button> to select files for grounding your content.
                   {selectedSources.length > 0 && ` (${selectedSources.length} selected)`}</span>
@@ -762,7 +762,7 @@ export function ProjectDetailPage() {
             )}
 
             {/* Linking Configuration */}
-            <div className="mb-4 p-4 bg-white border border-gray-200 rounded-lg">
+            <div className="mb-4 p-4 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg">
               <LinkingConfigForm
                 config={linkingConfig}
                 onChange={setLinkingConfig}

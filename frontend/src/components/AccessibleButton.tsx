@@ -10,7 +10,7 @@ import React, { forwardRef } from 'react';
 import { useAriaAttributes } from '../hooks/useAccessibility';
 
 export interface AccessibleButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
-  variant?: 'primary' | 'secondary' | 'outline' | 'ghost' | 'danger';
+  variant?: 'primary' | 'secondary' | 'outline' | 'ghost' | 'danger' | 'destructive';
   size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl';
   loading?: boolean;
   loadingText?: string;
@@ -38,7 +38,7 @@ export const AccessibleButton = forwardRef<HTMLButtonElement, AccessibleButtonPr
     const { createAriaProps } = useAriaAttributes();
 
     const baseClasses = `
-      inline-flex items-center justify-center font-medium rounded-md
+      inline-flex items-center justify-center font-medium rounded-lg
       focus:outline-none focus:ring-2 focus:ring-offset-2
       disabled:opacity-50 disabled:cursor-not-allowed
       transition-colors duration-200
@@ -46,34 +46,45 @@ export const AccessibleButton = forwardRef<HTMLButtonElement, AccessibleButtonPr
 
     const variantClasses = {
       primary: `
-        bg-blue-600 text-white hover:bg-blue-700
-        focus:ring-blue-500 disabled:bg-blue-300
+        bg-primary-500 text-white hover:bg-primary-600
+        focus:ring-primary-500 disabled:bg-primary-300
+        dark:bg-primary-600 dark:hover:bg-primary-700 dark:disabled:bg-primary-800
       `,
       secondary: `
         bg-gray-600 text-white hover:bg-gray-700
         focus:ring-gray-500 disabled:bg-gray-300
+        dark:bg-gray-700 dark:hover:bg-gray-600 dark:disabled:bg-gray-800
       `,
       outline: `
-        border border-gray-300 bg-white text-gray-700
-        hover:bg-gray-50 focus:ring-blue-500
+        border-2 border-gray-300 bg-white text-gray-700
+        hover:bg-gray-50 focus:ring-primary-500
         disabled:bg-gray-50 disabled:text-gray-400
+        dark:border-gray-600 dark:bg-gray-800 dark:text-gray-300
+        dark:hover:bg-gray-700 dark:disabled:bg-gray-900 dark:disabled:text-gray-600
       `,
       ghost: `
         bg-transparent text-gray-700 hover:bg-gray-100
         focus:ring-gray-500 disabled:text-gray-400
+        dark:text-gray-300 dark:hover:bg-gray-800 dark:disabled:text-gray-600
       `,
       danger: `
         bg-red-600 text-white hover:bg-red-700
         focus:ring-red-500 disabled:bg-red-300
+        dark:bg-red-700 dark:hover:bg-red-800 dark:disabled:bg-red-900
+      `,
+      destructive: `
+        bg-red-600 text-white hover:bg-red-700
+        focus:ring-red-500 disabled:bg-red-300
+        dark:bg-red-700 dark:hover:bg-red-800 dark:disabled:bg-red-900
       `,
     };
 
     const sizeClasses = {
-      xs: 'px-2 py-1 text-xs',
-      sm: 'px-3 py-1.5 text-sm',
-      md: 'px-4 py-2 text-sm',
-      lg: 'px-6 py-3 text-base',
-      xl: 'px-8 py-4 text-lg',
+      xs: 'px-2 py-1 text-xs min-h-[32px]',
+      sm: 'px-3 py-2 text-sm min-h-[40px]',
+      md: 'px-4 py-3 text-sm min-h-[48px]',
+      lg: 'px-6 py-3 text-base min-h-[52px]',
+      xl: 'px-8 py-4 text-lg min-h-[56px]',
     };
 
     const ariaProps = createAriaProps({

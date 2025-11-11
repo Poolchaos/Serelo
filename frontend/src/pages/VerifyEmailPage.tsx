@@ -99,18 +99,18 @@ export function VerifyEmailPage() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-50 to-indigo-100 px-4 py-12">
+    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-primary-50 to-primary-100 px-4 py-12">
       <div className="max-w-md w-full space-y-8">
         <div>
           <Link to="/" className="flex justify-center">
-            <div className="text-3xl font-bold text-indigo-600">Serelo</div>
+            <div className="text-3xl font-bold text-primary-600">Serelo</div>
           </Link>
         </div>
 
         <div className="bg-white rounded-lg shadow-xl p-8">
           {status === 'verifying' && (
             <div className="text-center">
-              <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-indigo-600 mx-auto mb-4"></div>
+              <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-600 mx-auto mb-4"></div>
               <h2 className="text-2xl font-bold text-gray-900 mb-2">
                 Verifying Your Email
               </h2>
@@ -122,9 +122,9 @@ export function VerifyEmailPage() {
 
           {status === 'success' && (
             <div className="text-center">
-              <div className="mx-auto flex items-center justify-center h-12 w-12 rounded-full bg-green-100 mb-4">
+              <div className="mx-auto flex items-center justify-center h-12 w-12 rounded-full bg-success-100 mb-4">
                 <svg
-                  className="h-6 w-6 text-green-600"
+                  className="h-6 w-6 text-success-600"
                   fill="none"
                   viewBox="0 0 24 24"
                   stroke="currentColor"
@@ -152,9 +152,9 @@ export function VerifyEmailPage() {
           {status === 'error' && (
             <div>
               <div className="text-center mb-6">
-                <div className="mx-auto flex items-center justify-center h-12 w-12 rounded-full bg-red-100 mb-4">
+                <div className="mx-auto flex items-center justify-center h-12 w-12 rounded-full bg-error-100 mb-4">
                   <svg
-                    className="h-6 w-6 text-red-600"
+                    className="h-6 w-6 text-error-600"
                     fill="none"
                     viewBox="0 0 24 24"
                     stroke="currentColor"
@@ -189,7 +189,7 @@ export function VerifyEmailPage() {
                       id="email"
                       value={resendEmail}
                       onChange={(e) => setResendEmail(e.target.value)}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary-500"
                       placeholder="your@email.com"
                       required
                     />
@@ -197,7 +197,7 @@ export function VerifyEmailPage() {
                   <button
                     type="submit"
                     disabled={resending}
-                    className="w-full bg-indigo-600 text-white py-2 px-4 rounded-md hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                    className="w-full bg-primary-500 text-white py-2 px-4 rounded-md hover:bg-primary-600 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
                   >
                     {resending ? 'Sending...' : 'Resend Verification Email'}
                   </button>
@@ -207,7 +207,7 @@ export function VerifyEmailPage() {
               <div className="mt-6 text-center">
                 <Link
                   to="/login"
-                  className="text-sm text-indigo-600 hover:text-indigo-500"
+                  className="text-sm text-primary-600 hover:text-primary-700"
                 >
                   Back to Login
                 </Link>
@@ -219,7 +219,7 @@ export function VerifyEmailPage() {
         <div className="text-center text-sm text-gray-600">
           <p>
             Need help?{' '}
-            <Link to="/contact" className="text-indigo-600 hover:text-indigo-500">
+            <Link to="/contact" className="text-primary-600 hover:text-primary-700">
               Contact Support
             </Link>
           </p>
