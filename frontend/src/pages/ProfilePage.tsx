@@ -223,21 +223,21 @@ export function ProfilePage() {
 
         {/* Account Stats Card */}
         <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-          <div className="bg-gradient-to-br from-blue-50 to-blue-100 rounded-lg p-4 border border-blue-200">
-            <p className="text-sm text-blue-700 font-medium">Plan</p>
-            <p className="text-2xl font-bold text-blue-900 capitalize">{profile?.plan}</p>
+          <div className="bg-gradient-to-br from-primary-50 to-primary-100 dark:from-primary-900/20 dark:to-primary-800/20 rounded-lg p-4 border border-primary-200 dark:border-primary-700">
+            <p className="text-sm text-primary-700 dark:text-primary-300 font-medium">Plan</p>
+            <p className="text-2xl font-bold text-primary-900 dark:text-primary-100 capitalize">{profile?.plan}</p>
           </div>
-          <div className="bg-gradient-to-br from-green-50 to-green-100 rounded-lg p-4 border border-green-200">
-            <p className="text-sm text-green-700 font-medium">Projects</p>
-            <p className="text-2xl font-bold text-green-900">{profile?.total_projects ?? 0}</p>
+          <div className="bg-gradient-to-br from-success-50 to-success-100 dark:from-success-900/20 dark:to-success-800/20 rounded-lg p-4 border border-success-200 dark:border-success-700">
+            <p className="text-sm text-success-700 dark:text-success-300 font-medium">Projects</p>
+            <p className="text-2xl font-bold text-success-900 dark:text-success-100">{profile?.total_projects ?? 0}</p>
           </div>
-          <div className="bg-gradient-to-br from-purple-50 to-purple-100 rounded-lg p-4 border border-purple-200">
-            <p className="text-sm text-purple-700 font-medium">Posts</p>
-            <p className="text-2xl font-bold text-purple-900">{profile?.total_posts ?? 0}</p>
+          <div className="bg-gradient-to-br from-info-50 to-info-100 dark:from-info-900/20 dark:to-info-800/20 rounded-lg p-4 border border-info-200 dark:border-info-700">
+            <p className="text-sm text-info-700 dark:text-info-300 font-medium">Posts</p>
+            <p className="text-2xl font-bold text-info-900 dark:text-info-100">{profile?.total_posts ?? 0}</p>
           </div>
-          <div className="bg-gradient-to-br from-orange-50 to-orange-100 rounded-lg p-4 border border-orange-200">
-            <p className="text-sm text-orange-700 font-medium">Storage</p>
-            <p className="text-2xl font-bold text-orange-900">{(profile?.storage_used_mb ?? 0).toFixed(1)} MB</p>
+          <div className="bg-gradient-to-br from-warning-50 to-warning-100 dark:from-warning-900/20 dark:to-warning-800/20 rounded-lg p-4 border border-warning-200 dark:border-warning-700">
+            <p className="text-sm text-warning-700 dark:text-warning-300 font-medium">Storage</p>
+            <p className="text-2xl font-bold text-warning-900 dark:text-warning-100">{(profile?.storage_used_mb ?? 0).toFixed(1)} MB</p>
           </div>
         </div>
 
@@ -309,15 +309,15 @@ export function ProfilePage() {
                     </div>
                   </div>
                   <div className="flex justify-between items-center">
-                    <span className="text-gray-600">Email Status:</span>
+                    <span className="text-gray-600 dark:text-gray-400">Email Status:</span>
                     <div className="flex items-center gap-2">
                       {profile?.is_verified ? (
-                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">
+                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-success-100 dark:bg-success-900/20 text-success-800 dark:text-success-300">
                           ✓ Verified
                         </span>
                       ) : (
                         <div className="flex items-center gap-2">
-                          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-yellow-100 text-yellow-800">
+                          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-warning-100 dark:bg-warning-900/20 text-warning-800 dark:text-warning-300">
                             ⚠ Not Verified
                           </span>
                           <button
@@ -578,14 +578,14 @@ export function ProfilePage() {
 
             {/* Deletion Status Banner */}
             {profile?.status === 'pending_deletion' && (profile.deletionScheduledAt || profile.deletion_scheduled_at) && (
-              <div className="mb-6 p-4 bg-yellow-50 border border-yellow-200 rounded-lg">
+              <div className="mb-6 p-4 bg-warning-50 dark:bg-warning-900/20 border border-warning-200 dark:border-warning-700 rounded-lg">
                 <div className="flex items-start">
-                  <AlertTriangle className="h-5 w-5 text-yellow-600 mr-3 mt-0.5 flex-shrink-0" />
+                  <AlertTriangle className="h-5 w-5 text-warning-600 dark:text-warning-400 mr-3 mt-0.5 flex-shrink-0" />
                   <div className="flex-1">
-                    <h3 className="font-semibold text-yellow-800 mb-1">
+                    <h3 className="font-semibold text-warning-800 dark:text-warning-200 mb-1">
                       Account Deletion Scheduled
                     </h3>
-                    <p className="text-sm text-yellow-700 mb-3">
+                    <p className="text-sm text-warning-700 dark:text-warning-300 mb-3">
                       Your account is scheduled for permanent deletion on{' '}
                       <strong>
                         {new Date(profile.deletionScheduledAt || profile.deletion_scheduled_at!).toLocaleDateString('en-US', {
@@ -597,7 +597,7 @@ export function ProfilePage() {
                       . You can cancel this request at any time before that date.
                     </p>
                     {(profile.deletionReason || profile.deletion_reason) && (
-                      <p className="text-sm text-yellow-700 mb-3">
+                      <p className="text-sm text-warning-700 dark:text-warning-300 mb-3">
                         Reason: <em>{profile.deletionReason || profile.deletion_reason}</em>
                       </p>
                     )}
@@ -616,23 +616,23 @@ export function ProfilePage() {
             {/* Delete Account Section */}
             {profile?.status !== 'pending_deletion' && (
               <div className="space-y-6">
-                <div className="p-6 bg-red-50 border border-red-200 rounded-lg">
+                <div className="p-6 bg-error-50 dark:bg-error-900/20 border border-error-200 dark:border-error-700 rounded-lg">
                   <div className="flex items-start">
-                    <AlertTriangle className="h-6 w-6 text-red-600 mr-3 mt-0.5 flex-shrink-0" />
+                    <AlertTriangle className="h-6 w-6 text-error-600 dark:text-error-400 mr-3 mt-0.5 flex-shrink-0" />
                     <div className="flex-1">
-                      <h3 className="text-lg font-semibold text-red-900 mb-2">
+                      <h3 className="text-lg font-semibold text-error-900 dark:text-error-100 mb-2">
                         Delete Your Account
                       </h3>
-                      <p className="text-sm text-red-800 mb-4">
+                      <p className="text-sm text-error-800 dark:text-error-200 mb-4">
                         Once you delete your account, there is no going back. Please be certain.
                       </p>
 
                       <div className="space-y-4">
                         <div>
-                          <h4 className="font-medium text-red-900 mb-2">
+                          <h4 className="font-medium text-error-900 dark:text-error-100 mb-2">
                             What happens when you delete your account:
                           </h4>
-                          <ul className="list-disc list-inside text-sm text-red-800 space-y-1 ml-2">
+                          <ul className="list-disc list-inside text-sm text-error-800 dark:text-error-200 space-y-1 ml-2">
                             <li>All your projects and generated content will be permanently deleted</li>
                             <li>Your uploaded sources and files will be removed</li>
                             <li>Social media connections will be disconnected</li>
@@ -642,7 +642,7 @@ export function ProfilePage() {
                         </div>
 
                         <div>
-                          <label htmlFor="deletion-reason" className="block text-sm font-medium text-red-900 mb-2">
+                          <label htmlFor="deletion-reason" className="block text-sm font-medium text-error-900 dark:text-error-100 mb-2">
                             Reason for leaving (optional)
                           </label>
                           <select
@@ -664,7 +664,7 @@ export function ProfilePage() {
                         <div className="pt-4">
                           <button
                             onClick={() => setShowDeleteModal(true)}
-                            className="btn bg-red-600 hover:bg-red-700 text-white"
+                            className="btn bg-error-600 hover:bg-error-700 dark:bg-error-700 dark:hover:bg-error-600 text-white"
                           >
                             <Trash2 className="h-4 w-4 mr-2" />
                             Delete Account
@@ -682,14 +682,14 @@ export function ProfilePage() {
         {/* Delete Confirmation Modal */}
         {showDeleteModal && (
           <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
-            <div className="bg-white rounded-lg max-w-md w-full p-6 shadow-xl">
+            <div className="bg-white dark:bg-gray-800 rounded-lg max-w-md w-full p-6 shadow-xl">
               <div className="flex items-start mb-4">
-                <AlertTriangle className="h-6 w-6 text-red-600 mr-3 mt-0.5 flex-shrink-0" />
+                <AlertTriangle className="h-6 w-6 text-error-600 dark:text-error-400 mr-3 mt-0.5 flex-shrink-0" />
                 <div>
-                  <h3 className="text-lg font-semibold text-gray-900 mb-2">
+                  <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-2">
                     Confirm Account Deletion
                   </h3>
-                  <p className="text-sm text-gray-700 mb-4">
+                  <p className="text-sm text-gray-700 dark:text-gray-300 mb-4">
                     This action will schedule your account for permanent deletion in 30 days.
                     You can cancel this request at any time during the grace period.
                   </p>
@@ -697,8 +697,8 @@ export function ProfilePage() {
               </div>
 
               <div className="mb-4">
-                <label htmlFor="delete-confirm" className="block text-sm font-medium text-gray-700 mb-2">
-                  Type <strong className="text-red-600">DELETE</strong> to confirm
+                <label htmlFor="delete-confirm" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                  Type <strong className="text-error-600 dark:text-error-400">DELETE</strong> to confirm
                 </label>
                 <input
                   id="delete-confirm"
@@ -725,7 +725,7 @@ export function ProfilePage() {
                 <button
                   onClick={handleRequestDeletion}
                   disabled={deleteConfirmText !== 'DELETE' || deleting}
-                  className="btn bg-red-600 hover:bg-red-700 text-white disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="btn bg-error-600 hover:bg-error-700 dark:bg-error-700 dark:hover:bg-error-600 text-white disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {deleting ? 'Processing...' : 'Delete My Account'}
                 </button>
