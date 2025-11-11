@@ -20,6 +20,8 @@ import { Skeleton } from '../components/common/Skeleton';
 import { userService } from '../services/userService';
 import { AlertTriangle, ArrowRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { Card } from '../components/common';
+import { AccessibleButton } from '../components/AccessibleButton';
 
 interface PlanTier {
   id: string;
@@ -334,13 +336,13 @@ export function BillingPage() {
         {subscription && (
           <div className={`rounded-lg border p-4 sm:p-6 ${
             subscription.status === 'cancelled' || subscription.cancel_at_period_end || subscription.downgrade_to
-              ? 'bg-yellow-50 border-yellow-200'
-              : 'bg-blue-50 border-blue-200'
+              ? 'bg-warning-50 border-warning-200'
+              : 'bg-primary-50 border-primary-200'
           }`}>
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
               <div className="flex-1">
                 <h3 className={`text-base sm:text-lg font-semibold ${
-                  subscription.status === 'cancelled' || subscription.cancel_at_period_end || subscription.downgrade_to ? 'text-yellow-900' : 'text-blue-900'
+                  subscription.status === 'cancelled' || subscription.cancel_at_period_end || subscription.downgrade_to ? 'text-warning-900' : 'text-primary-900'
                 }`}>
                   Current Plan: {subscription.plan_type.charAt(0).toUpperCase() + subscription.plan_type.slice(1)}
                   {subscription.downgrade_to && subscription.status === 'active' && (
@@ -355,7 +357,7 @@ export function BillingPage() {
                     <span className="ml-2 text-sm font-normal">(Cancelled)</span>
                   )}
                 </h3>
-                <p className={`text-sm ${subscription.status === 'cancelled' || subscription.cancel_at_period_end || subscription.downgrade_to ? 'text-yellow-700' : 'text-blue-700'}`}>
+                <p className={`text-sm ${subscription.status === 'cancelled' || subscription.cancel_at_period_end || subscription.downgrade_to ? 'text-warning-700' : 'text-primary-700'}`}>
                   {usage && (
                     <>
                       {usage.posts_used}/{usage.posts_limit === -1 ? 'Unlimited' : usage.posts_limit} posts used this month
@@ -364,7 +366,7 @@ export function BillingPage() {
                   )}
                 </p>
                 {subscription.downgrade_to && subscription.billing_cycle_end && (
-                  <p className="text-sm text-yellow-700 mt-2">
+                  <p className="text-sm text-warning-700 mt-2">
                     <strong>Scheduled Downgrade:</strong> Your plan will change to <strong>{subscription.downgrade_to.charAt(0).toUpperCase() + subscription.downgrade_to.slice(1)}</strong> on{' '}
                     {new Date(subscription.billing_cycle_end).toLocaleDateString('en-ZA', {
                       year: 'numeric',
@@ -374,7 +376,7 @@ export function BillingPage() {
                   </p>
                 )}
                 {subscription.cancel_at_period_end && subscription.billing_cycle_end && !subscription.downgrade_to && (
-                  <p className="text-sm text-yellow-700 mt-2">
+                  <p className="text-sm text-warning-700 mt-2">
                     Your subscription will remain active until: {new Date(subscription.billing_cycle_end).toLocaleDateString('en-ZA', {
                       year: 'numeric',
                       month: 'long',
@@ -383,7 +385,7 @@ export function BillingPage() {
                   </p>
                 )}
                 {subscription.status === 'cancelled' && subscription.next_billing_date && !subscription.cancel_at_period_end && !subscription.downgrade_to && (
-                  <p className="text-sm text-yellow-700 mt-2">
+                  <p className="text-sm text-warning-700 mt-2">
                     Access until: {new Date(subscription.next_billing_date).toLocaleDateString('en-ZA', {
                       year: 'numeric',
                       month: 'long',
@@ -395,7 +397,7 @@ export function BillingPage() {
               {subscription.plan_type !== 'free' && subscription.next_billing_date && (
                 <div className="text-sm sm:text-right">
                   {subscription.status === 'cancelled' || subscription.cancel_at_period_end || subscription.downgrade_to ? (
-                    <div className="text-yellow-700">
+                    <div className="text-warning-700">
                       <p className="font-medium">
                         {subscription.downgrade_to
                           ? 'Downgrade Scheduled'
@@ -413,7 +415,7 @@ export function BillingPage() {
                       {subscription.downgrade_to && (
                         <button
                           onClick={handleCancelDowngrade}
-                          className="mt-2 text-sm text-blue-600 hover:text-blue-700 underline focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 rounded py-2 px-1"
+                          className="mt-2 text-sm text-primary-600 hover:text-primary-700 underline focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 rounded py-2 px-1"
                         >
                           Cancel Downgrade
                         </button>
@@ -421,7 +423,7 @@ export function BillingPage() {
                       {subscription.cancel_at_period_end && !subscription.downgrade_to && (
                         <button
                           onClick={handleReactivateSubscription}
-                          className="mt-2 text-sm text-green-600 hover:text-green-700 underline focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2 rounded py-2 px-1"
+                          className="mt-2 text-sm text-success-600 hover:text-success-700 underline focus:outline-none focus:ring-2 focus:ring-success-500 focus:ring-offset-2 rounded py-2 px-1"
                         >
                           Reactivate Subscription
                         </button>
@@ -429,17 +431,17 @@ export function BillingPage() {
                     </div>
                   ) : (
                     <>
-                      <p className="text-blue-700">
+                      <p className="text-primary-700">
                         Next billing: {new Date(subscription.next_billing_date).toLocaleDateString('en-ZA', {
                           month: 'short',
                           day: 'numeric',
                           year: 'numeric'
                         })}
                       </p>
-                      <p className="text-blue-700">Status: {subscription.status}</p>
+                      <p className="text-primary-700">Status: {subscription.status}</p>
                       <button
                         onClick={() => setIsCancelModalOpen(true)}
-                        className="mt-2 text-sm text-red-600 hover:text-red-700 underline focus:outline-none focus:ring-2 focus:ring-red-500 focus:ring-offset-2 rounded py-2 px-1"
+                        className="mt-2 text-sm text-error-600 hover:text-error-700 underline focus:outline-none focus:ring-2 focus:ring-error-500 focus:ring-offset-2 rounded py-2 px-1"
                       >
                         Cancel Subscription
                       </button>
@@ -454,10 +456,10 @@ export function BillingPage() {
         {/* Usage Stats */}
         {usage && (
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            <div className="bg-white rounded-lg border border-gray-200 p-6">
+            <Card variant="default" padding="default">
               <div className="flex items-center">
                 <div className="flex-shrink-0">
-                  <svg className="h-8 w-8 text-green-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <svg className="h-8 w-8 text-success-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
                   </svg>
                 </div>
@@ -466,12 +468,12 @@ export function BillingPage() {
                   <p className="text-2xl font-bold text-gray-900">{usage.posts_used}</p>
                 </div>
               </div>
-            </div>
+            </Card>
 
-            <div className="bg-white rounded-lg border border-gray-200 p-6">
+            <Card variant="default" padding="default">
               <div className="flex items-center">
                 <div className="flex-shrink-0">
-                  <svg className="h-8 w-8 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <svg className="h-8 w-8 text-primary-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" />
                   </svg>
                 </div>
@@ -482,12 +484,12 @@ export function BillingPage() {
                   </p>
                 </div>
               </div>
-            </div>
+            </Card>
 
-            <div className="bg-white rounded-lg border border-gray-200 p-6">
+            <Card variant="default" padding="default">
               <div className="flex items-center">
                 <div className="flex-shrink-0">
-                  <svg className="h-8 w-8 text-orange-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <svg className="h-8 w-8 text-warning-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
                   </svg>
                 </div>
@@ -498,7 +500,7 @@ export function BillingPage() {
                   </p>
                 </div>
               </div>
-            </div>
+            </Card>
           </div>
         )}
 
@@ -551,13 +553,13 @@ export function BillingPage() {
                 key={plan.id}
                 className={`relative bg-white rounded-lg border-2 p-8 ${
                   plan.popular
-                    ? 'border-blue-500 shadow-lg transform scale-105'
+                    ? 'border-primary-500 shadow-lg transform scale-105'
                     : 'border-gray-200 shadow-sm'
                 }`}
               >
               {plan.popular && (
                 <div className="absolute top-0 left-1/2 transform -translate-x-1/2 -translate-y-1/2">
-                  <span className="bg-blue-500 text-white px-4 py-1 text-sm font-medium rounded-full">
+                  <span className="bg-primary-500 text-white px-4 py-1 text-sm font-medium rounded-full">
                     Most Popular
                   </span>
                 </div>
@@ -579,7 +581,7 @@ export function BillingPage() {
               <ul className="mt-8 space-y-4">
                 {plan.features.map((feature, index) => (
                   <li key={index} className="flex items-start">
-                    <svg className="flex-shrink-0 h-5 w-5 text-green-500 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <svg className="flex-shrink-0 h-5 w-5 text-success-500 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
                     </svg>
                     <span className="ml-3 text-sm text-gray-700">{feature}</span>
@@ -589,44 +591,48 @@ export function BillingPage() {
 
               <div className="mt-8">
                 {subscription?.plan_type === plan.id ? (
-                  <button
+                  <AccessibleButton
                     disabled
-                    className="w-full bg-gray-100 text-gray-500 py-3 px-4 rounded-md font-medium cursor-not-allowed"
+                    variant="ghost"
+                    size="lg"
+                    className="w-full"
                   >
                     Current Plan
-                  </button>
+                  </AccessibleButton>
                 ) : plan.id === 'free' ? (
-                  <button
+                  <AccessibleButton
                     disabled
-                    className="w-full bg-gray-100 text-gray-500 py-3 px-4 rounded-md font-medium cursor-not-allowed"
+                    variant="ghost"
+                    size="lg"
+                    className="w-full"
                   >
                     Free Plan
-                  </button>
+                  </AccessibleButton>
                 ) : subscription?.cancel_at_period_end && subscription?.status === 'active' ? (
                   // User has cancelled but still in grace period - prevent resubscription
                   <div className="space-y-2">
-                    <button
+                    <AccessibleButton
                       disabled
-                      className="w-full bg-yellow-100 text-yellow-700 py-3 px-4 rounded-md font-medium cursor-not-allowed"
+                      variant="ghost"
+                      size="lg"
+                      className="w-full bg-warning-100 text-warning-700"
                     >
                       Available After Current Period Ends
-                    </button>
+                    </AccessibleButton>
                     <p className="text-xs text-center text-gray-600">
                       You can subscribe after {subscription.billing_cycle_end ? new Date(subscription.billing_cycle_end).toLocaleDateString('en-ZA', { month: 'short', day: 'numeric' }) : 'your current period ends'}
                     </p>
                   </div>
                 ) : (
-                  <button
+                  <AccessibleButton
                     onClick={() => handleUpgrade(plan.id)}
                     disabled={isLoading}
-                    className={`w-full py-3 px-4 rounded-md font-medium transition-colors ${
-                      plan.popular
-                        ? 'bg-blue-600 hover:bg-blue-700 text-white'
-                        : 'bg-gray-900 hover:bg-gray-800 text-white'
-                    } disabled:opacity-50 disabled:cursor-not-allowed`}
+                    variant="primary"
+                    size="lg"
+                    className={`w-full ${plan.popular ? '' : 'bg-gray-900 hover:bg-gray-800'}`}
                   >
                     {isLoading ? 'Processing...' : `Select ${plan.name}`}
-                  </button>
+                  </AccessibleButton>
                 )}
               </div>
             </div>
