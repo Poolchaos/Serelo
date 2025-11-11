@@ -13,8 +13,9 @@
  * Shows account details and warnings about scheduled posts.
  */
 
-import { X, AlertTriangle } from 'lucide-react';
+import { AlertTriangle } from 'lucide-react';
 import { ConnectedAccount } from '../services/socialMediaService';
+import { Modal } from './common/Modal';
 
 interface DisconnectAccountModalProps {
   isOpen: boolean;
@@ -31,94 +32,75 @@ export function DisconnectAccountModal({
   account,
   isLoading = false,
 }: DisconnectAccountModalProps) {
-  if (!isOpen || !account) return null;
+  if (!account) return null;
 
   const platformName = account.platform.charAt(0).toUpperCase() + account.platform.slice(1);
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto">
-      {/* Backdrop */}
-      <div
-        className="fixed inset-0 bg-black bg-opacity-50 transition-opacity"
-        onClick={onClose}
-      />
-
-      {/* Modal */}
-      <div className="flex min-h-full items-center justify-center p-4">
-        <div className="relative w-full max-w-md transform rounded-lg bg-white p-6 shadow-xl transition-all">
-          {/* Close button */}
+    <Modal
+      isOpen={isOpen}
+      onClose={onClose}
+      title={`Disconnect ${platformName} Account?`}
+      size="sm"
+      loading={isLoading}
+      footer={
+        <div className="flex gap-3">
           <button
             onClick={onClose}
-            className="absolute right-4 top-4 text-gray-400 hover:text-gray-600"
+            className="flex-1 px-4 py-2 border border-neutral-300 dark:border-neutral-600 rounded-lg text-neutral-700 dark:text-neutral-300 font-medium hover:bg-neutral-50 dark:hover:bg-neutral-700 transition-colors disabled:opacity-50"
             disabled={isLoading}
           >
-            <X className="h-5 w-5" />
+            Cancel
           </button>
+          <button
+            onClick={onConfirm}
+            className="flex-1 px-4 py-2 bg-error-600 dark:bg-error-500 text-white rounded-lg font-medium hover:bg-error-700 dark:hover:bg-error-600 transition-colors disabled:opacity-50"
+            disabled={isLoading}
+          >
+            {isLoading ? 'Disconnecting...' : 'Disconnect'}
+          </button>
+        </div>
+      }
+    >
+      {/* Icon */}
+      <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-error-100 dark:bg-error-900/30">
+        <AlertTriangle className="h-6 w-6 text-error-600 dark:text-error-400" />
+      </div>
 
-          {/* Icon */}
-          <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-red-100">
-            <AlertTriangle className="h-6 w-6 text-red-600" />
-          </div>
-
-          {/* Title */}
-          <h3 className="text-lg font-semibold text-gray-900 mb-2">
-            Disconnect {platformName} Account?
-          </h3>
-
-          {/* Account info */}
-          <div className="mb-4 rounded-lg bg-gray-50 p-3">
-            <div className="flex items-center gap-3">
-              {account.profile_image_url && (
-                <img
-                  src={account.profile_image_url}
-                  alt={account.account_name}
-                  className="h-10 w-10 rounded-full"
-                />
-              )}
-              <div>
-                <p className="font-medium text-gray-900">{account.account_name}</p>
-                <p className="text-sm text-gray-500">
-                  {platformName} • {account.account_type}
-                </p>
-              </div>
-            </div>
-          </div>
-
-          {/* Warning message */}
-          <div className="mb-6 space-y-2 text-sm text-gray-600">
-            <p>
-              This will disconnect your {platformName} account from Serelo. You won't be able to:
+      {/* Account info */}
+      <div className="mb-4 rounded-lg bg-neutral-50 dark:bg-neutral-800 p-3">
+        <div className="flex items-center gap-3">
+          {account.profile_image_url && (
+            <img
+              src={account.profile_image_url}
+              alt={account.account_name}
+              className="h-10 w-10 rounded-full"
+            />
+          )}
+          <div>
+            <p className="font-medium text-neutral-900 dark:text-white">{account.account_name}</p>
+            <p className="text-sm text-neutral-500 dark:text-neutral-400">
+              {platformName} • {account.account_type}
             </p>
-            <ul className="list-disc list-inside space-y-1 ml-2">
-              <li>Publish new posts to this account</li>
-              <li>View analytics for this account</li>
-              <li>Use this account in publishing profiles</li>
-            </ul>
-            <p className="mt-3 text-amber-600 font-medium flex items-center gap-2">
-              <AlertTriangle className="h-4 w-4 flex-shrink-0" />
-              <span>Any scheduled posts for this account will be cancelled.</span>
-            </p>
-          </div>
-
-          {/* Actions */}
-          <div className="flex gap-3">
-            <button
-              onClick={onClose}
-              className="flex-1 px-4 py-2 border border-gray-300 rounded-lg text-gray-700 font-medium hover:bg-gray-50 transition-colors disabled:opacity-50"
-              disabled={isLoading}
-            >
-              Cancel
-            </button>
-            <button
-              onClick={onConfirm}
-              className="flex-1 px-4 py-2 bg-red-600 text-white rounded-lg font-medium hover:bg-red-700 transition-colors disabled:opacity-50"
-              disabled={isLoading}
-            >
-              {isLoading ? 'Disconnecting...' : 'Disconnect'}
-            </button>
           </div>
         </div>
       </div>
-    </div>
+
+      {/* Warning message */}
+      <div className="mb-2 space-y-2 text-sm text-neutral-600 dark:text-neutral-400">
+        <p>
+          This will disconnect your {platformName} account from Serelo. You won't be able to:
+        </p>
+        <ul className="list-disc list-inside space-y-1 ml-2">
+          <li>Publish new posts to this account</li>
+          <li>View analytics for this account</li>
+          <li>Use this account in publishing profiles</li>
+        </ul>
+        <p className="mt-3 text-warning-600 dark:text-warning-400 font-medium flex items-center gap-2">
+          <AlertTriangle className="h-4 w-4 flex-shrink-0" />
+          <span>Any scheduled posts for this account will be cancelled.</span>
+        </p>
+      </div>
+    </Modal>
   );
 }
