@@ -147,9 +147,9 @@ export function LinkLibraryPage() {
     return (
       <Layout>
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-          <div className="bg-red-50 border border-red-200 rounded-lg p-6 text-center">
+          <div className="bg-error-50 dark:bg-error-900/20 border border-error-200 dark:border-error-700 rounded-lg p-6 text-center">
             <svg
-              className="mx-auto h-12 w-12 text-red-600 mb-4"
+              className="mx-auto h-12 w-12 text-error-600 dark:text-error-400 mb-4"
               fill="none"
               viewBox="0 0 24 24"
               stroke="currentColor"
@@ -180,29 +180,29 @@ export function LinkLibraryPage() {
     return (
       <Layout>
         <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-          <div className="card border-2 border-purple-200 bg-gradient-to-br from-purple-50 to-blue-50">
+          <div className="card border-2 border-info-200 dark:border-info-700 bg-gradient-to-br from-info-50 to-primary-50 dark:from-info-900/20 dark:to-primary-900/20">
             {/* Lock Icon */}
             <div className="text-center mb-6">
-              <div className="inline-flex items-center justify-center w-16 h-16 bg-purple-100 rounded-full mb-4">
-                <Lock className="w-8 h-8 text-purple-600" />
+              <div className="inline-flex items-center justify-center w-16 h-16 bg-info-100 dark:bg-info-900/30 rounded-full mb-4">
+                <Lock className="w-8 h-8 text-info-600 dark:text-info-400" />
               </div>
-              <h2 className="text-2xl font-bold text-gray-900 mb-2">
+              <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-2">
                 Link Library - Starter Feature
               </h2>
-              <p className="text-gray-600 max-w-2xl mx-auto">
+              <p className="text-gray-600 dark:text-gray-400 max-w-2xl mx-auto">
                 Manage internal link opportunities for automatic linking in your content. Improve SEO and user experience with strategic internal links.
               </p>
             </div>
 
             {/* Current Plan Notice */}
-            <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4 mb-6">
+            <div className="bg-warning-50 dark:bg-warning-900/20 border border-warning-200 dark:border-warning-700 rounded-lg p-4 mb-6">
               <div className="flex items-start gap-3">
-                <Zap className="w-5 h-5 text-yellow-600 mt-0.5 flex-shrink-0" />
+                <Zap className="w-5 h-5 text-warning-600 dark:text-warning-400 mt-0.5 flex-shrink-0" />
                 <div>
-                  <h3 className="font-semibold text-gray-900 mb-1">
+                  <h3 className="font-semibold text-gray-900 dark:text-white mb-1">
                     Current Plan: <span className="capitalize">{currentPlan}</span>
                   </h3>
-                  <p className="text-sm text-gray-700">
+                  <p className="text-sm text-gray-700 dark:text-gray-300">
                     Link management is available on Starter and higher plans. Upgrade to unlock this feature.
                   </p>
                 </div>
@@ -313,13 +313,13 @@ export function LinkLibraryPage() {
           <div className="card p-6">
             <div className="flex items-center">
               <div className="flex-shrink-0">
-                <span className="inline-flex items-center px-3 py-1 rounded-full text-sm font-medium bg-red-100 text-red-800">
+                <span className="inline-flex items-center px-3 py-1 rounded-full text-sm font-medium bg-error-100 dark:bg-error-900/20 text-error-800 dark:text-error-300">
                   High
                 </span>
               </div>
               <div className="ml-4">
-                <p className="text-sm font-medium text-gray-600">High Priority</p>
-                <p className="text-2xl font-bold text-gray-900">
+                <p className="text-sm font-medium text-gray-600 dark:text-gray-400">High Priority</p>
+                <p className="text-2xl font-bold text-gray-900 dark:text-white">
                   {links.filter(l => l.priority === 'high').length}
                 </p>
               </div>
@@ -329,13 +329,13 @@ export function LinkLibraryPage() {
           <div className="card p-6">
             <div className="flex items-center">
               <div className="flex-shrink-0">
-                <span className="inline-flex items-center px-3 py-1 rounded-full text-sm font-medium bg-yellow-100 text-yellow-800">
+                <span className="inline-flex items-center px-3 py-1 rounded-full text-sm font-medium bg-warning-100 dark:bg-warning-900/20 text-warning-800 dark:text-warning-300">
                   Medium
                 </span>
               </div>
               <div className="ml-4">
-                <p className="text-sm font-medium text-gray-600">Medium Priority</p>
-                <p className="text-2xl font-bold text-gray-900">
+                <p className="text-sm font-medium text-gray-600 dark:text-gray-400">Medium Priority</p>
+                <p className="text-2xl font-bold text-gray-900 dark:text-white">
                   {links.filter(l => l.priority === 'medium').length}
                 </p>
               </div>
@@ -345,13 +345,13 @@ export function LinkLibraryPage() {
           <div className="card p-6">
             <div className="flex items-center">
               <div className="flex-shrink-0">
-                <span className="inline-flex items-center px-3 py-1 rounded-full text-sm font-medium bg-green-100 text-green-800">
+                <span className="inline-flex items-center px-3 py-1 rounded-full text-sm font-medium bg-success-100 dark:bg-success-900/20 text-success-800 dark:text-success-300">
                   Low
                 </span>
               </div>
               <div className="ml-4">
-                <p className="text-sm font-medium text-gray-600">Low Priority</p>
-                <p className="text-2xl font-bold text-gray-900">
+                <p className="text-sm font-medium text-gray-600 dark:text-gray-400">Low Priority</p>
+                <p className="text-2xl font-bold text-gray-900 dark:text-white">
                   {links.filter(l => l.priority === 'low').length}
                 </p>
               </div>
