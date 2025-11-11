@@ -87,17 +87,7 @@ export default {
           }
         },
 
-        // ACCESSIBLE HIGH-CONTRAST COLORS (preserved for WCAG AAA contexts)
-        accessible: {
-          'primary': '#1e40af',
-          'primary-hover': '#1d4ed8',
-          'secondary': '#374151',
-          'secondary-hover': '#4b5563',
-          'success': '#059669',
-          'warning': '#d97706',
-          'error': '#dc2626',
-          'focus': '#3b82f6',
-        }
+        // Note: Removed 'accessible' palette - unused in codebase (0 matches)
       },
 
       // SPACING DESIGN TOKENS (component-specific)
@@ -116,9 +106,8 @@ export default {
       backgroundImage: {
         'gradient-radial': 'radial-gradient(var(--tw-gradient-stops))',
         'gradient-parchment': 'linear-gradient(135deg, #FBFBFA 0%, #F1F1EF 100%)',
-        'gradient-artemis': 'linear-gradient(135deg, #14B8A6 0%, #0D9488 100%)',
+        // Removed gradient-artemis and gradient-subtle - unused in codebase
         'gradient-hero': 'linear-gradient(135deg, #F0FDFA 0%, #CCFBF1 50%, #FBFBFA 100%)',
-        'gradient-subtle': 'linear-gradient(to bottom right, #FBFBFA, #F1F1EF)',
       },
 
       // STANDARDIZED SHADOW SYSTEM
@@ -129,12 +118,10 @@ export default {
         'lg': '0 8px 24px rgba(0, 0, 0, 0.12)',           // Modals, dropdowns
         'xl': '0 12px 40px rgba(0, 0, 0, 0.15)',          // Popovers
         'glow-primary': '0 0 20px rgba(20, 184, 166, 0.3)', // Primary action focus
-        // Legacy aliases (for backward compatibility)
-        'soft': '0 2px 15px rgba(0, 0, 0, 0.05)',
+        // Legacy aliases - kept for AuthCard.tsx (shadow-medium, shadow-strong)
         'medium': '0 4px 20px rgba(0, 0, 0, 0.08)',
         'strong': '0 8px 30px rgba(0, 0, 0, 0.12)',
-        'glow-artemis': '0 0 20px rgba(20, 184, 166, 0.3)',
-        'inner-soft': 'inset 0 2px 4px 0 rgba(0, 0, 0, 0.06)',
+        // Removed unused: soft, glow-artemis, inner-soft
       },
 
       // BORDER RADIUS STANDARDIZATION
@@ -235,7 +222,7 @@ export default {
         // High contrast focus indicators
         '.focus-accessible': {
           '&:focus-visible': {
-            outline: `2px solid ${theme('colors.accessible.focus')}`,
+            outline: `2px solid ${theme('colors.primary.600')}`,  // Use primary instead of removed accessible.focus
             outlineOffset: '2px',
             borderRadius: theme('borderRadius.md'),
           }
@@ -245,7 +232,7 @@ export default {
           position: 'absolute',
           top: '-100px',
           left: '8px',
-          backgroundColor: theme('colors.accessible.primary'),
+          backgroundColor: theme('colors.primary.600'),  // Use primary instead of removed accessible.primary
           color: theme('colors.white'),
           padding: '8px 16px',
           textDecoration: 'none',
