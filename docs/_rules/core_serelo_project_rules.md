@@ -427,3 +427,162 @@ A task can be marked "done" only when (in addition to core DoD):
 >
 > Never guess. Never produce filler. Never skip verification.
 > Work continues until the app is **verified, POPIA/GDPR-compliant, OpenAI-integrated, secure, and production-ready.**
+
+---
+
+## 📐 Extended Project Rules (Non-Duplicating)
+
+### 1. Code Readability & Maintainability
+
+- **Self-documenting code requirement:** Code must be understandable without comments. Use descriptive names that reveal intent. Next developer should understand what code does by reading it.
+- **Naming conventions:**
+  - **Functions/Methods:** Verb phrases describing action (e.g., `calculate_total_cost`, `validate_user_input`, `fetch_post_by_id`)
+  - **Variables:** Noun phrases describing content (e.g., `user_email`, `total_posts`, `generation_status`)
+  - **Classes:** Singular nouns in PascalCase (e.g., `PostGenerator`, `UserProfile`, `PaymentProcessor`)
+  - **Constants:** UPPER_SNAKE_CASE (e.g., `MAX_RETRY_ATTEMPTS`, `DEFAULT_TIMEOUT_SECONDS`)
+  - **Booleans:** Use `is_`, `has_`, `should_`, `can_` prefixes (e.g., `is_valid`, `has_permission`, `should_retry`)
+- **Single Responsibility Principle:** Every function/class does ONE thing. If you use "and" to describe what it does, it violates SRP. Split it.
+- **Avoid clever code:** Prioritize clarity over cleverness. No code golf, no obscure one-liners requiring mental parsing. If it needs explanation, simplify it.
+- **Explicit over implicit:** Make assumptions visible. No hidden side effects. If function modifies state, name reflects that (e.g., `update_user_status` not `check_user`).
+- **Consistent abstraction level:** Functions should operate at single level of abstraction. Don't mix high-level business logic with low-level implementation details.
+- **Early returns for clarity:** Use guard clauses to handle edge cases early. Reduces nesting and makes happy path obvious.
+- **Meaningful variable names in loops:** No single-letter variables except `i`, `j`, `k` in simple numeric loops. Use `user` not `u`, `post` not `p`, `item` not `x`.
+
+### 2. Code & File Structure
+
+- **Maximum function length:** 50 lines (excluding docstrings, comments, and blank lines). Functions exceeding this limit must be refactored into smaller, testable units.
+- **Maximum file length:** 500 lines (excluding imports, docstrings, blank lines). Files exceeding this must be split by domain responsibility.
+- **Dead code prohibition:** No commented-out code blocks allowed in commits. Use git history for reference. Exceptions: Brief inline comments explaining why code was removed (max 2 lines).
+- **Magic number prohibition:** No hardcoded numeric/string literals in business logic. Extract to named constants with clear semantic meaning (e.g., `MAX_POST_SECTIONS = 10`, not `10`).
+- **Nested depth limit:** Maximum 3 levels of nesting (if/for/while). Deeper nesting requires extraction into helper functions.
+- **Import organization:** Group imports in order: (1) stdlib, (2) third-party, (3) local. Each group separated by blank line. Sort alphabetically within groups.
+
+### 3. Pull Request Requirements
+
+- **PR title format:** Must follow semantic commit convention: `type(scope): brief description` (same as commit messages).
+- **PR description template:** Must include: (1) **Purpose** (1-2 sentences), (2) **Changes** (bullet list), (3) **Testing** (commands to reproduce verification), (4) **Screenshots** (for UI changes - mandatory).
+- **Breaking changes disclosure:** PRs introducing breaking API changes must include `BREAKING:` prefix and migration guide in description.
+- **Dependency justification:** PRs adding new dependencies must document: (1) Why existing libraries don't solve the problem, (2) License compatibility check, (3) Security audit status, (4) Maintenance/community activity level.
+- **Self-review checklist:** PR author must complete checklist before requesting review: Tests passing ✓, Linting passing ✓, Documentation updated ✓, No debug artifacts ✓, Follows naming conventions ✓.
+- **PR size limit:** Maximum 400 lines changed (excluding auto-generated files, test fixtures, lock files). Larger changes must be split into logical incremental PRs.
+
+### 4. Developer Self-Check (Before Committing)
+
+- **Architecture consistency verification:** Before committing, verify: (1) No new patterns when existing ones apply, (2) No duplicate utilities/components, (3) Follows established folder structure, (4) No cross-layer violations (e.g., frontend calling database directly).
+- **Debug artifact scan:** Automated pre-commit hook must reject: `console.log()`, `print()` without logger, `debugger` statements, hardcoded API URLs, test-only configurations in production code.
+- **Type coverage:** TypeScript files must have explicit types for all function parameters and return values (no implicit `any`). Python must use type hints for public functions.
+- **Error handling completeness:** All external service calls (API, database, file I/O) must have explicit try/except or .catch() with meaningful error messages. No bare `except:` or empty `catch {}`.
+
+### 5. Reviewer Checklist
+
+- **Response time SLA:** Reviewers must respond within 24 hours (business days) with initial feedback or request for clarification. Final review within 48 hours of author addressing feedback.
+- **Blocker vs non-blocker classification:** Review comments must be tagged: `[BLOCKER]` (must fix before merge), `[SUGGESTION]` (author decides), `[QUESTION]` (needs clarification).
+- **Approval criteria:** Reviewers cannot approve until: (1) All [BLOCKER] items resolved, (2) CI passing, (3) Test coverage maintained or improved, (4) Documentation updated if public API changed.
+- **Security review trigger:** PRs touching authentication, authorization, data encryption, external API integrations, or PII handling require explicit Security Engineer approval.
+- **Respectful feedback standard:** Review comments must be constructive, specific, and cite rule/standard violations. Avoid subjective language ("I don't like..."). Use: "Violates [Rule X]" or "Alternative approach: [concrete suggestion]".
+
+### 6. Testing & QA
+
+- **Test naming convention:** Tests must follow pattern `test_<function>_<scenario>_<expected>` (e.g., `test_generate_post_insufficient_sources_raises_needs_input`).
+- **TODO in tests prohibition:** No `TODO`, `FIXME`, `SKIP`, `@pytest.mark.skip` without: (1) Jira ticket ID, (2) Estimated unblock date, (3) Temporary workaround documented. Review monthly and remove stale markers.
+- **Flaky test policy:** Tests failing intermittently (>5% failure rate) must be: (1) Quarantined (separate CI job), (2) Investigated within 48 hours, (3) Fixed or permanently removed within 1 week.
+- **Test data isolation:** Tests must not share mutable state. Each test must create its own fixtures/data and clean up afterward. No reliance on test execution order.
+- **Minimum edge case coverage:** Every function with branching logic (if/else, switch, try/catch) must test: (1) Happy path, (2) Null/empty input, (3) Invalid input type, (4) Boundary conditions.
+
+### 7. Performance
+
+- **Performance regression gate:** PRs affecting critical paths (authentication, content generation, billing) must include: (1) Before/after latency measurements, (2) Profiling evidence for optimization claims, (3) Automated performance test in CI failing if threshold exceeded.
+- **Database query optimization:** All queries returning >100 records must use pagination. Queries joining >2 tables require explain plan review. No N+1 query patterns allowed (use eager loading/prefetch).
+- **Frontend bundle size limit:** React bundle must not exceed 2.5 MB uncompressed (excluding vendor chunks). PRs increasing bundle by >50 KB require justification and lazy-loading consideration.
+- **API response time budget:** Non-generation endpoints: ≤500ms p95, ≤200ms p50. Generation endpoints: ≤180 seconds total. Measure via APM (Application Performance Monitoring) in staging before production.
+- **Lazy loading requirement:** React routes, large dependencies (charting, PDF export, markdown editors) must use dynamic `import()` to avoid blocking initial page load.
+
+### 8. Security & Compliance
+
+- **Input sanitization checklist:** All user inputs (forms, API params, file uploads) must sanitize: (1) HTML/script injection, (2) SQL injection (use parameterized queries), (3) Path traversal (validate file paths), (4) Command injection (never pass user input to shell).
+- **Least privilege enforcement:** Service accounts, database users, API keys must have minimum required permissions. No root/admin access for application services. Document permission rationale in deployment guide.
+- **Dependency vulnerability scanning:** CI must fail if dependencies have known CVEs with severity ≥7.0 (CVSS score). Monthly automated scan + manual review of scan results required.
+- **Secrets rotation schedule:** Quarterly rotation for: OpenAI API key, Paystack keys, JWT secret, OAuth client secrets, database passwords. Annual rotation for: TLS certificates, SSH keys. Document rotation procedure in ops runbook.
+- **Privacy by design:** New features collecting user data must document: (1) Legal basis (consent, contract, legitimate interest), (2) Retention period, (3) Deletion mechanism, (4) Encryption method, (5) Access logging.
+
+### 9. UI/UX Standards
+
+- **Color accessibility validation:** All text/background color combinations must pass WCAG AA contrast ratio: ≥4.5:1 for normal text, ≥3:1 for large text (18pt+). Use automated checker in CI (axe-core).
+- **Keyboard navigation requirement:** All interactive elements (buttons, links, form inputs, modals) must be keyboard-accessible (Tab, Enter, Escape, Arrow keys). No mouse-only interactions.
+- **Loading state consistency:** All async actions (API calls, file uploads, form submissions) must show loading indicator within 200ms. Use shared Spinner/Skeleton components—no custom implementations.
+- **Error message UX standard:** Error messages must: (1) Explain what went wrong (user-friendly language), (2) Suggest corrective action, (3) Avoid technical jargon/stack traces, (4) Provide support contact for persistent issues.
+- **Responsive breakpoints:** Support 4 breakpoints minimum: Mobile (<640px), Tablet (640-1024px), Desktop (1024-1440px), Large (>1440px). Test all UI changes at each breakpoint before PR.
+
+### 10. Documentation & Comments
+
+- **Public API documentation:** All exported functions, classes, endpoints must have: (1) Purpose (what it does), (2) Parameters (types, constraints, defaults), (3) Return value (type, possible values), (4) Example usage, (5) Error cases.
+- **Inline comment quality gate:** Comments must explain **why** (business logic, edge case rationale, performance trade-offs), not **what** (code is self-documenting). Review must reject comments restating code.
+- **Changelog requirement:** All PRs merged to main must update `CHANGELOG.md` under `[Unreleased]` section with: Type (Added/Changed/Fixed/Removed), Brief description, Issue ID.
+- **Architecture decision records (ADR):** Major architectural decisions (new framework, database change, external service integration) require ADR document in `docs/adr/` with: Context, Decision, Consequences, Alternatives Considered.
+- **Stale documentation detection:** Documentation referencing deprecated APIs, removed features, or outdated screenshots flagged by quarterly audit. Owner assigned to update or remove within 2 weeks.
+
+### 11. Enforcement
+
+
+### 3. Developer Self-Check (Before Committing)
+
+- **Architecture consistency verification:** Before committing, verify: (1) No new patterns when existing ones apply, (2) No duplicate utilities/components, (3) Follows established folder structure, (4) No cross-layer violations (e.g., frontend calling database directly).
+- **Debug artifact scan:** Automated pre-commit hook must reject: `console.log()`, `print()` without logger, `debugger` statements, hardcoded API URLs, test-only configurations in production code.
+- **Type coverage:** TypeScript files must have explicit types for all function parameters and return values (no implicit `any`). Python must use type hints for public functions.
+- **Error handling completeness:** All external service calls (API, database, file I/O) must have explicit try/except or .catch() with meaningful error messages. No bare `except:` or empty `catch {}`.
+
+### 4. Reviewer Checklist
+
+- **Response time SLA:** Reviewers must respond within 24 hours (business days) with initial feedback or request for clarification. Final review within 48 hours of author addressing feedback.
+- **Blocker vs non-blocker classification:** Review comments must be tagged: `[BLOCKER]` (must fix before merge), `[SUGGESTION]` (author decides), `[QUESTION]` (needs clarification).
+- **Approval criteria:** Reviewers cannot approve until: (1) All [BLOCKER] items resolved, (2) CI passing, (3) Test coverage maintained or improved, (4) Documentation updated if public API changed.
+- **Security review trigger:** PRs touching authentication, authorization, data encryption, external API integrations, or PII handling require explicit Security Engineer approval.
+- **Respectful feedback standard:** Review comments must be constructive, specific, and cite rule/standard violations. Avoid subjective language ("I don't like..."). Use: "Violates [Rule X]" or "Alternative approach: [concrete suggestion]".
+
+### 5. Testing & QA
+
+- **Test naming convention:** Tests must follow pattern `test_<function>_<scenario>_<expected>` (e.g., `test_generate_post_insufficient_sources_raises_needs_input`).
+- **TODO in tests prohibition:** No `TODO`, `FIXME`, `SKIP`, `@pytest.mark.skip` without: (1) Jira ticket ID, (2) Estimated unblock date, (3) Temporary workaround documented. Review monthly and remove stale markers.
+- **Flaky test policy:** Tests failing intermittently (>5% failure rate) must be: (1) Quarantined (separate CI job), (2) Investigated within 48 hours, (3) Fixed or permanently removed within 1 week.
+- **Test data isolation:** Tests must not share mutable state. Each test must create its own fixtures/data and clean up afterward. No reliance on test execution order.
+- **Minimum edge case coverage:** Every function with branching logic (if/else, switch, try/catch) must test: (1) Happy path, (2) Null/empty input, (3) Invalid input type, (4) Boundary conditions.
+
+### 6. Performance
+
+- **Performance regression gate:** PRs affecting critical paths (authentication, content generation, billing) must include: (1) Before/after latency measurements, (2) Profiling evidence for optimization claims, (3) Automated performance test in CI failing if threshold exceeded.
+- **Database query optimization:** All queries returning >100 records must use pagination. Queries joining >2 tables require explain plan review. No N+1 query patterns allowed (use eager loading/prefetch).
+- **Frontend bundle size limit:** React bundle must not exceed 2.5 MB uncompressed (excluding vendor chunks). PRs increasing bundle by >50 KB require justification and lazy-loading consideration.
+- **API response time budget:** Non-generation endpoints: ≤500ms p95, ≤200ms p50. Generation endpoints: ≤180 seconds total. Measure via APM (Application Performance Monitoring) in staging before production.
+- **Lazy loading requirement:** React routes, large dependencies (charting, PDF export, markdown editors) must use dynamic `import()` to avoid blocking initial page load.
+
+### 7. Security & Compliance
+
+- **Input sanitization checklist:** All user inputs (forms, API params, file uploads) must sanitize: (1) HTML/script injection, (2) SQL injection (use parameterized queries), (3) Path traversal (validate file paths), (4) Command injection (never pass user input to shell).
+- **Least privilege enforcement:** Service accounts, database users, API keys must have minimum required permissions. No root/admin access for application services. Document permission rationale in deployment guide.
+- **Dependency vulnerability scanning:** CI must fail if dependencies have known CVEs with severity ≥7.0 (CVSS score). Monthly automated scan + manual review of scan results required.
+- **Secrets rotation schedule:** Quarterly rotation for: OpenAI API key, Paystack keys, JWT secret, OAuth client secrets, database passwords. Annual rotation for: TLS certificates, SSH keys. Document rotation procedure in ops runbook.
+- **Privacy by design:** New features collecting user data must document: (1) Legal basis (consent, contract, legitimate interest), (2) Retention period, (3) Deletion mechanism, (4) Encryption method, (5) Access logging.
+
+### 8. UI/UX Standards
+
+- **Color accessibility validation:** All text/background color combinations must pass WCAG AA contrast ratio: ≥4.5:1 for normal text, ≥3:1 for large text (18pt+). Use automated checker in CI (axe-core).
+- **Keyboard navigation requirement:** All interactive elements (buttons, links, form inputs, modals) must be keyboard-accessible (Tab, Enter, Escape, Arrow keys). No mouse-only interactions.
+- **Loading state consistency:** All async actions (API calls, file uploads, form submissions) must show loading indicator within 200ms. Use shared Spinner/Skeleton components—no custom implementations.
+- **Error message UX standard:** Error messages must: (1) Explain what went wrong (user-friendly language), (2) Suggest corrective action, (3) Avoid technical jargon/stack traces, (4) Provide support contact for persistent issues.
+- **Responsive breakpoints:** Support 4 breakpoints minimum: Mobile (<640px), Tablet (640-1024px), Desktop (1024-1440px), Large (>1440px). Test all UI changes at each breakpoint before PR.
+
+### 9. Documentation & Comments
+
+- **Public API documentation:** All exported functions, classes, endpoints must have: (1) Purpose (what it does), (2) Parameters (types, constraints, defaults), (3) Return value (type, possible values), (4) Example usage, (5) Error cases.
+- **Inline comment quality gate:** Comments must explain **why** (business logic, edge case rationale, performance trade-offs), not **what** (code is self-documenting). Review must reject comments restating code.
+- **Changelog requirement:** All PRs merged to main must update `CHANGELOG.md` under `[Unreleased]` section with: Type (Added/Changed/Fixed/Removed), Brief description, Issue ID.
+- **Architecture decision records (ADR):** Major architectural decisions (new framework, database change, external service integration) require ADR document in `docs/adr/` with: Context, Decision, Consequences, Alternatives Considered.
+- **Stale documentation detection:** Documentation referencing deprecated APIs, removed features, or outdated screenshots flagged by quarterly audit. Owner assigned to update or remove within 2 weeks.
+
+### 10. Enforcement
+
+- **Automated rule enforcement:** CI must include linting, type checking, test coverage, security scanning, performance budgets, accessibility checks. No manual enforcement for automatable rules.
+- **Rule violation reporting:** Non-compliant PRs must be rejected with: (1) Specific rule ID citation (e.g., "Violates Core Rule §3.1 - Self-Review Checklist"), (2) Concrete fix instructions, (3) Link to rule documentation.
+- **Repeat violation escalation:** Contributors with 3+ rule violations in 30 days require: (1) Mandatory pairing session with senior engineer, (2) Pre-commit review by senior before self-review, (3) Documentation of patterns causing violations.
+- **Exception request process:** Rule exceptions require: (1) Written justification with business/technical rationale, (2) Approval from Product Owner (scope) + Senior Architect (technical) + Security Engineer (if security-related), (3) Documented in PR description with `EXCEPTION:` prefix.
+- **Rule update governance:** Changes to core or project rules require: (1) Proposal document with rationale, (2) Team review (async or meeting), (3) Unanimous approval from: Product Owner, Senior Architect, QA Lead, Security Engineer, (4) Announced in team channel + committed with `docs: update rules` commit message.
