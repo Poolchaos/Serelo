@@ -95,28 +95,28 @@ export function GeneratePage() {
         <div className="max-w-4xl mx-auto space-y-8">
           {/* Header */}
           <div className="text-center">
-            <h1 className="text-3xl font-bold text-gray-900">Generate Content</h1>
-            <p className="text-gray-600 mt-2">
+            <h1 className="text-3xl font-bold text-neutral-900 dark:text-white">Generate Content</h1>
+            <p className="text-neutral-600 dark:text-neutral-400 mt-2">
               Create engaging content with AI-powered generation
             </p>
           </div>
 
           {/* Generation Form */}
-          <div className="bg-white rounded-lg border border-gray-200 shadow-sm p-6">
+          <div className="bg-white dark:bg-neutral-800 rounded-lg border border-neutral-200 dark:border-neutral-700 shadow-sm p-6">
             <div className="space-y-6">
               {/* Template Section */}
-              <div className="bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-200 rounded-lg p-4">
+              <div className="bg-gradient-to-r from-primary-50 to-info-50 dark:from-primary-900/20 dark:to-info-900/20 border border-primary-200 dark:border-primary-700 rounded-lg p-4">
                 <div className="flex items-center justify-between mb-2">
                   <div className="flex items-center gap-2">
-                    <svg className="w-5 h-5 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <svg className="w-5 h-5 text-primary-600 dark:text-primary-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
                     </svg>
-                    <h3 className="text-sm font-semibold text-gray-900">Content Template</h3>
+                    <h3 className="text-sm font-semibold text-neutral-900 dark:text-white">Content Template</h3>
                   </div>
                   {selectedTemplate && (
                     <button
                       onClick={handleClearTemplate}
-                      className="text-xs text-red-600 hover:text-red-700 font-medium"
+                      className="text-xs text-error-600 dark:text-error-400 hover:text-error-700 dark:hover:text-error-300 font-medium"
                     >
                       Clear Template
                     </button>
@@ -126,23 +126,23 @@ export function GeneratePage() {
                 {selectedTemplate ? (
                   <div className="space-y-2">
                     <div className="flex items-center gap-2">
-                      <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
+                      <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-primary-100 dark:bg-primary-900/30 text-primary-800 dark:text-primary-300">
                         {selectedTemplate.name}
                       </span>
-                      <span className="text-xs text-gray-500">
+                      <span className="text-xs text-neutral-500 dark:text-neutral-400">
                         {selectedTemplate.structure.variables.length} variables configured
                       </span>
                     </div>
-                    <p className="text-xs text-gray-600">{selectedTemplate.description}</p>
+                    <p className="text-xs text-neutral-600 dark:text-neutral-400">{selectedTemplate.description}</p>
                   </div>
                 ) : (
                   <div>
-                    <p className="text-sm text-gray-600 mb-3">
+                    <p className="text-sm text-neutral-600 dark:text-neutral-400 mb-3">
                       Start with a pre-built template to speed up your content creation
                     </p>
                     <button
                       onClick={() => setShowTemplateSelector(true)}
-                      className="inline-flex items-center px-4 py-2 text-sm font-medium text-blue-600 bg-white border border-blue-300 rounded-md hover:bg-blue-50 transition-colors"
+                      className="inline-flex items-center px-4 py-2 text-sm font-medium text-primary-600 dark:text-primary-400 bg-white dark:bg-neutral-800 border border-primary-300 dark:border-primary-600 rounded-md hover:bg-primary-50 dark:hover:bg-primary-900/20 transition-colors"
                     >
                       <svg className="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
@@ -155,14 +155,14 @@ export function GeneratePage() {
 
               {/* Content Type */}
               <div>
-                <label htmlFor="content-type" className="block text-sm font-medium text-gray-700 mb-2">
+                <label htmlFor="content-type" className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-2">
                   Content Type
                 </label>
                 <select
                   id="content-type"
                   value={contentType}
                   onChange={(e) => setContentType(e.target.value)}
-                  className="block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500"
+                  className="block w-full px-3 py-2 border border-neutral-300 dark:border-neutral-600 bg-white dark:bg-neutral-700 text-neutral-900 dark:text-white rounded-md shadow-sm focus:outline-none focus:ring-primary-500 focus:border-primary-500"
                 >
                   <option value="blog-post">Blog Post</option>
                   <option value="social-media">Social Media Post</option>
@@ -175,14 +175,14 @@ export function GeneratePage() {
 
               {/* Tone */}
               <div>
-                <label htmlFor="tone" className="block text-sm font-medium text-gray-700 mb-2">
+                <label htmlFor="tone" className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-2">
                   Tone
                 </label>
                 <select
                   id="tone"
                   value={tone}
                   onChange={(e) => setTone(e.target.value)}
-                  className="block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500"
+                  className="block w-full px-3 py-2 border border-neutral-300 dark:border-neutral-600 bg-white dark:bg-neutral-700 text-neutral-900 dark:text-white rounded-md shadow-sm focus:outline-none focus:ring-primary-500 focus:border-primary-500"
                 >
                   <option value="professional">Professional</option>
                   <option value="casual">Casual</option>
@@ -195,7 +195,7 @@ export function GeneratePage() {
 
               {/* Prompt */}
               <div>
-                <label htmlFor="prompt" className="block text-sm font-medium text-gray-700 mb-2">
+                <label htmlFor="prompt" className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-2">
                   Content Prompt
                 </label>
                 <textarea
@@ -204,9 +204,9 @@ export function GeneratePage() {
                   value={prompt}
                   onChange={(e) => setPrompt(e.target.value)}
                   placeholder="Describe what you want to create... (e.g., 'Write a blog post about sustainable living tips for beginners')"
-                  className="block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500"
+                  className="block w-full px-3 py-2 border border-neutral-300 dark:border-neutral-600 bg-white dark:bg-neutral-700 text-neutral-900 dark:text-white rounded-md shadow-sm focus:outline-none focus:ring-primary-500 focus:border-primary-500"
                 />
-                <p className="mt-1 text-sm text-gray-500">
+                <p className="mt-1 text-sm text-neutral-500 dark:text-neutral-400">
                   Be specific about your topic, target audience, and key points you want to cover.
                 </p>
               </div>
@@ -216,7 +216,7 @@ export function GeneratePage() {
                 <button
                   onClick={handleGenerate}
                   disabled={isGenerating || !prompt.trim()}
-                  className="w-full bg-blue-600 hover:bg-blue-700 disabled:bg-gray-300 disabled:cursor-not-allowed text-white font-medium py-3 px-4 rounded-md transition-colors"
+                  className="w-full bg-primary-600 hover:bg-primary-700 disabled:bg-neutral-300 dark:disabled:bg-neutral-600 disabled:cursor-not-allowed text-white font-medium py-3 px-4 rounded-md transition-colors"
                 >
                   {isGenerating ? (
                     <div className="flex items-center justify-center">
@@ -233,26 +233,26 @@ export function GeneratePage() {
 
           {/* Generated Content */}
           {generatedContent && (
-            <div className="bg-white rounded-lg border border-gray-200 shadow-sm p-6">
+            <div className="bg-white dark:bg-neutral-800 rounded-lg border border-neutral-200 dark:border-neutral-700 shadow-sm p-6">
               <div className="flex justify-between items-center mb-4">
-                <h2 className="text-lg font-semibold text-gray-900">Generated Content</h2>
+                <h2 className="text-lg font-semibold text-neutral-900 dark:text-white">Generated Content</h2>
                 <div className="flex space-x-2">
                   <button
                     onClick={() => navigator.clipboard.writeText(generatedContent)}
-                    className="text-sm bg-gray-100 hover:bg-gray-200 text-gray-700 px-3 py-1 rounded-md transition-colors"
+                    className="text-sm bg-neutral-100 dark:bg-neutral-700 hover:bg-neutral-200 dark:hover:bg-neutral-600 text-neutral-700 dark:text-neutral-300 px-3 py-1 rounded-md transition-colors"
                   >
                     Copy
                   </button>
                   <button
                     onClick={() => setGeneratedContent('')}
-                    className="text-sm bg-red-100 hover:bg-red-200 text-red-700 px-3 py-1 rounded-md transition-colors"
+                    className="text-sm bg-error-100 dark:bg-error-900/30 hover:bg-error-200 dark:hover:bg-error-900/50 text-error-700 dark:text-error-300 px-3 py-1 rounded-md transition-colors"
                   >
                     Clear
                   </button>
                 </div>
               </div>
-              <div className="prose max-w-none">
-                <div className="whitespace-pre-wrap text-gray-800 leading-relaxed">
+              <div className="prose dark:prose-invert max-w-none">
+                <div className="whitespace-pre-wrap text-neutral-800 dark:text-neutral-200 leading-relaxed">
                   {generatedContent}
                 </div>
               </div>
@@ -260,9 +260,9 @@ export function GeneratePage() {
           )}
 
           {/* Tips */}
-          <div className="bg-blue-50 border border-blue-200 rounded-lg p-6">
-            <h3 className="text-lg font-semibold text-blue-900 mb-4">Generation Tips</h3>
-            <ul className="space-y-2 text-sm text-blue-800">
+          <div className="bg-info-50 dark:bg-info-900/20 border border-info-200 dark:border-info-700 rounded-lg p-6">
+            <h3 className="text-lg font-semibold text-info-900 dark:text-info-300 mb-4">Generation Tips</h3>
+            <ul className="space-y-2 text-sm text-info-800 dark:text-info-400">
               <li>• Use templates for consistent, structured content</li>
               <li>• Be specific about your topic and target audience</li>
               <li>• Include key points or requirements you want covered</li>
