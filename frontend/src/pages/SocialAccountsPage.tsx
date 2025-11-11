@@ -206,13 +206,13 @@ export function SocialAccountsPage() {
   const getStatusIcon = (status: string) => {
     switch (status) {
       case 'active':
-        return <CheckCircle className="w-5 h-5 text-green-500" />;
+        return <CheckCircle className="w-5 h-5 text-success-500 dark:text-success-400" />;
       case 'expired':
-        return <Clock className="w-5 h-5 text-yellow-500" />;
+        return <Clock className="w-5 h-5 text-warning-500 dark:text-warning-400" />;
       case 'error':
-        return <XCircle className="w-5 h-5 text-red-500" />;
+        return <XCircle className="w-5 h-5 text-error-500 dark:text-error-400" />;
       default:
-        return <AlertCircle className="w-5 h-5 text-gray-500" />;
+        return <AlertCircle className="w-5 h-5 text-gray-500 dark:text-gray-400" />;
     }
   };
 
@@ -300,19 +300,19 @@ export function SocialAccountsPage() {
 
         {/* Quota Card */}
         {quota && (
-          <div className="bg-gradient-to-r from-blue-50 to-indigo-50 rounded-lg p-6 mb-8 border border-blue-100">
+          <div className="bg-gradient-to-r from-primary-50 to-info-50 dark:from-primary-900/20 dark:to-info-900/20 rounded-lg p-6 mb-8 border border-primary-100 dark:border-primary-800">
             <div className="flex items-start justify-between">
               <div>
                 <div className="flex items-center gap-2 mb-2">
-                  <Shield className="w-5 h-5 text-blue-600" />
-                  <h2 className="text-lg font-semibold text-gray-900">
+                  <Shield className="w-5 h-5 text-primary-600 dark:text-primary-400" />
+                  <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">
                     {quota.plan.charAt(0).toUpperCase() + quota.plan.slice(1)} Plan
                   </h2>
                 </div>
                 <div className="space-y-2">
                   <div className="flex items-center gap-4">
-                    <span className="text-sm text-gray-600">Connected Accounts:</span>
-                    <span className="font-semibold text-gray-900">
+                    <span className="text-sm text-gray-600 dark:text-gray-300">Connected Accounts:</span>
+                    <span className="font-semibold text-gray-900 dark:text-gray-100">
                       {quota.current_usage.connected_accounts} / {' '}
                       {quota.limits.max_connected_accounts === 'unlimited'
                         ? '∞'
@@ -320,8 +320,8 @@ export function SocialAccountsPage() {
                     </span>
                   </div>
                   <div className="flex items-center gap-4">
-                    <span className="text-sm text-gray-600">Social Posts This Month:</span>
-                    <span className="font-semibold text-gray-900">
+                    <span className="text-sm text-gray-600 dark:text-gray-300">Social Posts This Month:</span>
+                    <span className="font-semibold text-gray-900 dark:text-gray-100">
                       {quota.current_usage.posts_published_this_month} / {' '}
                       {quota.limits.max_posts_per_month === 'unlimited'
                         ? '∞'
@@ -329,16 +329,16 @@ export function SocialAccountsPage() {
                     </span>
                   </div>
                 </div>
-                <p className="text-xs text-gray-500 mt-3 italic">
+                <p className="text-xs text-gray-500 dark:text-gray-400 mt-3 italic">
                   Note: This quota is for posts published to social media. Your content generation limit is separate.
                 </p>
               </div>
               {!quota.within_limits.accounts && (
                 <div className="text-right">
-                  <p className="text-sm text-amber-700 font-medium mb-2">Limit Reached</p>
+                  <p className="text-sm text-warning-700 dark:text-warning-300 font-medium mb-2">Limit Reached</p>
                   <a
                     href="/billing"
-                    className="text-sm text-blue-600 hover:text-blue-700 font-medium inline-flex items-center gap-1"
+                    className="text-sm text-primary-600 dark:text-primary-400 hover:text-primary-700 dark:hover:text-primary-300 font-medium inline-flex items-center gap-1"
                   >
                     Upgrade Plan <ExternalLink className="w-3 h-3" />
                   </a>

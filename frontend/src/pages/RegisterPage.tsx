@@ -14,7 +14,9 @@ import { useAuth } from '../hooks/useAuth';
 import { OAuthButtonGroup, OAuthDivider } from '../components/OAuthButton';
 import { OAuthProvider } from '../services/oauthService';
 import { recaptchaService } from '../services/recaptchaService';
-import { AuthLayout, AuthFormField, PasswordStrengthMeter } from '../components/auth';
+import { AuthLayout, PasswordStrengthMeter } from '../components/auth';
+import { FormField, Banner } from '../components/common';
+import { AccessibleButton } from '../components/AccessibleButton';
 import toast from 'react-hot-toast';
 
 export function RegisterPage() {
@@ -222,7 +224,7 @@ export function RegisterPage() {
       <form onSubmit={handleSubmit} className="space-y-5 mt-6" data-testid="register-form">
         {/* Name fields - side by side */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <AuthFormField
+          <FormField
             id="firstName"
             label="First Name"
             type="text"
@@ -237,7 +239,7 @@ export function RegisterPage() {
             name="firstName"
           />
 
-          <AuthFormField
+          <FormField
             id="lastName"
             label="Last Name"
             type="text"
@@ -254,7 +256,7 @@ export function RegisterPage() {
         </div>
 
         {/* Email */}
-        <AuthFormField
+        <FormField
           id="email"
           label="Email Address"
           type="email"
@@ -271,7 +273,7 @@ export function RegisterPage() {
 
         {/* Password with strength meter */}
         <div className="space-y-2">
-          <AuthFormField
+          <FormField
             id="password"
             label="Password"
             type="password"
@@ -292,7 +294,7 @@ export function RegisterPage() {
         </div>
 
         {/* Confirm password */}
-        <AuthFormField
+        <FormField
           id="confirmPassword"
           label="Confirm Password"
           type="password"
@@ -313,7 +315,7 @@ export function RegisterPage() {
             type="checkbox"
             checked={acceptedTerms}
             onChange={(e) => setAcceptedTerms(e.target.checked)}
-            className="mt-1 min-w-[20px] min-h-[20px] text-brand-artemis focus:ring-brand-artemis border-gray-300 rounded cursor-pointer disabled:cursor-not-allowed"
+            className="mt-1 min-w-[20px] min-h-[20px] text-primary-600 focus:ring-primary-500 border-gray-300 rounded cursor-pointer disabled:cursor-not-allowed"
             required
             disabled={loading}
             aria-describedby="terms-description"
@@ -325,7 +327,7 @@ export function RegisterPage() {
                 href="/legal/terms"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-brand-artemis hover:text-brand-artemis-dark underline font-medium min-h-[44px] inline-flex items-center py-2"
+                className="text-primary-600 hover:text-primary-700 underline font-medium min-h-[44px] inline-flex items-center py-2"
                 onClick={(e) => e.stopPropagation()}
               >
                 Terms of Service
@@ -335,7 +337,7 @@ export function RegisterPage() {
                 href="/legal/privacy"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-brand-artemis hover:text-brand-artemis-dark underline font-medium min-h-[44px] inline-flex items-center py-2"
+                className="text-primary-600 hover:text-primary-700 underline font-medium min-h-[44px] inline-flex items-center py-2"
                 onClick={(e) => e.stopPropagation()}
               >
                 Privacy Policy
@@ -346,30 +348,22 @@ export function RegisterPage() {
 
         {/* Error message */}
         {error && (
-          <div
-            id="register-error"
-            className="bg-red-50 border border-red-200 rounded-lg p-4"
-            data-testid="error-message"
-            role="alert"
-            aria-live="assertive"
-          >
-            <div className="flex items-start gap-3">
-              <svg className="w-5 h-5 text-red-600 flex-shrink-0 mt-0.5" fill="currentColor" viewBox="0 0 20 20">
-                <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clipRule="evenodd" />
-              </svg>
-              <div>
-                <h3 className="text-sm font-semibold text-red-800">Registration Error</h3>
-                <p className="mt-1 text-sm text-red-700">{error}</p>
-              </div>
-            </div>
-          </div>
+          <Banner
+            variant="error"
+            title="Registration Error"
+            message={error}
+            dismissible
+            onDismiss={() => setError('')}
+          />
         )}
 
         {/* Submit button */}
-        <button
+        <AccessibleButton
           type="submit"
+          variant="primary"
+          size="lg"
           disabled={loading || !acceptedTerms}
-          className="btn btn-primary w-full text-base font-semibold bg-brand-artemis hover:bg-brand-artemis-dark focus:ring-brand-artemis"
+          className="w-full"
         >
           {loading ? (
             <div className="flex items-center justify-center gap-2">
@@ -379,7 +373,7 @@ export function RegisterPage() {
           ) : (
             'Create Account'
           )}
-        </button>
+        </AccessibleButton>
       </form>
 
       {/* Login link */}
@@ -387,7 +381,7 @@ export function RegisterPage() {
         Already have an account?{' '}
         <Link
           to="/login"
-          className="font-semibold text-brand-artemis hover:text-brand-artemis-dark transition-colors min-h-[44px] inline-flex items-center py-3 px-2"
+          className="font-semibold text-primary-600 hover:text-primary-700 transition-colors min-h-[44px] inline-flex items-center py-3 px-2"
           aria-label="Login to your account"
         >
           Sign in

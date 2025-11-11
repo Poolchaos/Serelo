@@ -13,7 +13,9 @@ import { useAuth } from '../hooks/useAuth';
 import { OAuthButtonGroup, OAuthDivider } from '../components/OAuthButton';
 import { OAuthProvider } from '../services/oauthService';
 import { recaptchaService } from '../services/recaptchaService';
-import { AuthLayout, AuthFormField } from '../components/auth';
+import { AuthLayout } from '../components/auth';
+import { FormField, Banner } from '../components/common';
+import { AccessibleButton } from '../components/AccessibleButton';
 import toast from 'react-hot-toast';
 
 export function LoginPage() {
@@ -120,7 +122,7 @@ export function LoginPage() {
 
       {/* Login Form */}
       <form onSubmit={handleSubmit} className="space-y-5 mt-6" data-testid="login-form">
-        <AuthFormField
+        <FormField
           id="email"
           label="Email Address"
           type="email"
@@ -133,7 +135,7 @@ export function LoginPage() {
           icon={<Mail className="w-5 h-5" />}
         />
 
-        <AuthFormField
+        <FormField
           id="password"
           label="Password"
           type="password"
@@ -150,7 +152,7 @@ export function LoginPage() {
         <div className="flex justify-end">
           <Link
             to="/forgot-password"
-            className="text-sm font-medium text-brand-artemis hover:text-brand-artemis-dark transition-colors min-h-[44px] inline-flex items-center py-3 px-2"
+            className="text-sm font-medium text-primary-600 hover:text-primary-700 transition-colors min-h-[44px] inline-flex items-center py-3 px-2"
             aria-label="Reset your password"
           >
             Forgot password?
@@ -159,30 +161,22 @@ export function LoginPage() {
 
         {/* Error message */}
         {error && (
-          <div
-            id="login-error"
-            className="bg-red-50 border border-red-200 rounded-lg p-4"
-            data-testid="error-message"
-            role="alert"
-            aria-live="assertive"
-          >
-            <div className="flex items-start gap-3">
-              <svg className="w-5 h-5 text-red-600 flex-shrink-0 mt-0.5" fill="currentColor" viewBox="0 0 20 20">
-                <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clipRule="evenodd" />
-              </svg>
-              <div>
-                <h3 className="text-sm font-semibold text-red-800">Authentication Error</h3>
-                <p className="mt-1 text-sm text-red-700">{error}</p>
-              </div>
-            </div>
-          </div>
+          <Banner
+            variant="error"
+            title="Authentication Error"
+            message={error}
+            dismissible
+            onDismiss={() => setError('')}
+          />
         )}
 
         {/* Submit button */}
-        <button
+        <AccessibleButton
           type="submit"
+          variant="primary"
+          size="lg"
           disabled={loading}
-          className="btn btn-primary w-full text-base font-semibold bg-brand-artemis hover:bg-brand-artemis-dark focus:ring-brand-artemis"
+          className="w-full"
         >
           {loading ? (
             <div className="flex items-center justify-center gap-2">
@@ -192,7 +186,7 @@ export function LoginPage() {
           ) : (
             'Sign In'
           )}
-        </button>
+        </AccessibleButton>
       </form>
 
       {/* Register link */}
@@ -200,7 +194,7 @@ export function LoginPage() {
         Don't have an account?{' '}
         <Link
           to="/register"
-          className="font-semibold text-brand-artemis hover:text-brand-artemis-dark transition-colors min-h-[44px] inline-flex items-center py-3 px-2"
+          className="font-semibold text-primary-600 hover:text-primary-700 transition-colors min-h-[44px] inline-flex items-center py-3 px-2"
           aria-label="Create a new account"
         >
           Create one now

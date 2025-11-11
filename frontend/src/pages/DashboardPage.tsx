@@ -25,6 +25,8 @@ import {
   SkeletonListItem,
   SkeletonChart
 } from '../components/common/Skeleton';
+import { Card, CardHeader, CardTitle, CardContent } from '../components/common';
+import { AccessibleButton } from '../components/AccessibleButton';
 
 export function DashboardPage() {
   const { user } = useAuth();
@@ -117,32 +119,32 @@ export function DashboardPage() {
     switch (type) {
       case 'project_created':
         return (
-          <div className="flex h-8 w-8 items-center justify-center rounded-full bg-blue-100">
-            <svg className="h-4 w-4 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <div className="flex h-8 w-8 items-center justify-center rounded-full bg-primary-100">
+            <svg className="h-4 w-4 text-primary-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
             </svg>
           </div>
         );
       case 'post_generated':
         return (
-          <div className="flex h-8 w-8 items-center justify-center rounded-full bg-green-100">
-            <svg className="h-4 w-4 text-green-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <div className="flex h-8 w-8 items-center justify-center rounded-full bg-success-100">
+            <svg className="h-4 w-4 text-success-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
             </svg>
           </div>
         );
       case 'source_uploaded':
         return (
-          <div className="flex h-8 w-8 items-center justify-center rounded-full bg-purple-100">
-            <svg className="h-4 w-4 text-purple-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <div className="flex h-8 w-8 items-center justify-center rounded-full bg-info-100">
+            <svg className="h-4 w-4 text-info-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
             </svg>
           </div>
         );
       case 'post_exported':
         return (
-          <div className="flex h-8 w-8 items-center justify-center rounded-full bg-orange-100">
-            <svg className="h-4 w-4 text-orange-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <div className="flex h-8 w-8 items-center justify-center rounded-full bg-warning-100">
+            <svg className="h-4 w-4 text-warning-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
             </svg>
           </div>
@@ -224,10 +226,10 @@ export function DashboardPage() {
 
         {/* Quick Stats */}
         <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
-          <div className="bg-white rounded-lg p-6 shadow-sm border border-gray-200">
+          <Card variant="default" padding="default">
             <div className="flex items-center">
               <div className="flex-shrink-0">
-                <svg className="h-8 w-8 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <svg className="h-8 w-8 text-primary-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 7a2 2 0 012-2h10a2 2 0 012 2v2M5 11V9a2 2 0 012-2h10a2 2 0 012 2v2" />
                 </svg>
               </div>
@@ -236,12 +238,12 @@ export function DashboardPage() {
                 <p className="text-2xl font-bold text-gray-900">{stats?.totals.projects ?? projects.length}</p>
               </div>
             </div>
-          </div>
+          </Card>
 
-          <div className="bg-white rounded-lg p-6 shadow-sm border border-gray-200">
+          <Card variant="default" padding="default">
             <div className="flex items-center">
               <div className="flex-shrink-0">
-                <svg className="h-8 w-8 text-green-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <svg className="h-8 w-8 text-success-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
                 </svg>
               </div>
@@ -255,12 +257,12 @@ export function DashboardPage() {
                 </p>
               </div>
             </div>
-          </div>
+          </Card>
 
-          <div className="bg-white rounded-lg p-6 shadow-sm border border-gray-200">
+          <Card variant="default" padding="default">
             <div className="flex items-center">
               <div className="flex-shrink-0">
-                <svg className="h-8 w-8 text-purple-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <svg className="h-8 w-8 text-info-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" />
                 </svg>
               </div>
@@ -274,12 +276,12 @@ export function DashboardPage() {
                 </p>
               </div>
             </div>
-          </div>
+          </Card>
 
-          <div className="bg-white rounded-lg p-6 shadow-sm border border-gray-200">
+          <Card variant="default" padding="default">
             <div className="flex items-center">
               <div className="flex-shrink-0">
-                <svg className="h-8 w-8 text-orange-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <svg className="h-8 w-8 text-warning-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
                 </svg>
               </div>
@@ -293,12 +295,12 @@ export function DashboardPage() {
                 </p>
               </div>
             </div>
-          </div>
+          </Card>
         </div>
 
         {/* Posts Chart */}
         {stats && stats.posts_timeline.length > 0 && (
-          <div className="card">
+          <Card variant="default" padding="default">
             <div className="flex items-center justify-between mb-4">
               <div>
                 <h3 className="text-lg font-semibold text-gray-900">Posts Generated</h3>
@@ -311,106 +313,100 @@ export function DashboardPage() {
 
               {/* Time Range Toggle */}
               <div className="inline-flex rounded-lg border border-gray-200 bg-white p-1">
-                <button
+                <AccessibleButton
                   onClick={() => setTimeRange('today')}
-                  className={`px-3 py-1.5 text-sm font-medium rounded-md transition-colors ${
-                    timeRange === 'today'
-                      ? 'bg-blue-600 text-white'
-                      : 'text-gray-700 hover:bg-gray-100'
-                  }`}
+                  variant={timeRange === 'today' ? 'primary' : 'ghost'}
+                  size="sm"
+                  className="rounded-md"
                 >
                   Today
-                </button>
-                <button
+                </AccessibleButton>
+                <AccessibleButton
                   onClick={() => setTimeRange('week')}
-                  className={`px-3 py-1.5 text-sm font-medium rounded-md transition-colors ${
-                    timeRange === 'week'
-                      ? 'bg-blue-600 text-white'
-                      : 'text-gray-700 hover:bg-gray-100'
-                  }`}
+                  variant={timeRange === 'week' ? 'primary' : 'ghost'}
+                  size="sm"
+                  className="rounded-md"
                 >
                   Week
-                </button>
-                <button
+                </AccessibleButton>
+                <AccessibleButton
                   onClick={() => setTimeRange('month')}
-                  className={`px-3 py-1.5 text-sm font-medium rounded-md transition-colors ${
-                    timeRange === 'month'
-                      ? 'bg-blue-600 text-white'
-                      : 'text-gray-700 hover:bg-gray-100'
-                  }`}
+                  variant={timeRange === 'month' ? 'primary' : 'ghost'}
+                  size="sm"
+                  className="rounded-md"
                 >
                   Month
-                </button>
+                </AccessibleButton>
               </div>
             </div>
 
             <div className="h-64">
               <PostsChart data={stats.posts_timeline} days={getDaysFromTimeRange()} />
             </div>
-          </div>
+          </Card>
         )}
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">{/* Quick Actions */}
           <div className="lg:col-span-1">
-            <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
+            <Card variant="default" padding="default">
               <h2 className="text-lg font-semibold text-gray-900 mb-4">Quick Actions</h2>
               <div className="space-y-3">
                 <button
                   onClick={() => setIsModalOpen(true)}
-                  className="flex items-center p-3 bg-blue-50 hover:bg-blue-100 rounded-lg transition-colors group w-full text-left"
+                  className="flex items-center p-3 bg-primary-50 hover:bg-primary-100 rounded-lg transition-colors group w-full text-left"
                 >
                   <div className="flex-shrink-0">
-                    <svg className="h-6 w-6 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <svg className="h-6 w-6 text-primary-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
                     </svg>
                   </div>
                   <div className="ml-3">
-                    <p className="font-medium text-gray-900 group-hover:text-blue-900">New Project</p>
+                    <p className="font-medium text-gray-900 group-hover:text-primary-900">New Project</p>
                     <p className="text-sm text-gray-600">Start a new content project</p>
                   </div>
                 </button>
 
                 <Link
                   to="/projects"
-                  className="flex items-center p-3 bg-green-50 hover:bg-green-100 rounded-lg transition-colors group"
+                  className="flex items-center p-3 bg-success-50 hover:bg-success-100 rounded-lg transition-colors group"
                 >
                   <div className="flex-shrink-0">
-                    <svg className="h-6 w-6 text-green-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <svg className="h-6 w-6 text-success-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
                     </svg>
                   </div>
                   <div className="ml-3">
-                    <p className="font-medium text-gray-900 group-hover:text-green-900">Generate Content</p>
+                    <p className="font-medium text-gray-900 group-hover:text-success-900">Generate Content</p>
                     <p className="text-sm text-gray-600">Create new posts with AI</p>
                   </div>
                 </Link>
 
                 <Link
                   to="/billing"
-                  className="flex items-center p-3 bg-purple-50 hover:bg-purple-100 rounded-lg transition-colors group"
+                  className="flex items-center p-3 bg-info-50 hover:bg-info-100 rounded-lg transition-colors group"
                 >
                   <div className="flex-shrink-0">
-                    <svg className="h-6 w-6 text-purple-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <svg className="h-6 w-6 text-info-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" />
                     </svg>
                   </div>
                   <div className="ml-3">
-                    <p className="font-medium text-gray-900 group-hover:text-purple-900">Upgrade Plan</p>
+                    <p className="font-medium text-gray-900 group-hover:text-info-900">Upgrade Plan</p>
                     <p className="text-sm text-gray-600">Get more posts and features</p>
                   </div>
                 </Link>
               </div>
-            </div>
+            </Card>
           </div>
 
           {/* Recent Projects */}
           <div className="lg:col-span-2">
-            <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
+            <Card variant="default" padding="default">
               <div className="flex justify-between items-center mb-4">
                 <h2 className="text-lg font-semibold text-gray-900">Recent Projects</h2>
                 <Link
                   to="/projects"
-                  className="text-sm text-blue-600 hover:text-blue-700 font-medium"
+                  className="text-sm text-primary-600 hover:text-primary-700 font-medium"
                 >
                   View all
                 </Link>
@@ -425,12 +421,14 @@ export function DashboardPage() {
                   <p className="mt-2 text-gray-600">
                     Get started by creating your first content project.
                   </p>
-                  <button
+                  <AccessibleButton
                     onClick={() => setIsModalOpen(true)}
-                    className="mt-4 inline-flex items-center px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-md font-medium transition-colors"
+                    variant="primary"
+                    size="md"
+                    className="mt-4"
                   >
                     Create Project
-                  </button>
+                  </AccessibleButton>
                 </div>
               ) : (
                 <div className="space-y-4">
@@ -453,7 +451,7 @@ export function DashboardPage() {
                             e.preventDefault();
                             handleDeleteProject(project.id);
                           }}
-                          className="ml-4 text-red-600 hover:text-red-700 text-sm font-medium"
+                          className="ml-4 text-error-600 hover:text-error-700 text-sm font-medium"
                         >
                           Delete
                         </button>
@@ -462,14 +460,14 @@ export function DashboardPage() {
                   ))}
                 </div>
               )}
-            </div>
+            </Card>
           </div>
         </div>
 
         {/* Recent Activity */}
         {recentActivity.length > 0 && (
           <div className="mt-8">
-            <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
+            <Card variant="default" padding="default">
               <h2 className="text-lg font-semibold text-gray-900 mb-4">Recent Activity</h2>
               <div className="flow-root">
                 <ul className="-mb-8">
@@ -500,7 +498,7 @@ export function DashboardPage() {
                   ))}
                 </ul>
               </div>
-            </div>
+            </Card>
           </div>
         )}
 
