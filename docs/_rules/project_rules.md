@@ -469,7 +469,14 @@ A task can be marked "done" only when (in addition to core DoD):
 ### 4. Developer Self-Check (Before Committing)
 
 - **Architecture consistency verification:** Before committing, verify: (1) No new patterns when existing ones apply, (2) No duplicate utilities/components, (3) Follows established folder structure, (4) No cross-layer violations (e.g., frontend calling database directly).
-- **Debug artifact scan:** Automated pre-commit hook must reject: `console.log()`, `print()` without logger, `debugger` statements, hardcoded API URLs, test-only configurations in production code.
+- **Logging standards:** Use structured logger instead of raw console statements:
+  - **Frontend (TypeScript):** Import and use logger utility (e.g., `logger.debug()`, `logger.info()`, `logger.warn()`, `logger.error()`)
+  - **Backend (Python):** Use Python's `logging` module with structured formatters
+  - **Prohibited:** Raw `console.log()`, `console.debug()` in production code paths
+  - **Exception:** `console.error()` allowed for critical unrecoverable errors if logger unavailable
+  - **Development:** Logger must suppress debug/info in production, emit all levels in dev
+  - **Structured format:** Include timestamp, log level, component/module name, correlation ID (where applicable)
+- **Debug artifact scan:** Automated pre-commit hook must reject: `debugger` statements, hardcoded API URLs, test-only configurations in production code, raw `console.log()` outside of logger wrapper.
 - **Type coverage:** TypeScript files must have explicit types for all function parameters and return values (no implicit `any`). Python must use type hints for public functions.
 - **Error handling completeness:** All external service calls (API, database, file I/O) must have explicit try/except or .catch() with meaningful error messages. No bare `except:` or empty `catch {}`.
 
@@ -527,7 +534,8 @@ A task can be marked "done" only when (in addition to core DoD):
 ### 3. Developer Self-Check (Before Committing)
 
 - **Architecture consistency verification:** Before committing, verify: (1) No new patterns when existing ones apply, (2) No duplicate utilities/components, (3) Follows established folder structure, (4) No cross-layer violations (e.g., frontend calling database directly).
-- **Debug artifact scan:** Automated pre-commit hook must reject: `console.log()`, `print()` without logger, `debugger` statements, hardcoded API URLs, test-only configurations in production code.
+- **Logging standards:** Use structured logger instead of raw console statements (see §4 Logging Standards above for details).
+- **Debug artifact scan:** Automated pre-commit hook must reject: `debugger` statements, hardcoded API URLs, test-only configurations in production code, raw `console.log()` outside of logger wrapper.
 - **Type coverage:** TypeScript files must have explicit types for all function parameters and return values (no implicit `any`). Python must use type hints for public functions.
 - **Error handling completeness:** All external service calls (API, database, file I/O) must have explicit try/except or .catch() with meaningful error messages. No bare `except:` or empty `catch {}`.
 
