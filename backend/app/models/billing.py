@@ -39,9 +39,9 @@ class Subscription(BaseModel):
     plan_type: PlanType
     status: SubscriptionStatus
 
-    # Usage tracking
-    posts_used: int = 0
-    posts_limit: int
+    # Usage tracking (word-based billing)
+    words_used: int = 0
+    words_limit: int
     billing_cycle_start: Optional[datetime] = None
     billing_cycle_end: Optional[datetime] = None
 
@@ -109,12 +109,13 @@ class UsageRecord(BaseModel):
     """Usage tracking record."""
     id: PyObjectId = Field(default_factory=PyObjectId, alias="_id")
     user_id: PyObjectId
-    subscription_id: PyObjectId
+    subscription_id: Optional[PyObjectId] = None  # None for free users
 
     # Usage details
     action: str  # e.g., "post_generated", "post_exported"
     resource_type: str  # e.g., "blog_post", "social_post"
     resource_id: Optional[PyObjectId] = None
+    word_count: int = 0  # Number of words generated/used
 
     # Metadata
     created_at: datetime = Field(default_factory=datetime.utcnow)
@@ -128,17 +129,17 @@ class UsageRecord(BaseModel):
         json_encoders = {ObjectId: str}
 
 
-# Plan definitions with ZAR pricing
+# Plan definitions with ZAR pricing (word-based quotas)
 PLAN_DEFINITIONS = {
     PlanType.FREE: {
         "name": "Free",
         "price": Decimal("0.00"),
         "currency": "ZAR",
         "price_usd": Decimal("0.00"),
-        "post_limit": 10,
-        "max_words_per_post": 1500,  # NEW: Prevent cost overruns
+        "word_limit": 10_000,  # ~10 x 1,000-word posts
+        "max_words_per_post": 1500,
         "features": [
-            "10 posts per month",
+            "10,000 words per month (~10 posts)",
             "Basic AI content generation",
             "1 brand voice",
             "Community support"
@@ -150,10 +151,10 @@ PLAN_DEFINITIONS = {
         "price": Decimal("399.00"),
         "currency": "ZAR",
         "price_usd": Decimal("19.00"),
-        "post_limit": 50,
-        "max_words_per_post": 3000,  # NEW: Prevent cost overruns
+        "word_limit": 75_000,  # ~50 x 1,500-word posts
+        "max_words_per_post": 3000,
         "features": [
-            "50 posts per month",
+            "75,000 words per month (~50 posts)",
             "AI social post generation",
             "1 brand voice",
             "Basic analytics",
@@ -169,10 +170,10 @@ PLAN_DEFINITIONS = {
         "price": Decimal("999.00"),
         "currency": "ZAR",
         "price_usd": Decimal("49.00"),
-        "post_limit": 150,
-        "max_words_per_post": 10000,  # NEW: Support long-form content
+        "word_limit": 300_000,  # ~150 x 2,000-word posts
+        "max_words_per_post": 10000,
         "features": [
-            "150 posts per month",
+            "300,000 words per month (~150 posts)",
             "Advanced AI content generation",
             "3 brand voices",
             "Priority support",
@@ -189,11 +190,11 @@ PLAN_DEFINITIONS = {
         "price": Decimal("1999.00"),
         "currency": "ZAR",
         "price_usd": Decimal("99.00"),
-        "post_limit": 500,
-        "max_words_per_post": 10000,  # NEW: Support long-form content
+        "word_limit": 1_000_000,  # ~500 x 2,000-word posts
+        "max_words_per_post": 10000,
         "max_users": 5,
         "features": [
-            "500 posts per month",
+            "1,000,000 words per month (~500 posts)",
             "Up to 5 team members",
             "Unlimited brand voices",
             "Team collaboration tools",
@@ -211,11 +212,11 @@ PLAN_DEFINITIONS = {
         "price": Decimal("3999.00"),
         "currency": "ZAR",
         "price_usd": Decimal("199.00"),
-        "post_limit": -1,  # Unlimited
-        "max_words_per_post": 20000,  # Support very long-form content
+        "word_limit": -1,  # Unlimited
+        "max_words_per_post": 20000,
         "max_users": -1,  # Unlimited
         "features": [
-            "Unlimited posts",
+            "Unlimited words",
             "Unlimited team members",
             "Unlimited brand voices",
             "SSO/SAML authentication",
@@ -245,6 +246,38 @@ def get_max_words_for_plan(plan_type: PlanType) -> int:
     """
     plan_def = PLAN_DEFINITIONS.get(plan_type, PLAN_DEFINITIONS[PlanType.FREE])
     return plan_def.get("max_words_per_post", 1500)
+
+
+def get_word_limit_for_plan(plan_type: PlanType) -> int:
+    """
+    Get the monthly word quota for a given plan.
+
+    Args:
+        plan_type: The user's subscription plan
+
+    Returns:
+        Monthly word limit (-1 for unlimited)
+    """
+    plan_def = PLAN_DEFINITIONS.get(plan_type, PLAN_DEFINITIONS[PlanType.FREE])
+    return plan_def.get("word_limit", 10_000)
+
+
+def get_estimated_posts_for_words(word_limit: int, avg_words_per_post: int = 1500) -> str:
+    """
+    Convert word limit to estimated post count for user display.
+
+    Args:
+        word_limit: Monthly word quota
+        avg_words_per_post: Average words per post (default 1500)
+
+    Returns:
+        Human-readable string (e.g., "~50 posts")
+    """
+    if word_limit == -1:
+        return "Unlimited"
+
+    estimated_posts = word_limit // avg_words_per_post
+    return f"~{estimated_posts} posts"
 
 
 # Plan tier hierarchy for upgrade/downgrade logic

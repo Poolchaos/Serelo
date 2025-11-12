@@ -55,7 +55,7 @@ async def setup_retry_test_environment(db):
         "plan": "PRO",
         "status": "active",
         "posts_remaining": 50,
-        "posts_used": 0,
+        "words_used": 0,
         "refund_history": [],
         "createdAt": datetime.utcnow(),
         "updatedAt": datetime.utcnow()
@@ -161,7 +161,7 @@ class TestRetryIntegrationFlow:
         # Step 2: Verify initial quota (already deducted for 3 posts)
         await db.subscriptions.update_one(
             {"_id": subscription_id},
-            {"$set": {"posts_remaining": 47, "posts_used": 3}}
+            {"$set": {"posts_remaining": 47, "words_used": 3}}
         )
         subscription = await db.subscriptions.find_one({"_id": subscription_id})
         assert subscription["posts_remaining"] == 47
@@ -249,7 +249,7 @@ class TestRetryIntegrationFlow:
         # Set quota (1 post already deducted)
         await db.subscriptions.update_one(
             {"_id": subscription_id},
-            {"$set": {"posts_remaining": 49, "posts_used": 1}}
+            {"$set": {"posts_remaining": 49, "words_used": 1}}
         )
 
         # Retry: deduct 1 more

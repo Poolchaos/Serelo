@@ -40,8 +40,8 @@ class TestPlanChangeIntegration:
             "user_id": user_id,
             "plan_type": PlanType.STARTER,
             "status": SubscriptionStatus.ACTIVE,
-            "posts_used": 10,
-            "posts_limit": 50,
+            "words_used": 15000,
+            "words_limit": 75000,
             "billing_cycle_start": datetime.utcnow(),
             "billing_cycle_end": datetime.utcnow() + timedelta(days=15),
             "created_at": datetime.utcnow()
@@ -65,8 +65,8 @@ class TestPlanChangeIntegration:
             "user_id": user_id,
             "plan_type": PlanType.PRO,
             "status": SubscriptionStatus.ACTIVE,
-            "posts_used": 10,  # Carry over from starter
-            "posts_limit": 150,
+            "words_used": 15000,  # Carry over from starter
+            "words_limit": 225000,
             "billing_cycle_start": datetime.utcnow(),
             "billing_cycle_end": datetime.utcnow() + timedelta(days=30),
             "created_at": datetime.utcnow()
@@ -81,7 +81,7 @@ class TestPlanChangeIntegration:
         pro_sub = await db.subscriptions.find_one({"_id": pro_sub_id})
         assert pro_sub["status"] == SubscriptionStatus.ACTIVE
         assert pro_sub["plan_type"] == PlanType.PRO
-        assert pro_sub["posts_limit"] == 150
+        assert pro_sub["words_limit"] == 150
 
         # Verify: Only 1 active subscription
         active_subs = await db.subscriptions.count_documents({
@@ -116,8 +116,8 @@ class TestPlanChangeIntegration:
             "user_id": user_id,
             "plan_type": PlanType.PRO,
             "status": SubscriptionStatus.ACTIVE,
-            "posts_used": 25,
-            "posts_limit": 150,
+            "words_used": 37500,
+            "words_limit": 225000,
             "billing_cycle_start": datetime.utcnow() - timedelta(days=10),
             "billing_cycle_end": billing_cycle_end,
             "created_at": datetime.utcnow() - timedelta(days=10)
@@ -137,7 +137,7 @@ class TestPlanChangeIntegration:
         assert pro_sub["status"] == SubscriptionStatus.ACTIVE
         assert pro_sub["plan_type"] == PlanType.PRO  # NOT changed
         assert pro_sub["downgrade_to"] == PlanType.STARTER  # Scheduled
-        assert pro_sub["posts_limit"] == 150  # Still PRO limit
+        assert pro_sub["words_limit"] == 150  # Still PRO limit
 
         # Verify: NO STARTER subscription created yet
         starter_subs = await db.subscriptions.count_documents({
@@ -161,7 +161,7 @@ class TestPlanChangeIntegration:
         Flow:
         1. User has PRO with downgrade_to=STARTER, billing_cycle_end = yesterday
         2. Scheduled task runs
-        3. Verify: PRO cancelled, new STARTER created with reset posts_used
+        3. Verify: PRO cancelled, new STARTER created with reset words_used
         """
         # Setup: PRO subscription with downgrade scheduled, billing cycle ended
         user_id = ObjectId()
@@ -180,8 +180,8 @@ class TestPlanChangeIntegration:
             "plan_type": PlanType.PRO,
             "status": SubscriptionStatus.ACTIVE,
             "downgrade_to": PlanType.STARTER,  # Scheduled downgrade
-            "posts_used": 75,
-            "posts_limit": 150,
+            "words_used": 112500,
+            "words_limit": 225000,
             "billing_cycle_start": datetime.utcnow() - timedelta(days=30),
             "billing_cycle_end": yesterday,
             "created_at": datetime.utcnow() - timedelta(days=30)
@@ -206,8 +206,8 @@ class TestPlanChangeIntegration:
             "user_id": user_id,
             "plan_type": PlanType.STARTER,
             "status": SubscriptionStatus.ACTIVE,
-            "posts_used": 0,  # Reset for new billing cycle
-            "posts_limit": starter_plan_info["post_limit"],
+            "words_used": 0,  # Reset for new billing cycle
+            "words_limit": starter_plan_info["word_limit"],
             "billing_cycle_start": datetime.utcnow(),
             "billing_cycle_end": datetime.utcnow() + timedelta(days=30),
             "amount": float(starter_plan_info["price"]),
@@ -223,8 +223,8 @@ class TestPlanChangeIntegration:
         starter_sub = await db.subscriptions.find_one({"_id": starter_sub_id})
         assert starter_sub["status"] == SubscriptionStatus.ACTIVE
         assert starter_sub["plan_type"] == PlanType.STARTER
-        assert starter_sub["posts_used"] == 0  # Reset
-        assert starter_sub["posts_limit"] == starter_plan_info["post_limit"]
+        assert starter_sub["words_used"] == 0  # Reset
+        assert starter_sub["words_limit"] == starter_plan_info["word_limit"]
 
         # Verify: Only 1 active subscription (STARTER)
         active_subs = await db.subscriptions.count_documents({
@@ -266,8 +266,8 @@ class TestPlanChangeIntegration:
             "plan_type": PlanType.PRO,
             "status": SubscriptionStatus.ACTIVE,
             "downgrade_to": PlanType.STARTER,  # Scheduled downgrade
-            "posts_used": 50,
-            "posts_limit": 150,
+            "words_used": 75000,
+            "words_limit": 225000,
             "billing_cycle_start": datetime.utcnow() - timedelta(days=10),
             "billing_cycle_end": datetime.utcnow() + timedelta(days=20),
             "created_at": datetime.utcnow() - timedelta(days=10)
@@ -291,8 +291,8 @@ class TestPlanChangeIntegration:
             "user_id": user_id,
             "plan_type": PlanType.BUSINESS,
             "status": SubscriptionStatus.ACTIVE,
-            "posts_used": 50,  # Carry over
-            "posts_limit": 500,
+            "words_used": 75000,  # Carry over
+            "words_limit": 750000,
             "billing_cycle_start": datetime.utcnow(),
             "billing_cycle_end": datetime.utcnow() + timedelta(days=30),
             "created_at": datetime.utcnow()
