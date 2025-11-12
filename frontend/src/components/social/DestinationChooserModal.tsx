@@ -18,6 +18,9 @@
 import { useState } from 'react';
 import { X, User, Building2, CheckCircle } from 'lucide-react';
 import { Skeleton } from '../common/Skeleton';
+import { logger } from '../../utils/logger';
+
+const log = logger.child({ component: 'DestinationChooserModal' });
 
 export interface AvailableDestination {
   id: string;
@@ -57,7 +60,7 @@ export function DestinationChooserModal({
       await onSelect(selectedId);
       onClose();
     } catch (error) {
-      console.error('Error connecting destination:', error);
+      log.error('Error connecting destination', { error, selectedId });
     } finally {
       setConnecting(false);
     }

@@ -14,6 +14,9 @@ import React, { createContext, useState, useEffect, useCallback } from 'react';
 import { authService } from '../services/authService';
 import { oauthService, OAuthProvider } from '../services/oauthService';
 import { httpClient, HttpError } from '../services/httpClient';
+import { logger } from '../utils/logger';
+
+const log = logger.child({ component: 'AuthContext' });
 
 export interface SocialConnection {
   provider: OAuthProvider;
@@ -63,7 +66,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
     try {
       await authService.logout();
     } catch (error) {
-      console.error('Logout error:', error);
+      log.error('Logout failed', { error });
     } finally {
       setToken(null);
       setUser(null);
@@ -78,7 +81,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
       const response = await httpClient.get<User>('/api/v1/users/me');
       setUser(response.data);
     } catch (error) {
-      console.error('Error fetching user:', error);
+      log.error('Failed to fetch user profile', { error });
 
       if (error instanceof HttpError && error.status === 401) {
         // Token expired, logout user
@@ -118,7 +121,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
           const userResponse = await httpClient.get<User>('/api/v1/users/me');
           setUser(userResponse.data);
         } catch (fetchError) {
-          console.error('Error fetching user after login:', fetchError);
+          log.error('Failed to fetch user after login', { error: fetchError });
           // Still throw so the login page knows there was an issue
           throw fetchError;
         }
@@ -149,7 +152,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
           const response = await httpClient.get<User>('/api/v1/users/me');
           setUser(response.data);
         } catch (error) {
-          console.error('Error fetching user during init:', error);
+          log.error('Failed to fetch user during initialization', { error });
           if (error instanceof HttpError && error.status === 401) {
             // Token expired, try refresh
             try {
@@ -161,7 +164,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
                 setUser(userResponse.data);
               }
             } catch (refreshError) {
-              console.log('Refresh token failed, user needs to login');
+              log.info('Refresh token failed, user needs to login');
               setToken(null);
               setUser(null);
             }
@@ -178,7 +181,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
             setUser(userResponse.data);
           }
         } catch (error) {
-          console.log('No valid refresh token found');
+          log.info('No valid refresh token found');
         }
       }
       setIsLoading(false);

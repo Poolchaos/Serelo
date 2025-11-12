@@ -8,6 +8,9 @@
 
 import { useState, useEffect, useRef } from 'react';
 import { getScheduledPostsForDateRange, ScheduledPost } from '../services/scheduledPostService';
+import { logger } from '../utils/logger';
+
+const log = logger.child({ component: 'useCalendarPosts' });
 
 // Calendar event format
 interface CalendarPost {
@@ -90,7 +93,7 @@ export function useCalendarPosts(
       } catch (err) {
         // Only update error if request wasn't cancelled
         if (!isStale && isMountedRef.current) {
-          console.error('Error fetching calendar posts:', err);
+          log.error('Failed to fetch calendar posts', { error: err, startDate, endDate });
           setError(err instanceof Error ? err : new Error('Unknown error'));
         }
       } finally {

@@ -14,6 +14,9 @@ import { TemplateSelector } from './templates/TemplateSelector';
 import { useUserPlan } from '../hooks/useUserPlan';
 import type { Template, VariableValues } from '../types/template';
 import { CSVErrorModal, type CSVError, type ErrorSummary } from './bulk/CSVErrorModal';
+import { logger } from '../utils/logger';
+
+const log = logger.child({ component: 'BulkGenerationComponent' });
 
 // Types for bulk generation
 interface BulkJobResponse {
@@ -86,17 +89,17 @@ export function BulkGenerationComponent({ projectId, onJobCreated }: BulkGenerat
         }
 
         if (!response.ok) {
-          console.error('Failed to check for active bulk job');
+          log.error('Failed to check for active bulk job', { status: response.status });
           return;
         }
 
         const activeJob = await response.json();
-        console.log('🔄 Found active bulk job:', activeJob.bulkJobId);
+        log.debug('Found active bulk job', { bulkJobId: activeJob.bulkJobId });
 
         // Set the active job ID - the custom hook will handle the rest
         setActiveBulkJobId(activeJob.bulkJobId);
       } catch (error) {
-        console.error('Failed to check for active bulk job:', error);
+        log.error('Failed to check for active bulk job', { error });
       }
     };
 
@@ -140,7 +143,7 @@ export function BulkGenerationComponent({ projectId, onJobCreated }: BulkGenerat
       }
 
     } catch (error) {
-      console.error('Error cancelling bulk job:', error);
+      log.error('Failed to cancel bulk job', { error, bulkJobId: activeBulkJobId });
       toast.error('Failed to cancel bulk job');
     } finally {
       setCancelling(false);
@@ -235,7 +238,7 @@ export function BulkGenerationComponent({ projectId, onJobCreated }: BulkGenerat
       toast.success(`Retrying ${retriableFailed.length} post${retriableFailed.length > 1 ? 's' : ''}...`);
 
     } catch (error) {
-      console.error('Error retrying failed posts:', error);
+      log.error('Failed to retry failed posts', { error, bulkJobId: activeBulkJobId });
       toast.error(error instanceof Error ? error.message : 'Failed to retry posts');
     } finally {
       setUploading(false);
@@ -308,7 +311,7 @@ export function BulkGenerationComponent({ projectId, onJobCreated }: BulkGenerat
 
       toast.success('CSV template downloaded successfully');
     } catch (error) {
-      console.error('Error downloading template:', error);
+      log.error('Failed to download CSV template', { error });
       toast.error('Failed to download template');
     }
   };
@@ -339,7 +342,7 @@ export function BulkGenerationComponent({ projectId, onJobCreated }: BulkGenerat
 
       toast.success('Excel template downloaded successfully');
     } catch (error) {
-      console.error('Error downloading Excel template:', error);
+      log.error('Failed to download Excel template', { error });
       toast.error('Failed to download Excel template');
     }
   };
@@ -424,10 +427,10 @@ export function BulkGenerationComponent({ projectId, onJobCreated }: BulkGenerat
       toast.success(`Bulk generation started for ${jobResponse.totalPosts} posts`);
 
     } catch (error) {
-      console.error('Error starting bulk generation:', error);
+      log.error('Failed to start bulk generation', { error, projectId });
       if (error instanceof Error) {
         // Error already handled above, just log it
-        console.error('Bulk generation error details:', error.message);
+        log.debug('Bulk generation error details', { message: error.message });
       } else {
         toast.error('Failed to connect to server. Please try again.');
       }

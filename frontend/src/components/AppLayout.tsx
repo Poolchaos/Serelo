@@ -13,6 +13,9 @@ import { useAccessibility } from '../hooks/useAccessibility';
 import { AccessibleButton } from './AccessibleButton';
 import { AccessibleSkipLink } from './AccessibleButton';
 import { Home, Folder, Sparkles, CreditCard, User, Info, CheckCircle, AlertTriangle, XCircle } from 'lucide-react';
+import { logger } from '../utils/logger';
+
+const log = logger.child({ component: 'AppLayout' });
 
 export interface AppLayoutProps {
   children: React.ReactNode;
@@ -66,7 +69,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
     try {
       await logout();
     } catch (error) {
-      console.error('Logout failed:', error);
+      log.error('Logout failed', { error });
     }
   };
 

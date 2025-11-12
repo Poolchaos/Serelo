@@ -17,6 +17,9 @@ import { CheckCircle, XCircle, Loader2, AlertCircle } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import { oauthService, OAuthProvider } from '../services/oauthService';
 import toast from 'react-hot-toast';
+import { logger } from '../utils/logger';
+
+const log = logger.child({ component: 'ConnectedAccounts' });
 
 interface ConnectedAccountsProps {
   className?: string;
@@ -73,7 +76,7 @@ export function ConnectedAccounts({ className = '' }: ConnectedAccountsProps) {
           ? error.message
           : `Failed to connect ${PROVIDER_CONFIG[provider].name} account`;
       toast.error(errorMessage);
-      console.error(`[ConnectedAccounts] Error connecting ${provider}:`, error);
+      log.error('Failed to connect OAuth account', { provider, error });
     } finally {
       setLoadingProviders((prev) => {
         const next = new Set(prev);
@@ -112,7 +115,7 @@ export function ConnectedAccounts({ className = '' }: ConnectedAccountsProps) {
           ? error.message
           : `Failed to disconnect ${PROVIDER_CONFIG[provider].name} account`;
       toast.error(errorMessage);
-      console.error(`[ConnectedAccounts] Error disconnecting ${provider}:`, error);
+      log.error('Failed to disconnect OAuth account', { provider, error });
     } finally {
       setLoadingProviders((prev) => {
         const next = new Set(prev);
