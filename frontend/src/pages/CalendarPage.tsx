@@ -12,6 +12,9 @@ import { listScheduledPosts, ScheduledPost } from '../services/scheduledPostServ
 import { Layout } from '../components/layout/Layout';
 import { Skeleton } from '../components/common/Skeleton';
 import toast from 'react-hot-toast';
+import { logger } from '../utils/logger';
+
+const log = logger.child({ component: 'CalendarPage' });
 
 /**
  * Content Calendar Page
@@ -34,7 +37,7 @@ export function CalendarPage() {
       const allPosts = await listScheduledPosts();
       setPosts(allPosts);
     } catch (error) {
-      console.error('Error loading scheduled posts:', error);
+      log.error('Error loading scheduled posts', { error });
       toast.error('Failed to load scheduled posts');
     } finally {
       setLoading(false);

@@ -11,16 +11,19 @@ import ReactDOM from 'react-dom/client'
 import App from './App.tsx'
 import './index.css'
 import { csrfService } from './services/csrfService'
+import { logger } from './utils/logger'
+
+const log = logger.child({ component: 'main' });
 
 // Initialize CSRF token on app load
 csrfService.fetchToken().catch((error) => {
-  console.error('Failed to initialize CSRF token:', error)
+  log.error('Failed to initialize CSRF token', { error })
 })
 
 // Load accessibility development tools in development
 if (import.meta.env.DEV) {
   import('./services/a11yDevTools').then(() => {
-    console.log('Accessibility development tools loaded');
+    log.info('Accessibility development tools loaded');
   });
 }
 

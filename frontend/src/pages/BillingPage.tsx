@@ -22,6 +22,9 @@ import { AlertTriangle, ArrowRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { Card } from '../components/common';
 import { AccessibleButton } from '../components/AccessibleButton';
+import { logger } from '../utils/logger';
+
+const log = logger.child({ component: 'BillingPage' });
 
 interface PlanTier {
   id: string;
@@ -92,15 +95,15 @@ export function BillingPage() {
       let url = '/api/v1/billing/plans';
       if (savedCurrency) {
         url += `?currency=${savedCurrency}`;
-        console.log('[BillingPage] Using saved currency preference:', savedCurrency);
+        log.debug('Using saved currency preference', { currency: savedCurrency });
       } else {
-        console.log('[BillingPage] No saved preference, backend will auto-detect currency from IP');
+        log.debug('No saved preference, backend will auto-detect currency from IP');
       }
 
-      console.log('[BillingPage] Loading plans from:', url);
+      log.debug('Loading plans', { url });
 
       const response = await httpClient.get<ApiPlan[]>(url);
-      console.log('[BillingPage] Plans response:', response);
+      log.debug('Plans response received', { planCount: response.data.length });
 
       // Map plan_type to id for frontend consistency
       const mappedPlans = response.data.map((plan: ApiPlan) => ({
@@ -114,14 +117,12 @@ export function BillingPage() {
         features: plan.features,
         popular: plan.is_popular || false
       }));
-      console.log('[BillingPage] Mapped plans:', mappedPlans);
+      log.debug('Mapped plans', { planCount: mappedPlans.length });
       setPlans(mappedPlans);
     } catch (error) {
-      console.error('[BillingPage] Error loading plans:', error);
-      console.error('[BillingPage] Error details:', {
-        message: error instanceof Error ? error.message : 'Unknown error',
-        stack: error instanceof Error ? error.stack : undefined,
-        raw: error
+      log.error('Error loading plans', { 
+        error,
+        message: error instanceof Error ? error.message : 'Unknown error'
       });
       toast.error('Failed to load pricing plans. Please refresh the page.');
     } finally {
@@ -182,7 +183,7 @@ export function BillingPage() {
         toast.error('Unexpected response. Please try again.');
       }
     } catch (error) {
-      console.error('Error creating checkout:', error);
+      log.error('Error creating checkout', { error, planId });
       toast.error('Unable to connect to payment service. Please check your connection and try again.');
     } finally {
       setIsLoading(false);
@@ -213,7 +214,7 @@ export function BillingPage() {
         }, 1000);
       }
     } catch (error: unknown) {
-      console.error('Error cancelling subscription:', error);
+      log.error('Error cancelling subscription', { error });
       const errorMessage =
         (error as { response?: { data?: { detail?: string } } })?.response?.data?.detail ||
         'Failed to cancel subscription. Please try again.';
@@ -238,7 +239,7 @@ export function BillingPage() {
         }, 1000);
       }
     } catch (error: unknown) {
-      console.error('Error reactivating subscription:', error);
+      log.error('Error reactivating subscription', { error });
       const errorMessage =
         (error as { response?: { data?: { detail?: string } } })?.response?.data?.detail ||
         'Failed to reactivate subscription. Please try again.';
@@ -262,7 +263,7 @@ export function BillingPage() {
         }, 1000);
       }
     } catch (error: unknown) {
-      console.error('Error cancelling downgrade:', error);
+      log.error('Error cancelling downgrade', { error });
       const errorMessage =
         (error as { response?: { data?: { detail?: string } } })?.response?.data?.detail ||
         'Failed to reactivate subscription. Please try again.';
