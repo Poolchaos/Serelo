@@ -13,6 +13,9 @@
 import { authService } from './authService';
 import { csrfService } from './csrfService';
 import { auditLogger } from './auditLogger';
+import { logger } from '../utils/logger';
+
+const log = logger.child({ component: 'HttpClient' });
 
 export interface HttpClientOptions {
   baseURL?: string;
@@ -125,7 +128,7 @@ class HttpClient {
           requestHeaders.set('X-CSRFToken', csrfToken);
         }
       } catch (error) {
-        console.warn('[HttpClient] Failed to get CSRF token:', error);
+        log.warn('Failed to get CSRF token', { error });
       }
     }
 
@@ -205,15 +208,16 @@ class HttpClient {
         // Handle 401 (token expired) with automatic refresh
         if (response.status === 401 && !this.isRefreshing) {
           const timestamp = new Date().toISOString();
-          console.warn(`[HTTP-AUTH] 401 received at ${timestamp}`, {
+          log.warn('401 Unauthorized - attempting token refresh', {
             url,
             method: config.method,
-            attempt
+            attempt,
+            timestamp
           });
 
           const refreshed = await this.handleTokenRefresh();
           if (refreshed && config.headers) {
-            console.log('[HTTP-AUTH] ✓ Token refresh successful, retrying request');
+            log.info('Token refresh successful, retrying request');
             // Update Authorization header with new token
             const token = authService.getAccessToken();
             if (token) {
@@ -223,10 +227,11 @@ class HttpClient {
             }
           } else {
             // Refresh failed - logout and redirect to login
-            console.error(`[HTTP-AUTH] 🚪 TRIGGERING AUTO-LOGOUT at ${new Date().toISOString()}`, {
+            log.error('Token refresh failed - triggering auto-logout', {
               reason: 'Token refresh failed in httpClient',
               url,
-              userInitiated: false
+              userInitiated: false,
+              timestamp: new Date().toISOString()
             });
             authService.logout();
             window.location.href = '/login';
@@ -291,15 +296,22 @@ class HttpClient {
     // Handle different content types
     const contentType = response.headers.get('content-type');
 
-    console.log('[HttpClient] Response content-type:', contentType, 'for URL:', response.url);
+    log.debug('Response received', { 
+      contentType, 
+      url: response.url,
+      status: response.status 
+    });
 
     if (contentType?.includes('application/json')) {
       try {
         httpResponse.data = await response.json();
       } catch (error) {
-        console.error('[HttpClient] Failed to parse JSON response:', error);
+        log.error('Failed to parse JSON response', { error });
         const text = await response.text();
-        console.error('[HttpClient] Response text:', text.substring(0, 200));
+        log.error('Response text preview', { 
+          text: text.substring(0, 200),
+          url: response.url 
+        });
         throw new HttpError(
           `Invalid JSON response: ${error instanceof Error ? error.message : 'Unknown error'}`,
           response.status,
@@ -309,7 +321,7 @@ class HttpClient {
     } else if (contentType?.includes('text/html')) {
       // HTML response when expecting JSON - likely nginx serving index.html
       const htmlText = await response.text();
-      console.error('[HttpClient] Received HTML instead of JSON:', {
+      log.error('Received HTML instead of JSON', {
         url: response.url,
         status: response.status,
         contentType,
