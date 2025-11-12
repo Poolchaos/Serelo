@@ -90,8 +90,8 @@ class SubscriptionInfo(BaseModel):
     """User subscription information."""
     plan_type: PlanType
     status: SubscriptionStatus
-    posts_used: int = 0
-    posts_limit: int
+    words_used: int = 0
+    words_limit: int
     billing_cycle_start: Optional[datetime] = None
     billing_cycle_end: Optional[datetime] = None
     paystack_customer_code: Optional[str] = None
@@ -105,9 +105,9 @@ class SubscriptionInfo(BaseModel):
 
 class UsageInfo(BaseModel):
     """Current usage information."""
-    posts_used: int
-    posts_limit: int
-    posts_remaining: int
+    words_used: int
+    words_limit: int
+    words_remaining: int
     usage_percentage: float
 
 

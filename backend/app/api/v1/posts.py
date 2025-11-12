@@ -207,6 +207,21 @@ async def create_post_generation(
             )
         )
 
+    # ═══════════════════════════════════════════════════════════════════
+    # QUOTA CHECK: Verify user has sufficient word quota before generation
+    # ═══════════════════════════════════════════════════════════════════
+    from app.services.usage_service import usage_service
+
+    try:
+        await usage_service.check_usage_limit(
+            user_id=str(user_id),
+            estimated_words=target_word_count
+        )
+    except HTTPException as quota_error:
+        # Re-raise with additional context
+        logger.warning(f"Quota check failed for user {user_id}: {quota_error.detail}")
+        raise quota_error
+
     # Validate sources (now optional for brief-first workflow)
     sources = []
     if gen_request.source_ids and len(gen_request.source_ids) > 0:
@@ -2721,15 +2736,16 @@ async def edit_post_selection(
         "status": {"$in": ["active", "pending"]}
     })
 
+    # Word-based quota check for Magic Edit
     if subscription:
-        posts_used = subscription.get("posts_used", 0)
-        posts_limit = subscription.get("posts_limit", 0)
+        words_used = subscription.get("words_used", 0)
+        words_limit = subscription.get("words_limit", 0)
 
-        # Skip quota check for unlimited plans (posts_limit == -1)
-        if posts_limit != -1 and posts_used >= posts_limit:
+        # Skip check for unlimited plans (words_limit == -1)
+        if words_limit != -1 and words_used >= words_limit:
             raise HTTPException(
                 status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-                detail=f"Monthly post limit reached ({posts_used}/{posts_limit}). Upgrade your plan or wait for quota reset."
+                detail=f"Monthly word limit reached ({words_used:,}/{words_limit:,}). Upgrade your plan or wait for quota reset."
             )
 
     # Create version snapshot BEFORE edit
@@ -2899,12 +2915,10 @@ async def apply_magic_edit(
         "status": {"$in": ["active", "pending"]}
     })
 
+    # Note: Word-based quota tracking now handled via usage_service
+    # Magic Edit word count should be tracked separately if needed
     if subscription:
-        await db.subscriptions.update_one(
-            {"_id": subscription["_id"]},
-            {"$inc": {"posts_used": 1}}
-        )
-        logger.info(f"Magic Edit applied for user {user_id}, quota incremented")
+        logger.info(f"Magic Edit applied for user {user_id}")
 
     return {
         "success": True,

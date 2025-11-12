@@ -131,35 +131,35 @@ async def seed_test_users():
     print(f"   Skipped: {users_skipped} users (already existed)")
     print(f"   Total: {len(test_users)} users")
 
-    # Plan configurations matching PLAN_DEFINITIONS
+    # Plan configurations matching PLAN_DEFINITIONS (word-based quotas)
     plan_configs = {
         "free": {
-            "posts_limit": 10,
-            "posts_used": 0,
+            "words_limit": 10000,  # 10K words
+            "words_used": 0,
             "amount": None,
             "paystack_plan_code": None,
         },
         "starter": {
-            "posts_limit": 50,
-            "posts_used": 5,
+            "words_limit": 75000,  # 75K words
+            "words_used": 7500,  # ~5 posts worth
             "amount": "399.00",
             "paystack_plan_code": "PLN_wji3yk722495nu4",
         },
         "pro": {
-            "posts_limit": 150,
-            "posts_used": 15,
+            "words_limit": 300000,  # 300K words
+            "words_used": 22500,  # ~15 posts worth
             "amount": "999.00",
             "paystack_plan_code": "PLN_0204dphkwgu6umd",
         },
         "business": {
-            "posts_limit": 500,
-            "posts_used": 50,
+            "words_limit": 1000000,  # 1M words
+            "words_used": 75000,  # ~50 posts worth
             "amount": "1999.00",
             "paystack_plan_code": "PLN_a5tis9hr0bio7ck",
         },
         "enterprise": {
-            "posts_limit": -1,  # Unlimited
-            "posts_used": 100,
+            "words_limit": -1,  # Unlimited
+            "words_used": 150000,  # ~100 posts worth
             "amount": "3999.00",
             "paystack_plan_code": "PLN_u2ybd8cj1itdwq5",
         },
@@ -190,8 +190,8 @@ async def seed_test_users():
             "user_id": user["_id"],
             "plan_type": plan_type,
             "status": "active",
-            "posts_used": plan_config["posts_used"],
-            "posts_limit": plan_config["posts_limit"],
+            "words_used": plan_config["words_used"],
+            "words_limit": plan_config["words_limit"],
             "billing_cycle_start": datetime.utcnow(),
             "billing_cycle_end": datetime.utcnow() + timedelta(days=30),
             "paystack_customer_code": None,

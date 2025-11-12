@@ -1426,7 +1426,7 @@ class EmailService:
         user_name: str,
         plan_type: str,
         billing_cycle_end: datetime,
-        posts_limit: int
+        words_limit: int
     ) -> bool:
         """Send confirmation email when user reactivates a cancelled subscription.
 
@@ -1435,7 +1435,7 @@ class EmailService:
             user_name: User's name
             plan_type: Reactivated plan type
             billing_cycle_end: When billing cycle ends
-            posts_limit: Monthly post limit
+            words_limit: Monthly word limit
 
         Returns:
             True if email sent successfully, False otherwise
@@ -1465,7 +1465,7 @@ class EmailService:
                     <ul style="margin: 10px 0;">
                         <li><strong>Plan:</strong> {plan_display}</li>
                         <li><strong>Status:</strong> Active</li>
-                        <li><strong>Monthly Posts:</strong> {posts_limit} posts</li>
+                        <li><strong>Monthly Words:</strong> {words_limit:,} words</li>
                         <li><strong>Next Billing Date:</strong> {billing_cycle_end.strftime('%B %d, %Y')}</li>
                     </ul>
                 </div>
@@ -1508,7 +1508,7 @@ class EmailService:
         Your Subscription Details:
         - Plan: {plan_display}
         - Status: Active
-        - Monthly Posts: {posts_limit} posts
+        - Monthly Words: {words_limit:,} words
         - Next Billing Date: {billing_cycle_end.strftime('%B %d, %Y')}
 
         What This Means:
