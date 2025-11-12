@@ -16,6 +16,9 @@ import { ProjectsList } from '../components/projects/ProjectsList';
 import { projectService, Project } from '../services/projectService';
 import { Banner } from '../components/common/Banner';
 import { AccessibleButton } from '../components/AccessibleButton';
+import { logger } from '../utils/logger';
+
+const log = logger.child({ component: 'ProjectsPage' });
 
 export function ProjectsPage() {
   const [projects, setProjects] = useState<Project[]>([]);
@@ -34,7 +37,7 @@ export function ProjectsPage() {
       const data = await projectService.getProjects();
       setProjects(data);
     } catch (err) {
-      console.error('Error loading projects:', err);
+      log.error('Error loading projects', { error: err });
       setError(err instanceof Error ? err.message : 'Failed to load projects');
     } finally {
       setIsLoading(false);
@@ -59,7 +62,7 @@ export function ProjectsPage() {
       await projectService.deleteProject(id);
       setProjects(projects.filter((p) => p.id !== id));
     } catch (err) {
-      console.error('Error deleting project:', err);
+      log.error('Error deleting project', { error: err, projectId: id });
       alert(err instanceof Error ? err.message : 'Failed to delete project');
     }
   };

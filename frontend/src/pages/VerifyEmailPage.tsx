@@ -9,6 +9,9 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useNavigate, useSearchParams, Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
+import { logger } from '../utils/logger';
+
+const log = logger.child({ component: 'VerifyEmailPage' });
 
 export function VerifyEmailPage() {
   const [searchParams] = useSearchParams();
@@ -45,7 +48,7 @@ export function VerifyEmailPage() {
         setMessage(data.detail || 'Verification failed. The link may be expired or invalid.');
       }
     } catch (error) {
-      console.error('Verification error:', error);
+      log.error('Verification error', { error });
       setStatus('error');
       setMessage('An error occurred during verification. Please try again.');
     }
@@ -91,7 +94,7 @@ export function VerifyEmailPage() {
         toast.error(data.detail || 'Failed to resend verification email. Please try again.');
       }
     } catch (error) {
-      console.error('Resend error:', error);
+      log.error('Resend error', { error });
       toast.error('An error occurred. Please try again.');
     } finally {
       setResending(false);

@@ -18,6 +18,9 @@ import { AuthLayout, PasswordStrengthMeter } from '../components/auth';
 import { FormField, Banner } from '../components/common';
 import { AccessibleButton } from '../components/AccessibleButton';
 import toast from 'react-hot-toast';
+import { logger } from '../utils/logger';
+
+const log = logger.child({ component: 'RegisterPage' });
 
 export function RegisterPage() {
   // === STATE ===
@@ -58,7 +61,7 @@ export function RegisterPage() {
     // Preload reCAPTCHA v3
     if (recaptchaService.isConfigured()) {
       recaptchaService.loadRecaptcha().catch(err => {
-        console.error('[Register] Failed to load reCAPTCHA:', err);
+        log.error('Failed to load reCAPTCHA', { error: err });
       });
     }
   }, []);
@@ -188,7 +191,7 @@ export function RegisterPage() {
       }
 
       setError(typeof errorMessage === 'string' ? errorMessage : JSON.stringify(errorMessage));
-      console.error('[Register] Error:', err);
+      log.error('Registration error', { error: err });
     } finally {
       setLoading(false);
     }
