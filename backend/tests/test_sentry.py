@@ -32,10 +32,10 @@ class TestSentryInitialization:
         """Test Sentry skips initialization when DSN is not configured."""
         with patch("app.core.sentry.settings") as mock_settings:
             mock_settings.SENTRY_DSN = ""
-            
+
             with patch("app.core.sentry.sentry_sdk") as mock_sentry:
                 init_sentry()
-                
+
                 # Should NOT call sentry_sdk.init
                 mock_sentry.init.assert_not_called()
 
@@ -47,14 +47,14 @@ class TestSentryInitialization:
             mock_settings.ENVIRONMENT = "development"
             mock_settings.SENTRY_TRACES_SAMPLE_RATE = 0.1
             mock_settings.SENTRY_PROFILES_SAMPLE_RATE = 0.1
-            
+
             with patch("app.core.sentry.sentry_sdk") as mock_sentry:
                 init_sentry()
-                
+
                 # Should call sentry_sdk.init with correct parameters
                 mock_sentry.init.assert_called_once()
                 call_args = mock_sentry.init.call_args[1]
-                
+
                 assert call_args["dsn"] == "https://test@sentry.io/123"
                 assert call_args["environment"] == "testing"
                 assert call_args["traces_sample_rate"] == 0.1
@@ -72,13 +72,13 @@ class TestUserContext:
         """Test user context includes full email in development."""
         with patch("app.core.sentry.settings") as mock_settings:
             mock_settings.ENVIRONMENT = "development"
-            
+
             set_user_context(
                 user_id="user123",
                 email="test@example.com",
                 plan_type="pro"
             )
-            
+
             mock_sentry.set_user.assert_called_once_with({
                 "id": "user123",
                 "email": "test@example.com",
@@ -90,16 +90,16 @@ class TestUserContext:
         """Test user context redacts email in production."""
         with patch("app.core.sentry.settings") as mock_settings:
             mock_settings.ENVIRONMENT = "production"
-            
+
             set_user_context(
                 user_id="user123",
                 email="test@example.com",
                 plan_type="pro"
             )
-            
+
             mock_sentry.set_user.assert_called_once()
             call_args = mock_sentry.set_user.call_args[0][0]
-            
+
             assert call_args["id"] == "user123"
             assert call_args["email"] == "te***@example.com"
             assert call_args["plan"] == "pro"
@@ -108,7 +108,7 @@ class TestUserContext:
     def test_clear_user_context(self, mock_sentry):
         """Test clearing user context."""
         clear_user_context()
-        
+
         mock_sentry.set_user.assert_called_once_with(None)
 
 
@@ -126,9 +126,9 @@ class TestSensitiveDataFiltering:
                 }
             }
         }
-        
+
         filtered = filter_sensitive_data(event, {})
-        
+
         assert filtered["request"]["data"]["password"] == "[REDACTED]"
         assert filtered["request"]["data"]["username"] == "test"
         assert filtered["request"]["data"]["email"] == "test@example.com"
@@ -143,9 +143,9 @@ class TestSensitiveDataFiltering:
                 }
             }
         }
-        
+
         filtered = filter_sensitive_data(event, {})
-        
+
         assert filtered["request"]["headers"]["Authorization"] == "[REDACTED]"
         assert filtered["request"]["headers"]["Content-Type"] == "application/json"
 
@@ -156,9 +156,9 @@ class TestSensitiveDataFiltering:
                 "query_string": "api_key=secret123&limit=10"
             }
         }
-        
+
         filtered = filter_sensitive_data(event, {})
-        
+
         assert "secret123" not in filtered["request"]["query_string"]
         assert "limit=10" in filtered["request"]["query_string"]
 
@@ -174,9 +174,9 @@ class TestSensitiveDataFiltering:
                 }
             }
         }
-        
+
         filtered = filter_sensitive_data(event, {})
-        
+
         assert filtered["extra"]["user_data"]["profile"]["password"] == "[REDACTED]"
         assert filtered["extra"]["user_data"]["profile"]["name"] == "John"
 
@@ -190,7 +190,7 @@ class TestSentryMiddleware:
         # Create mock request with Authorization header
         request = Mock(spec=Request)
         request.headers = {"Authorization": "Bearer fake_token"}
-        
+
         # Mock decode_token to return user payload
         with patch("app.middleware.sentry_context.decode_token") as mock_decode:
             mock_decode.return_value = {
@@ -198,27 +198,27 @@ class TestSentryMiddleware:
                 "email": "test@example.com",
                 "plan": "pro"
             }
-            
+
             with patch("app.middleware.sentry_context.set_user_context") as mock_set_user:
                 with patch("app.middleware.sentry_context.clear_user_context") as mock_clear:
                     # Create middleware
                     app = MagicMock()
                     middleware = SentryContextMiddleware(app)
-                    
+
                     # Mock call_next to return response
                     async def mock_call_next(req):
                         return Mock(status_code=200)
-                    
+
                     # Execute middleware
                     await middleware.dispatch(request, mock_call_next)
-                    
+
                     # Verify user context was set
                     mock_set_user.assert_called_once_with(
                         user_id="user123",
                         email="test@example.com",
                         plan_type="pro"
                     )
-                    
+
                     # Verify context was cleared after request
                     mock_clear.assert_called_once()
 
@@ -228,23 +228,23 @@ class TestSentryMiddleware:
         # Create mock request without Authorization header
         request = Mock(spec=Request)
         request.headers = {}
-        
+
         with patch("app.middleware.sentry_context.set_user_context") as mock_set_user:
             with patch("app.middleware.sentry_context.clear_user_context") as mock_clear:
                 # Create middleware
                 app = MagicMock()
                 middleware = SentryContextMiddleware(app)
-                
+
                 # Mock call_next to return response
                 async def mock_call_next(req):
                     return Mock(status_code=200)
-                
+
                 # Execute middleware
                 await middleware.dispatch(request, mock_call_next)
-                
+
                 # Verify user context was NOT set
                 mock_set_user.assert_not_called()
-                
+
                 # Context should still be cleared (defensive)
                 mock_clear.assert_called_once()
 
@@ -254,27 +254,27 @@ class TestSentryMiddleware:
         # Create mock request with invalid token
         request = Mock(spec=Request)
         request.headers = {"Authorization": "Bearer invalid_token"}
-        
+
         # Mock decode_token to return None (invalid token)
         with patch("app.middleware.sentry_context.decode_token") as mock_decode:
             mock_decode.return_value = None
-            
+
             with patch("app.middleware.sentry_context.set_user_context") as mock_set_user:
                 with patch("app.middleware.sentry_context.clear_user_context") as mock_clear:
                     # Create middleware
                     app = MagicMock()
                     middleware = SentryContextMiddleware(app)
-                    
+
                     # Mock call_next to return response
                     async def mock_call_next(req):
                         return Mock(status_code=200)
-                    
+
                     # Execute middleware
                     await middleware.dispatch(request, mock_call_next)
-                    
+
                     # Verify user context was NOT set
                     mock_set_user.assert_not_called()
-                    
+
                     # Context should still be cleared
                     mock_clear.assert_called_once()
 
@@ -286,7 +286,7 @@ class TestManualCapture:
     def test_capture_message(self, mock_sentry):
         """Test manual message capture."""
         capture_message("Test message", level="info")
-        
+
         mock_sentry.capture_message.assert_called_once_with(
             "Test message",
             level="info",
@@ -300,7 +300,7 @@ class TestManualCapture:
             raise ValueError("Test error")
         except ValueError as e:
             capture_exception(e)
-        
+
         mock_sentry.capture_exception.assert_called_once()
 
 
@@ -312,7 +312,7 @@ class TestEndToEnd:
         """Test that errors include user context when authenticated."""
         # This would be a full integration test with real FastAPI app
         # For now, we verify the components work together
-        
+
         with patch("app.core.sentry.sentry_sdk") as mock_sentry:
             # Set user context
             set_user_context(
@@ -320,13 +320,13 @@ class TestEndToEnd:
                 email="test@example.com",
                 plan_type="pro"
             )
-            
+
             # Capture an exception
             try:
                 raise RuntimeError("Test error with user context")
             except RuntimeError as e:
                 capture_exception(e)
-            
+
             # Verify both calls were made
             mock_sentry.set_user.assert_called_once()
             mock_sentry.capture_exception.assert_called_once()
