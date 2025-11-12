@@ -11,6 +11,9 @@ import { useUserPlan } from '../../hooks/useUserPlan';
 import { BulkGenerationComponent } from '../../components/BulkGenerationComponent';
 import { ProjectContextType } from './ProjectLayout';
 import { CreditCard, Zap, AlertTriangle, Loader2, CheckCircle } from 'lucide-react';
+import { logger } from '../../utils/logger';
+
+const log = logger.child({ component: 'ProjectBulk' });
 
 /**
  * ProjectBulk Component
@@ -237,7 +240,7 @@ export function ProjectBulk() {
       <BulkGenerationComponent
         projectId={projectId}
         onJobCreated={(jobResponse) => {
-          console.log('Bulk job created:', jobResponse);
+          log.debug('Bulk job created', { jobResponse });
         }}
       />
     </div>

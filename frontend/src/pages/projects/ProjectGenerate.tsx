@@ -22,6 +22,9 @@ import { TemplateSelector } from '../../components/templates/TemplateSelector';
 import { ProjectContextType } from './ProjectLayout';
 import { getVoiceOptions, VoicePreset } from '../../config/voices';
 import type { Template, VariableValues } from '../../types/template';
+import { logger } from '../../utils/logger';
+
+const log = logger.child({ component: 'ProjectGenerate' });
 
 /**
  * Validates user input for topic and custom instructions
@@ -137,7 +140,7 @@ export function ProjectGenerate() {
         const response = await linkService.getLinks(projectId, { page: 1, pageSize: 1 });
         setInternalLinksCount(response.total);
       } catch (error) {
-        console.error('Failed to fetch internal links count:', error);
+        log.error('Failed to fetch internal links count', { error, projectId });
         setInternalLinksCount(0);
       }
     };
@@ -188,7 +191,9 @@ export function ProjectGenerate() {
 
             // Refresh usage with a small delay to ensure DB has been updated
             setTimeout(() => {
-              refetchUserPlan().catch(console.error);
+              refetchUserPlan().catch(err => {
+                log.error('Failed to refetch usage', { error: err });
+              });
             }, 500);
           })
           .catch(() => {
@@ -224,7 +229,7 @@ export function ProjectGenerate() {
         toast.success('Resuming post generation tracking', { duration: 2000 });
       }
     } catch (err) {
-      console.error('[ProjectGenerate] Error checking active jobs:', err);
+      log.error('Error checking active jobs', { error: err, projectId });
     }
   };
 
