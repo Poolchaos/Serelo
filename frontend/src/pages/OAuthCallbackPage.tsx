@@ -93,9 +93,9 @@ export function OAuthCallbackPage() {
             params: { code, state }
           });
 
-          log.debug('Success! Response received', { 
-            hasAccessToken: !!response.data.access_token, 
-            hasUser: !!response.data.user 
+          log.debug('Success! Response received', {
+            hasAccessToken: !!response.data.access_token,
+            hasUser: !!response.data.user
           });
 
           // Store access token
@@ -142,9 +142,9 @@ export function OAuthCallbackPage() {
             params: { code, state }
           });
 
-          log.debug('Social media response received', { 
-            success: response.data.success, 
-            accountCount: response.data.accounts?.length 
+          log.debug('Social media response received', {
+            success: response.data.success,
+            accountCount: response.data.accounts?.length
           });
 
           // Handle different response formats

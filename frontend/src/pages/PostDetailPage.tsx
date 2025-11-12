@@ -57,16 +57,16 @@ export function PostDetailPage() {
   const contentRef = useRef<HTMLDivElement>(null);
   const selection = useTextSelection(contentRef);
 
-  log.debug('Component render, selection state', { 
-    hasSelection: !!selection, 
-    selectionPreview: selection?.text.substring(0, 30) 
+  log.debug('Component render, selection state', {
+    hasSelection: !!selection,
+    selectionPreview: selection?.text.substring(0, 30)
   });
 
   // Debug: Log when selection changes
   useEffect(() => {
-    log.debug('Selection changed', { 
-      hasSelection: !!selection, 
-      selectionPreview: selection?.text.substring(0, 50) 
+    log.debug('Selection changed', {
+      hasSelection: !!selection,
+      selectionPreview: selection?.text.substring(0, 50)
     });
   }, [selection]);
 
