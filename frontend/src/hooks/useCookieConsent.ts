@@ -11,6 +11,9 @@
  * Handles cookie preferences state and localStorage persistence
  */
 import { useState, useEffect } from 'react';
+import { logger } from '../utils/logger';
+
+const log = logger.child({ component: 'useCookieConsent' });
 
 export interface CookiePreferences {
   essential: boolean;
@@ -41,7 +44,7 @@ export function useCookieConsent() {
         setConsent(parsed);
         setHasConsent(true);
       } catch (error) {
-        console.error('Error parsing cookie consent:', error);
+        log.error('Failed to parse cookie consent from localStorage', { error });
       }
     }
   }, []);
