@@ -30,6 +30,9 @@ import {
   socialMediaService
 } from '../../services/socialMediaService';
 import { Skeleton } from '../common/Skeleton';
+import { logger } from '../../utils/logger';
+
+const log = logger.child({ component: 'PublisherModal' });
 
 interface PublisherModalProps {
   isOpen: boolean;
@@ -86,10 +89,10 @@ const PublisherModal: React.FC<PublisherModalProps> = ({
         }
       } catch (profileError) {
         // Profiles are optional - don't fail if they can't be loaded
-        console.warn('Could not load publishing profiles:', profileError);
+        log.warn('Could not load publishing profiles', { error: profileError });
       }
     } catch (error) {
-      console.error('Error loading accounts:', error);
+      log.error('Error loading accounts', { error });
       toast.error('Failed to load connected accounts');
     } finally {
       setLoadingData(false);
@@ -195,7 +198,7 @@ const PublisherModal: React.FC<PublisherModalProps> = ({
 
       onClose();
     } catch (error) {
-      console.error('Error publishing:', error);
+      log.error('Error publishing', { error });
       toast.error('Failed to publish post');
     } finally {
       setLoading(false);
