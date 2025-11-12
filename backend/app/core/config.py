@@ -60,6 +60,12 @@ class Settings(BaseSettings):
     # Frontend Configuration
     FRONTEND_URL: str = "http://localhost:3000"
 
+    # Sentry Configuration (Error Tracking & Observability)
+    SENTRY_DSN: str = ""  # Sentry project DSN
+    SENTRY_ENVIRONMENT: str | None = None  # Defaults to ENVIRONMENT if not set
+    SENTRY_TRACES_SAMPLE_RATE: float = 0.1  # 10% transaction sampling
+    SENTRY_PROFILES_SAMPLE_RATE: float = 0.1  # 10% profiling sampling
+
     # OAuth User Authentication (Google/GitHub/Microsoft login)
     GOOGLE_AUTH_CLIENT_ID: str = ""
     GOOGLE_AUTH_CLIENT_SECRET: str = ""
