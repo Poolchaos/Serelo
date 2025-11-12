@@ -17,6 +17,9 @@ import { UsageGate } from '../components/common/UsageGate';
 import { Banner } from '../components/common';
 import { TemplateSelector } from '../components/templates/TemplateSelector';
 import type { Template, VariableValues } from '../types/template';
+import { logger } from '../utils/logger';
+
+const log = logger.child({ component: 'GeneratePage' });
 
 export function GeneratePage() {
   const [prompt, setPrompt] = useState('');
@@ -83,7 +86,7 @@ export function GeneratePage() {
         throw new Error('Failed to generate content');
       }
     } catch (error) {
-      console.error('Error generating content:', error);
+      log.error('Error generating content', { error });
       alert('Failed to generate content. Please try again.');
     } finally {
       setIsGenerating(false);
