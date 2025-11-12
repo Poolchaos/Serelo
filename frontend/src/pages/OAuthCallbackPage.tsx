@@ -22,6 +22,9 @@ import { OAuthCallbackResponse } from '../services/oauthService';
 import { OAuthCallbackResponse as SocialOAuthResponse } from '../services/socialMediaService';
 import toast from 'react-hot-toast';
 import { useContext } from 'react';
+import { logger } from '../utils/logger';
+
+const log = logger.child({ component: 'OAuthCallbackPage' });
 
 export function OAuthCallbackPage() {
   const [searchParams] = useSearchParams();
@@ -39,14 +42,14 @@ export function OAuthCallbackPage() {
   useEffect(() => {
     // Prevent duplicate processing (React StrictMode causes double-render)
     if (hasProcessed.current) {
-      console.log('[OAuth Callback] Already processed, skipping duplicate call');
+      log.debug('Already processed, skipping duplicate call');
       return;
     }
     hasProcessed.current = true;
 
     const handleCallback = async () => {
-      console.log('[OAuth Callback] Page loaded');
-      console.log('[OAuth Callback] Current URL:', window.location.href);
+      log.debug('Page loaded');
+      log.debug('Current URL', { url: window.location.href });
 
       // Get OAuth parameters from URL
       const code = searchParams.get('code');
@@ -58,8 +61,7 @@ export function OAuthCallbackPage() {
       const pathParts = window.location.pathname.split('/');
       const platform = pathParts[2]; // /auth/:platform/callback
 
-      console.log('[OAuth Callback] Platform:', platform);
-      console.log('[OAuth Callback] Parameters:', { code, state, errorParam });
+      log.debug('OAuth parameters', { platform, code: !!code, state: !!state, errorParam });
 
       // Determine OAuth flow type
       const isUserAuth = ['google', 'github', 'microsoft'].includes(platform.toLowerCase());
@@ -67,7 +69,7 @@ export function OAuthCallbackPage() {
 
       if (errorParam) {
         // OAuth error occurred
-        console.error('[OAuth Callback] OAuth error:', errorParam, errorDescription);
+        log.error('OAuth error', { error: errorParam, description: errorDescription });
         setError(errorDescription || errorParam);
         toast.error(`Authentication failed: ${errorDescription || errorParam}`);
         setTimeout(() => navigate(isUserAuth ? '/login' : '/social-accounts'), 3000);
@@ -76,7 +78,7 @@ export function OAuthCallbackPage() {
 
       if (!code || !state) {
         // Missing required parameters
-        console.error('[OAuth Callback] Missing OAuth parameters');
+        log.error('Missing OAuth parameters');
         setError('Missing authorization code or state parameter');
         toast.error('Authentication failed. Please try again.');
         setTimeout(() => navigate(isUserAuth ? '/login' : '/social-accounts'), 3000);
@@ -86,24 +88,27 @@ export function OAuthCallbackPage() {
       try {
         if (isUserAuth) {
           // ===== USER AUTHENTICATION FLOW (Google/GitHub/Microsoft) =====
-          console.log('[OAuth Callback] User authentication flow');
+          log.debug('User authentication flow');
           const response = await httpClient.get<OAuthCallbackResponse>(`/api/v1/auth/oauth/${platform}/callback`, {
             params: { code, state }
           });
 
-          console.log('[OAuth Callback] Success! Response:', response.data);
+          log.debug('Success! Response received', {
+            hasAccessToken: !!response.data.access_token,
+            hasUser: !!response.data.user
+          });
 
           // Store access token
           if (response.data.access_token) {
-            console.log('[OAuth Callback] Storing access token in localStorage');
+            log.debug('Storing access token in localStorage');
             localStorage.setItem('access_token', response.data.access_token);
             setToken(response.data.access_token);
-            console.log('[OAuth Callback] Access token set in context');
+            log.debug('Access token set in context');
           }
 
           // Set user data
           if (response.data.user) {
-            console.log('[OAuth Callback] Setting user data:', response.data.user);
+            log.debug('Setting user data', { userId: response.data.user.id, email: response.data.user.email });
             setUser({
               id: response.data.user.id,
               email: response.data.user.email,
@@ -114,7 +119,7 @@ export function OAuthCallbackPage() {
               created_at: response.data.user.created_at,
               social_connections: response.data.user.social_connections,
             });
-            console.log('[OAuth Callback] User data set in context');
+            log.debug('User data set in context');
           }
 
           // Show success message based on scenario
@@ -127,17 +132,20 @@ export function OAuthCallbackPage() {
           }
 
           // Redirect to dashboard
-          console.log('[OAuth Callback] Navigating to /dashboard');
+          log.debug('Navigating to /dashboard');
           navigate('/dashboard');
 
         } else if (isSocialMedia) {
           // ===== SOCIAL MEDIA PUBLISHING FLOW (Facebook/LinkedIn) =====
-          console.log('[OAuth Callback] Social media publishing flow');
+          log.debug('Social media publishing flow');
           const response = await httpClient.get<SocialOAuthResponse>(`/api/v1/social/auth/${platform}/callback`, {
             params: { code, state }
           });
 
-          console.log('[OAuth Callback] Social media response:', response.data);
+          log.debug('Social media response received', {
+            success: response.data.success,
+            accountCount: response.data.accounts?.length
+          });
 
           // Handle different response formats
           if (response.data.success && response.data.accounts) {
@@ -161,7 +169,7 @@ export function OAuthCallbackPage() {
         }
 
       } catch (err) {
-        console.error('[OAuth Callback] Error:', err);
+        log.error('OAuth callback error', { error: err, platform });
         const errorMessage = err instanceof Error ? err.message : 'Authentication failed';
         setError(errorMessage);
         toast.error(errorMessage);
