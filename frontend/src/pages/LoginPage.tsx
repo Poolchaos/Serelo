@@ -17,6 +17,9 @@ import { AuthLayout } from '../components/auth';
 import { FormField, Banner } from '../components/common';
 import { AccessibleButton } from '../components/AccessibleButton';
 import toast from 'react-hot-toast';
+import { logger } from '../utils/logger';
+
+const log = logger.child({ component: 'LoginPage' });
 
 export function LoginPage() {
   // === STATE ===
@@ -51,7 +54,7 @@ export function LoginPage() {
     // Preload reCAPTCHA v3
     if (recaptchaService.isConfigured()) {
       recaptchaService.loadRecaptcha().catch(err => {
-        console.error('[Login] Failed to load reCAPTCHA:', err);
+        log.error('Failed to load reCAPTCHA', { error: err });
       });
     }
   }, [searchParams]);
@@ -88,7 +91,7 @@ export function LoginPage() {
       } else {
         setError('Login failed. Please try again.');
       }
-      console.error('[Login] Error:', err);
+      log.error('Login error', { error: err });
     } finally {
       setLoading(false);
     }
