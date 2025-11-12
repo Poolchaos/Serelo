@@ -6,15 +6,7 @@
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { vi, describe, it, expect, beforeEach } from 'vitest';
 import { MagicEditToolbar } from './MagicEditToolbar';
-import { authService } from '../../services/authService';
 import type { TextSelection } from '../../hooks/useTextSelection';
-
-// Mock authService
-vi.mock('../../services/authService', () => ({
-  authService: {
-    getAccessToken: vi.fn(() => 'mock-token'),
-  },
-}));
 
 // Mock fetch
 global.fetch = vi.fn();
@@ -29,6 +21,7 @@ describe('MagicEditToolbar', () => {
     text: 'Test selected text',
     startOffset: 0,
     endOffset: 18,
+    boundingRect: null,
   };
 
   const mockProps = {
@@ -143,7 +136,7 @@ describe('MagicEditToolbar', () => {
 
     it('should disable buttons during streaming', async () => {
       const mockResponse = new ReadableStream({
-        start(controller) {
+        start(_controller) {
           // Keep stream open
         },
       });
