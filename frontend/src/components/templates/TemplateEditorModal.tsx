@@ -23,6 +23,9 @@ import type {
   UpdateTemplateData,
   Template
 } from '../../types/template';
+import { logger } from '../../utils/logger';
+
+const log = logger.child({ component: 'TemplateEditorModal' });
 
 interface TemplateEditorModalProps {
   isOpen: boolean;
@@ -188,7 +191,7 @@ export function TemplateEditorModal({
     } catch (err) {
       const error = err as { response?: { data?: { detail?: string } } };
       setError(error.response?.data?.detail || 'Failed to save template. Please try again.');
-      console.error('Error saving template:', err);
+      log.error('Error saving template', { error: err });
     } finally {
       setIsSaving(false);
     }

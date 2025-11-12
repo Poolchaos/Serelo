@@ -20,6 +20,9 @@ import { templateService } from '../../services/templateService';
 import { TemplateCard } from './TemplateCard';
 import { DynamicVariableForm } from './DynamicVariableForm';
 import { Skeleton } from '../common/Skeleton';
+import { logger } from '../../utils/logger';
+
+const log = logger.child({ component: 'TemplateSelector' });
 
 interface TemplateSelectorProps {
   isOpen: boolean;
@@ -88,7 +91,7 @@ export function TemplateSelector({
       setFilteredTemplates(response.items);  // Changed from response.templates to response.items
     } catch (err) {
       setError('Failed to load templates. Please try again.');
-      console.error('Error loading templates:', err);
+      log.error('Error loading templates', { error: err });
     } finally {
       setIsLoading(false);
     }
