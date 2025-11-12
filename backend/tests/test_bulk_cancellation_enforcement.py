@@ -203,7 +203,7 @@ Python for Data Science,Professional,,data_science.pdf"""
             "status": "active",
             "next_billing_date": datetime.utcnow() + timedelta(days=20),
             "billing_cycle_end": datetime.utcnow() + timedelta(days=20),
-            "posts_limit": 200,
+            "words_limit": 300000,
             "created_at": datetime.utcnow(),
             "updated_at": datetime.utcnow()
         })
@@ -267,7 +267,7 @@ Python for Data Science,Professional,,data_science.pdf"""
             "status": "active",
             "next_billing_date": datetime.utcnow() + timedelta(days=25),
             "billing_cycle_end": datetime.utcnow() + timedelta(days=25),
-            "posts_limit": -1,  # unlimited
+            "words_limit": -1,  # unlimited
             "created_at": datetime.utcnow(),
             "updated_at": datetime.utcnow()
         })
@@ -317,7 +317,7 @@ Python for Data Science,Professional,,data_science.pdf"""
             "userId": "test_user_id",
             "plan_type": "free",
             "status": "active",
-            "posts_limit": 50
+            "words_limit": 75000
         })
 
         # Mock project
