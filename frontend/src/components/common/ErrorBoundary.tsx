@@ -12,6 +12,9 @@
  */
 import { Component, ErrorInfo, ReactNode } from 'react';
 import { siteConfig } from '../../config/site';
+import { logger } from '../../utils/logger';
+
+const log = logger.child({ component: 'ErrorBoundary' });
 
 interface ErrorBoundaryState {
   hasError: boolean;
@@ -50,8 +53,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
 
     // Log error to console in development
     if (import.meta.env.DEV) {
-      console.error('[ErrorBoundary] Caught error:', error);
-      console.error('[ErrorBoundary] Error info:', errorInfo);
+      log.error('Caught React error', { error, errorInfo });
     }
 
     // Call optional error handler
@@ -81,9 +83,9 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
       // Example: Send to error tracking service
       // errorTrackingService.captureException(errorData);
 
-      console.warn('[ErrorBoundary] Error logged:', errorData);
+      log.warn('Error logged to service', { errorData });
     } catch (loggingError) {
-      console.error('[ErrorBoundary] Failed to log error:', loggingError);
+      log.error('Failed to log error to service', { loggingError });
     }
   }
 

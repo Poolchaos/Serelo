@@ -7,6 +7,9 @@
  */
 
 import { useState, useEffect, RefObject } from 'react';
+import { logger } from '../utils/logger';
+
+const log = logger.child({ component: 'useTextSelection' });
 
 export interface TextSelection {
   text: string;
@@ -31,23 +34,23 @@ export function useTextSelection(
   const [selection, setSelection] = useState<TextSelection | null>(null);
 
   useEffect(() => {
-    console.log('[useTextSelection] Setting up listeners');
+    log.debug('Setting up text selection listeners');
 
     const handleSelectionChange = (event?: Event) => {
-      console.log('[useTextSelection] handleSelectionChange fired', event?.type);
+      log.debug('Selection change event fired', { eventType: event?.type });
 
       // Ignore keyboard events with modifier keys (Ctrl+C, Ctrl+V, etc.) or specific keys
       if (event instanceof KeyboardEvent) {
         // Ignore if any modifier is pressed (Ctrl, Cmd, Alt, Shift)
         if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) {
-          console.log('[useTextSelection] Ignoring keyboard event with modifier keys:', event.key);
+          log.debug('Ignoring keyboard event with modifier keys', { key: event.key });
           return;
         }
 
         // Ignore PrintScreen and other system keys
         const ignoredKeys = ['PrintScreen', 'F12', 'F5', 'F11'];
         if (ignoredKeys.includes(event.key)) {
-          console.log('[useTextSelection] Ignoring system key:', event.key);
+          log.debug('Ignoring system key', { key: event.key });
           return;
         }
       }
@@ -55,7 +58,7 @@ export function useTextSelection(
       // Get fresh container reference
       const currentContainer = containerRef.current;
       if (!currentContainer) {
-        console.log('[useTextSelection] No container available yet');
+        log.debug('No container available for text selection');
         return;
       }
 
@@ -63,7 +66,7 @@ export function useTextSelection(
 
       // Check if we have a selection
       if (!sel || sel.isCollapsed || sel.rangeCount === 0) {
-        console.log('[useTextSelection] Selection cleared (collapsed or no ranges)');
+        log.debug('Selection cleared (collapsed or no ranges)');
         setSelection(null);
         onSelectionChange?.(null);
         return;
@@ -74,7 +77,7 @@ export function useTextSelection(
 
       // Check if selection is within our container
       if (!currentContainer.contains(commonAncestor)) {
-        console.log('[useTextSelection] Selection not in container');
+        log.debug('Selection not in container, ignoring');
         setSelection(null);
         onSelectionChange?.(null);
         return;
@@ -84,27 +87,27 @@ export function useTextSelection(
 
       // Ignore selections that are too short or too long
       if (selectedText.length < 3 || selectedText.length > 5000) {
-        console.log(`[useTextSelection] Text too short/long: ${selectedText.length} chars`);
+        log.debug('Text selection out of valid range', { length: selectedText.length });
         setSelection(null);
         onSelectionChange?.(null);
         return;
       }
 
-      console.log(`[useTextSelection] ✅ Valid selection: "${selectedText.substring(0, 50)}..."`);
+      log.debug('Valid text selection captured', { textPreview: selectedText.substring(0, 50) + '...' });
 
       // Calculate character offsets relative to container
       const { startOffset, endOffset } = calculateOffsets(currentContainer, range);
 
-      console.log(`[useTextSelection] Offsets: start=${startOffset}, end=${endOffset}`);
+      log.debug('Text selection offsets calculated', { startOffset, endOffset });
 
       // Debug: Show context around the selection in container
       const containerText = currentContainer.textContent || '';
       const contextBefore = containerText.substring(Math.max(0, startOffset - 50), startOffset);
       const selectionText = containerText.substring(startOffset, endOffset);
       const contextAfter = containerText.substring(endOffset, Math.min(containerText.length, endOffset + 50));
-      console.log('[useTextSelection] Context check:', {
+      log.debug('Text selection context', {
         before: `...${contextBefore}`,
-        selection: selectionText.substring(0, 50),
+        selectionPreview: selectionText.substring(0, 50),
         after: `${contextAfter}...`,
         selectionLength: selectionText.length,
         matches: selectionText === selectedText.trim()
@@ -113,7 +116,12 @@ export function useTextSelection(
       // Get bounding rectangle for toolbar positioning
       const rect = range.getBoundingClientRect();
 
-      console.log(`[useTextSelection] Position: top=${rect.top}, left=${rect.left}, width=${rect.width}, height=${rect.height}`);
+      log.debug('Text selection position', { 
+        top: rect.top, 
+        left: rect.left, 
+        width: rect.width, 
+        height: rect.height 
+      });
 
       const newSelection: TextSelection = {
         text: selectedText,
@@ -122,10 +130,9 @@ export function useTextSelection(
         boundingRect: rect,
       };
 
-      console.log(`[useTextSelection] Setting selection state with:`, newSelection);
+      log.debug('Setting new text selection state', { textPreview: newSelection.text.substring(0, 50) });
       setSelection(newSelection);
       onSelectionChange?.(newSelection);
-      console.log(`[useTextSelection] setSelection called, state should update`);
     };
 
     // Only listen to mouseup - fires once when user completes selection
@@ -139,7 +146,7 @@ export function useTextSelection(
     };
   }, [containerRef, onSelectionChange]);
 
-  console.log('[useTextSelection] Returning selection:', selection ? `"${selection.text.substring(0, 30)}..."` : 'null');
+  log.debug('Returning text selection', { hasSelection: !!selection, textPreview: selection?.text.substring(0, 30) });
   return selection;
 }
 
@@ -164,10 +171,13 @@ function calculateOffsets(
 
   const endOffset = fullRange.toString().length;
 
-  console.log(`[calculateOffsets] Container text length: ${container.textContent?.length}`);
-  console.log(`[calculateOffsets] Pre-selection text: "${preRange.toString().substring(0, 50)}..."`);
-  console.log(`[calculateOffsets] Full text to end: "${fullRange.toString().substring(0, 50)}..."`);
-  console.log(`[calculateOffsets] Calculated: start=${startOffset}, end=${endOffset}`);
+  log.debug('Calculated text selection offsets', {
+    containerTextLength: container.textContent?.length,
+    preSelectionTextPreview: preRange.toString().substring(0, 50) + '...',
+    fullTextToEndPreview: fullRange.toString().substring(0, 50) + '...',
+    startOffset,
+    endOffset
+  });
 
   return { startOffset, endOffset };
 }
@@ -189,7 +199,7 @@ export function useSetSelection(containerRef: RefObject<HTMLElement>) {
         selection.addRange(range);
       }
     } catch (error) {
-      console.error('Failed to set selection:', error);
+      log.error('Failed to set text selection by offsets', { error, startOffset, endOffset });
     }
   };
 
