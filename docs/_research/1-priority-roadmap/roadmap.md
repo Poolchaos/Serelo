@@ -63,11 +63,17 @@ Enterprise readiness and market expansion
 
 **Month 1 Priorities:**
 
-#### 1. Usage Model Migration (9 days) - BLOCKER
+#### ✅ 1. Usage Model Migration (9 days) - BLOCKER - **COMPLETED**
+**Status:** DONE ✓ (Completed November 12, 2025)
 **Current:** Per-post quota (unfair, not competitive)
 **Target:** Per-word quota (industry standard)
 **Business Value:** Competitive positioning, fair pricing, better unit economics
 **Deliverable:** Word-based billing across all plans
+**Implementation:**
+- Backend: All 40 tests passing (Commit: 84b8c68)
+- Frontend: UI updated with word quotas (Commit: 9762b45)
+- Plans: FREE 10K, STARTER 75K, PRO 300K, BUSINESS 1M, ENTERPRISE unlimited
+- Features: Number formatting, conversion helpers (~X posts), quota enforcement
 **File:** `01-usage-model-migration.md`
 
 #### 2. Error Tracking & Observability (3-5 days)
