@@ -31,8 +31,8 @@ interface PlanTier {
   name: string;
   price: number;
   currency: string;
-  posts_limit: number;
-  posts_limit_display: string;
+  words_limit: number;
+  words_limit_display: string;
   max_users_display: string;
   features: string[];
   popular?: boolean;
@@ -43,8 +43,8 @@ interface ApiPlan {
   name: string;
   price: string;
   currency: string;
-  post_limit: number;
-  post_limit_display: string;
+  word_limit: number;
+  word_limit_display: string;
   max_users: number;
   max_users_display: string;
   features: string[];
@@ -111,8 +111,8 @@ export function BillingPage() {
         name: plan.name,
         price: parseFloat(plan.price),
         currency: plan.currency, // Use currency from API
-        posts_limit: plan.post_limit,
-        posts_limit_display: plan.post_limit_display,
+        words_limit: plan.word_limit,
+        words_limit_display: plan.word_limit_display,
         max_users_display: plan.max_users_display,
         features: plan.features,
         popular: plan.is_popular || false
@@ -120,7 +120,7 @@ export function BillingPage() {
       log.debug('Mapped plans', { planCount: mappedPlans.length });
       setPlans(mappedPlans);
     } catch (error) {
-      log.error('Error loading plans', { 
+      log.error('Error loading plans', {
         error,
         message: error instanceof Error ? error.message : 'Unknown error'
       });
@@ -361,8 +361,8 @@ export function BillingPage() {
                 <p className={`text-sm ${subscription.status === 'cancelled' || subscription.cancel_at_period_end || subscription.downgrade_to ? 'text-warning-700' : 'text-primary-700'}`}>
                   {usage && (
                     <>
-                      {usage.posts_used}/{usage.posts_limit === -1 ? 'Unlimited' : usage.posts_limit} posts used this month
-                      {usage.posts_limit === -1 ? '' : ` (${usage.posts_remaining} remaining)`}
+                      {usage.words_used.toLocaleString()}/{usage.words_limit === -1 ? 'Unlimited' : usage.words_limit.toLocaleString()} words used this month
+                      {usage.words_limit === -1 ? '' : ` (${usage.words_remaining.toLocaleString()} remaining)`}
                     </>
                   )}
                 </p>
@@ -465,8 +465,9 @@ export function BillingPage() {
                   </svg>
                 </div>
                 <div className="ml-4">
-                  <p className="text-sm font-medium text-gray-500">Posts Used</p>
-                  <p className="text-2xl font-bold text-gray-900">{usage.posts_used}</p>
+                  <p className="text-sm font-medium text-gray-500">Words Used</p>
+                  <p className="text-2xl font-bold text-gray-900">{usage.words_used.toLocaleString()}</p>
+                  <p className="text-xs text-gray-500 mt-1">~{Math.floor(usage.words_used / 1500)} posts</p>
                 </div>
               </div>
             </Card>
@@ -481,7 +482,10 @@ export function BillingPage() {
                 <div className="ml-4">
                   <p className="text-sm font-medium text-gray-500">Monthly Limit</p>
                   <p className="text-2xl font-bold text-gray-900">
-                    {usage.posts_limit === -1 ? 'Unlimited' : usage.posts_limit}
+                    {usage.words_limit === -1 ? 'Unlimited' : usage.words_limit.toLocaleString()}
+                  </p>
+                  <p className="text-xs text-gray-500 mt-1">
+                    {usage.words_limit === -1 ? '' : `~${Math.floor(usage.words_limit / 1500)} posts`}
                   </p>
                 </div>
               </div>
@@ -497,7 +501,7 @@ export function BillingPage() {
                 <div className="ml-4">
                   <p className="text-sm font-medium text-gray-500">Remaining</p>
                   <p className="text-2xl font-bold text-gray-900">
-                    {usage.posts_limit === -1 ? '∞' : usage.posts_remaining}
+                    {usage.words_limit === -1 ? '∞' : usage.words_remaining.toLocaleString()}
                   </p>
                 </div>
               </div>
@@ -575,7 +579,10 @@ export function BillingPage() {
                   <span className="text-gray-500">/month</span>
                 </div>
                 <p className="mt-2 text-sm text-gray-600">
-                  {plan.posts_limit_display || `${plan.posts_limit} posts per month`}
+                  {plan.words_limit_display || `${plan.words_limit.toLocaleString()} words per month`}
+                </p>
+                <p className="text-xs text-gray-500">
+                  (~{Math.floor(plan.words_limit / 1500)} posts estimated)
                 </p>
               </div>
 
