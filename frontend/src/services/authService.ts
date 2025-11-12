@@ -15,6 +15,9 @@
 
 import { csrfService } from './csrfService';
 import { auditLogger } from './auditLogger';
+import { logger } from '../utils/logger';
+
+const log = logger.child({ component: 'AuthService' });
 
 export interface LoginCredentials {
   email: string;
@@ -106,7 +109,7 @@ class AuthService {
       try {
         await csrfService.fetchToken();
       } catch (csrfError) {
-        console.warn('[Auth] CSRF token fetch failed:', csrfError);
+        log.warn('CSRF token fetch failed after login', { error: csrfError });
         // Continue anyway - CSRF token is not critical for initial login success
       }
 
@@ -123,7 +126,7 @@ class AuthService {
         }
       );
 
-      console.log('[Auth] Login successful');
+      log.info('Login successful', { email: credentials.email });
       return data;
     } catch (error) {
       if (error instanceof Error && !error.message.includes('Login failed')) {
@@ -145,7 +148,10 @@ class AuthService {
    * Register new user
    */
   async register(data: RegisterData): Promise<void> {
-    console.log('[AuthService] register called with:', { email: data.email, has_captcha: !!data.captcha_token });
+    log.debug('Register called', { 
+      email: data.email, 
+      hasCaptcha: !!data.captcha_token 
+    });
     try {
       auditLogger.logAuthEvent(
         'register',
@@ -155,7 +161,7 @@ class AuthService {
         }
       );
 
-      console.log('[AuthService] Making fetch request to /auth/register');
+      log.debug('Making fetch request to /auth/register');
       const response = await fetch(`${this.apiBaseUrl}/auth/register`, {
         method: 'POST',
         credentials: 'include',
@@ -164,11 +170,14 @@ class AuthService {
         },
         body: JSON.stringify(data),
       });
-      console.log('[AuthService] Response received:', { status: response.status, ok: response.ok });
+      log.debug('Response received', { 
+        status: response.status, 
+        ok: response.ok 
+      });
 
       if (!response.ok) {
         const error = await response.json();
-        console.log('[AuthService] Registration failed with error:', error);
+        log.debug('Registration failed with error', { error });
 
         // Extract error message - handle both string and object detail
         let errorMessage = 'Registration failed';
@@ -200,9 +209,12 @@ class AuthService {
         }
       );
 
-      console.log('[Auth] Registration successful');
+      log.info('Registration successful', { email: data.email });
     } catch (error) {
-      console.error('[AuthService] Registration error:', error);
+      log.error('Registration error', { 
+        email: data.email,
+        error 
+      });
       if (error instanceof Error && !error.message.includes('Registration failed')) {
         auditLogger.logAuthEvent(
           'register',
@@ -226,7 +238,8 @@ class AuthService {
     const timestamp = new Date().toISOString();
     const stackTrace = new Error().stack;
 
-    console.log(`[AUTH-LOGOUT] Logout initiated at ${timestamp}`, {
+    log.info('Logout initiated', {
+      timestamp,
       caller: stackTrace?.split('\n')[2]?.trim() || 'unknown',
       hasAccessToken: !!localStorage.getItem('access_token'),
       hasRefreshCookie: document.cookie.includes('refresh_token')
@@ -245,7 +258,7 @@ class AuthService {
         credentials: 'include',
       });
 
-      console.log(`[AUTH-LOGOUT] Backend logout successful at ${new Date().toISOString()}`);
+      log.info('Backend logout successful');
 
       auditLogger.logAuthEvent(
         'logout',
@@ -253,7 +266,7 @@ class AuthService {
         {}
       );
     } catch (error) {
-      console.error(`[AUTH-LOGOUT] Backend logout failed at ${new Date().toISOString()}:`, error);
+      log.error('Backend logout failed', { error });
 
       auditLogger.logAuthEvent(
         'logout',
@@ -266,7 +279,7 @@ class AuthService {
       localStorage.removeItem('access_token');
       csrfService.clearToken();
       this.stopTokenRefresh();
-      console.log(`[AUTH-LOGOUT] ✓ Logout complete at ${new Date().toISOString()} - all tokens cleared`);
+      log.info('Logout complete - all tokens cleared');
     }
   }
 
@@ -276,7 +289,7 @@ class AuthService {
    */
   async refreshAccessToken(): Promise<boolean> {
     const startTime = new Date().toISOString();
-    console.log(`[AUTH-REFRESH] Starting token refresh at ${startTime}`);
+    log.debug('Starting token refresh', { startTime });
 
     try {
       auditLogger.logAuthEvent(
@@ -293,7 +306,8 @@ class AuthService {
       });
 
       const endTime = new Date().toISOString();
-      console.log(`[AUTH-REFRESH] Response received at ${endTime}`, {
+      log.debug('Refresh response received', {
+        endTime,
         status: response.status,
         ok: response.ok,
         statusText: response.statusText
@@ -309,7 +323,8 @@ class AuthService {
           errorDetail = `HTTP ${response.status} ${response.statusText}`;
         }
 
-        console.error(`[AUTH-REFRESH] ✗ FAILED at ${endTime}`, {
+        log.error('Token refresh failed', {
+          endTime,
           status: response.status,
           statusText: response.statusText,
           errorDetail,
@@ -334,7 +349,8 @@ class AuthService {
       // Update access token
       localStorage.setItem('access_token', data.access_token);
 
-      console.log(`[AUTH-REFRESH] ✓ SUCCESS at ${endTime}`, {
+      log.info('Token refresh successful', {
+        endTime,
         tokenType: data.token_type,
         expiresIn: data.expires_in
       });
@@ -350,7 +366,8 @@ class AuthService {
       return true;
     } catch (error) {
       const errorTime = new Date().toISOString();
-      console.error(`[AUTH-REFRESH] ✗ EXCEPTION at ${errorTime}:`, error, {
+      log.error('Token refresh exception', {
+        errorTime,
         errorType: error instanceof Error ? error.constructor.name : typeof error,
         message: error instanceof Error ? error.message : String(error),
         stack: error instanceof Error ? error.stack : undefined
@@ -386,7 +403,7 @@ class AuthService {
       }
     }, 14 * 60 * 1000);
 
-    console.log('[Auth] Token refresh started (14 minute interval)');
+    log.info('Token refresh started (14 minute interval)');
   }
 
   /**
@@ -396,7 +413,7 @@ class AuthService {
     if (this.refreshInterval) {
       clearInterval(this.refreshInterval);
       this.refreshInterval = null;
-      console.log('[Auth] Token refresh stopped');
+      log.debug('Token refresh stopped');
     }
   }
 
@@ -443,7 +460,7 @@ class AuthService {
       const data = await response.json();
       return data;
     } catch (error) {
-      console.error('[Auth] Password reset request error:', error);
+      log.error('Password reset request error', { error });
       throw error;
     }
   }
@@ -491,7 +508,7 @@ class AuthService {
 
       return data;
     } catch (error) {
-      console.error('[Auth] Password reset confirmation error:', error);
+      log.error('Password reset confirmation error', { error });
       throw error;
     }
   }
