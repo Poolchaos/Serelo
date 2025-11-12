@@ -23,6 +23,9 @@ import { GenerationProgress } from '../components/generation/GenerationProgress'
 import { LinkingConfigForm } from '../components/generation/LinkingConfigForm';
 import { Skeleton } from '../components/common/Skeleton';
 import { getVoiceOptions, VoicePreset } from '../config/voices';
+import { logger } from '../utils/logger';
+
+const log = logger.child({ component: 'ProjectDetailPage' });
 
 /**
  * Validates user input for topic and custom instructions
@@ -140,7 +143,7 @@ export function ProjectDetailPage() {
         const response = await linkService.getLinks(projectId, { page: 1, pageSize: 1 });
         setInternalLinksCount(response.total);
       } catch (error) {
-        console.error('Failed to fetch internal links count:', error);
+        log.error('Failed to fetch internal links count', { error, projectId });
         setInternalLinksCount(0);
       }
     };
@@ -155,7 +158,7 @@ export function ProjectDetailPage() {
     // Only process events for our active job
     if (lastEvent.jobId !== activeJobId) return;
 
-    console.log('[ProjectDetail] SSE Event:', lastEvent.type, lastEvent);
+    log.debug('SSE Event received', { eventType: lastEvent.type, event: lastEvent });
 
     if (lastEvent.type === 'job_update') {
       // Update progress bar
@@ -176,18 +179,18 @@ export function ProjectDetailPage() {
 
             // Refetch usage data to update counters
             refetchUserPlan().catch(err => {
-              console.error('[ProjectDetail] Failed to refetch usage:', err);
+              log.error('Failed to refetch usage', { error: err });
             });
           })
           .catch(err => {
-            console.error('[ProjectDetail] Failed to fetch completed post:', err);
+            log.error('Failed to fetch completed post', { error: err, postId: lastEvent.postId });
             toast.error('Post generated but failed to load. Please refresh the page.');
             setActiveJobId(null);
             setGenerating(false);
 
             // Still refetch usage even if post fetch fails
             refetchUserPlan().catch(err => {
-              console.error('[ProjectDetail] Failed to refetch usage:', err);
+              log.error('Failed to refetch usage', { error: err });
             });
           });
       }
@@ -229,7 +232,7 @@ export function ProjectDetailPage() {
       );
 
       if (activeGenerationJob) {
-        console.log('[ProjectDetail] Found active job on load:', activeGenerationJob.id);
+        log.debug('Found active job on load', { jobId: activeGenerationJob.id });
         setActiveJobId(activeGenerationJob.id);
         setGenerating(true);
         setProgress(activeGenerationJob.progress * 100);
@@ -242,7 +245,7 @@ export function ProjectDetailPage() {
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load project');
-      console.error('[ProjectDetail] Error loading data:', err);
+      log.error('Error loading data', { error: err });
     } finally {
       setLoading(false);
     }
@@ -311,7 +314,7 @@ export function ProjectDetailPage() {
       setCustomInstructions('');
 
       // No polling - SSE events will update progress and completion!
-      console.log('[ProjectDetail] Post generation started, job ID:', response.jobId);
+      log.debug('Post generation started', { jobId: response.jobId });
 
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Failed to generate post');
@@ -512,7 +515,7 @@ export function ProjectDetailPage() {
 
       toast.success('ZIP exported successfully!', { id: 'zip-export' });
     } catch (error) {
-      console.error('ZIP export error:', error);
+      log.error('ZIP export error', { error, projectId });
       toast.error('Failed to export ZIP', { id: 'zip-export' });
     }
   };
