@@ -14,6 +14,10 @@
  * an analytics platform (e.g., PostHog, Mixpanel, Google Analytics).
  */
 
+import { logger } from '../utils/logger';
+
+const log = logger.child({ component: 'AnalyticsService' });
+
 interface AnalyticsEvent {
   event: string;
   properties?: Record<string, unknown>;
@@ -64,7 +68,10 @@ class AnalyticsService {
 
     // In development, log to console
     if (!this.isProduction) {
-      console.log('[Analytics]', event.event, event.properties);
+      log.debug('Analytics event', {
+        event: event.event,
+        properties: event.properties
+      });
     }
 
     // In production, send to analytics platform
@@ -109,7 +116,7 @@ class AnalyticsService {
       localStorage.setItem(key, JSON.stringify(events));
     } catch (error) {
       // Ignore localStorage errors
-      console.debug('[Analytics] Failed to store event locally:', error);
+      log.debug('Failed to store event locally', { error });
     }
   }
 
