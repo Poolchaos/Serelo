@@ -12,8 +12,12 @@ import App from './App.tsx'
 import './index.css'
 import { csrfService } from './services/csrfService'
 import { logger } from './utils/logger'
+import { initSentry } from './services/sentry'
 
 const log = logger.child({ component: 'main' });
+
+// Initialize Sentry error tracking (before React initialization)
+initSentry();
 
 // Initialize CSRF token on app load
 csrfService.fetchToken().catch((error) => {

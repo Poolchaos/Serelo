@@ -18,6 +18,7 @@
     "test:e2e:reset-quota": "node e2e/utils/reset-quota.cjs"
   },
   "dependencies": {
+    "@sentry/react": "^7.99.0",
     "axios": "^1.6.2",
     "date-fns": "^4.1.0",
     "docx": "^9.5.1",
