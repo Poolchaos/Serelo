@@ -42,6 +42,43 @@ Every action must have purpose, precision, and measurable value.
 
 ---
 
+## 📁 Portfolio Structure
+
+**This workspace contains multiple independent projects in a shared portfolio structure:**
+
+```
+portfolio/                    (root - NOT a git repository)
+├── docs/                     (centralized rules and project plans)
+│   ├── _rules/
+│   │   ├── core_rules.md     (this document - universal standards)
+│   │   ├── project_rules.md  (project-specific rules)
+│   │   ├── design_system.md
+│   │   └── ui_design_rules.md
+│   └── projects/
+│       ├── 1-<project-name>/
+│       ├── 2-<project-name>/
+│       └── ...
+├── 1-<project-name>/         (independent git repository)
+├── 2-<project-name>/         (independent git repository)
+├── 3-<project-name>/         (independent git repository)
+└── ...
+```
+
+**Key Principles:**
+* **Root is NOT a repository**: The portfolio root folder is a workspace container only
+* **Each project is a separate repository**: Every `<number>-<project-name>/` folder has its own `.git` and tracks its own history
+* **Centralized documentation**: `docs/` contains shared rules and plans to avoid duplication across projects
+* **Numeric prefixes**: Projects numbered 1-10+ indicate completion order and priority
+* **Cross-project consistency**: All projects follow the same core rules but may have project-specific extensions
+
+**Working Context:**
+* When working on a specific project, AI must recognize which repository context is active
+* Git operations (commit, branch, push) apply only to the current project repository
+* Rule files in `docs/_rules/` apply across all projects in the portfolio
+* Changes to rules should be coordinated across all active projects
+
+---
+
 ## 🧠 Team Roles
 
 | Role                                      | Responsibilities                                                                  | Standards                                                                       |
@@ -174,6 +211,14 @@ A task is **not complete** until:
 
   * **Plans** define sequence and ownership.
   * **Checklists** define work-to-be-done and must be **deleted immediately after all items are confirmed complete and deployed.**
+
+### 📛 Emoji Policy (Documentation)
+
+* **No emojis in documentation files.** Documentation, operational plans, checklists, and repository docs must not contain emoji characters (e.g., 😀, ✅, 🔥). Use icons (SVGs, icon fonts like Lucide or Heroicons) when visual indicators are needed.
+  - **Exceptions:** Chat messages, informal discussion threads, or user-facing marketing content may use emojis sparingly; repository documentation and rules must remain emoji-free for clarity and machine-readability.
+  - **Accessibility:** When using icons, provide accessible alternatives (ARIA labels, descriptive alt text) and ensure icon use does not replace textual explanations.
+  - **Rationale:** Icons are consistent, versionable, and more accessible/structured than emoji characters which can render inconsistently across platforms.
+
 
 **6.1 Standard Output Shape:**
 
@@ -601,6 +646,29 @@ Relates to #[issue number]
 * Refactors should be separate from feature additions
 * Test additions can be in same commit as feature if tightly coupled, otherwise separate
 
+### 12.11. Package Installation Rule (MANDATORY):
+
+**When installing npm/yarn/pnpm packages, ALWAYS use the save flags to update package.json:**
+
+**Correct Commands:**
+* `npm install <package>` (saves to dependencies by default)
+* `npm install -D <package>` (saves to devDependencies)
+* `yarn add <package>` (saves to dependencies by default)
+* `yarn add -D <package>` (saves to devDependencies)
+* `pnpm add <package>` (saves to dependencies by default)
+* `pnpm add -D <package>` (saves to devDependencies)
+
+**NEVER use global installs for project dependencies:**
+* `npm install -g <package>` (wrong - not in package.json)
+* `yarn global add <package>` (wrong - not in package.json)
+
+**Verification Required:**
+* After installation, verify package appears in package.json
+* Commit both package.json AND lock file (package-lock.json, yarn.lock, pnpm-lock.yaml)
+* Lock files ensure reproducible builds across environments
+
+**Rationale:** Dependencies not in package.json cannot be installed by other developers or CI/CD systems, breaking the build. This is a critical project setup failure.
+
 ### 13. TypeScript/Static Type Discipline
 
 **13.1 Zero-Error Enforcement (MANDATORY):**
@@ -610,6 +678,7 @@ Relates to #[issue number]
 **Requirements:**
 * No TypeScript compilation errors allowed in any branch
 * No `any` types in production code (tests may use `any` for mocks/fixtures)
+* **No unused variables or parameters** (prefix with `_` if parameter must exist for interface compliance)
 * All imports must resolve correctly
 * `strict: true` mode required in tsconfig.json
 * No `@ts-ignore` or `@ts-expect-error` without documented justification and tracking ticket
