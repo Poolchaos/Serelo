@@ -15,6 +15,9 @@
  */
 import { useState, useEffect } from 'react';
 import { toast } from 'react-hot-toast';
+import { logger } from '../../utils/logger';
+
+const log = logger.child({ component: 'SEOAnalysisPanel' });
 
 interface SEOAnalysisResult {
   overallScore: number;
@@ -91,7 +94,7 @@ export function SEOAnalysisPanel({
         }
       }
     } catch (error) {
-      console.error('Failed to load SEO analysis:', error);
+      log.error('Failed to load SEO analysis', { error, postId });
     } finally {
       setIsLoading(false);
     }
@@ -127,7 +130,7 @@ export function SEOAnalysisPanel({
 
       toast.success('SEO analysis updated!');
     } catch (error) {
-      console.error('SEO analysis error:', error);
+      log.error('SEO analysis error', { error, postId, keyword });
       toast.error(error instanceof Error ? error.message : 'Failed to analyze post');
     } finally {
       setIsAnalyzing(false);
