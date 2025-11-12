@@ -23,6 +23,9 @@ import { CSVImportModal } from '../components/links/CSVImportModal';
 import { linkService, InternalLink } from '../services/linkService';
 import { useUserPlan } from '../hooks/useUserPlan';
 import { Zap, Lock } from 'lucide-react';
+import { logger } from '../utils/logger';
+
+const log = logger.child({ component: 'LinkLibraryPage' });
 
 export function LinkLibraryPage() {
   const { projectId } = useParams<{ projectId: string }>();
@@ -56,7 +59,7 @@ export function LinkLibraryPage() {
       const response = await linkService.getLinks(projectId);
       setLinks(response.links);
     } catch (err) {
-      console.error('Failed to load links:', err);
+      log.error('Failed to load links', { error: err, projectId });
       setError(err instanceof Error ? err.message : 'Failed to load links');
     } finally {
       setIsLoading(false);
@@ -76,7 +79,7 @@ export function LinkLibraryPage() {
       setLinks(prevLinks => prevLinks.filter(l => l._id !== linkId));
       toast.success('Link deleted successfully');
     } catch (err) {
-      console.error('Failed to delete link:', err);
+      log.error('Failed to delete link', { error: err, linkId, projectId });
       toast.error(err instanceof Error ? err.message : 'Failed to delete link');
     }
   };
@@ -94,7 +97,7 @@ export function LinkLibraryPage() {
       setLinks(prevLinks => [newLink, ...prevLinks]);
       toast.success('Link added successfully');
     } catch (err) {
-      console.error('Failed to create link:', err);
+      log.error('Failed to create link', { error: err, projectId });
       const errorMessage = err instanceof Error ? err.message : 'Failed to create link';
       toast.error(errorMessage);
       throw err; // Re-throw so modal can show error
@@ -114,7 +117,7 @@ export function LinkLibraryPage() {
       setLinks(prevLinks => prevLinks.map(l => l._id === linkId ? updatedLink : l));
       toast.success('Link updated successfully');
     } catch (err) {
-      console.error('Failed to update link:', err);
+      log.error('Failed to update link', { error: err, linkId, projectId });
       const errorMessage = err instanceof Error ? err.message : 'Failed to update link';
       toast.error(errorMessage);
       throw err; // Re-throw so modal can show error
@@ -137,7 +140,7 @@ export function LinkLibraryPage() {
 
       return result;
     } catch (err) {
-      console.error('Failed to import CSV:', err);
+      log.error('Failed to import CSV', { error: err, projectId });
       const errorMessage = err instanceof Error ? err.message : 'Failed to import CSV';
       toast.error(errorMessage);
       throw err; // Re-throw so modal can show error
