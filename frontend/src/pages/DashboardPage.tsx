@@ -25,7 +25,7 @@ import {
   SkeletonListItem,
   SkeletonChart
 } from '../components/common/Skeleton';
-import { Card, CardHeader, CardTitle, CardContent } from '../components/common';
+import { Card } from '../components/common';
 import { AccessibleButton } from '../components/AccessibleButton';
 
 export function DashboardPage() {
