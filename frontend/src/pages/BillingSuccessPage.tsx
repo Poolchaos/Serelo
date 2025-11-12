@@ -15,6 +15,9 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Layout } from '../components/layout/Layout';
 import { toast } from 'react-hot-toast';
 import { siteConfig } from '../config/site';
+import { logger } from '../utils/logger';
+
+const log = logger.child({ component: 'BillingSuccessPage' });
 
 export function BillingSuccessPage() {
   const [searchParams] = useSearchParams();
@@ -42,7 +45,7 @@ export function BillingSuccessPage() {
         toast.error(errorMessage);
       }
     } catch (error) {
-      console.error('Error verifying payment:', error);
+      log.error('Error verifying payment', { error, reference });
       setVerificationStatus('failed');
       toast.error('Unable to verify payment. Please contact support.');
     } finally {
