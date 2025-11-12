@@ -15,6 +15,7 @@ import { authService } from '../services/authService';
 import { oauthService, OAuthProvider } from '../services/oauthService';
 import { httpClient, HttpError } from '../services/httpClient';
 import { logger } from '../utils/logger';
+import { setUserContext, clearUserContext } from '../services/sentry';
 
 const log = logger.child({ component: 'AuthContext' });
 
@@ -70,6 +71,8 @@ export function AuthProvider({ children }: AuthProviderProps) {
     } finally {
       setToken(null);
       setUser(null);
+      // Clear Sentry user context on logout
+      clearUserContext();
     }
   }, []);
 
@@ -209,6 +212,15 @@ export function AuthProvider({ children }: AuthProviderProps) {
       authService.stopTokenRefresh();
     };
   }, [token]);
+
+  // Attach user context to Sentry when user changes
+  useEffect(() => {
+    if (user) {
+      setUserContext(user.id, user.email, user.plan);
+    } else {
+      clearUserContext();
+    }
+  }, [user]);
 
   const value: AuthContextType = {
     user,
