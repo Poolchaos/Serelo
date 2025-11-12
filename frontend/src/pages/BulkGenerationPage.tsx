@@ -12,6 +12,9 @@ import { ArrowLeft } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { projectService, Project } from '../services/projectService';
 import { BulkGenerationComponent } from '../components/BulkGenerationComponent';
+import { logger } from '../utils/logger';
+
+const log = logger.child({ component: 'BulkGenerationPage' });
 
 export function BulkGenerationPage() {
   const { projectId } = useParams<{ projectId: string }>();
@@ -30,7 +33,7 @@ export function BulkGenerationPage() {
         const projectData = await projectService.getProject(projectId);
         setProject(projectData);
       } catch (error) {
-        console.error('Error loading project:', error);
+        log.error('Error loading project', { error, projectId });
         setError('Failed to load project');
         toast.error('Failed to load project');
       } finally {
@@ -102,7 +105,7 @@ export function BulkGenerationPage() {
         <BulkGenerationComponent
           projectId={projectId!}
           onJobCreated={(jobResponse) => {
-            console.log('Bulk job created:', jobResponse);
+            log.debug('Bulk job created', { jobResponse });
           }}
         />
       </div>
