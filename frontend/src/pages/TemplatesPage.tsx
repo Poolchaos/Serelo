@@ -23,6 +23,9 @@ import { AccessibleButton } from '../components/AccessibleButton';
 import { templateService } from '../services/templateService';
 import { useUserPlan } from '../hooks/useUserPlan';
 import type { Template, TemplateCategory, CreateTemplateData, UpdateTemplateData } from '../types/template';
+import { logger } from '../utils/logger';
+
+const log = logger.child({ component: 'TemplatesPage' });
 
 export function TemplatesPage() {
   const { subscription } = useUserPlan();
@@ -63,7 +66,7 @@ export function TemplatesPage() {
       setTemplates(response.items);  // Changed from response.templates to response.items
     } catch (err) {
       setError('Failed to load templates. Please try again.');
-      console.error('Error loading templates:', err);
+      log.error('Error loading templates', { error: err });
     } finally {
       setIsLoading(false);
     }
@@ -135,7 +138,7 @@ export function TemplatesPage() {
       setTemplates((prev) => prev?.filter((t) => t._id !== template._id) || []);
     } catch (err) {
       alert('Failed to delete template. Please try again.');
-      console.error('Error deleting template:', err);
+      log.error('Error deleting template', { error: err, templateId: template._id });
     }
   };
 

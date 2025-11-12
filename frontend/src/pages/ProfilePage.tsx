@@ -17,6 +17,9 @@ import toast from 'react-hot-toast';
 import { User, Lock, Bell, Copy, Trash2, AlertTriangle } from 'lucide-react';
 import { SkeletonStatCard, SkeletonInput, SkeletonButton } from '../components/common/Skeleton';
 import { ConnectedAccounts } from '../components/ConnectedAccounts';
+import { logger } from '../utils/logger';
+
+const log = logger.child({ component: 'ProfilePage' });
 
 export function ProfilePage() {
   const [activeTab, setActiveTab] = useState('profile');
@@ -52,7 +55,7 @@ export function ProfilePage() {
       setProfile(profileData);
       setEmail(profileData.email);
     } catch (error) {
-      console.error('Error loading profile:', error);
+      log.error('Error loading profile', { error });
       toast.error('Failed to load profile');
     } finally {
       setLoading(false);
@@ -74,7 +77,7 @@ export function ProfilePage() {
       setProfile(updatedProfile);
       toast.success('Profile updated successfully!');
     } catch (error) {
-      console.error('Error updating profile:', error);
+      log.error('Error updating profile', { error });
       const message = error instanceof Error && 'response' in error
         ? (error as { response?: { data?: { detail?: string } } }).response?.data?.detail || 'Failed to update profile'
         : 'Failed to update profile';
@@ -113,7 +116,7 @@ export function ProfilePage() {
 
       toast.success('Password changed successfully!');
     } catch (error) {
-      console.error('Error changing password:', error);
+      log.error('Error changing password', { error });
       const message = error instanceof Error && 'response' in error
         ? (error as { response?: { data?: { detail?: string } } }).response?.data?.detail || 'Failed to change password'
         : 'Failed to change password';
@@ -134,7 +137,7 @@ export function ProfilePage() {
       // Reload profile to show deletion status
       await loadProfile();
     } catch (error) {
-      console.error('Error requesting deletion:', error);
+      log.error('Error requesting deletion', { error });
       const message = error instanceof Error && 'response' in error
         ? (error as { response?: { data?: { detail?: string } } }).response?.data?.detail || 'Failed to request account deletion'
         : 'Failed to request account deletion';
@@ -152,7 +155,7 @@ export function ProfilePage() {
       // Reload profile to update status
       await loadProfile();
     } catch (error) {
-      console.error('Error canceling deletion:', error);
+      log.error('Error canceling deletion', { error });
       const message = error instanceof Error && 'response' in error
         ? (error as { response?: { data?: { detail?: string } } }).response?.data?.detail || 'Failed to cancel account deletion'
         : 'Failed to cancel account deletion';
