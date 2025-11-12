@@ -601,6 +601,45 @@ Relates to #[issue number]
 * Refactors should be separate from feature additions
 * Test additions can be in same commit as feature if tightly coupled, otherwise separate
 
+### 13. TypeScript/Static Type Discipline
+
+**13.1 Zero-Error Enforcement (MANDATORY):**
+
+**TypeScript projects must maintain ZERO compilation errors at all times.**
+
+**Requirements:**
+* No TypeScript compilation errors allowed in any branch
+* No `any` types in production code (tests may use `any` for mocks/fixtures)
+* All imports must resolve correctly
+* `strict: true` mode required in tsconfig.json
+* No `@ts-ignore` or `@ts-expect-error` without documented justification and tracking ticket
+
+**When TypeScript errors exist:**
+1. **Fix the root cause immediately** - do not proceed with other work
+2. **Do not suppress with type assertions** unless absolutely necessary and documented
+3. **Document why type assertion is required** if used (comment must explain why TypeScript cannot infer correctly)
+4. **Never commit code with TS compilation errors** - violates core principle
+
+**Rationale:** Type safety is not optional. TypeScript errors indicate:
+* Logic flaws or incorrect assumptions
+* Missing type definitions
+* Incompatible API contracts
+* Unsafe data flow
+
+Suppressing errors removes the safety net that TypeScript provides. If TypeScript cannot verify correctness, the code is unsafe.
+
+**13.2 Type Coverage Standards:**
+* All function parameters must have explicit types
+* All function return types must be explicit (no inference at boundaries)
+* Public APIs must have complete type definitions
+* Generic types must have constraints where applicable
+* Union types preferred over `any` for flexibility
+
+**13.3 Enforcement in CI/CD:**
+* `npm run typecheck` or `tsc --noEmit` must pass
+* CI pipeline must fail on any TypeScript errors
+* Pre-commit hooks should prevent commits with TS errors (optional but recommended)
+
 ---
 
 ## 🎯 Feature Analysis & Product Excellence
