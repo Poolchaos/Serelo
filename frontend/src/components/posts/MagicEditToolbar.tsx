@@ -21,6 +21,9 @@ import {
 } from 'lucide-react';
 import type { TextSelection } from '../../hooks/useTextSelection';
 import { authService } from '../../services/authService';
+import { logger } from '../../utils/logger';
+
+const log = logger.child({ component: 'MagicEditToolbar' });
 
 interface MagicEditToolbarProps {
   selection: TextSelection | null;
@@ -65,13 +68,15 @@ function findTextInMarkdown(
   const searchText = selectedText.trim();
   const plainIndex = plainMd.indexOf(searchText);
 
-  console.log('[findTextInMarkdown] Searching for:', searchText.substring(0, 100));
-  console.log('[findTextInMarkdown] In bodyMd:', bodyMd.substring(0, 200));
-  console.log('[findTextInMarkdown] Stripped plainMd:', plainMd.substring(0, 200));
-  console.log('[findTextInMarkdown] Found at plainIndex:', plainIndex);
+  log.debug('Finding text in markdown', {
+    searchText: searchText.substring(0, 100),
+    bodyMdPreview: bodyMd.substring(0, 200),
+    plainMdPreview: plainMd.substring(0, 200),
+    plainIndex
+  });
 
   if (plainIndex === -1) {
-    console.error('[findTextInMarkdown] Text not found in stripped markdown');
+    log.error('Text not found in stripped markdown', { searchText: searchText.substring(0, 100) });
     return null;
   }
 
@@ -165,8 +170,7 @@ function findTextInMarkdown(
   }
 
   if (mdStart === -1 || mdEnd === -1) {
-    console.error('[findTextInMarkdown] Failed to map positions');
-    console.error('[findTextInMarkdown] mdStart:', mdStart, 'mdEnd:', mdEnd);
+    log.error('Failed to map markdown positions', { mdStart, mdEnd });
     return null;
   }
 
@@ -177,8 +181,10 @@ function findTextInMarkdown(
     plainEnd: plainIndex + searchText.length
   };
 
-  console.log('[findTextInMarkdown] Mapped offsets:', result);
-  console.log('[findTextInMarkdown] MD text at offsets:', bodyMd.substring(mdStart, mdEnd));
+  log.debug('Mapped markdown offsets', {
+    ...result,
+    mdTextAtOffsets: bodyMd.substring(mdStart, mdEnd)
+  });
 
   return result;
 }
@@ -213,7 +219,10 @@ export function MagicEditToolbar({
 
   // Debug: Log when component receives new selection
   useEffect(() => {
-    console.log('[MagicEditToolbar] Component received selection:', selection ? `"${selection.text.substring(0, 50)}..."` : 'null');
+    log.debug('Component received selection', {
+      hasSelection: !!selection,
+      textPreview: selection ? selection.text.substring(0, 50) + '...' : 'null'
+    });
   }, [selection]);
 
   // Capture highlight rectangles immediately when selection detected
@@ -239,7 +248,7 @@ export function MagicEditToolbar({
         bottom: rect.bottom,
       } as DOMRect];
       setHighlightRects(rectArray);
-      console.log('[MagicEditToolbar] Captured highlight rectangle from selection object:', rectArray);
+      log.debug('Captured highlight rectangle from selection object', { rectCount: rectArray.length });
       return;
     }
 
@@ -251,12 +260,12 @@ export function MagicEditToolbar({
         const rects = range.getClientRects();
 
         if (rects.length === 0) {
-          console.warn('[MagicEditToolbar] No client rects from range, using bounding rect fallback');
+          log.warn('No client rects from range, using bounding rect fallback');
           // Fallback to the overall bounding rect if getClientRects returns nothing
           const boundingRect = range.getBoundingClientRect();
           if (boundingRect.width > 0 && boundingRect.height > 0) {
             setHighlightRects([boundingRect as DOMRect]);
-            console.log('[MagicEditToolbar] Using bounding rect as fallback:', boundingRect);
+            log.debug('Using bounding rect as fallback', { rect: boundingRect });
             return;
           }
         }
@@ -273,26 +282,26 @@ export function MagicEditToolbar({
           bottom: rect.bottom,
         } as DOMRect));
         setHighlightRects(rectArray);
-        console.log('[MagicEditToolbar] Captured', rectArray.length, 'highlight rectangles:', rectArray);
+        log.debug('Captured highlight rectangles', { rectCount: rectArray.length });
       }
     } catch (error) {
-      console.error('[MagicEditToolbar] Error capturing highlight rects:', error);
+      log.error('Error capturing highlight rects', { error });
     }
   }, [selection]);
 
   // Show toolbar after delay (using CSS centering, no position calculation needed)
   useEffect(() => {
     if (!selection) {
-      console.log('[MagicEditToolbar] No selection');
+      log.debug('No selection, hiding toolbar');
       setPosition(null);
       return;
     }
 
-    console.log('[MagicEditToolbar] Selection received, will show toolbar in 300ms');
+    log.debug('Selection received, will show toolbar in 300ms');
 
     // Add 300ms delay so user can see their selection before toolbar appears
     const timer = setTimeout(() => {
-      console.log('[MagicEditToolbar] Showing toolbar now');
+      log.debug('Showing toolbar now');
       // Set position to a non-null value to trigger visibility
       // Actual centering is handled by CSS transform in the render
       setPosition({ top: 0, left: 0 }); // Dummy position, CSS handles actual centering
@@ -312,9 +321,9 @@ export function MagicEditToolbar({
   }, [selection]);
 
   const handleAction = async (action: Action) => {
-    console.log('[MagicEditToolbar] handleAction called:', action);
+    log.debug('handleAction called', { action });
     if (!selection || isStreaming) {
-      console.log('[MagicEditToolbar] Blocked - no selection or already streaming');
+      log.debug('Action blocked - no selection or already streaming', { hasSelection: !!selection, isStreaming });
       return;
     }
 
@@ -324,9 +333,10 @@ export function MagicEditToolbar({
     const result = findTextInMarkdown(bodyMd, selectedText);
 
     if (!result) {
-      console.error('[MagicEditToolbar] Selected text not found in bodyMd');
-      console.error('[MagicEditToolbar] Selected text:', selectedText.substring(0, 100));
-      console.error('[MagicEditToolbar] BodyMd preview:', bodyMd.substring(0, 200));
+      log.error('Selected text not found in bodyMd', {
+        selectedTextPreview: selectedText.substring(0, 100),
+        bodyMdPreview: bodyMd.substring(0, 200)
+      });
       setError('Could not locate selected text in document. Please try selecting again.');
       return;
     }
@@ -334,24 +344,23 @@ export function MagicEditToolbar({
     const markdownStartOffset = result.mdStart;
     const markdownEndOffset = result.mdEnd;
 
-    console.log('[MagicEditToolbar] Offset mapping:', {
+    log.debug('Offset mapping calculated', {
       htmlOffsets: { start: selection.startOffset, end: selection.endOffset },
       markdownOffsets: { start: markdownStartOffset, end: markdownEndOffset },
       plainOffsets: { start: result.plainStart, end: result.plainEnd },
-      selectedText: selectedText.substring(0, 50) + '...',
-      foundInMd: bodyMd.substring(markdownStartOffset, markdownEndOffset).substring(0, 50) + '...'
+      selectedTextPreview: selectedText.substring(0, 50) + '...',
+      foundInMdPreview: bodyMd.substring(markdownStartOffset, markdownEndOffset).substring(0, 50) + '...'
     });
 
     setIsStreaming(true);
     setStreamedText('');
     setError(null);
 
-    console.log('[MagicEditToolbar] Making API request to edit-selection');
-    console.log('[MagicEditToolbar] Selection details:', {
-      text: selection.text.substring(0, 100) + '...',
+    log.debug('Making API request to edit-selection', {
+      textPreview: selection.text.substring(0, 100) + '...',
       startOffset: markdownStartOffset,
       endOffset: markdownEndOffset,
-      length: selection.text.length,
+      textLength: selection.text.length,
     });
 
     try {
@@ -370,7 +379,7 @@ export function MagicEditToolbar({
         tone: selectedTone,
       };
 
-      console.log('[MagicEditToolbar] Request body:', JSON.stringify(requestBody, null, 2));
+      log.debug('Sending edit request', { requestBody });
 
       const response = await fetch(`/api/v1/posts/${postId}/edit-selection`, {
         method: 'POST',
@@ -382,7 +391,7 @@ export function MagicEditToolbar({
         body: JSON.stringify(requestBody),
       });
 
-      console.log('[MagicEditToolbar] Response status:', response.status);
+      log.debug('Edit response received', { status: response.status });
 
       if (!response.ok) {
         const errorData = await response.json().catch(() => ({ detail: response.statusText }));
@@ -441,7 +450,7 @@ export function MagicEditToolbar({
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Edit failed';
       setError(message);
-      console.error('Magic Edit error:', err);
+      log.error('Magic edit failed', { error: err, action });
     } finally {
       setIsStreaming(false);
     }
@@ -501,7 +510,7 @@ export function MagicEditToolbar({
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Failed to apply edit';
       setError(message);
-      console.error('Apply edit error:', err);
+      log.error('Failed to apply edit', { error: err, postId });
     }
   };
 
@@ -530,7 +539,7 @@ export function MagicEditToolbar({
   const highlightOverlays = highlightRects.length > 0 ? (
     <>
       {(() => {
-        console.log('[MagicEditToolbar] Rendering', highlightRects.length, 'highlight overlays');
+        log.debug('Rendering highlight overlays', { rectCount: highlightRects.length });
         return highlightRects.map((rect, index) => {
           // Use fixed positioning with viewport coordinates (no scroll offset needed)
           const style = {
@@ -545,7 +554,7 @@ export function MagicEditToolbar({
             borderRadius: '2px',
             border: '1px solid rgba(59, 130, 246, 0.5)',
           };
-          console.log(`[MagicEditToolbar] Highlight ${index}:`, style);
+          log.debug('Highlight rectangle style', { index, style });
           return (
             <div
               key={`highlight-${index}`}
@@ -616,14 +625,14 @@ export function MagicEditToolbar({
           </div>
           <button
             onClick={(e) => {
-              console.log('[MagicEditToolbar] Close button clicked');
+              log.debug('Close button clicked');
               e.preventDefault();
               e.stopPropagation();
               setIsDismissed(true); // Hide toolbar immediately
               onDismiss(); // Clear selection (will cause toolbar to stay hidden)
             }}
             onMouseDown={(e) => {
-              console.log('[MagicEditToolbar] Close button mouse down');
+              log.debug('Close button mouse down');
               e.preventDefault();
               e.stopPropagation();
             }}

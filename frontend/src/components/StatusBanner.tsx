@@ -1,5 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { AlertCircle, X } from 'lucide-react';
+import { logger } from '../utils/logger';
+
+const log = logger.child({ component: 'StatusBanner' });
 
 interface ServiceStatus {
   status: 'operational' | 'degraded' | 'major_outage' | 'unknown';
@@ -26,7 +29,7 @@ export const StatusBanner: React.FC = () => {
       try {
         const response = await fetch('/api/v1/status');
         if (!response.ok) {
-          console.error('Failed to fetch system status:', response.statusText);
+          log.error('Failed to fetch system status', { status: response.statusText });
           return;
         }
 
@@ -41,7 +44,7 @@ export const StatusBanner: React.FC = () => {
         // Only show if there are issues AND user hasn't dismissed
         setVisible(hasIssues && !dismissed);
       } catch (error) {
-        console.error('Failed to fetch system status:', error);
+        log.error('Failed to fetch system status', { error });
       }
     };
 

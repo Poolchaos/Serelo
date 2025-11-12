@@ -14,6 +14,9 @@
 import { useState, useEffect, useCallback } from 'react';
 import { socialMediaService, SocialPlatform, OAuthCallbackResponse } from '../services/socialMediaService';
 import toast from 'react-hot-toast';
+import { logger } from '../utils/logger';
+
+const log = logger.child({ component: 'useOAuth' });
 
 interface UseOAuthOptions {
   onSuccess?: (response: OAuthCallbackResponse) => void;
@@ -109,15 +112,23 @@ export function useOAuth(options: UseOAuthOptions = {}): UseOAuthReturn {
       if (event.data?.type === 'oauth-callback') {
         const { platform, code, state } = event.data;
 
-        console.log('[useOAuth] Received oauth-callback message:', { platform, code: code?.substring(0, 10), state: state?.substring(0, 10) });
+        log.debug('Received OAuth callback message', { 
+          platform, 
+          codePreview: code?.substring(0, 10), 
+          statePreview: state?.substring(0, 10) 
+        });
 
         // Validate state parameter FIRST (before making API call)
         const storedState = sessionStorage.getItem(`oauth_state_${platform}`);
-        console.log('[useOAuth] State validation:', { stored: storedState?.substring(0, 10), received: state?.substring(0, 10), match: storedState === state });
+        log.debug('Validating OAuth state', { 
+          storedPreview: storedState?.substring(0, 10), 
+          receivedPreview: state?.substring(0, 10), 
+          match: storedState === state 
+        });
 
         if (!storedState || storedState !== state) {
           // State already consumed or invalid - this is likely a duplicate message
-          console.log('[useOAuth] State mismatch - ignoring (likely duplicate callback)');
+          log.info('OAuth state mismatch - ignoring duplicate callback');
           return; // Exit early without throwing error
         }
 
@@ -130,10 +141,10 @@ export function useOAuth(options: UseOAuthOptions = {}): UseOAuthReturn {
         setOauthCompleted(true);
 
         try {
-          console.log('[useOAuth] Calling backend callback API...');
+          log.debug('Calling backend OAuth callback API', { platform });
           // Complete OAuth flow on backend
           const response = await socialMediaService.handleOAuthCallback(platform, code, state);
-          console.log('[useOAuth] Backend callback response:', response);
+          log.debug('Backend callback response received', { platform, hasDestinations: !!response.destinations });
 
           // Close popup if still open
           if (oauthWindow && !oauthWindow.closed) {

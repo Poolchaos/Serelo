@@ -19,6 +19,9 @@ import { StatusBanner } from '../StatusBanner';
 import { AlertTriangle, X } from 'lucide-react';
 import { userService } from '../../services/userService';
 import { Link } from 'react-router-dom';
+import { logger } from '../../utils/logger';
+
+const log = logger.child({ component: 'Layout' });
 
 interface LayoutProps {
   children: ReactNode;
@@ -58,7 +61,7 @@ export function Layout({
         }
       } catch (error) {
         // User not logged in or error fetching profile
-        console.debug('Could not fetch user profile for deletion status');
+        log.debug('Could not fetch user profile for deletion status', { error });
       }
     };
 

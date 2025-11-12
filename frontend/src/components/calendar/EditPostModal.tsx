@@ -32,11 +32,7 @@ export default function EditPostModal({ post, onClose, onSave }: EditPostModalPr
 
   // Initialize date/time from post.scheduledFor
   useEffect(() => {
-    // Removed console.log
     const date = new Date(post.scheduledFor);
-    // Removed console.log - UTC String
-    // Removed console.log - Local String
-    // Removed console.log - Hours/Minutes
 
     // Format in local timezone for display
     const year = date.getFullYear();
