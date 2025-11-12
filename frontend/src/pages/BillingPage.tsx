@@ -74,7 +74,7 @@ export function BillingPage() {
         setDeletionScheduledAt(profile.deletionScheduledAt || profile.deletion_scheduled_at || null);
       }
     } catch (error) {
-      console.debug('Could not fetch user profile for deletion status');
+      log.debug('Could not fetch user profile for deletion status', { error });
     }
   };
 
