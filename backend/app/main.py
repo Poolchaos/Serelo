@@ -21,6 +21,7 @@ from app.core.config import settings
 from app.core.csrf import csrf_settings
 from app.core.rate_limit import limiter
 from app.core.s3 import s3_client
+from app.core.sentry import init_sentry, set_user_context, clear_user_context
 from app.db.mongodb import connect_to_mongo, close_mongo_connection, check_database_health
 from app.db.redis_client import check_redis_health, close_redis_connection
 from app.db.redis import connect_to_redis, close_redis_connection
@@ -29,11 +30,15 @@ from app.middleware.security import SecurityHeadersMiddleware
 from app.middleware.request_size import RequestSizeLimitMiddleware
 from app.middleware.nosql_protection import NoSQLInjectionMiddleware
 from app.middleware.session_activity import SessionActivityMiddleware
+from app.middleware.sentry_context import SentryContextMiddleware
 from app.tasks.background import start_background_tasks, stop_background_tasks
 from app.monitoring.bulk_monitoring import setup_monitoring
 
 # Prometheus instrumentation
 from prometheus_fastapi_instrumentator import Instrumentator
+
+# Initialize Sentry for error tracking (before creating FastAPI app)
+init_sentry()
 
 
 @asynccontextmanager
@@ -205,6 +210,9 @@ app.add_middleware(
 
 # Security headers middleware - adds CSP, X-Frame-Options, etc.
 app.add_middleware(SecurityHeadersMiddleware)
+
+# Sentry context middleware - attaches user info to error reports
+app.add_middleware(SentryContextMiddleware)
 
 # Session activity tracking middleware - updates last_activity for authenticated requests
 app.add_middleware(SessionActivityMiddleware)
