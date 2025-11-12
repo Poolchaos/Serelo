@@ -35,8 +35,8 @@ class TestCancelDowngradeEmail:
             "status": SubscriptionStatus.ACTIVE,
             "downgrade_to": PlanType.PRO,
             "billing_cycle_end": billing_cycle_end,
-            "posts_used": 10,
-            "posts_limit": 500
+            "words_used": 15000,
+            "words_limit": 750000
         })
 
         # Mock email service at the instance level
@@ -70,8 +70,8 @@ class TestCancelDowngradeEmail:
             "status": SubscriptionStatus.ACTIVE,
             "downgrade_to": PlanType.PRO,
             "billing_cycle_end": datetime.utcnow() + timedelta(days=20),
-            "posts_used": 10,
-            "posts_limit": 500
+            "words_used": 15000,
+            "words_limit": 750000
         })
 
         # Mock email service to raise exception
@@ -139,8 +139,8 @@ class TestReactivateSubscriptionEmail:
             "cancelled_at": datetime.utcnow() - timedelta(days=2),
             "cancellation_reason": "Too expensive",
             "billing_cycle_end": billing_cycle_end,
-            "posts_used": 5,
-            "posts_limit": 150
+            "words_used": 7500,
+            "words_limit": 225000
         })
 
         # Mock email service at the instance level
@@ -160,7 +160,7 @@ class TestReactivateSubscriptionEmail:
             call_args = mock_send.call_args
             assert call_args.kwargs["to_email"] == test_user_with_id["email"]
             assert call_args.kwargs["plan_type"] == PlanType.PRO
-            assert call_args.kwargs["posts_limit"] == 150
+            assert call_args.kwargs["words_limit"] == 225000  # 150 posts * 1500 words/post
 
     @pytest.mark.asyncio
     async def test_reactivate_email_content(self):
@@ -175,7 +175,7 @@ class TestReactivateSubscriptionEmail:
                 user_name="Jane Smith",
                 plan_type="pro",
                 billing_cycle_end=datetime(2025, 11, 20),
-                posts_limit=150
+                words_limit=225000
             )
 
             assert result is True
@@ -189,7 +189,7 @@ class TestReactivateSubscriptionEmail:
 
             assert "Welcome Back" in subject
             assert "PRO" in text_body
-            assert "150 posts" in text_body
+            assert "225,000 words" in text_body  # Updated for word-based quotas
             assert "November 20, 2025" in text_body
             assert "Jane Smith" in html_body
             assert "Welcome Back! 🎉" in html_body
@@ -244,7 +244,7 @@ class TestEmailEdgeCases:
             "user_id": user_id,
             "plan_type": PlanType.PRO,
             "status": SubscriptionStatus.ACTIVE,
-            "posts_limit": 150
+            "words_limit": 225000
         })
 
         response = await authenticated_client.post("/api/v1/billing/cancel-downgrade")
@@ -262,7 +262,7 @@ class TestEmailEdgeCases:
             "plan_type": PlanType.PRO,
             "status": SubscriptionStatus.ACTIVE,
             "cancel_at_period_end": False,
-            "posts_limit": 150
+            "words_limit": 225000
         })
 
         response = await authenticated_client.post("/api/v1/billing/reactivate-subscription")
@@ -280,7 +280,7 @@ class TestEmailEdgeCases:
             "status": SubscriptionStatus.ACTIVE,
             "cancel_at_period_end": True,
             "billing_cycle_end": datetime.utcnow() - timedelta(days=1),  # Ended yesterday
-            "posts_limit": 150
+            "words_limit": 225000
         })
 
         response = await authenticated_client.post("/api/v1/billing/reactivate-subscription")

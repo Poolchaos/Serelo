@@ -37,8 +37,8 @@ class TestPlanChangeFlows:
             "plan_type": PlanType.STARTER,
             "status": SubscriptionStatus.ACTIVE,
             "billing_cycle_end": datetime.utcnow() + timedelta(days=15),
-            "posts_used": 5,
-            "posts_limit": 50
+            "words_used": 7500,
+            "words_limit": 75000
         }
         mock_db.subscriptions.find_one = AsyncMock(return_value=starter_sub)
 
@@ -82,8 +82,8 @@ class TestPlanChangeFlows:
             "plan_type": PlanType.PRO,
             "status": SubscriptionStatus.ACTIVE,
             "billing_cycle_end": datetime.utcnow() + timedelta(days=20),
-            "posts_used": 10,
-            "posts_limit": 150
+            "words_used": 15000,
+            "words_limit": 225000
         }
         mock_db.subscriptions.find_one = AsyncMock(return_value=pro_sub)
         mock_db.subscriptions.update_one = AsyncMock(return_value=Mock(modified_count=1))
@@ -148,7 +148,7 @@ class TestPlanChangeFlows:
         Expected:
         1. Old PRO subscription cancelled
         2. New STARTER subscription created with new billing cycle
-        3. posts_used reset to 0
+        3. words_used reset to 0
         4. No payment triggered
         """
         from app.services.cancellation_enforcement_service import CancellationEnforcementService
@@ -164,8 +164,8 @@ class TestPlanChangeFlows:
             "status": SubscriptionStatus.ACTIVE,
             "downgrade_to": PlanType.STARTER,
             "billing_cycle_end": yesterday,
-            "posts_used": 25,
-            "posts_limit": 150
+            "words_used": 37500,
+            "words_limit": 225000
         }
 
         # Mock database
@@ -192,8 +192,8 @@ class TestPlanChangeFlows:
         new_sub = insert_call[0][0]
         assert new_sub["plan_type"] == PlanType.STARTER
         assert new_sub["status"] == SubscriptionStatus.ACTIVE
-        assert new_sub["posts_used"] == 0  # Reset for new cycle
-        assert new_sub["posts_limit"] == 50  # STARTER limit
+        assert new_sub["words_used"] == 0  # Reset for new cycle
+        assert new_sub["words_limit"] == 50  # STARTER limit
 
     @pytest.mark.asyncio
     async def test_upgrade_during_downgrade_period(self, mock_db, mock_user, mock_paystack):

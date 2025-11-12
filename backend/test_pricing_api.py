@@ -34,7 +34,7 @@ def test_pricing():
             print(f"Plan: {plan['name']}")
             print(f"  Type: {plan['plan_type']}")
             print(f"  Price: {plan['currency']} {plan['price']}")
-            print(f"  Post Limit: {plan['post_limit_display']}")
+            print(f"  Word Limit: {plan.get('word_limit_display', 'N/A')}")
             print(f"  Users: {plan['max_users_display']}")
             print(f"  Popular: {'Yes' if plan.get('is_popular') else 'No'}")
             print()

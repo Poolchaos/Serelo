@@ -141,7 +141,7 @@ async def get_plans(
 
     plans = []
     for plan_type, plan_info in PLAN_DEFINITIONS.items():
-        post_limit = plan_info["post_limit"]
+        word_limit = plan_info["word_limit"]
         max_users = plan_info.get("max_users", 1)
 
         # Base price is always in ZAR (Paystack requirement)
@@ -164,7 +164,7 @@ async def get_plans(
             logger.info(f"Plan {plan_type}: converted price = {price} {user_currency}")
 
         # Human-readable displays
-        post_limit_display = "Unlimited posts" if post_limit == -1 else f"{post_limit} posts per month"
+        word_limit_display = "Unlimited words" if word_limit == -1 else f"{word_limit:,} words per month"
         max_users_display = "Unlimited users" if max_users == -1 else f"Up to {max_users} {'user' if max_users == 1 else 'users'}"
 
         plans.append(PlanDetails(
@@ -172,8 +172,8 @@ async def get_plans(
             name=plan_info["name"],
             price=float(price) if isinstance(price, Decimal) else price,
             currency=user_currency,
-            post_limit=post_limit,
-            post_limit_display=post_limit_display,
+            post_limit=word_limit,  # Using word_limit but keeping field name for compatibility
+            post_limit_display=word_limit_display,
             max_users=max_users,
             max_users_display=max_users_display,
             features=plan_info["features"],
@@ -198,17 +198,18 @@ async def get_subscription(
     })
 
     if not subscription_doc:
-        # Count existing posts for this user
+        # Count existing word usage for this user
         posts_collection = db.posts
-        existing_posts_count = await posts_collection.count_documents({"userId": current_user["_id"]})
+        existing_posts = await posts_collection.find({"userId": current_user["_id"]}).to_list(None)
+        existing_words_used = sum(post.get("word_count", 0) for post in existing_posts)
 
-        # Create a free plan subscription for the user with actual post count
+        # Create a free plan subscription for the user with actual word count
         new_subscription = Subscription(
             user_id=current_user["_id"],
             plan_type=PlanType.FREE,
             status=SubscriptionStatus.ACTIVE,
-            posts_used=existing_posts_count,
-            posts_limit=PLAN_DEFINITIONS[PlanType.FREE]["post_limit"]
+            words_used=existing_words_used,
+            words_limit=PLAN_DEFINITIONS[PlanType.FREE]["word_limit"]
         )
 
         await subscriptions_collection.insert_one(new_subscription.dict())
@@ -217,8 +218,8 @@ async def get_subscription(
         return SubscriptionInfo(
             plan_type=PlanType.FREE,
             status=SubscriptionStatus.ACTIVE,
-            posts_used=existing_posts_count,
-            posts_limit=PLAN_DEFINITIONS[PlanType.FREE]["post_limit"]
+            words_used=existing_words_used,
+            words_limit=PLAN_DEFINITIONS[PlanType.FREE]["word_limit"]
         )
 
     subscription = Subscription(**subscription_doc)
@@ -241,8 +242,8 @@ async def get_subscription(
     return SubscriptionInfo(
         plan_type=subscription.plan_type,
         status=subscription.status,
-        posts_used=subscription.posts_used,
-        posts_limit=subscription.posts_limit,
+        words_used=subscription.words_used,
+        words_limit=subscription.words_limit,
         billing_cycle_start=subscription.billing_cycle_start,
         billing_cycle_end=subscription.billing_cycle_end,
         paystack_customer_code=subscription.paystack_customer_code,
@@ -263,18 +264,18 @@ async def get_usage(
     """Get current user's usage information."""
     subscription_info = await get_subscription(current_user, db)
 
-    # Handle unlimited plans (posts_limit = -1)
-    if subscription_info.posts_limit == -1:
-        posts_remaining = -1  # Unlimited
+    # Handle unlimited plans (words_limit = -1)
+    if subscription_info.words_limit == -1:
+        words_remaining = -1  # Unlimited
         usage_percentage = 0.0  # No limit, so no percentage
     else:
-        posts_remaining = max(0, subscription_info.posts_limit - subscription_info.posts_used)
-        usage_percentage = (subscription_info.posts_used / subscription_info.posts_limit * 100) if subscription_info.posts_limit > 0 else 0
+        words_remaining = max(0, subscription_info.words_limit - subscription_info.words_used)
+        usage_percentage = (subscription_info.words_used / subscription_info.words_limit * 100) if subscription_info.words_limit > 0 else 0
 
     return UsageInfo(
-        posts_used=subscription_info.posts_used,
-        posts_limit=subscription_info.posts_limit,
-        posts_remaining=posts_remaining,
+        words_used=subscription_info.words_used,
+        words_limit=subscription_info.words_limit,
+        words_remaining=words_remaining,
         usage_percentage=round(usage_percentage, 1)
     )
 
@@ -873,7 +874,7 @@ async def reactivate_subscription(
             user_name=current_user.get("name", current_user["email"]),
             plan_type=subscription.plan_type,
             billing_cycle_end=subscription.billing_cycle_end,
-            posts_limit=subscription.posts_limit
+            words_limit=subscription.words_limit
         )
     except Exception as e:
         logger.error(f"Failed to send reactivation email: {e}")
