@@ -11,6 +11,10 @@
  * Provides utilities for WCAG 2.1 AA compliance
  */
 
+import { logger } from '../utils/logger';
+
+const log = logger.child({ component: 'AccessibilityService' });
+
 export interface AccessibilityOptions {
   skipLinks?: boolean;
   focusManagement?: boolean;
@@ -62,7 +66,7 @@ class AccessibilityService {
     }
 
     this.isInitialized = true;
-    console.log('[A11y] Accessibility service initialized');
+    log.info('Accessibility service initialized');
   }
 
   /**
@@ -192,7 +196,7 @@ class AccessibilityService {
    */
   announce(announcement: AriaAnnouncement): void {
     if (!this.announcementRegion) {
-      console.warn('[A11y] Announcement region not available');
+      log.warn('Announcement region not available');
       return;
     }
 
@@ -230,7 +234,7 @@ class AccessibilityService {
       : element;
 
     if (!target) {
-      console.warn('[A11y] Target element not found for focus');
+      log.warn('Target element not found for focus');
       return false;
     }
 
@@ -243,7 +247,7 @@ class AccessibilityService {
 
       return true;
     } catch (error) {
-      console.error('[A11y] Error focusing element:', error);
+      log.error('Error focusing element', { error });
       return false;
     }
   }
