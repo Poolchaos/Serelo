@@ -14,6 +14,9 @@
  */
 import { useState } from 'react';
 import { useUserPlan } from '../../hooks/useUserPlan';
+import { logger } from '../../utils/logger';
+
+const log = logger.child({ component: 'PremiumSEOAuditButton' });
 
 interface PremiumSEOAuditButtonProps {
   postId: string;
@@ -30,7 +33,7 @@ export function PremiumSEOAuditButton({ postId, onUpgradeClick }: PremiumSEOAudi
   const handleClick = () => {
     if (isProfessional) {
       // Phase 3: This will trigger the actual premium audit
-      console.log('Premium audit will be implemented in Phase 3');
+      log.debug('Premium audit will be implemented in Phase 3', { postId });
       alert('Premium SEO Audit feature coming soon in Phase 3!');
     } else {
       // Track analytics event (Phase 1.5 validation)
@@ -54,9 +57,9 @@ export function PremiumSEOAuditButton({ postId, onUpgradeClick }: PremiumSEOAudi
       }
 
       // Also log to console for development
-      console.log('[Analytics] Premium SEO Audit clicked - non-Professional user');
+      log.debug('Premium SEO Audit clicked - non-Professional user', { postId });
     } catch (error) {
-      console.error('Analytics tracking error:', error);
+      log.error('Analytics tracking error', { error, postId });
     }
   };
 
