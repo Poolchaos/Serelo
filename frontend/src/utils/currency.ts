@@ -13,6 +13,10 @@
  * and localStorage preferences.
  */
 
+import { logger } from './logger';
+
+const log = logger.child({ component: 'CurrencyUtils' });
+
 const SUPPORTED_CURRENCIES = ['USD', 'ZAR', 'EUR', 'GBP', 'NGN'] as const;
 type SupportedCurrency = typeof SUPPORTED_CURRENCIES[number];
 
@@ -66,7 +70,7 @@ export function getUserCurrency(): SupportedCurrency {
  */
 export function setUserCurrency(currency: SupportedCurrency): void {
   if (!isSupportedCurrency(currency)) {
-    console.warn(`Unsupported currency: ${currency}. Using ZAR as fallback.`);
+    log.warn('Unsupported currency, using ZAR fallback', { currency });
     currency = 'ZAR';
   }
   localStorage.setItem(STORAGE_KEY, currency);
@@ -128,7 +132,7 @@ function detectCurrencyFromLocale(): SupportedCurrency | null {
 
     return null;
   } catch (error) {
-    console.error('Error detecting currency from locale:', error);
+    log.error('Error detecting currency from locale', { error });
     return null;
   }
 }

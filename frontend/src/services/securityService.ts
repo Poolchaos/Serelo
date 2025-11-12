@@ -11,6 +11,10 @@
  * Ensures security headers are present in development and provides warnings
  */
 
+import { logger } from '../utils/logger';
+
+const log = logger.child({ component: 'SecurityService' });
+
 export interface SecurityHeaders {
   'Content-Security-Policy'?: string;
   'X-Frame-Options'?: string;
@@ -47,19 +51,16 @@ class SecurityHeadersService {
     }
 
     // In production, these headers should be set by the server
-    console.group('[Security] Checking security headers...');
+    log.debug('Checking security headers');
 
     Object.entries(DEFAULT_SECURITY_HEADERS).forEach(([header, value]) => {
       const meta = document.querySelector(`meta[http-equiv="${header}"]`);
       if (!meta) {
-        console.warn(`[Security] Missing header: ${header}`);
-        console.log(`[Security] Recommended value: ${value}`);
+        log.warn('Missing security header', { header, recommendedValue: value });
       } else {
-        console.log(`[Security] ${header} is present`);
+        log.debug('Security header present', { header });
       }
     });
-
-    console.groupEnd();
   }
 
   /**
@@ -77,7 +78,7 @@ class SecurityHeadersService {
         meta.setAttribute('http-equiv', header);
         meta.setAttribute('content', value);
         document.head.appendChild(meta);
-        console.log(`[Security] Added meta tag for: ${header}`);
+        log.debug('Added security meta tag', { header });
       }
     });
   }
@@ -90,18 +91,18 @@ class SecurityHeadersService {
       // Check if inline scripts are properly handled
       const hasUnsafeInline = DEFAULT_SECURITY_HEADERS['Content-Security-Policy']?.includes("'unsafe-inline'");
       if (hasUnsafeInline) {
-        console.warn('[Security] CSP allows unsafe-inline scripts. Consider using nonces or hashes in production.');
+        log.warn('CSP allows unsafe-inline scripts. Consider using nonces or hashes in production.');
       }
 
       // Check if eval is allowed
       const hasUnsafeEval = DEFAULT_SECURITY_HEADERS['Content-Security-Policy']?.includes("'unsafe-eval'");
       if (hasUnsafeEval) {
-        console.warn('[Security] CSP allows unsafe-eval. This is required for Vite in development but should be removed in production.');
+        log.warn('CSP allows unsafe-eval. Required for Vite in development but should be removed in production.');
       }
 
       return true;
     } catch (error) {
-      console.error('[Security] CSP validation failed:', error);
+      log.error('CSP validation failed', { error });
       return false;
     }
   }
@@ -134,12 +135,12 @@ class SecurityHeadersService {
    */
   validateSecureContext(): void {
     if (!this.isDevelopment && !this.isHTTPS()) {
-      console.error('[Security] Application should be served over HTTPS in production');
+      log.error('Application should be served over HTTPS in production');
     }
 
     // Check for secure cookie requirements
     if (!this.isDevelopment && !window.isSecureContext) {
-      console.error('[Security] Application requires a secure context for full functionality');
+      log.error('Application requires a secure context for full functionality');
     }
   }
 }

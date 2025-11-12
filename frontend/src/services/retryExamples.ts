@@ -14,6 +14,9 @@
 
 import { withRetry, withRetryWrapper, RetryPresets, retryFetch } from '../utils/retry';
 import apiClient from './apiClient';
+import { logger } from '../utils/logger';
+
+const log = logger.child({ component: 'RetryExamples' });
 
 /**
  * Example 1: Basic retry with default options
@@ -45,7 +48,7 @@ export async function fetchWithProgress(url: string, onProgress: (attempt: numbe
       maxRetries: 3,
       initialDelay: 1000,
       onRetry: (attempt, error) => {
-        console.log(`Retry attempt ${attempt}:`, error.message);
+        log.debug('Retry attempt with progress callback', { attempt, error: error.message });
         onProgress(attempt);
       },
     }

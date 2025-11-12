@@ -13,6 +13,10 @@
  * Improves reliability and user experience when network issues occur
  */
 
+import { logger } from './logger';
+
+const log = logger.child({ component: 'RetryUtil' });
+
 export interface RetryOptions {
   maxRetries?: number;
   initialDelay?: number;
@@ -124,10 +128,12 @@ export async function withRetry<T>(
         config.backoffMultiplier
       );
 
-      console.log(
-        `[Retry] Attempt ${attempt}/${config.maxRetries} failed. Retrying in ${delay}ms...`,
-        lastError.message
-      );
+      log.debug('Retry attempt failed, retrying', {
+        attempt,
+        maxRetries: config.maxRetries,
+        delayMs: delay,
+        error: lastError.message
+      });
 
       await sleep(delay);
     }
