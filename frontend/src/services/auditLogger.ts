@@ -11,6 +11,10 @@
  * Comprehensive logging system for user actions, system events, and performance metrics
  */
 
+import { logger } from '../utils/logger';
+
+const log = logger.child({ component: 'AuditLogger' });
+
 export type LogLevel = 'debug' | 'info' | 'warn' | 'error' | 'critical';
 
 export type EventCategory =
@@ -753,7 +757,7 @@ class AuditLoggingService {
       const logsToStore = this.logs.slice(-500); // Store only recent logs
       localStorage.setItem('auditLogs', JSON.stringify(logsToStore));
     } catch (error) {
-      console.error('Failed to save logs to storage:', error);
+      log.error('Failed to save logs to storage', { error });
     }
   }
 
@@ -768,7 +772,7 @@ class AuditLoggingService {
         this.logs = Array.isArray(parsed) ? parsed : [];
       }
     } catch (error) {
-      console.error('Failed to load logs from storage:', error);
+      log.error('Failed to load logs from storage', { error });
       this.logs = [];
     }
   }

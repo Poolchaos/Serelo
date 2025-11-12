@@ -21,6 +21,9 @@
 import axios, { AxiosError, InternalAxiosRequestConfig } from 'axios';
 import { authService } from './authService';
 import { csrfService } from './csrfService';
+import { logger } from '../utils/logger';
+
+const log = logger.child({ component: 'ApiClient' });
 
 // Extend Axios config to support silent auth failures
 declare module 'axios' {
@@ -99,7 +102,7 @@ apiClient.interceptors.request.use(
         const csrfToken = await csrfService.getToken();
         config.headers['X-CSRF-Token'] = csrfToken;
       } catch (error) {
-        console.error('[API] Failed to get CSRF token:', error);
+        log.error('Failed to get CSRF token', { error });
       }
     }
 
@@ -137,7 +140,7 @@ apiClient.interceptors.response.use(
     ) {
       originalRequest._csrfRetry = true;
 
-      console.log('[API] CSRF token expired, fetching new token...');
+      log.info('CSRF token expired, fetching new token');
 
       try {
         // Fetch new CSRF token
@@ -147,7 +150,7 @@ apiClient.interceptors.response.use(
         // Retry original request
         return apiClient(originalRequest);
       } catch (csrfError) {
-        console.error('[API] Failed to refresh CSRF token:', csrfError);
+        log.error('Failed to refresh CSRF token', { error: csrfError });
         return Promise.reject(csrfError);
       }
     }
@@ -158,7 +161,8 @@ apiClient.interceptors.response.use(
 
       const timestamp = new Date().toISOString();
       const endpoint = originalRequest.url || 'unknown';
-      console.warn(`[API-AUTH] 401 received at ${timestamp}`, {
+      log.warn('401 Unauthorized received', {
+        timestamp,
         endpoint,
         method: originalRequest.method,
         silentMode: originalRequest.silentAuthFailure || false,
@@ -167,11 +171,11 @@ apiClient.interceptors.response.use(
 
       try {
         // Try to refresh token
-        console.log('[API-AUTH] Attempting token refresh...');
+        log.debug('Attempting token refresh');
         const success = await authService.refreshAccessToken();
 
         if (success) {
-          console.log('[API-AUTH] ✓ Token refresh successful, retrying request');
+          log.info('Token refresh successful, retrying request');
           // Update Authorization header with new token
           const accessToken = authService.getAccessToken();
           if (accessToken) {
@@ -182,45 +186,50 @@ apiClient.interceptors.response.use(
           return apiClient(originalRequest);
         } else {
           // Refresh failed
-          console.error(`[API-AUTH] ✗ Token refresh FAILED at ${new Date().toISOString()}`, {
+          log.error('Token refresh failed', {
             endpoint,
-            silentMode: originalRequest.silentAuthFailure || false
+            silentMode: originalRequest.silentAuthFailure || false,
+            timestamp: new Date().toISOString()
           });
 
           // If silentAuthFailure flag is set, just throw error without logout
           if (originalRequest.silentAuthFailure) {
-            console.log('[API-AUTH] Silent mode: NOT triggering logout');
+            log.debug('Silent mode: NOT triggering logout');
             return Promise.reject(new Error('Authentication failed'));
           }
 
           // Otherwise, redirect to login
-          console.error(`[API-AUTH] 🚪 TRIGGERING AUTO-LOGOUT at ${new Date().toISOString()}`, {
+          log.error('Triggering auto-logout', {
             reason: 'Token refresh returned false',
             endpoint,
-            userInitiated: false
+            userInitiated: false,
+            timestamp: new Date().toISOString()
           });
           authService.logout();
           window.location.href = '/login';
           return Promise.reject(error);
         }
       } catch (authError) {
-        console.error(`[API-AUTH] ✗ Token refresh EXCEPTION at ${new Date().toISOString()}:`, authError, {
+        log.error('Token refresh exception', {
+          error: authError,
           endpoint,
-          silentMode: originalRequest.silentAuthFailure || false
+          silentMode: originalRequest.silentAuthFailure || false,
+          timestamp: new Date().toISOString()
         });
 
         // If silentAuthFailure flag is set, just throw error without logout
         if (originalRequest.silentAuthFailure) {
-          console.log('[API-AUTH] Silent mode: NOT triggering logout');
+          log.debug('Silent mode: NOT triggering logout');
           return Promise.reject(authError);
         }
 
         // Otherwise, redirect to login
-        console.error(`[API-AUTH] 🚪 TRIGGERING AUTO-LOGOUT at ${new Date().toISOString()}`, {
+        log.error('Triggering auto-logout after exception', {
           reason: 'Token refresh threw exception',
           error: authError instanceof Error ? authError.message : String(authError),
           endpoint,
-          userInitiated: false
+          userInitiated: false,
+          timestamp: new Date().toISOString()
         });
         authService.logout();
         window.location.href = '/login';
@@ -238,10 +247,12 @@ apiClient.interceptors.response.use(
       originalRequest._retryCount++;
       const delay = calculateRetryDelay(originalRequest._retryCount);
 
-      console.log(
-        `[API] Retrying request (${originalRequest._retryCount}/${MAX_RETRIES}) after ${delay}ms...`,
-        originalRequest.url
-      );
+      log.debug('Retrying request', {
+        attempt: originalRequest._retryCount,
+        maxRetries: MAX_RETRIES,
+        delayMs: delay,
+        url: originalRequest.url
+      });
 
       // Wait before retrying
       await sleep(delay);
