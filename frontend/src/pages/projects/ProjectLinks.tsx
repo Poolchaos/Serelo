@@ -16,6 +16,9 @@ import { CSVImportModal } from '../../components/links/CSVImportModal';
 import { linkService, InternalLink } from '../../services/linkService';
 import { ProjectContextType } from './ProjectLayout';
 import { Skeleton } from '../../components/common/Skeleton';
+import { logger } from '../../utils/logger';
+
+const log = logger.child({ component: 'ProjectLinks' });
 
 /**
  * ProjectLinks Component
@@ -51,7 +54,7 @@ export function ProjectLinks() {
       const response = await linkService.getLinks(projectId);
       setLinks(response.links);
     } catch (err) {
-      console.error('Failed to load links:', err);
+      log.error('Failed to load links', { error: err, projectId });
       setError(err instanceof Error ? err.message : 'Failed to load links');
     } finally {
       setIsLoading(false);
@@ -71,7 +74,7 @@ export function ProjectLinks() {
       setLinks(prevLinks => prevLinks.filter(l => l._id !== linkId));
       toast.success('Link deleted successfully');
     } catch (err) {
-      console.error('Failed to delete link:', err);
+      log.error('Failed to delete link', { error: err, projectId, linkId });
       toast.error(err instanceof Error ? err.message : 'Failed to delete link');
     }
   };
@@ -89,7 +92,7 @@ export function ProjectLinks() {
       setLinks(prevLinks => [newLink, ...prevLinks]);
       toast.success('Link added successfully');
     } catch (err) {
-      console.error('Failed to create link:', err);
+      log.error('Failed to create link', { error: err, projectId });
       const errorMessage = err instanceof Error ? err.message : 'Failed to create link';
       toast.error(errorMessage);
       throw err;
@@ -109,7 +112,7 @@ export function ProjectLinks() {
       setLinks(prevLinks => prevLinks.map(l => l._id === linkId ? updatedLink : l));
       toast.success('Link updated successfully');
     } catch (err) {
-      console.error('Failed to update link:', err);
+      log.error('Failed to update link', { error: err, projectId, linkId });
       const errorMessage = err instanceof Error ? err.message : 'Failed to update link';
       toast.error(errorMessage);
       throw err;
@@ -129,7 +132,7 @@ export function ProjectLinks() {
 
       return result;
     } catch (err) {
-      console.error('Failed to import CSV:', err);
+      log.error('Failed to import CSV', { error: err, projectId });
       const errorMessage = err instanceof Error ? err.message : 'Failed to import CSV';
       toast.error(errorMessage);
       throw err;

@@ -19,6 +19,9 @@ import { ProjectTabNavigation } from '../../components/projects/ProjectTabNaviga
 import { Skeleton } from '../../components/common/Skeleton';
 import { Header } from '../../components/layout/Header';
 import { Breadcrumb } from '../../components/common/Breadcrumb';
+import { logger } from '../../utils/logger';
+
+const log = logger.child({ component: 'ProjectLayout' });
 
 /**
  * Context type for project data shared across all tabs
@@ -75,13 +78,15 @@ export function ProjectLayout() {
 
           // Refetch usage data
           refetchUserPlan().catch(err => {
-            console.error('[ProjectLayout] Failed to refetch usage:', err);
+            log.error('Failed to refetch usage', { error: err });
           });
         })
         .catch(err => {
-          console.error('[ProjectLayout] Failed to fetch completed post:', err);
+          log.error('Failed to fetch completed post', { error: err, postId: lastEvent.postId });
           // Still refetch posts list as fallback
-          postService.getPosts(projectId).then(setPosts).catch(console.error);
+          postService.getPosts(projectId).then(setPosts).catch(err => {
+            log.error('Failed to fetch posts fallback', { error: err, projectId });
+          });
         });
     }
   }, [lastEvent, projectId, refetchUserPlan]);
@@ -104,7 +109,7 @@ export function ProjectLayout() {
       setSources(sourcesData);
       setPosts(postsData);
     } catch (err) {
-      console.error('[ProjectLayout] Load error:', err);
+      log.error('Load error', { error: err, projectId });
       setError('Failed to load project data');
       toast.error('Failed to load project');
     } finally {
@@ -118,7 +123,7 @@ export function ProjectLayout() {
       const projectData = await projectService.getProject(projectId);
       setProject(projectData);
     } catch (err) {
-      console.error('[ProjectLayout] Refresh project error:', err);
+      log.error('Refresh project error', { error: err, projectId });
       toast.error('Failed to refresh project');
     }
   };
@@ -129,7 +134,7 @@ export function ProjectLayout() {
       const sourcesData = await sourceService.getSources(projectId);
       setSources(sourcesData);
     } catch (err) {
-      console.error('[ProjectLayout] Refresh sources error:', err);
+      log.error('Refresh sources error', { error: err, projectId });
       toast.error('Failed to refresh sources');
     }
   };
@@ -140,7 +145,7 @@ export function ProjectLayout() {
       const postsData = await postService.getPosts(projectId);
       setPosts(postsData);
     } catch (err) {
-      console.error('[ProjectLayout] Refresh posts error:', err);
+      log.error('Refresh posts error', { error: err, projectId });
       toast.error('Failed to refresh posts');
     }
   };
