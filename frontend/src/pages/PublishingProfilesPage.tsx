@@ -19,6 +19,9 @@ import {
   PublishingProfileCreate,
 } from '../services/publishingProfileService';
 import { listConnectedAccounts, ConnectedAccount } from '../services/socialMediaService';
+import { logger } from '../utils/logger';
+
+const log = logger.child({ component: 'PublishingProfilesPage' });
 
 const PublishingProfilesPage: React.FC = () => {
   const [profiles, setProfiles] = useState<PublishingProfile[]>([]);
@@ -48,7 +51,7 @@ const PublishingProfilesPage: React.FC = () => {
       setProfiles(profilesData);
       setAvailableAccounts(accountsData.accounts);
     } catch (error) {
-      console.error('Error loading data:', error);
+      log.error('Error loading data', { error });
       toast.error('Failed to load publishing profiles');
     } finally {
       setLoading(false);
@@ -79,7 +82,7 @@ const PublishingProfilesPage: React.FC = () => {
       toast.success('Profile deleted successfully');
       loadData();
     } catch (error) {
-      console.error('Error deleting profile:', error);
+      log.error('Error deleting profile', { error, profileId });
       toast.error('Failed to delete profile');
     }
   };
@@ -115,7 +118,7 @@ const PublishingProfilesPage: React.FC = () => {
       loadData();
       resetForm();
     } catch (error) {
-      console.error('Error saving profile:', error);
+      log.error('Error saving profile', { error });
       toast.error('Failed to save profile');
     }
   };
