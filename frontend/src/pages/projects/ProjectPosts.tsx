@@ -11,6 +11,9 @@ import toast from 'react-hot-toast';
 import { Sparkles, FileText } from 'lucide-react';
 import { PostsList } from '../../components/posts/PostsList';
 import { ProjectContextType } from './ProjectLayout';
+import { logger } from '../../utils/logger';
+
+const log = logger.child({ component: 'ProjectPosts' });
 
 /**
  * ProjectPosts Component
@@ -89,7 +92,7 @@ export function ProjectPosts() {
 
       toast.success('ZIP exported successfully!', { id: 'zip-export' });
     } catch (error) {
-      console.error('ZIP export error:', error);
+      log.error('ZIP export error', { error, projectId });
       toast.error('Failed to export ZIP', { id: 'zip-export' });
     }
   };
