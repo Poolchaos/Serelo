@@ -37,6 +37,9 @@ import { NeedsInputBanner } from '../components/posts/NeedsInputBanner';
 import { NeedsInputList } from '../components/posts/NeedsInputList';
 import { useTextSelection } from '../hooks/useTextSelection';
 import toast from 'react-hot-toast';
+import { logger } from '../utils/logger';
+
+const log = logger.child({ component: 'PostDetailPage' });
 
 export function PostDetailPage() {
   const { postId } = useParams<{ postId: string }>();
@@ -54,11 +57,17 @@ export function PostDetailPage() {
   const contentRef = useRef<HTMLDivElement>(null);
   const selection = useTextSelection(contentRef);
 
-  console.log('[PostDetailPage] Component render, selection:', selection ? `"${selection.text.substring(0, 30)}..."` : 'null');
+  log.debug('Component render, selection state', {
+    hasSelection: !!selection,
+    selectionPreview: selection?.text.substring(0, 30)
+  });
 
   // Debug: Log when selection changes
   useEffect(() => {
-    console.log('[PostDetailPage] Selection changed:', selection ? `"${selection.text.substring(0, 50)}..."` : 'null');
+    log.debug('Selection changed', {
+      hasSelection: !!selection,
+      selectionPreview: selection?.text.substring(0, 50)
+    });
   }, [selection]);
 
   useEffect(() => {
@@ -124,24 +133,24 @@ export function PostDetailPage() {
   };
 
   const handleDismissToolbar = () => {
-    console.log('[PostDetailPage] handleDismissToolbar called');
+    log.debug('handleDismissToolbar called');
     const selection = window.getSelection();
-    console.log('[PostDetailPage] Current selection:', selection?.toString().substring(0, 30));
+    log.debug('Current selection', { selectionPreview: selection?.toString().substring(0, 30) });
     selection?.removeAllRanges();
-    console.log('[PostDetailPage] Selection cleared');
+    log.debug('Selection cleared');
 
     // Force a small delay to ensure selection is cleared and detected
     setTimeout(() => {
-      console.log('[PostDetailPage] Forcing selection check after delay');
+      log.debug('Forcing selection check after delay');
       const sel = window.getSelection();
-      console.log('[PostDetailPage] Selection after delay:', sel?.toString());
+      log.debug('Selection after delay', { selection: sel?.toString() });
     }, 10);
   };
 
   const highlightReplacedText = (startOffset: number, endOffset: number) => {
     const container = contentRef.current;
     if (!container) {
-      console.log('[PostDetailPage] No container ref for highlighting');
+      log.debug('No container ref for highlighting');
       return;
     }
 
@@ -235,10 +244,10 @@ export function PostDetailPage() {
             }
           }, 2500);
 
-          console.log('[PostDetailPage] Highlighted replaced text at offsets:', startOffset, endOffset);
+          log.debug('Highlighted replaced text', { startOffset, endOffset });
         } catch (error) {
           // If surroundContents fails (crossing element boundaries), fall back to selection
-          console.log('[PostDetailPage] Using selection fallback for highlighting');
+          log.debug('Using selection fallback for highlighting');
           const selection = window.getSelection();
           if (selection) {
             selection.removeAllRanges();
@@ -250,10 +259,10 @@ export function PostDetailPage() {
           }
         }
       } else {
-        console.log('[PostDetailPage] Could not find text nodes for highlight');
+        log.debug('Could not find text nodes for highlight');
       }
     } catch (error) {
-      console.error('[PostDetailPage] Error highlighting text:', error);
+      log.error('Error highlighting text', { error });
     }
   };
 
@@ -693,7 +702,7 @@ ${post.bodyMd.split('\n').map(line => {
         }, 1500);
       }
     } catch (error) {
-      console.error('Error publishing post:', error);
+      log.error('Error publishing post', { error });
       throw error; // Let PublisherModal handle the error display
     }
   };
@@ -706,7 +715,7 @@ ${post.bodyMd.split('\n').map(line => {
       setPost(updatedPost);
       toast.success('Marker resolved successfully');
     } catch (error) {
-      console.error('Error resolving marker:', error);
+      log.error('Error resolving marker', { error, markerIndex });
       toast.error('Failed to resolve marker');
     }
   };
