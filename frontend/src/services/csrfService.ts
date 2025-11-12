@@ -13,6 +13,10 @@
  * Implements double-submit cookie pattern as per Story 3
  */
 
+import { logger } from '../utils/logger';
+
+const log = logger.child({ component: 'CsrfService' });
+
 class CsrfService {
   private csrfToken: string | null = null;
   private readonly apiBaseUrl: string;
@@ -39,10 +43,10 @@ class CsrfService {
       const data = await response.json();
       this.csrfToken = data.csrf_token;
 
-      console.log('[CSRF] Token fetched successfully');
+      log.info('CSRF token fetched successfully');
       return this.csrfToken!; // Non-null assertion: we just set it above
     } catch (error) {
-      console.error('[CSRF] Error fetching token:', error);
+      log.error('Error fetching CSRF token', { error });
       throw error;
     }
   }
@@ -64,7 +68,7 @@ class CsrfService {
    */
   clearToken(): void {
     this.csrfToken = null;
-    console.log('[CSRF] Token cleared');
+    log.debug('CSRF token cleared');
   }
 
   /**
