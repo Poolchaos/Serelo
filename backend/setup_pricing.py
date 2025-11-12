@@ -55,13 +55,13 @@ PRICING_DATA = {
     },
 }
 
-# Plan metadata (currency-independent)
+# Plan metadata (currency-independent) - Word-based quotas
 PLAN_METADATA = {
     "free": {
-        "post_limit": 10,
+        "word_limit": 10000,  # 10K words (~10 posts)
         "max_users": 1,
         "features": [
-            "10 posts per month",
+            "10,000 words per month (~10 posts)",
             "Basic AI content generation",
             "1 brand voice",
             "Community support"
@@ -69,10 +69,10 @@ PLAN_METADATA = {
         "is_popular": False
     },
     "starter": {
-        "post_limit": 50,
+        "word_limit": 75000,  # 75K words (~50 posts)
         "max_users": 1,
         "features": [
-            "50 posts per month",
+            "75,000 words per month (~50 posts)",
             "AI social post generation",
             "1 brand voice",
             "Basic analytics",
@@ -83,10 +83,10 @@ PLAN_METADATA = {
         "is_popular": True
     },
     "pro": {
-        "post_limit": 150,
+        "word_limit": 300000,  # 300K words (~150 posts)
         "max_users": 1,
         "features": [
-            "150 posts per month",
+            "300,000 words per month (~150 posts)",
             "Advanced AI content generation",
             "3 brand voices",
             "Priority support",
@@ -99,10 +99,10 @@ PLAN_METADATA = {
         "is_popular": False
     },
     "business": {
-        "post_limit": 500,
+        "word_limit": 1000000,  # 1M words (~500 posts)
         "max_users": 5,
         "features": [
-            "500 posts per month",
+            "1,000,000 words per month (~500 posts)",
             "Up to 5 team members",
             "Unlimited brand voices",
             "Team collaboration tools",
@@ -116,10 +116,10 @@ PLAN_METADATA = {
         "is_popular": False
     },
     "enterprise": {
-        "post_limit": -1,  # Unlimited
+        "word_limit": -1,  # Unlimited
         "max_users": -1,   # Unlimited
         "features": [
-            "Unlimited posts",
+            "Unlimited words",
             "Unlimited team members",
             "Unlimited brand voices",
             "SSO/SAML authentication",
@@ -193,7 +193,7 @@ async def show_current_pricing():
     """Display current pricing from database"""
     print("\nCurrent Pricing in Database:")
     print("-" * 80)
-    print(f"{'Plan Type':<15} {'Name':<15} {'Price':<12} {'Currency':<10} {'Post Limit':<12}")
+    print(f"{'Plan Type':<15} {'Name':<15} {'Price':<12} {'Currency':<10} {'Word Limit':<12}")
     print("-" * 80)
 
     async for db in get_db():
@@ -203,8 +203,8 @@ async def show_current_pricing():
         plans = result.scalars().all()
 
         for plan in plans:
-            post_limit_display = "Unlimited" if plan.post_limit == -1 else str(plan.post_limit)
-            print(f"{plan.plan_type:<15} {plan.name:<15} {plan.price:<12.2f} {plan.currency:<10} {post_limit_display:<12}")
+            word_limit_display = "Unlimited" if plan.word_limit == -1 else f"{plan.word_limit:,}"
+            print(f"{plan.plan_type:<15} {plan.name:<15} {plan.price:<12.2f} {plan.currency:<10} {word_limit_display:<12}")
 
     print("-" * 80)
 

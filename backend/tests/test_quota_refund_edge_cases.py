@@ -42,7 +42,7 @@ class TestQuotaRefundEdgeCases:
             "userId": user_id,
             "status": "active",
             "posts_remaining": 5,
-            "posts_used": 10,
+            "words_used": 15000,
             "refund_history": []
         })
 
@@ -85,7 +85,7 @@ class TestQuotaRefundEdgeCases:
             "userId": user_id,
             "status": "active",
             "posts_remaining": 10,
-            "posts_used": 5,
+            "words_used": 7500,
             "refund_history": []
         })
 
@@ -101,7 +101,7 @@ class TestQuotaRefundEdgeCases:
 
         updated_sub = await db.subscriptions.find_one({"_id": subscription_id})
         assert updated_sub["posts_remaining"] == 11, "Should increment from current value"
-        assert updated_sub["posts_used"] == 5, "posts_used should not change on refund"
+        assert updated_sub["words_used"] == 5, "words_used should not change on refund"
 
     @pytest.mark.asyncio
     async def test_multiple_refunds_for_same_post(self, db: AsyncIOMotorDatabase):

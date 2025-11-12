@@ -2081,27 +2081,9 @@ def generate_post(
             ]
         })
 
-        # ========== USAGE TRACKING: Increment posts_used ==========
-        try:
-            db = _get_mongo_db()
-            user_object_id = ObjectId(user_id)
-
-            # Increment posts_used for the user's ACTIVE subscription only
-            result = db.subscriptions.update_one(
-                {
-                    "user_id": user_object_id,
-                    "status": "active"  # Only update active subscriptions
-                },
-                {"$inc": {"posts_used": 1}}
-            )
-
-            if result.matched_count > 0:
-                logger.info(f"Incremented posts_used for user {user_id}")
-            else:
-                logger.warning(f"No active subscription found for user {user_id} - usage not tracked")
-        except Exception as e:
-            # Don't fail the generation if usage tracking fails
-            logger.error(f"Failed to track usage for user {user_id}: {e}")
+        # ========== USAGE TRACKING: Record word count ==========
+        # Note: Word-based usage tracking is now handled via usage_service.record_usage()
+        # after successful generation (see the record_usage call further below)
 
         # ========== AUTO-RUN SEO ANALYSIS: Zero-friction UX ==========
         try:
@@ -2164,6 +2146,32 @@ def generate_post(
                 logger.warning(f"Failed to release concurrency slot for job {job_id}")
         except Exception as slot_error:
             logger.error(f"Error releasing slot for job {job_id}: {slot_error}")
+
+        # ========== USAGE TRACKING: Record word count for billing ==========
+        try:
+            from app.services.usage_service import usage_service
+
+            loop = asyncio.new_event_loop()
+            asyncio.set_event_loop(loop)
+            try:
+                usage_recorded = loop.run_until_complete(
+                    usage_service.record_usage(
+                        user_id=user_id,
+                        word_count=total_words,
+                        action="post_generated",
+                        resource_type="blog_post",
+                        resource_id=post_id
+                    )
+                )
+                if usage_recorded:
+                    logger.info(f"✓ Recorded {total_words} words usage for user {user_id}")
+                else:
+                    logger.warning(f"Failed to record usage for user {user_id}")
+            finally:
+                loop.close()
+        except Exception as usage_error:
+            # Don't fail the task if usage recording fails
+            logger.error(f"Error recording usage for job {job_id}: {usage_error}")
 
         _publish_event_sync(
             user_id=user_id,

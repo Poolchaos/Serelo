@@ -42,8 +42,8 @@ class TestDowngradeDetection:
             user_id=user_id,
             plan_type=PlanType.PRO,
             status=SubscriptionStatus.ACTIVE,
-            posts_used=20,
-            posts_limit=PLAN_DEFINITIONS[PlanType.PRO]["post_limit"],
+            words_used=30000,
+            words_limit=PLAN_DEFINITIONS[PlanType.PRO]["word_limit"],
             billing_cycle_start=now - timedelta(days=10),
             billing_cycle_end=now + timedelta(days=20),
             amount=799.00
@@ -106,8 +106,8 @@ class TestDowngradeDetection:
             user_id=user_id,
             plan_type=PlanType.STARTER,
             status=SubscriptionStatus.ACTIVE,
-            posts_used=10,
-            posts_limit=50,
+            words_used=15000,
+            words_limit=75000,
             billing_cycle_end=now + timedelta(days=15)
         )
         result = await db.subscriptions.insert_one(starter_sub.dict())
@@ -140,8 +140,8 @@ class TestDowngradeDetection:
             user_id=user_id,
             plan_type=PlanType.STARTER,
             status=SubscriptionStatus.ACTIVE,
-            posts_used=25,
-            posts_limit=50,
+            words_used=37500,
+            words_limit=75000,
             billing_cycle_end=now + timedelta(days=15)
         )
         result = await db.subscriptions.insert_one(starter_sub.dict())
@@ -164,8 +164,8 @@ class TestDowngradeDetection:
             user_id=user_id,
             plan_type=PlanType.PRO,
             status=SubscriptionStatus.ACTIVE,
-            posts_used=25,  # Usage transferred
-            posts_limit=PLAN_DEFINITIONS[PlanType.PRO]["post_limit"],
+            words_used=37500,  # Usage transferred
+            words_limit=PLAN_DEFINITIONS[PlanType.PRO]["word_limit"],
             billing_cycle_start=now,
             billing_cycle_end=now + timedelta(days=30)
         )
@@ -181,7 +181,7 @@ class TestDowngradeDetection:
             "status": SubscriptionStatus.ACTIVE
         })
         assert new_sub["plan_type"] == PlanType.PRO
-        assert new_sub["posts_used"] == 25  # Usage transferred
+        assert new_sub["words_used"] == 25  # Usage transferred
 
 
 class TestDowngradePeriodEndProcessing:
@@ -211,8 +211,8 @@ class TestDowngradePeriodEndProcessing:
             user_id=user_id,
             plan_type=PlanType.PRO,
             status=SubscriptionStatus.ACTIVE,
-            posts_used=50,
-            posts_limit=PLAN_DEFINITIONS[PlanType.PRO]["post_limit"],
+            words_used=75000,
+            words_limit=PLAN_DEFINITIONS[PlanType.PRO]["word_limit"],
             billing_cycle_start=now - timedelta(days=30),
             billing_cycle_end=yesterday,  # Period ended
             downgrade_to=PlanType.STARTER,
@@ -262,8 +262,8 @@ class TestDowngradePeriodEndProcessing:
             "status": SubscriptionStatus.ACTIVE
         })
         assert new_sub is not None
-        assert new_sub["posts_limit"] == PLAN_DEFINITIONS[PlanType.STARTER]["post_limit"]
-        assert new_sub["posts_used"] == 0  # Reset for new cycle
+        assert new_sub["words_limit"] == PLAN_DEFINITIONS[PlanType.STARTER]["word_limit"]
+        assert new_sub["words_used"] == 0  # Reset for new cycle
 
         # Verify excess accounts disconnected (8 accounts, default limit is 3, so 5 should be disconnected)
         active_accounts = await db.connected_accounts.count_documents({
@@ -294,8 +294,8 @@ class TestDowngradePeriodEndProcessing:
             user_id=user_id,
             plan_type=PlanType.PRO,
             status=SubscriptionStatus.ACTIVE,
-            posts_used=100,
-            posts_limit=PLAN_DEFINITIONS[PlanType.PRO]["post_limit"],
+            words_used=150000,
+            words_limit=PLAN_DEFINITIONS[PlanType.PRO]["word_limit"],
             billing_cycle_end=now + timedelta(days=7),  # 7 days until downgrade
             downgrade_to=PlanType.STARTER
         )
@@ -330,8 +330,8 @@ class TestDowngradePeriodEndProcessing:
             user_id=user_id,
             plan_type=PlanType.PRO,
             status=SubscriptionStatus.ACTIVE,
-            posts_used=50,
-            posts_limit=PLAN_DEFINITIONS[PlanType.PRO]["post_limit"],
+            words_used=75000,
+            words_limit=PLAN_DEFINITIONS[PlanType.PRO]["word_limit"],
             billing_cycle_end=now + timedelta(days=10),
             downgrade_to=PlanType.STARTER,  # Scheduled downgrade
             amount=799.00
@@ -527,8 +527,8 @@ class TestDowngradeEdgeCases:
             user_id=user_id,
             plan_type=PlanType.PRO,
             status=SubscriptionStatus.ACTIVE,
-            posts_used=50,
-            posts_limit=PLAN_DEFINITIONS[PlanType.PRO]["post_limit"],
+            words_used=75000,
+            words_limit=PLAN_DEFINITIONS[PlanType.PRO]["word_limit"],
             billing_cycle_end=now + timedelta(days=10),
             downgrade_to=PlanType.STARTER,
             amount=799.00
@@ -560,8 +560,8 @@ class TestDowngradeEdgeCases:
             user_id=user_id,
             plan_type=PlanType.PRO,
             status=SubscriptionStatus.ACTIVE,
-            posts_used=50,
-            posts_limit=PLAN_DEFINITIONS[PlanType.PRO]["post_limit"],
+            words_used=75000,
+            words_limit=PLAN_DEFINITIONS[PlanType.PRO]["word_limit"],
             billing_cycle_end=now + timedelta(days=10),
             downgrade_to=PlanType.STARTER
         )
@@ -603,8 +603,8 @@ class TestDowngradeIntegration:
             user_id=user_id,
             plan_type=PlanType.PRO,
             status=SubscriptionStatus.ACTIVE,
-            posts_used=100,
-            posts_limit=PLAN_DEFINITIONS[PlanType.PRO]["post_limit"],
+            words_used=150000,
+            words_limit=PLAN_DEFINITIONS[PlanType.PRO]["word_limit"],
             billing_cycle_start=now - timedelta(days=20),
             billing_cycle_end=now + timedelta(days=10),
             amount=799.00
@@ -655,7 +655,7 @@ class TestDowngradeIntegration:
             "status": SubscriptionStatus.ACTIVE
         })
         assert new_sub is not None
-        assert new_sub["posts_limit"] == PLAN_DEFINITIONS[PlanType.STARTER]["post_limit"]
+        assert new_sub["words_limit"] == PLAN_DEFINITIONS[PlanType.STARTER]["word_limit"]
 
         # Step 6: User now has Starter plan limits
         # (Tested in other test cases)

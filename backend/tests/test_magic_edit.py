@@ -89,8 +89,8 @@ class TestMagicEditQuota:
             "user_id": user_id,
             "plan_type": PlanType.ENTERPRISE,
             "status": "active",
-            "posts_used": 50,
-            "posts_limit": -1,  # Unlimited
+            "words_used": 75000,
+            "words_limit": -1,  # Unlimited
             "current_period_start": datetime.utcnow(),
             "current_period_end": datetime.utcnow() + timedelta(days=30)
         })
@@ -136,8 +136,8 @@ class TestMagicEditQuota:
             "user_id": user_id,
             "plan_type": PlanType.STARTER,
             "status": "active",
-            "posts_used": 10,
-            "posts_limit": 10,  # At limit
+            "words_used": 15000,
+            "words_limit": 15000,  # At limit
             "current_period_start": datetime.utcnow(),
             "current_period_end": datetime.utcnow() + timedelta(days=30)
         })
@@ -163,7 +163,7 @@ class TestMagicEditQuota:
         )
 
         assert response.status_code == 429
-        assert "Monthly post limit reached" in response.json()["detail"]
+        assert "Monthly word limit reached" in response.json()["detail"]
 
 
 @pytest.mark.asyncio
@@ -185,8 +185,8 @@ class TestMagicEditActions:
             "user_id": user_id,
             "plan_type": PlanType.PRO,
             "status": "active",
-            "posts_used": 5,
-            "posts_limit": 50,
+            "words_used": 7500,
+            "words_limit": 75000,
             "current_period_start": datetime.utcnow(),
             "current_period_end": datetime.utcnow() + timedelta(days=30)
         })
@@ -243,8 +243,8 @@ class TestMagicEditApply:
             "user_id": user_id,
             "plan_type": PlanType.PRO,
             "status": "active",
-            "posts_used": 5,
-            "posts_limit": 50,
+            "words_used": 7500,
+            "words_limit": 75000,
             "current_period_start": datetime.utcnow(),
             "current_period_end": datetime.utcnow() + timedelta(days=30)
         })
@@ -281,7 +281,7 @@ class TestMagicEditApply:
         assert post["bodyMd"] == "Modified paragraph with updated text."
 
     async def test_apply_edit_increments_quota(self, authenticated_client, test_user_with_id, db):
-        """Applying edit should increment quota usage."""
+        """Applying edit should NOT increment quota (already counted during edit-selection)."""
         user_id = test_user_with_id["_id"]
         post_id = ObjectId()
         sub_id = ObjectId()
@@ -291,8 +291,8 @@ class TestMagicEditApply:
             "user_id": user_id,
             "plan_type": PlanType.STARTER,
             "status": "active",
-            "posts_used": 5,
-            "posts_limit": 10,
+            "words_used": 7500,
+            "words_limit": 75000,
             "current_period_start": datetime.utcnow(),
             "current_period_end": datetime.utcnow() + timedelta(days=30)
         })
@@ -317,9 +317,9 @@ class TestMagicEditApply:
 
         assert response.status_code == 200
 
-        # Verify quota was incremented
+        # Verify quota was NOT incremented (magic edit quota counted during generation, not application)
         subscription = await db.subscriptions.find_one({"_id": sub_id})
-        assert subscription["posts_used"] == 6
+        assert subscription["words_used"] == 7500  # Unchanged
 
     async def test_apply_edit_validates_replacement_text(self, authenticated_client, test_user_with_id, db):
         """Apply edit should reject invalid replacement text."""
@@ -330,8 +330,8 @@ class TestMagicEditApply:
             "user_id": user_id,
             "plan_type": PlanType.PRO,
             "status": "active",
-            "posts_used": 5,
-            "posts_limit": 50,
+            "words_used": 7500,
+            "words_limit": 75000,
             "current_period_start": datetime.utcnow(),
             "current_period_end": datetime.utcnow() + timedelta(days=30)
         })
@@ -377,8 +377,8 @@ class TestMagicEditOffsets:
             "user_id": user_id,
             "plan_type": PlanType.PRO,
             "status": "active",
-            "posts_used": 0,
-            "posts_limit": 50,
+            "words_used": 0,
+            "words_limit": 75000,
             "current_period_start": datetime.utcnow(),
             "current_period_end": datetime.utcnow() + timedelta(days=30)
         })
@@ -463,8 +463,8 @@ class TestMagicEditOffsets:
             "user_id": user_id,
             "plan_type": PlanType.PRO,
             "status": "active",
-            "posts_used": 0,
-            "posts_limit": 50,
+            "words_used": 0,
+            "words_limit": 75000,
             "current_period_start": datetime.utcnow(),
             "current_period_end": datetime.utcnow() + timedelta(days=30)
         })
