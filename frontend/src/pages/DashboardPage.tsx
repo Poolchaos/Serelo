@@ -27,6 +27,9 @@ import {
 } from '../components/common/Skeleton';
 import { Card } from '../components/common';
 import { AccessibleButton } from '../components/AccessibleButton';
+import { logger } from '../utils/logger';
+
+const log = logger.child({ component: 'DashboardPage' });
 
 export function DashboardPage() {
   const { user } = useAuth();
@@ -68,7 +71,7 @@ export function DashboardPage() {
       setRecentActivity(activitiesData);
       setStats(statsData);
     } catch (error) {
-      console.error('Error loading dashboard data:', error);
+      log.error('Error loading dashboard data', { error });
     } finally {
       setIsLoading(false);
     }
