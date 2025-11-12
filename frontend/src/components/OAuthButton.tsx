@@ -15,6 +15,9 @@
 import { useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import type { OAuthProvider } from '../services/oauthService';
+import { logger } from '../utils/logger';
+
+const log = logger.child({ component: 'OAuthButton' });
 
 interface OAuthButtonProps {
   provider: OAuthProvider;
@@ -88,7 +91,7 @@ export function OAuthButton({
       await onInitiate(provider);
     } catch (error) {
       // Error handling is done in parent component
-      console.error('[OAuthButton] Error:', error);
+      log.error('OAuth initiation error', { provider, error });
     } finally {
       setLoading(false);
     }

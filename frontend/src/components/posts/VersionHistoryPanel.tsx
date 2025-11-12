@@ -9,6 +9,9 @@
 import { useState, useEffect } from 'react';
 import { History, RotateCcw, Clock, Loader2, X, ChevronRight } from 'lucide-react';
 import { format, formatDistanceToNow } from 'date-fns';
+import { logger } from '../../utils/logger';
+
+const log = logger.child({ component: 'VersionHistoryPanel' });
 
 interface PostVersion {
   versionNum: number;
@@ -65,7 +68,7 @@ export function VersionHistoryPanel({
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Failed to load versions';
       setError(message);
-      console.error('Version history error:', err);
+      log.error('Failed to load version history', { postId, error: err });
     } finally {
       setLoading(false);
     }
@@ -103,7 +106,7 @@ export function VersionHistoryPanel({
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Failed to restore version';
       setError(message);
-      console.error('Version restore error:', err);
+      log.error('Failed to restore version', { postId, versionNum, error: err });
     } finally {
       setRestoring(false);
     }
