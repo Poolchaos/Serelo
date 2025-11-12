@@ -8,6 +8,9 @@
 
 import { useState, useEffect, useRef } from 'react';
 import toast from 'react-hot-toast';
+import { logger } from '../utils/logger';
+
+const log = logger.child({ component: 'useSseJobProgress' });
 
 interface BulkPostStatus {
   rowIndex: number;
@@ -84,7 +87,7 @@ export function useSseJobProgress(bulkJobId: string | null): UseSseJobProgressRe
 
         const progressData: BulkJobProgress = await response.json();
 
-        console.log('📥 Initial progress loaded:', {
+        log.debug('Initial bulk job progress loaded', {
           bulkJobId,
           totalPosts: progressData.totalPosts,
           postsStatusCount: progressData.postsStatus?.length,
@@ -100,7 +103,7 @@ export function useSseJobProgress(bulkJobId: string | null): UseSseJobProgressRe
         }
 
       } catch (err) {
-        console.error('Error fetching initial progress:', err);
+        log.error('Failed to fetch initial bulk job progress', { error: err, bulkJobId });
         setError(err instanceof Error ? err.message : 'Failed to load progress');
         setIsLoading(false);
         return;
@@ -114,7 +117,7 @@ export function useSseJobProgress(bulkJobId: string | null): UseSseJobProgressRe
       );
 
       eventSource.onopen = () => {
-        console.log('✅ SSE connection established');
+        log.info('SSE connection established for bulk job progress', { bulkJobId });
         setIsConnected(true);
         setError(null);
       };
@@ -124,7 +127,7 @@ export function useSseJobProgress(bulkJobId: string | null): UseSseJobProgressRe
           const data = JSON.parse(event.data);
 
           if (data.type === 'progress') {
-            console.log('📊 Progress update received:', {
+            log.debug('Bulk job progress update received', {
               totalPosts: data.totalPosts,
               postsStatusCount: data.postsStatus?.length,
               completedPosts: data.completedPosts,
@@ -166,12 +169,12 @@ export function useSseJobProgress(bulkJobId: string | null): UseSseJobProgressRe
             setIsConnected(false);
           }
         } catch (err) {
-          console.error('Error parsing SSE data:', err);
+          log.error('Failed to parse SSE progress data', { error: err });
         }
       };
 
       eventSource.onerror = (err) => {
-        console.error('❌ SSE connection error:', err);
+        log.error('SSE connection error for bulk job progress', { error: err, bulkJobId });
         setError('Lost connection to progress updates');
         setIsConnected(false);
         eventSource.close();
@@ -188,7 +191,7 @@ export function useSseJobProgress(bulkJobId: string | null): UseSseJobProgressRe
     // Cleanup on unmount or jobId change
     return () => {
       if (eventSourceRef.current) {
-        console.log('🧹 Cleaning up SSE connection');
+        log.debug('Cleaning up SSE connection for bulk job', { bulkJobId });
         eventSourceRef.current.close();
         eventSourceRef.current = null;
         setIsConnected(false);
