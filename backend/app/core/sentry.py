@@ -42,14 +42,14 @@ SENSITIVE_FIELDS = {
 def filter_sensitive_data(event: Dict[str, Any], hint: Dict[str, Any]) -> Optional[Dict[str, Any]]:
     """
     Filter sensitive data from Sentry events before sending.
-    
+
     Redacts passwords, tokens, API keys, and other sensitive information
     from request data, extra context, and exception messages.
-    
+
     Args:
         event: Sentry event dictionary
         hint: Additional context about the event
-        
+
     Returns:
         Filtered event or None to drop the event
     """
@@ -58,18 +58,18 @@ def filter_sensitive_data(event: Dict[str, Any], hint: Dict[str, Any]) -> Option
         data = event["request"]["data"]
         if isinstance(data, dict):
             _redact_dict(data, SENSITIVE_FIELDS)
-    
+
     # Redact sensitive data from extra context
     if "extra" in event:
         _redact_dict(event["extra"], SENSITIVE_FIELDS)
-    
+
     # Redact sensitive data from headers
     if "request" in event and "headers" in event["request"]:
         headers = event["request"]["headers"]
         for key in SENSITIVE_FIELDS:
             if key in headers:
                 headers[key] = "[REDACTED]"
-    
+
     # Redact sensitive data from query strings while preserving safe params
     if "request" in event and "query_string" in event["request"]:
         query_string = event["request"]["query_string"]
@@ -88,14 +88,14 @@ def filter_sensitive_data(event: Dict[str, Any], hint: Dict[str, Any]) -> Option
                 # If parsing fails, check if contains sensitive fields
                 if any(field in query_string.lower() for field in ["token", "key", "secret", "password"]):
                     event["request"]["query_string"] = "[REDACTED]"
-    
+
     return event
 
 
 def _redact_dict(data: dict, sensitive_fields: set) -> None:
     """
     Recursively redact sensitive fields from dictionary.
-    
+
     Args:
         data: Dictionary to redact
         sensitive_fields: Set of field names to redact
@@ -110,13 +110,13 @@ def _redact_dict(data: dict, sensitive_fields: set) -> None:
 def init_sentry() -> None:
     """
     Initialize Sentry SDK for error tracking and performance monitoring.
-    
+
     Configured integrations:
     - FastAPI: Captures API errors with request context
     - Celery: Tracks background task failures
     - Redis: Monitors cache operations
     - Logging: Captures log messages (WARNING and above)
-    
+
     Features:
     - Automatic error grouping and deduplication
     - User context attachment (email, plan, user ID)
@@ -126,16 +126,16 @@ def init_sentry() -> None:
     if not settings.SENTRY_DSN:
         logger.info("Sentry DSN not configured, skipping initialization")
         return
-    
+
     # Determine environment
     environment = settings.SENTRY_ENVIRONMENT or settings.ENVIRONMENT
-    
+
     # Configure logging integration to capture WARNING and above
     logging_integration = LoggingIntegration(
         level=logging.INFO,  # Capture info and above
         event_level=logging.WARNING  # Send WARNING and above as events
     )
-    
+
     try:
         sentry_sdk.init(
             dsn=settings.SENTRY_DSN,
@@ -158,7 +158,7 @@ def init_sentry() -> None:
             max_breadcrumbs=50,  # Keep last 50 breadcrumbs for context
             debug=environment == "development",  # Enable debug mode in development
         )
-        
+
         logger.info(
             f"Sentry initialized successfully",
             extra={
@@ -174,10 +174,10 @@ def init_sentry() -> None:
 def set_user_context(user_id: str, email: str, plan_type: str = "free") -> None:
     """
     Set user context for Sentry error tracking.
-    
+
     This enriches error reports with user information, making it easier
     to identify affected users and prioritize fixes.
-    
+
     Args:
         user_id: User's database ID
         email: User's email address (partially redacted in production)
@@ -192,7 +192,7 @@ def set_user_context(user_id: str, email: str, plan_type: str = "free") -> None:
             # Show first 2 chars of username + masked + domain
             redacted_username = username[:2] + "***" if len(username) > 2 else "***"
             email = f"{redacted_username}@{domain}"
-    
+
     sentry_sdk.set_user({
         "id": user_id,
         "email": email,
@@ -208,7 +208,7 @@ def clear_user_context() -> None:
 def capture_message(message: str, level: str = "info", **extra) -> None:
     """
     Capture a custom message in Sentry with optional extra context.
-    
+
     Args:
         message: Message to capture
         level: Severity level (debug, info, warning, error, fatal)
@@ -220,7 +220,7 @@ def capture_message(message: str, level: str = "info", **extra) -> None:
 def capture_exception(error: Exception, **extra) -> None:
     """
     Manually capture an exception in Sentry with optional extra context.
-    
+
     Args:
         error: Exception to capture
         **extra: Additional context to attach to the exception
