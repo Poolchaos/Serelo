@@ -8,6 +8,9 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { authService } from '../services/authService';
+import { logger } from '../utils/logger';
+
+const log = logger.child({ component: 'useEventSource' });
 
 /**
  * SSE Event structure from backend
@@ -75,7 +78,7 @@ export function useEventSource() {
     const token = authService.getAccessToken();
 
     if (!token) {
-      console.warn('[SSE] No access token available, skipping SSE connection');
+      log.warn('No access token available, skipping SSE connection');
       setError(new Error('Not authenticated'));
       return;
     }
@@ -84,7 +87,7 @@ export function useEventSource() {
     // (EventSource doesn't support custom headers)
     const url = `http://localhost:8000/api/v1/events?token=${token}`;
 
-    console.log('[SSE] Establishing connection...');
+    log.info('Establishing SSE connection');
 
     // Create EventSource connection
     const eventSource = new EventSource(url, {
@@ -93,7 +96,7 @@ export function useEventSource() {
 
     // Connection opened
     eventSource.onopen = () => {
-      console.log('[SSE] Connection established');
+      log.info('SSE connection established');
       setConnected(true);
       setError(null);
     };
@@ -102,25 +105,25 @@ export function useEventSource() {
     eventSource.onmessage = (event) => {
       try {
         const data: SSEEvent = JSON.parse(event.data);
-        console.log('[SSE] Event received:', data.type, data);
+        log.debug('SSE event received', { type: data.type, jobId: data.jobId });
         setLastEvent(data);
       } catch (err) {
-        console.error('[SSE] Failed to parse event data:', err, event.data);
+        log.error('Failed to parse SSE event data', { error: err, data: event.data });
       }
     };
 
     // Connection error
     eventSource.onerror = (err) => {
-      console.error('[SSE] Connection error:', err);
+      log.error('SSE connection error', { error: err });
       setConnected(false);
 
       // Check if connection is in CLOSED state (won't reconnect)
       if (eventSource.readyState === EventSource.CLOSED) {
-        console.log('[SSE] Connection closed permanently');
+        log.info('SSE connection closed permanently');
         setError(new Error('SSE connection closed'));
       } else {
         // EventSource will automatically attempt to reconnect
-        console.log('[SSE] Connection lost, will attempt to reconnect...');
+        log.info('SSE connection lost, will attempt to reconnect');
         setError(new Error('SSE connection error (reconnecting...)'));
       }
     };
@@ -130,7 +133,7 @@ export function useEventSource() {
 
     // Cleanup function
     return () => {
-      console.log('[SSE] Closing connection');
+      log.debug('Closing SSE connection');
 
       if (eventSourceRef.current) {
         eventSourceRef.current.close();

@@ -13,6 +13,9 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useAuth } from './useAuth';
 import { httpClient } from '../services/httpClient';
+import { logger } from '../utils/logger';
+
+const log = logger.child({ component: 'useUserPlan' });
 
 export interface PlanInfo {
   plan_type: 'free' | 'starter' | 'pro';
@@ -82,7 +85,7 @@ export function useUserPlan(): UserPlanData {
       const response = await httpClient.get<PlanInfo[]>(url);
       setPlans(response.data);
     } catch (err) {
-      console.error('Error fetching plans:', err);
+      log.error('Failed to fetch billing plans', { error: err });
       setError(err instanceof Error ? err.message : 'Failed to load plans');
     }
   }, []);
@@ -92,7 +95,7 @@ export function useUserPlan(): UserPlanData {
       const response = await httpClient.get<SubscriptionInfo>(`${API_BASE}/billing/subscription`);
       setSubscription(response.data);
     } catch (err) {
-      console.error('Error fetching subscription:', err);
+      log.error('Failed to fetch subscription', { error: err });
       setError(err instanceof Error ? err.message : 'Failed to load subscription');
     }
   }, []);
@@ -102,7 +105,7 @@ export function useUserPlan(): UserPlanData {
       const response = await httpClient.get<UsageInfo>(`${API_BASE}/billing/usage`);
       setUsage(response.data);
     } catch (err) {
-      console.error('Error fetching usage:', err);
+      log.error('Failed to fetch usage data', { error: err });
       setError(err instanceof Error ? err.message : 'Failed to load usage');
     }
   }, []);
@@ -118,7 +121,7 @@ export function useUserPlan(): UserPlanData {
         fetchUsage(),
       ]);
     } catch (err) {
-      console.error('Error refetching plan data:', err);
+      log.error('Failed to refetch plan data', { error: err });
     } finally {
       setIsLoading(false);
     }
@@ -137,7 +140,7 @@ export function useUserPlan(): UserPlanData {
 
       return usage.posts_remaining > 0;
     } catch (err) {
-      console.error('Error checking usage limit:', err);
+      log.error('Failed to check usage limit', { error: err });
       return false;
     }
   }, [usage]);
