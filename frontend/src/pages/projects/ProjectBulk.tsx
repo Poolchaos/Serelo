@@ -119,7 +119,7 @@ export function ProjectBulk() {
               </li>
               <li className="flex items-start gap-2">
                 <CheckCircle className="w-5 h-5 text-green-600 flex-shrink-0 mt-0.5" />
-                <span className="text-gray-700">Your current post limit ({subscription.posts_limit}/month)</span>
+                <span className="text-gray-700">Your current word limit ({subscription.words_limit.toLocaleString()}/month)</span>
               </li>
               <li className="flex items-start gap-2">
                 <CheckCircle className="w-5 h-5 text-green-600 flex-shrink-0 mt-0.5" />

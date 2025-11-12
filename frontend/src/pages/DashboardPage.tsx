@@ -251,12 +251,12 @@ export function DashboardPage() {
                 </svg>
               </div>
               <div className="ml-4">
-                <p className="text-sm font-medium text-gray-500">Total Posts</p>
+                <p className="text-sm font-medium text-gray-500">Total Words</p>
                 <p className="text-2xl font-bold text-gray-900">
-                  {stats?.totals.posts ?? usage?.posts_used ?? 0}
+                  {(usage?.words_used ?? 0).toLocaleString()}
                 </p>
                 <p className="text-xs text-gray-500 mt-1">
-                  {stats?.averages.posts_per_project.toFixed(1) ?? 0} avg per project
+                  ~{Math.floor((usage?.words_used ?? 0) / 1500)} posts generated
                 </p>
               </div>
             </div>
@@ -289,9 +289,9 @@ export function DashboardPage() {
                 </svg>
               </div>
               <div className="ml-4">
-                <p className="text-sm font-medium text-gray-500">Content Posts Remaining</p>
+                <p className="text-sm font-medium text-gray-500">Words Remaining</p>
                 <p className="text-2xl font-bold text-gray-900">
-                  {usage?.posts_remaining === -1 ? '∞' : (usage?.posts_remaining ?? 10)}
+                  {usage?.words_remaining === -1 ? '∞' : (usage?.words_remaining ?? 10000).toLocaleString()}
                 </p>
                 <p className="text-xs text-gray-500 mt-1 capitalize">
                   {subscription?.plan_type ?? 'Free'} plan

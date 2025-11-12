@@ -21,7 +21,7 @@ export interface PlanInfo {
   plan_type: 'free' | 'starter' | 'pro';
   name: string;
   price: number;
-  post_limit: number;
+  word_limit: number;
   features: string[];
   is_popular?: boolean;
 }
@@ -29,8 +29,8 @@ export interface PlanInfo {
 export interface SubscriptionInfo {
   plan_type: 'free' | 'starter' | 'pro';
   status: 'active' | 'cancelled' | 'expired' | 'pending';
-  posts_used: number;
-  posts_limit: number;
+  words_used: number;
+  words_limit: number;
   billing_cycle_start?: string;
   billing_cycle_end?: string;
   next_billing_date?: string;
@@ -40,9 +40,9 @@ export interface SubscriptionInfo {
 }
 
 export interface UsageInfo {
-  posts_used: number;
-  posts_limit: number;
-  posts_remaining: number;
+  words_used: number;
+  words_limit: number;
+  words_remaining: number;
   usage_percentage: number;
 }
 
@@ -134,11 +134,11 @@ export function useUserPlan(): UserPlanData {
       if (!usage) return false;
 
       // Unlimited plans always have usage available
-      if (usage.posts_limit === -1 || usage.posts_remaining === -1) {
+      if (usage.words_limit === -1 || usage.words_remaining === -1) {
         return true;
       }
 
-      return usage.posts_remaining > 0;
+      return usage.words_remaining > 0;
     } catch (err) {
       log.error('Failed to check usage limit', { error: err });
       return false;
@@ -148,28 +148,38 @@ export function useUserPlan(): UserPlanData {
   const getUsageWarningMessage = useCallback((): string | null => {
     if (!usage) return null;
 
-    const { usage_percentage, posts_remaining, posts_used, posts_limit } = usage;
+    const { usage_percentage, words_remaining, words_used, words_limit } = usage;
 
     // Skip warnings for unlimited plans
-    if (posts_limit === -1) {
+    if (words_limit === -1) {
       return null;
     }
 
     // If user has exceeded limit (after downgrade/cancellation)
-    if (posts_used > posts_limit) {
-      return `You have exceeded your monthly limit (${posts_used}/${posts_limit} posts used). Please wait for your billing cycle to reset or upgrade your plan.`;
+    if (words_used > words_limit) {
+      return `You have exceeded your monthly limit (${words_used.toLocaleString()}/${words_limit.toLocaleString()} words used). Please wait for your billing cycle to reset or upgrade your plan.`;
     }
 
-    if (posts_remaining === 0) {
-      return 'You have reached your monthly post limit. Please upgrade your plan to continue.';
+    // Critical warning: 90% or more used
+    if (usage_percentage >= 90 && words_remaining < 5000) {
+      return `Critical: Only ${words_remaining.toLocaleString()} words remaining this month!`;
+    }
+
+    // High usage warning: 75-89% used
+    if (usage_percentage >= 75 && words_remaining < 15000) {
+      return `Warning: ${words_remaining.toLocaleString()} words remaining. Consider upgrading to avoid interruptions.`;
+    }
+
+    if (words_remaining === 0) {
+      return 'You have reached your monthly word limit. Please upgrade your plan to continue.';
     }
 
     if (usage_percentage >= 90) {
-      return `You have used ${Math.min(usage_percentage, 100).toFixed(0)}% of your monthly posts. Consider upgrading to avoid interruption.`;
+      return `You have used ${Math.min(usage_percentage, 100).toFixed(0)}% of your monthly words. Consider upgrading to avoid interruption.`;
     }
 
     if (usage_percentage >= 75) {
-      return `You have ${posts_remaining} posts remaining this month.`;
+      return `You have ${words_remaining.toLocaleString()} words remaining this month.`;
     }
 
     return null;
