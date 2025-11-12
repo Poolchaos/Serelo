@@ -39,6 +39,9 @@ import {
   Shield,
   TrendingUp
 } from 'lucide-react';
+import { logger } from '../utils/logger';
+
+const log = logger.child({ component: 'SocialAccountsPage' });
 
 export function SocialAccountsPage() {
   const [loading, setLoading] = useState(true);
@@ -90,7 +93,7 @@ export function SocialAccountsPage() {
       const response = await socialMediaService.listConnectedAccounts();
       setAccounts(response.accounts);
     } catch (error) {
-      console.error('Error loading accounts:', error);
+      log.error('Error loading accounts', { error });
       toast.error('Failed to load connected accounts');
     } finally {
       setLoading(false);
@@ -102,7 +105,7 @@ export function SocialAccountsPage() {
       const quotaData = await socialMediaService.getQuotaStatus();
       setQuota(quotaData);
     } catch (error) {
-      console.error('Error loading quota:', error);
+      log.error('Error loading quota', { error });
     }
   };
 
@@ -128,7 +131,7 @@ export function SocialAccountsPage() {
       // Full page redirect to OAuth provider (mobile-friendly)
       window.location.href = authorization_url;
     } catch (error) {
-      console.error('Error initiating OAuth:', error);
+      log.error('Error initiating OAuth', { error, platform });
       toast.error('Failed to start connection process');
       setIsConnecting(false);
     }
@@ -141,7 +144,7 @@ export function SocialAccountsPage() {
       toast.success('Account verified successfully');
       await loadAccounts();
     } catch (error) {
-      console.error('Error verifying account:', error);
+      log.error('Error verifying account', { error, accountId });
       toast.error('Failed to verify account');
     } finally {
       setVerifyingId(null);
@@ -163,7 +166,7 @@ export function SocialAccountsPage() {
       await loadAccounts();
       await loadQuota();
     } catch (error) {
-      console.error('Error disconnecting account:', error);
+      log.error('Error disconnecting account', { error, accountId: accountToDisconnect.id });
       toast.error('Failed to disconnect account');
     } finally {
       setDeletingId(null);
@@ -189,7 +192,7 @@ export function SocialAccountsPage() {
       setCurrentPlatform(null);
       setOauthData(null);
     } catch (error) {
-      console.error('Error connecting destination:', error);
+      log.error('Error connecting destination', { error });
       toast.error('Failed to connect destination');
       throw error; // Re-throw so modal can handle it
     }
