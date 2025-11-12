@@ -41,8 +41,8 @@ class TestSubscriptionReactivation:
             plan_type=PlanType.STARTER,
             status=SubscriptionStatus.ACTIVE,
             cancel_at_period_end=True,  # Marked for cancellation
-            posts_used=10,
-            posts_limit=50,
+            words_used=15000,
+            words_limit=75000,
             billing_cycle_start=now - timedelta(days=15),
             billing_cycle_end=billing_cycle_end,
             next_billing_date=billing_cycle_end,
@@ -94,8 +94,8 @@ class TestSubscriptionReactivation:
             plan_type=PlanType.STARTER,
             status=SubscriptionStatus.CANCELLED,  # Fully cancelled
             cancel_at_period_end=True,
-            posts_used=45,
-            posts_limit=50,
+            words_used=67500,
+            words_limit=75000,
             billing_cycle_end=billing_cycle_end,
             cancelled_at=now - timedelta(days=20)
         )
@@ -129,8 +129,8 @@ class TestPlanBasedUIData:
             user_id=user_id,
             plan_type=PlanType.PRO,
             status=SubscriptionStatus.ACTIVE,
-            posts_used=25,
-            posts_limit=150,
+            words_used=37500,
+            words_limit=225000,
             billing_cycle_start=now - timedelta(days=10),
             billing_cycle_end=now + timedelta(days=20),
             amount=999.00,
@@ -162,8 +162,8 @@ class TestPlanBasedUIData:
             user_id=user_id,
             plan_type=PlanType.BUSINESS,
             status=SubscriptionStatus.ACTIVE,
-            posts_used=50,
-            posts_limit=300,
+            words_used=75000,
+            words_limit=450000,
             billing_cycle_start=now - timedelta(days=5),
             billing_cycle_end=now + timedelta(days=25),
             next_billing_date=now + timedelta(days=25),
@@ -181,15 +181,15 @@ class TestPlanBasedUIData:
         # Verify all UI display fields are present
         assert data["plan_type"] == "business"
         assert data["status"] == "active"
-        assert data["posts_used"] == 50
-        assert data["posts_limit"] == 300
+        assert data["words_used"] == 75000  # 50 posts × 1500 words
+        assert data["words_limit"] == 450000  # 300 posts × 1500 words (Business plan)
         assert "billing_cycle_end" in data
         assert "next_billing_date" in data
         assert data["amount"] == 1999.00
         assert data["currency"] == "ZAR"
 
         # Verify usage percentage can be calculated for UI progress bars
-        usage_percent = (data["posts_used"] / data["posts_limit"]) * 100
+        usage_percent = (data["words_used"] / data["words_limit"]) * 100
         assert usage_percent == pytest.approx(16.67, rel=0.1)
 
     @pytest.mark.asyncio
@@ -214,8 +214,8 @@ class TestPlanBasedUIData:
                 user_id=user_id,
                 plan_type=plan_type,
                 status=SubscriptionStatus.ACTIVE,
-                posts_used=5,
-                posts_limit=PLAN_DEFINITIONS[plan_type]["post_limit"],
+                words_used=7500,
+                words_limit=PLAN_DEFINITIONS[plan_type]["word_limit"],
                 billing_cycle_end=datetime.utcnow() + timedelta(days=20)
             )
 
@@ -261,8 +261,8 @@ class TestPlanBasedFeatureGating:
             user_id=user_id,
             plan_type=PlanType.FREE,
             status=SubscriptionStatus.ACTIVE,
-            posts_used=10,
-            posts_limit=10,
+            words_used=15000,
+            words_limit=15000,
             billing_cycle_end=datetime.utcnow() + timedelta(days=30)
         )
 
@@ -311,8 +311,8 @@ class TestPlanBasedFeatureGating:
             user_id=user_id,
             plan_type=PlanType.STARTER,
             status=SubscriptionStatus.ACTIVE,
-            posts_used=50,
-            posts_limit=50,
+            words_used=75000,
+            words_limit=75000,
             billing_cycle_end=datetime.utcnow() + timedelta(days=20)
         )
 
@@ -344,8 +344,8 @@ class TestPlanBasedFeatureGating:
             user_id=user_id,
             plan_type=PlanType.PRO,
             status=SubscriptionStatus.ACTIVE,
-            posts_used=100,
-            posts_limit=150,
+            words_used=150000,
+            words_limit=225000,
             billing_cycle_end=datetime.utcnow() + timedelta(days=20)
         )
 
@@ -356,10 +356,10 @@ class TestPlanBasedFeatureGating:
         assert response.status_code == 200
         data = response.json()
 
-        assert data["posts_limit"] == 150
-        assert data["posts_used"] == 100
+        assert data["words_limit"] == 225000  # PRO plan: 300K words ≈ 150 posts * 1500 words
+        assert data["words_used"] == 150000  # 100 posts * 1500 words average
         # Verify user has quota remaining
-        assert data["posts_used"] < data["posts_limit"]
+        assert data["words_used"] < data["words_limit"]
 
 
 class TestPlanDowngrades:
@@ -378,8 +378,8 @@ class TestPlanDowngrades:
             user_id=user_id,
             plan_type=PlanType.PRO,
             status=SubscriptionStatus.ACTIVE,
-            posts_used=75,
-            posts_limit=150,
+            words_used=112500,
+            words_limit=225000,
             billing_cycle_end=now + timedelta(days=20)
         )
 
@@ -428,8 +428,8 @@ class TestPlanDowngrades:
             user_id=user_id,
             plan_type=PlanType.PRO,
             status=SubscriptionStatus.ACTIVE,
-            posts_used=50,
-            posts_limit=150,
+            words_used=75000,
+            words_limit=225000,
             billing_cycle_end=billing_cycle_end,
             downgrade_to=None  # No pending downgrade
         )
@@ -461,8 +461,8 @@ class TestPlanDowngrades:
             user_id=user_id,
             plan_type=PlanType.PRO,
             status=SubscriptionStatus.ACTIVE,
-            posts_used=100,  # More than Starter's 50 limit
-            posts_limit=150,
+            words_used=150000,  # More than Starter's 50 limit
+            words_limit=225000,
             billing_cycle_end=datetime.utcnow() + timedelta(days=20)
         )
 
@@ -472,8 +472,8 @@ class TestPlanDowngrades:
         # This would need a dedicated downgrade endpoint that checks usage
         # For now, document expected behavior:
 
-        starter_limit = PLAN_DEFINITIONS[PlanType.STARTER]["post_limit"]
-        current_usage = subscription.posts_used
+        starter_limit = PLAN_DEFINITIONS[PlanType.STARTER]["word_limit"]
+        current_usage = subscription.words_used
 
         # Verify usage exceeds new limit
         assert current_usage > starter_limit
@@ -538,8 +538,8 @@ class TestCurrencyPricingDisplay:
             user_id=user_id,
             plan_type=PlanType.STARTER,
             status=SubscriptionStatus.ACTIVE,
-            posts_used=10,
-            posts_limit=50,
+            words_used=15000,
+            words_limit=75000,
             billing_cycle_end=datetime.utcnow() + timedelta(days=20),
             amount=399.00,
             currency="ZAR"
@@ -575,8 +575,8 @@ class TestPlanLimitsEnforcement:
             user_id=user_id,
             plan_type=PlanType.ENTERPRISE,
             status=SubscriptionStatus.ACTIVE,
-            posts_used=5000,  # Very high usage
-            posts_limit=999999,  # Effectively unlimited
+            words_used=7500000,  # Very high usage
+            words_limit=1499998500,  # Effectively unlimited
             billing_cycle_end=datetime.utcnow() + timedelta(days=20)
         )
 
@@ -588,7 +588,7 @@ class TestPlanLimitsEnforcement:
         data = response.json()
 
         # Verify high limit
-        assert data["posts_limit"] >= 999999 or data["posts_limit"] == -1
+        assert data["words_limit"] >= 999999 or data["words_limit"] == -1
 
     @pytest.mark.asyncio
     async def test_quota_resets_on_billing_cycle(
@@ -606,8 +606,8 @@ class TestPlanLimitsEnforcement:
             user_id=user_id,
             plan_type=PlanType.STARTER,
             status=SubscriptionStatus.ACTIVE,
-            posts_used=0,  # Should be reset
-            posts_limit=50,
+            words_used=0,  # Should be reset
+            words_limit=75000,
             billing_cycle_start=now,  # New cycle started
             billing_cycle_end=new_cycle_end
         )
@@ -620,7 +620,7 @@ class TestPlanLimitsEnforcement:
         data = response.json()
 
         # Quota should be reset or low
-        assert data["posts_used"] < data["posts_limit"]
+        assert data["words_used"] < data["words_limit"]
 
     @pytest.mark.asyncio
     async def test_cancelled_plan_blocks_feature_access(
@@ -634,8 +634,8 @@ class TestPlanLimitsEnforcement:
             user_id=user_id,
             plan_type=PlanType.PRO,
             status=SubscriptionStatus.CANCELLED,
-            posts_used=100,
-            posts_limit=150,
+            words_used=150000,
+            words_limit=225000,
             billing_cycle_end=datetime.utcnow() - timedelta(days=5)  # Ended
         )
 
@@ -649,7 +649,7 @@ class TestPlanLimitsEnforcement:
         # System auto-creates FREE subscription after paid plan cancels
         assert data["status"] == "active"
         assert data["plan_type"] == "free"
-        assert data["posts_limit"] == 10  # Free tier limit
+        assert data["words_limit"] == 10000  # Free tier limit (10K words)
 
         # Verify cancelled PRO subscription still exists in database
         cancelled_sub = await db.subscriptions.find_one({

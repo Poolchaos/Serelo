@@ -42,7 +42,7 @@ async def test_user_with_quota(db):
         "plan": "PRO",
         "status": "active",
         "posts_remaining": 50,
-        "posts_used": 10,
+        "words_used": 15000,
         "refund_history": [],
         "createdAt": datetime.utcnow(),
         "updatedAt": datetime.utcnow()
@@ -67,7 +67,7 @@ async def test_user_no_quota(db):
         "plan": "FREE",
         "status": "active",
         "posts_remaining": 0,
-        "posts_used": 5,
+        "words_used": 7500,
         "refund_history": [],
         "createdAt": datetime.utcnow(),
         "updatedAt": datetime.utcnow()

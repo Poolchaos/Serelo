@@ -36,8 +36,8 @@ class TestMagicEditE2E:
                 "user_id": user_id,
                 "plan_type": "PRO",
                 "status": "active",
-                "posts_used": 5,
-                "posts_limit": 50,
+                "words_used": 7500,
+                "words_limit": 75000,
                 "current_period_start": datetime.utcnow(),
                 "current_period_end": datetime.utcnow() + timedelta(days=30)
             })
@@ -102,7 +102,7 @@ class TestMagicEditE2E:
 
             # Verify quota was incremented
             subscription = await db.subscriptions.find_one({"user_id": user_id})
-            assert subscription["posts_used"] == 6  # Incremented from 5
+            assert subscription["words_used"] == 6  # Incremented from 5
 
             await browser.close()
 
@@ -125,8 +125,8 @@ class TestMagicEditE2E:
                 "user_id": user_id,
                 "plan_type": "PRO",
                 "status": "active",
-                "posts_used": 3,
-                "posts_limit": 50,
+                "words_used": 4500,
+                "words_limit": 75000,
             })
 
             post_id = ObjectId()
@@ -167,7 +167,7 @@ class TestMagicEditE2E:
 
             # Verify quota NOT incremented yet
             sub_check = await db.subscriptions.find_one({"user_id": user_id})
-            assert sub_check["posts_used"] == 3  # Still 3, not incremented
+            assert sub_check["words_used"] == 3  # Still 3, not incremented
 
             # Now accept
             await page.click('button:has-text("Accept")')
@@ -179,7 +179,7 @@ class TestMagicEditE2E:
 
             # Verify quota NOW incremented (only once)
             final_sub = await db.subscriptions.find_one({"user_id": user_id})
-            assert final_sub["posts_used"] == 4  # Incremented by 1, not 2
+            assert final_sub["words_used"] == 4  # Incremented by 1, not 2
 
             await browser.close()
 
@@ -202,8 +202,8 @@ class TestMagicEditE2E:
                 "user_id": user_id,
                 "plan_type": "STARTER",
                 "status": "active",
-                "posts_used": 10,
-                "posts_limit": 10,  # At limit!
+                "words_used": 15000,
+                "words_limit": 15000,  # At limit!
             })
 
             post_id = ObjectId()
@@ -258,8 +258,8 @@ class TestBillingFlowE2E:
                 "user_id": user_id,
                 "plan_type": "STARTER",
                 "status": "active",
-                "posts_used": 5,
-                "posts_limit": 10,
+                "words_used": 7500,
+                "words_limit": 15000,
             })
 
             # Login
@@ -306,8 +306,8 @@ class TestBillingFlowE2E:
                 "user_id": user_id,
                 "plan_type": "ENTERPRISE",
                 "status": "active",
-                "posts_used": 150,
-                "posts_limit": -1,  # Unlimited
+                "words_used": 225000,
+                "words_limit": -1,  # Unlimited
             })
 
             # Login
@@ -356,8 +356,8 @@ class TestBillingFlowE2E:
                 "plan_type": "PRO",
                 "status": "active",
                 "cancel_at_period_end": True,  # Cancelled
-                "posts_used": 20,
-                "posts_limit": 50,
+                "words_used": 30000,
+                "words_limit": 75000,
                 "current_period_end": datetime.utcnow() + timedelta(days=15)
             })
 
@@ -409,8 +409,8 @@ class TestSecurityE2E:
                 "user_id": user_id,
                 "plan_type": "PRO",
                 "status": "active",
-                "posts_used": 0,
-                "posts_limit": 50,
+                "words_used": 0,
+                "words_limit": 75000,
             })
 
             post_id = ObjectId()
@@ -439,9 +439,9 @@ class TestSecurityE2E:
             # Should see security error
             await expect(page.locator('text=Invalid input detected')).to_be_visible(timeout=5000)
 
-            # Verify NO generation occurred (posts_used still 0)
+            # Verify NO generation occurred (words_used still 0)
             sub_check = await db.subscriptions.find_one({"user_id": user_id})
-            assert sub_check["posts_used"] == 0
+            assert sub_check["words_used"] == 0
 
             await browser.close()
 
