@@ -18,8 +18,9 @@ import { Layout } from '../components/layout/Layout';
 import { Skeleton } from '../components/common/Skeleton';
 import { Banner } from '../components/common/Banner';
 import { AccessibleButton } from '../components/AccessibleButton';
+import { PromptTemplateEditorModal } from '../components/promptTemplates/PromptTemplateEditorModal';
 import { promptTemplateService } from '../services/promptTemplateService';
-import type { PromptTemplate, PromptTemplateScope, LLMProvider } from '../types/promptTemplate';
+import type { PromptTemplate, PromptTemplateScope, LLMProvider, CreatePromptTemplateData, UpdatePromptTemplateData } from '../types/promptTemplate';
 import { logger } from '../utils/logger';
 
 const log = logger.child({ component: 'PromptTemplatesPage' });
@@ -28,6 +29,11 @@ export function PromptTemplatesPage() {
   const [templates, setTemplates] = useState<PromptTemplate[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  // Modal state
+  const [isEditorOpen, setIsEditorOpen] = useState(false);
+  const [editingTemplate, setEditingTemplate] = useState<PromptTemplate | undefined>(undefined);
+  const [editorMode, setEditorMode] = useState<'create' | 'edit'>('create');
 
   // Filters
   const [scopeFilter, setScopeFilter] = useState<PromptTemplateScope | 'all'>('all');
@@ -78,12 +84,32 @@ export function PromptTemplatesPage() {
 
   const handleCreateTemplate = () => {
     log.info('Opening create template modal');
-    // TODO: Implement modal
+    setEditingTemplate(undefined);
+    setEditorMode('create');
+    setIsEditorOpen(true);
   };
 
   const handleEditTemplate = (template: PromptTemplate) => {
     log.info('Opening edit template modal', { id: template._id });
-    // TODO: Implement modal
+    setEditingTemplate(template);
+    setEditorMode('edit');
+    setIsEditorOpen(true);
+  };
+
+  const handleSaveTemplate = async (data: CreatePromptTemplateData | UpdatePromptTemplateData) => {
+    try {
+      if (editorMode === 'create') {
+        await promptTemplateService.create(data as CreatePromptTemplateData);
+        log.info('Created template', { name: data.name });
+      } else if (editingTemplate) {
+        await promptTemplateService.update(editingTemplate._id, data);
+        log.info('Updated template', { id: editingTemplate._id });
+      }
+      loadTemplates();
+    } catch (err) {
+      log.error('Failed to save template', { error: err, mode: editorMode });
+      throw err;
+    }
   };
 
   const handleDeleteTemplate = async (id: string) => {
@@ -304,6 +330,15 @@ export function PromptTemplatesPage() {
           </>
         )}
       </div>
+
+      {/* Template Editor Modal */}
+      <PromptTemplateEditorModal
+        isOpen={isEditorOpen}
+        onClose={() => setIsEditorOpen(false)}
+        onSave={handleSaveTemplate}
+        template={editingTemplate}
+        mode={editorMode}
+      />
     </Layout>
   );
 }
