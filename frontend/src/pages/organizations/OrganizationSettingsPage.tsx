@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useOrganization } from '../../contexts/OrganizationContext';
 import apiClient from '../../services/apiClient';
-import { Users, Settings, Clock } from 'lucide-react';
+import { Users, Settings, Clock, CreditCard } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
 
 interface TabProps {
@@ -97,6 +97,12 @@ const OrganizationSettingsPage: React.FC = () => {
           icon={<Users className="h-4 w-4" />}
           path="/organizations/settings/members"
           isActive={isMembersTab}
+        />
+        <Tab
+          label="Billing"
+          icon={<CreditCard className="h-4 w-4" />}
+          path={`/organizations/${currentOrganization.id}/billing`}
+          isActive={false}
         />
         <Tab
           label="Activity"
