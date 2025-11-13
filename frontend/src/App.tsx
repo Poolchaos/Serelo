@@ -41,6 +41,7 @@ import { PublicRoute } from './components/PublicRoute';
 import { ErrorBoundary } from './components/common/ErrorBoundary';
 import { ScrollToTop } from './components/common/ScrollToTop';
 import { AuthProvider } from './contexts/AuthContext';
+import { OrganizationProvider } from './contexts/OrganizationContext';
 import { securityHeadersService } from './services/securityService';
 import { useAccessibility } from './hooks/useAccessibility';
 import { useAuth } from './hooks/useAuth';
@@ -54,6 +55,11 @@ import { ProjectSources } from './pages/projects/ProjectSources';
 import { ProjectPosts } from './pages/projects/ProjectPosts';
 import { ProjectBulk } from './pages/projects/ProjectBulk';
 import { ProjectLinks } from './pages/projects/ProjectLinks';
+
+// Organization pages
+import OrganizationSettingsPage from './pages/organizations/OrganizationSettingsPage';
+import MembersManagementPage from './pages/organizations/MembersManagementPage';
+import OrganizationActivityPage from './pages/organizations/OrganizationActivityPage';
 
 // Root redirect component that uses auth context
 function RootRedirect() {
@@ -85,9 +91,10 @@ function App() {
   return (
     <ErrorBoundary>
       <AuthProvider>
-        <ConsentProvider>
-          <div id="app-root">
-            <BrowserRouter>
+        <OrganizationProvider>
+          <ConsentProvider>
+            <div id="app-root">
+              <BrowserRouter>
             <ScrollToTop />
             <div id="main-content" role="main">
               <Toaster
@@ -301,6 +308,41 @@ function App() {
                   </ProtectedRoute>
                 }
               />
+
+              {/* Organization Routes */}
+              <Route
+                path="/organizations/settings"
+                element={
+                  <ProtectedRoute>
+                    <OrganizationSettingsPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/organizations/settings/general"
+                element={
+                  <ProtectedRoute>
+                    <OrganizationSettingsPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/organizations/settings/members"
+                element={
+                  <ProtectedRoute>
+                    <MembersManagementPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/organizations/settings/activity"
+                element={
+                  <ProtectedRoute>
+                    <OrganizationActivityPage />
+                  </ProtectedRoute>
+                }
+              />
+
               <Route
                 path="/auth/:platform/callback"
                 element={<OAuthCallbackPage />}
@@ -329,6 +371,7 @@ function App() {
         </BrowserRouter>
       </div>
     </ConsentProvider>
+    </OrganizationProvider>
     </AuthProvider>
     </ErrorBoundary>
   );

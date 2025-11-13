@@ -19,6 +19,7 @@ class Project(BaseModel):
 
     id: Optional[PyObjectId] = Field(default=None, alias="_id")
     user_id: PyObjectId = Field(alias="userId")
+    organization_id: Optional[PyObjectId] = Field(default=None, alias="organizationId")
     name: str = Field(..., min_length=1, max_length=200)
     description: Optional[str] = Field(default=None, max_length=1000)
     created_at: datetime = Field(default_factory=datetime.utcnow, alias="createdAt")
@@ -31,6 +32,7 @@ class Project(BaseModel):
         json_schema_extra = {
             "example": {
                 "userId": "507f1f77bcf86cd799439011",
+                "organizationId": "507f1f77bcf86cd799439013",
                 "name": "My SaaS Blog",
                 "description": "Technical blog for our SaaS product",
                 "createdAt": "2025-10-08T12:00:00",
@@ -44,6 +46,7 @@ class ProjectResponse(BaseModel):
 
     id: str
     user_id: str
+    organization_id: Optional[str] = None
     name: str
     description: Optional[str]
     created_at: str  # ISO format string for API consistency
@@ -54,6 +57,7 @@ class ProjectResponse(BaseModel):
             "example": {
                 "id": "507f1f77bcf86cd799439011",
                 "user_id": "507f1f77bcf86cd799439012",
+                "organization_id": "507f1f77bcf86cd799439013",
                 "name": "My SaaS Blog",
                 "description": "Technical blog for our SaaS product",
                 "created_at": "2025-10-08T12:00:00Z",
