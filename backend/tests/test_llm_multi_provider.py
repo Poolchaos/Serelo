@@ -330,7 +330,7 @@ def test_factory_raises_on_missing_api_key():
     with patch.dict("os.environ", {}, clear=True):
         with pytest.raises(LLMProviderError) as exc_info:
             get_llm_provider("anthropic")
-        
+
         assert "ANTHROPIC_API_KEY" in str(exc_info.value)
         assert exc_info.value.retryable is False
 
@@ -343,9 +343,9 @@ def test_factory_raises_on_missing_api_key():
 def test_anthropic_message_conversion():
     """Test LLMMessage conversion to Anthropic format."""
     msg = LLMMessage(role="user", content="Hello world")
-    
+
     anthropic_msg = msg.to_anthropic()
-    
+
     assert anthropic_msg["role"] == "user"
     assert anthropic_msg["content"] == [{"type": "text", "text": "Hello world"}]
 
@@ -353,7 +353,7 @@ def test_anthropic_message_conversion():
 def test_anthropic_system_message_raises():
     """Test that system messages raise error for Anthropic (handled separately)."""
     msg = LLMMessage(role="system", content="System prompt")
-    
+
     with pytest.raises(ValueError, match="System messages must be passed separately"):
         msg.to_anthropic()
 
@@ -367,21 +367,21 @@ def test_anthropic_system_message_raises():
 async def test_all_providers_return_consistent_format():
     """Test that all providers return consistent LLMResponse format."""
     providers_to_test = []
-    
+
     # OpenAI
     with patch.dict("os.environ", {"OPENAI_API_KEY": "test-key"}):
         from app.core.llm.openai_provider import OpenAIProvider
         openai_provider = OpenAIProvider(api_key="test-key")
         providers_to_test.append(("openai", openai_provider))
-    
+
     # Anthropic
     anthropic_provider = AnthropicProvider(api_key="test-key")
     providers_to_test.append(("anthropic", anthropic_provider))
-    
+
     # Google
     google_provider = GoogleProvider(api_key="test-key")
     providers_to_test.append(("google", google_provider))
-    
+
     for provider_name, provider in providers_to_test:
         # Mock appropriate response for each provider
         if provider_name == "openai":
@@ -389,21 +389,21 @@ async def test_all_providers_return_consistent_format():
             mock_completion.choices = [MagicMock(message=MagicMock(content="Test"))]
             mock_completion.model = "gpt-4o"
             mock_completion.usage = MagicMock(prompt_tokens=10, completion_tokens=5, total_tokens=15)
-            
+
             with patch.object(provider.client.chat.completions, "create", new_callable=AsyncMock) as mock:
                 mock.return_value = mock_completion
                 response = await provider.generate([LLMMessage(role="user", content="Test")])
-        
+
         elif provider_name == "anthropic":
             mock_response = MagicMock()
             mock_response.content = [MagicMock(text="Test")]
             mock_response.model = "claude-3-5-sonnet"
             mock_response.usage = MagicMock(input_tokens=10, output_tokens=5)
-            
+
             with patch.object(provider.client.messages, "create", new_callable=AsyncMock) as mock:
                 mock.return_value = mock_response
                 response = await provider.generate([LLMMessage(role="user", content="Test")])
-        
+
         else:  # google
             mock_response = MagicMock()
             mock_candidate = MagicMock()
@@ -418,13 +418,13 @@ async def test_all_providers_return_consistent_format():
                 candidates_token_count=5,
                 total_token_count=15
             )
-            
+
             with patch("app.core.llm.google_provider.genai.GenerativeModel") as mock_model_class:
                 mock_model = MagicMock()
                 mock_model_class.return_value = mock_model
                 mock_model.generate_content_async = AsyncMock(return_value=mock_response)
                 response = await provider.generate([LLMMessage(role="user", content="Test")])
-        
+
         # All providers should return same fields
         assert isinstance(response, LLMResponse)
         assert hasattr(response, "content")
