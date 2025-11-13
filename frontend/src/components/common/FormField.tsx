@@ -105,8 +105,8 @@ export const FormField: React.FC<FormFieldProps> = ({
   // Base input classes using design tokens
   const baseInputClasses = `
     form-input
+    ${icon && type !== 'textarea' && type !== 'select' ? 'form-input-with-icon' : ''}
     ${error ? 'form-input-error' : ''}
-    ${icon && type !== 'textarea' && type !== 'select' ? 'pl-10' : ''}
     ${focused && !error ? 'ring-2 ring-primary-500/20 shadow-sm' : ''}
     ${className}
   `;

@@ -8,10 +8,10 @@
 
 import { useState, FormEvent, useEffect } from 'react';
 import { useNavigate, useSearchParams, Link } from 'react-router-dom';
-import { Loader2 } from 'lucide-react';
+import { Loader2, Lock } from 'lucide-react';
 import { authService } from '../services/authService';
-import { AuthLayout, AuthFormField, PasswordStrengthMeter } from '../components/auth';
-import { Banner } from '../components/common';
+import { AuthLayout, PasswordStrengthMeter } from '../components/auth';
+import { Banner, FormField } from '../components/common';
 
 export function ResetPasswordPage() {
   // === STATE ===
@@ -148,7 +148,7 @@ export function ResetPasswordPage() {
       <form onSubmit={handleSubmit} className="space-y-6">
         {/* New password with strength meter */}
         <div className="space-y-2">
-          <AuthFormField
+          <FormField
             id="password"
             label="New Password"
             type="password"
@@ -159,6 +159,7 @@ export function ResetPasswordPage() {
             disabled={loading}
             autoComplete="new-password"
             helperText="Minimum 12 characters"
+            icon={<Lock className="w-5 h-5" />}
           />
           <PasswordStrengthMeter
             password={password}
@@ -167,7 +168,7 @@ export function ResetPasswordPage() {
         </div>
 
         {/* Confirm password */}
-        <AuthFormField
+        <FormField
           id="confirmPassword"
           label="Confirm Password"
           type="password"
@@ -178,6 +179,7 @@ export function ResetPasswordPage() {
           required
           disabled={loading}
           autoComplete="new-password"
+          icon={<Lock className="w-5 h-5" />}
         />
 
         {/* Error message */}

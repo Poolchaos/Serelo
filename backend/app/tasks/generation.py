@@ -39,6 +39,7 @@ from app.core.redis_events import publish_job_event
 from app.core.linking import process_link_opportunities
 from app.db.redis_client import get_redis_client
 from app.services.circuit_breaker_service import get_circuit_breaker
+from app.services.analytics import analytics_service
 from app.security.prompt_injection import PromptInjectionFilter, validate_llm_output
 from app.core.error_categorization import categorize_error
 from app.services.quota_service import refund_quota_for_failed_post
@@ -1619,6 +1620,22 @@ def generate_post(
             # Brief-first generation (no sources)
             _add_job_log(job_id, "Generating post from topic only (no source documents)")
 
+        # Track post generation started event
+        analytics_service.track(
+            user_id=user_id,
+            event="post_generation_started",
+            properties={
+                "job_id": job_id,
+                "post_id": post_id,
+                "target_word_count": target_word_count,
+                "sources_count": len(source_ids),
+                "voice": voice,
+                "channel": channel,
+                "has_custom_instructions": custom_instructions is not None,
+                "has_linking": linking_config is not None
+            }
+        )
+
         # Stage 0: Detect domain for compliance guardrails
         domain, domain_confidence = detect_content_domain(topic, sources)
         guardrails_metadata = None
@@ -2183,6 +2200,26 @@ def generate_post(
             post_id=post_id
         )
 
+        # Track post generation success event
+        analytics_service.track(
+            user_id=user_id,
+            event="post_generated",
+            properties={
+                "job_id": job_id,
+                "post_id": post_id,
+                "word_count": total_words,
+                "duration_seconds": generation_time,
+                "target_word_count": target_word_count,
+                "sources_count": len(source_ids),
+                "voice": voice,
+                "channel": channel,
+                "tokens_used": total_tokens,
+                "estimated_cost": estimated_cost,
+                "h2_count": len(outline.get("sections", [])),
+                "has_seo_analysis": True  # Auto-generated
+            }
+        )
+
         logger.info(
             f"Post generation completed: post={post_id}, "
             f"{total_words} words, {total_tokens} tokens, "
@@ -2328,6 +2365,22 @@ def generate_post(
             error=error_msg
         )
 
+        # Track post generation failure
+        analytics_service.track(
+            user_id=user_id,
+            event="post_generation_failed",
+            properties={
+                "job_id": job_id,
+                "post_id": post_id,
+                "error_type": "insufficient_sources",
+                "error_message": error_msg,
+                "sources_count": len(source_ids),
+                "voice": voice,
+                "channel": channel,
+                "target_word_count": target_word_count
+            }
+        )
+
         return {
             "post_id": post_id,
             "status": "insufficient_data",
@@ -2372,6 +2425,22 @@ def generate_post(
             event_type="job_failed",
             status="failed",
             error=str(e)
+        )
+
+        # Track post generation failure
+        analytics_service.track(
+            user_id=user_id,
+            event="post_generation_failed",
+            properties={
+                "job_id": job_id,
+                "post_id": post_id,
+                "error_type": "validation_error",
+                "error_message": str(e),
+                "sources_count": len(source_ids),
+                "voice": voice,
+                "channel": channel,
+                "target_word_count": target_word_count
+            }
         )
 
         return {
@@ -2476,6 +2545,23 @@ def generate_post(
                 event_type="job_failed",
                 status="failed",
                 error=str(e)
+            )
+
+            # Track post generation failure
+            analytics_service.track(
+                user_id=user_id,
+                event="post_generation_failed",
+                properties={
+                    "job_id": job_id,
+                    "post_id": post_id,
+                    "error_type": error_type,
+                    "error_message": str(e),
+                    "retry_count": self.request.retries,
+                    "sources_count": len(source_ids),
+                    "voice": voice,
+                    "channel": channel,
+                    "target_word_count": target_word_count
+                }
             )
 
             return {

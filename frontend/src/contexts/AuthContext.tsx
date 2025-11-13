@@ -16,6 +16,7 @@ import { oauthService, OAuthProvider } from '../services/oauthService';
 import { httpClient, HttpError } from '../services/httpClient';
 import { logger } from '../utils/logger';
 import { setUserContext, clearUserContext } from '../services/sentry';
+import { identifyUser, resetUser } from '../services/analytics';
 
 const log = logger.child({ component: 'AuthContext' });
 
@@ -73,6 +74,8 @@ export function AuthProvider({ children }: AuthProviderProps) {
       setUser(null);
       // Clear Sentry user context on logout
       clearUserContext();
+      // Reset PostHog user on logout
+      resetUser();
     }
   }, []);
 
@@ -219,6 +222,20 @@ export function AuthProvider({ children }: AuthProviderProps) {
       setUserContext(user.id, user.email, user.plan);
     } else {
       clearUserContext();
+    }
+  }, [user]);
+
+  // Identify user in PostHog when user changes
+  useEffect(() => {
+    if (user) {
+      identifyUser(user.id, {
+        email: user.email,
+        plan: user.plan,
+        first_name: user.first_name,
+        last_name: user.last_name,
+        is_verified: user.is_verified,
+        created_at: user.created_at,
+      });
     }
   }, [user]);
 

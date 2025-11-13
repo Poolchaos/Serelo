@@ -12,7 +12,6 @@
  */
 
 import * as Sentry from '@sentry/react';
-import { BrowserTracing } from '@sentry/tracing';
 
 /**
  * Initialize Sentry SDK for error tracking and performance monitoring.
@@ -49,7 +48,7 @@ export function initSentry(): void {
     // Integrations
     integrations: [
       // Performance monitoring with automatic instrumentation
-      new BrowserTracing({
+      Sentry.browserTracingIntegration({
         // Track navigation and user interactions
         tracingOrigins: [
           'localhost',
@@ -64,7 +63,7 @@ export function initSentry(): void {
       }),
 
       // Session replay for debugging (sample rate based on environment)
-      new Sentry.Replay({
+      Sentry.replayIntegration({
         maskAllText: true,  // Protect user privacy
         blockAllMedia: true,  // Don't record media elements
         // Sample rates
@@ -239,12 +238,12 @@ export function setContext(
  * to prevent accidental exposure in error reports.
  *
  * @param event - Sentry event
- * @param hint - Event hint with additional context
+ * @param _hint - Event hint with additional context
  * @returns Filtered event or null to drop
  */
 function filterSensitiveData(
   event: Sentry.Event,
-  hint: Sentry.EventHint
+  _hint: Sentry.EventHint
 ): Sentry.Event | null {
   const sensitiveFields = [
     'password',

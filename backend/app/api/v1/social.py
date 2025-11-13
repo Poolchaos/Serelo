@@ -34,6 +34,7 @@ from app.models.social_media import (
 from app.services.oauth_service import get_oauth_service, OAuthService
 from app.services.facebook_service import get_facebook_service, FacebookAPIError
 from app.services.linkedin_service import get_linkedin_service, LinkedInAPIError
+from app.services.analytics import analytics_service
 from app.security.oauth_redirect import get_redirect_validator
 from app.schemas import social as schemas
 from app.schemas.social import PublishNowRequest, PublishResult, PublishNowResponse
@@ -330,6 +331,20 @@ async def oauth_callback(
                 {"$set": quota.dict(by_alias=True, exclude={"id"})}
             )
 
+            # Track social account connection
+            for account in accounts:
+                analytics_service.track(
+                    user_id=str(user["_id"]),
+                    event="social_account_connected",
+                    properties={
+                        "platform": "facebook",
+                        "account_id": account.get("account_id"),
+                        "account_type": account.get("account_type", "page"),
+                        "oauth_success": True,
+                        "connection_method": "auto_connect"
+                    }
+                )
+
             logger.info(f"Successfully connected {len(accounts)} facebook accounts for user {user['_id']}")
 
             return {
@@ -445,6 +460,20 @@ async def choose_destination(
             await db.social_media_quotas.update_one(
                 {"_id": quota.id},
                 {"$set": quota.dict(by_alias=True, exclude={"id"})}
+            )
+
+            # Track social account connection
+            analytics_service.track(
+                user_id=str(user["_id"]),
+                event="social_account_connected",
+                properties={
+                    "platform": "linkedin",
+                    "account_id": destination_data["id"],
+                    "account_name": destination_data["name"],
+                    "account_type": destination_data["account_type"],
+                    "oauth_success": True,
+                    "connection_method": "choose_destination"
+                }
             )
 
             logger.info(f"Connected 1 LinkedIn destination ({destination_data['name']}) for user {user['_id']}")
@@ -1172,6 +1201,22 @@ async def publish_now(
                     # Increment quota for successful publish
                     await increment_quota(str(user["_id"]), "posts", db)
 
+                    # Track post published event
+                    analytics_service.track(
+                        user_id=str(user["_id"]),
+                        event="post_published",
+                        properties={
+                            "platform": "linkedin",
+                            "account_id": account_id_str,
+                            "account_name": account_name,
+                            "platform_post_id": publish_result["id"],
+                            "scheduled": False,
+                            "content_length": len(data.content),
+                            "has_link": data.link_url is not None,
+                            "has_image": data.image_url is not None
+                        }
+                    )
+
                     results.append(PublishResult(
                         account_id=account_id_str,
                         platform=platform,
@@ -1209,6 +1254,21 @@ async def publish_now(
 
                     # Increment quota on success
                     await increment_quota(db, quota, user.id)
+
+                    # Track post published event
+                    analytics_service.track(
+                        user_id=str(user["_id"]),
+                        event="post_published",
+                        properties={
+                            "platform": "facebook",
+                            "account_id": account_id_str,
+                            "account_name": account_name,
+                            "platform_post_id": publish_result["id"],
+                            "scheduled": False,
+                            "content_length": len(data.content),
+                            "has_link": data.link_url is not None
+                        }
+                    )
 
                     results.append(PublishResult(
                         account_id=account_id_str,
@@ -1360,6 +1420,23 @@ async def create_scheduled_post(
 
         result = await db.scheduled_posts.insert_one(scheduled_post.model_dump(by_alias=True, exclude={"id"}))
         scheduled_post.id = result.inserted_id
+
+        # Track post scheduled event
+        advance_seconds = (data.scheduled_for - datetime.utcnow()).total_seconds()
+        analytics_service.track(
+            user_id=str(user["_id"]),
+            event="post_scheduled",
+            properties={
+                "scheduled_post_id": str(result.inserted_id),
+                "platforms": list(set([acc["platform"] for acc in accounts])),
+                "accounts_count": len(accounts),
+                "scheduled_for": data.scheduled_for.isoformat(),
+                "advance_days": advance_seconds / 86400,  # Convert to days
+                "content_length": len(data.content),
+                "has_profile": data.profile_id is not None,
+                "has_post_id": data.post_id is not None
+            }
+        )
 
         logger.info(f"Created scheduled post {result.inserted_id} for user {user['_id']}")
 

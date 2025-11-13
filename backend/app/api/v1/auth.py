@@ -28,6 +28,7 @@ from app.core.pii_redaction import redact_email, redact_user_id
 from app.core.strings import AUTH_STRINGS
 from app.db.mongodb import get_database
 from app.models.user import User, UserInDB, UserResponse
+from app.services.analytics import analytics_service
 from app.schemas.auth import (
     RegisterRequest,
     RegisterResponse,
@@ -168,6 +169,19 @@ async def register_user(request: Request, body: RegisterRequest, db=Depends(get_
                 # Log the error but don't fail registration
                 print(f"Failed to send verification email: {e}")
                 # Could log to proper logging system here
+
+        # Track user signup event
+        user_id = str(result.inserted_id)
+        analytics_service.track(
+            user_id=user_id,
+            event="user_signed_up",
+            properties={
+                "source": "organic",  # Could detect OAuth vs email
+                "plan": new_user.plan,
+                "is_verified": new_user.is_verified,
+                "test_mode": test_mode
+            }
+        )
 
         return RegisterResponse(
             message=AUTH_STRINGS["REGISTRATION_SUCCESS"],
@@ -392,6 +406,17 @@ async def login_user(request: Request, body: LoginRequest, response: Response, d
             plan=user.plan,
             is_verified=user.is_verified,
             created_at=user.created_at,
+        )
+
+        # Track user login event
+        analytics_service.track(
+            user_id=user_response.id,
+            event="user_logged_in",
+            properties={
+                "method": "email",  # Could detect OAuth vs email
+                "plan": user_response.plan,
+                "device_info": device_info if 'device_info' in locals() else "Unknown"
+            }
         )
 
         return TokenResponse(
