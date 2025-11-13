@@ -2168,6 +2168,15 @@ def generate_post(
         try:
             from app.services.usage_service import usage_service
 
+            # Get organization_id from post if it exists
+            organization_id = None
+            try:
+                post_doc = db.posts.find_one({"_id": ObjectId(post_id)})
+                if post_doc and post_doc.get("organization_id"):
+                    organization_id = str(post_doc["organization_id"])
+            except Exception as e:
+                logger.warning(f"Could not retrieve organization_id from post: {e}")
+
             loop = asyncio.new_event_loop()
             asyncio.set_event_loop(loop)
             try:
@@ -2177,11 +2186,13 @@ def generate_post(
                         word_count=total_words,
                         action="post_generated",
                         resource_type="blog_post",
-                        resource_id=post_id
+                        resource_id=post_id,
+                        organization_id=organization_id
                     )
                 )
                 if usage_recorded:
-                    logger.info(f"✓ Recorded {total_words} words usage for user {user_id}")
+                    logger.info(f"✓ Recorded {total_words} words usage for user {user_id}" + 
+                               (f" (org: {organization_id})" if organization_id else ""))
                 else:
                     logger.warning(f"Failed to record usage for user {user_id}")
             finally:

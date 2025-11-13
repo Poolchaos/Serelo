@@ -1,7 +1,7 @@
 # Team & Agency Features Guide
 
-**Last Updated**: November 13, 2025  
-**Status**: Release 2.0 - 95% Complete (Team billing integration remaining)  
+**Last Updated**: November 13, 2025
+**Status**: Release 2.0 - 95% Complete (Team billing integration remaining)
 **Test Coverage**: 36/36 tests passing (100%)
 
 ---
@@ -40,7 +40,7 @@ Serelo implements a 3-tier role-based access control (RBAC) system:
 
 ### 1. Creating an Organization
 
-**Who**: Any authenticated user  
+**Who**: Any authenticated user
 **Where**: Organization switcher dropdown → "Create Organization"
 
 **Steps**:
@@ -68,7 +68,7 @@ Serelo implements a 3-tier role-based access control (RBAC) system:
 
 ### 2. Inviting Team Members
 
-**Who**: Organization OWNER  
+**Who**: Organization OWNER
 **Where**: Organization Settings → Members tab
 
 **Steps**:
@@ -92,7 +92,7 @@ Subject: You've been invited to join {organization_name}
 
 Hi,
 
-{inviter_name} has invited you to join {organization_name} on Serelo 
+{inviter_name} has invited you to join {organization_name} on Serelo
 as a {role}.
 
 Accept invitation: https://serelo.ai/invitations/accept?token={token}
@@ -111,7 +111,7 @@ This invitation expires in 7 days.
 
 ### 3. Accepting an Invitation
 
-**Who**: Invited user (may not have account yet)  
+**Who**: Invited user (may not have account yet)
 **Where**: Email link → `/invitations/accept?token=...`
 
 **Steps**:
@@ -146,7 +146,7 @@ This invitation expires in 7 days.
 
 ### 4. Managing Team Members
 
-**Who**: Organization OWNER  
+**Who**: Organization OWNER
 **Where**: Organization Settings → Members tab
 
 **Available Actions**:
@@ -310,7 +310,7 @@ interface AuditLog {
 
 ### Viewing Audit Logs
 
-**Who**: All organization members  
+**Who**: All organization members
 **Where**: Organization Settings → Activity tab
 
 **Filters**:
@@ -614,8 +614,8 @@ if (canInviteMembers()) {
 ### Components
 
 #### OrganizationSwitcher
-**Location**: Sidebar  
-**Props**: None (uses context)  
+**Location**: Sidebar
+**Props**: None (uses context)
 **Features**:
 - Dropdown with all user's organizations
 - Current organization highlighted
@@ -646,8 +646,8 @@ interface Props {
 **File**: `frontend/src/components/organizations/CreateOrganizationModal.tsx` (235 lines)
 
 #### InvitationAcceptancePage
-**Route**: `/invitations/accept?token={token}`  
-**Type**: Public page (no authentication required)  
+**Route**: `/invitations/accept?token={token}`
+**Type**: Public page (no authentication required)
 **States**:
 - Loading: Validating token
 - Valid: Show accept/decline buttons
@@ -658,8 +658,8 @@ interface Props {
 **File**: `frontend/src/pages/InvitationAcceptancePage.tsx` (185 lines)
 
 #### MembersManagementPage
-**Route**: `/organizations/settings/members`  
-**Access**: All organization members (UI adapts to role)  
+**Route**: `/organizations/settings/members`
+**Access**: All organization members (UI adapts to role)
 
 **Features**:
 - Members list with roles and join dates
@@ -672,8 +672,8 @@ interface Props {
 **File**: `frontend/src/pages/organizations/MembersManagementPage.tsx` (375 lines)
 
 #### OrganizationSettingsPage
-**Route**: `/organizations/settings`  
-**Access**: All members (some fields OWNER-only)  
+**Route**: `/organizations/settings`
+**Access**: All members (some fields OWNER-only)
 
 **Features**:
 - Organization name (OWNER can edit)
@@ -685,8 +685,8 @@ interface Props {
 **File**: `frontend/src/pages/organizations/OrganizationSettingsPage.tsx`
 
 #### OrganizationActivityPage
-**Route**: `/organizations/settings/activity`  
-**Access**: All members  
+**Route**: `/organizations/settings/activity`
+**Access**: All members
 
 **Features**:
 - Audit log entries (newest first)
@@ -985,27 +985,27 @@ docker-compose exec api pytest tests/test_organizations.py -v
 
 ### Issue: "Invitation link says expired"
 
-**Cause**: Invitation sent more than 7 days ago  
+**Cause**: Invitation sent more than 7 days ago
 **Solution**: Owner must send new invitation
 
 ### Issue: "Cannot remove member" (400 error)
 
-**Cause**: Trying to remove yourself  
+**Cause**: Trying to remove yourself
 **Solution**: Ask another owner to remove you, or transfer ownership first
 
 ### Issue: "Writer cannot see project"
 
-**Cause**: Project not in writer's `assigned_project_ids`  
+**Cause**: Project not in writer's `assigned_project_ids`
 **Solution**: Owner/Editor must assign project via Members page → "Assign Projects"
 
 ### Issue: "Organization slug already exists"
 
-**Cause**: Another organization already using that slug  
+**Cause**: Another organization already using that slug
 **Solution**: Choose different slug (must be globally unique)
 
 ### Issue: "Cannot change role" (400 error)
 
-**Cause**: Trying to change your own role  
+**Cause**: Trying to change your own role
 **Solution**: Ask another owner to change your role
 
 ---
@@ -1047,6 +1047,6 @@ docker-compose exec api pytest tests/test_organizations.py -v
 
 ---
 
-**Last Updated**: November 13, 2025  
-**Maintained By**: Artemis Innovations Development Team  
+**Last Updated**: November 13, 2025
+**Maintained By**: Artemis Innovations Development Team
 **Questions**: support@artemisinnovations.co.za

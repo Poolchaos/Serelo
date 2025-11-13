@@ -23,7 +23,8 @@ class UsageService:
         self,
         user_id: str,
         estimated_words: int = 0,
-        action: str = "post_generated"
+        action: str = "post_generated",
+        organization_id: Optional[str] = None
     ) -> bool:
         """Check if user can perform an action within their plan limits.
 
@@ -31,6 +32,7 @@ class UsageService:
             user_id: User ID to check limits for
             estimated_words: Estimated word count for the generation
             action: Action type (e.g., 'post_generated', 'post_exported')
+            organization_id: Optional organization ID (checks org subscription first)
 
         Returns:
             True if action is allowed
@@ -41,11 +43,20 @@ class UsageService:
         db = await get_database()
         subscriptions_collection = db.subscriptions
 
-        # Find active subscription
-        subscription_doc = await subscriptions_collection.find_one({
-            "user_id": PyObjectId(user_id),
-            "status": SubscriptionStatus.ACTIVE
-        })
+        # Check organization subscription first if organization_id provided
+        subscription_doc = None
+        if organization_id:
+            subscription_doc = await subscriptions_collection.find_one({
+                "organization_id": PyObjectId(organization_id),
+                "status": SubscriptionStatus.ACTIVE
+            })
+
+        # Fall back to user subscription if no organization subscription
+        if not subscription_doc:
+            subscription_doc = await subscriptions_collection.find_one({
+                "user_id": PyObjectId(user_id),
+                "status": SubscriptionStatus.ACTIVE
+            })
 
         # Default to free plan if no subscription
         if not subscription_doc:
@@ -119,7 +130,8 @@ class UsageService:
         word_count: int,
         action: str = "post_generated",
         resource_type: str = "blog_post",
-        resource_id: Optional[str] = None
+        resource_id: Optional[str] = None,
+        organization_id: Optional[str] = None
     ) -> bool:
         """Record usage for billing tracking (word-based).
 
@@ -129,6 +141,7 @@ class UsageService:
             action: Action performed
             resource_type: Type of resource
             resource_id: ID of the resource created
+            organization_id: Optional organization ID (records to org subscription first)
 
         Returns:
             True if usage recorded successfully
@@ -137,11 +150,20 @@ class UsageService:
         subscriptions_collection = db.subscriptions
         usage_collection = db.usage_records
 
-        # Find active subscription
-        subscription_doc = await subscriptions_collection.find_one({
-            "user_id": PyObjectId(user_id),
-            "status": SubscriptionStatus.ACTIVE
-        })
+        # Check organization subscription first if organization_id provided
+        subscription_doc = None
+        if organization_id:
+            subscription_doc = await subscriptions_collection.find_one({
+                "organization_id": PyObjectId(organization_id),
+                "status": SubscriptionStatus.ACTIVE
+            })
+
+        # Fall back to user subscription
+        if not subscription_doc:
+            subscription_doc = await subscriptions_collection.find_one({
+                "user_id": PyObjectId(user_id),
+                "status": SubscriptionStatus.ACTIVE
+            })
 
         # For free users without subscription, track usage separately
         if not subscription_doc:
@@ -151,6 +173,7 @@ class UsageService:
 
             usage_record = UsageRecord(
                 user_id=PyObjectId(user_id),
+                organization_id=PyObjectId(organization_id) if organization_id else None,
                 subscription_id=None,  # No subscription for free users
                 action=action,
                 resource_type=resource_type,
@@ -177,6 +200,7 @@ class UsageService:
         # Create detailed usage record
         usage_record = UsageRecord(
             user_id=PyObjectId(user_id),
+            organization_id=PyObjectId(organization_id) if organization_id else None,
             subscription_id=subscription.id,
             action=action,
             resource_type=resource_type,

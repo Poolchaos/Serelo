@@ -33,9 +33,10 @@ class PyObjectId(ObjectId):
 
 
 class Subscription(BaseModel):
-    """User subscription model."""
+    """User or organization subscription model."""
     id: PyObjectId = Field(default_factory=PyObjectId, alias="_id")
-    user_id: PyObjectId
+    user_id: PyObjectId  # Owner user ID (for individual) or creator (for org)
+    organization_id: Optional[PyObjectId] = None  # If set, this is an organization subscription
     plan_type: PlanType
     status: SubscriptionStatus
 
@@ -74,6 +75,7 @@ class PaymentTransaction(BaseModel):
     """Payment transaction model."""
     id: PyObjectId = Field(default_factory=PyObjectId, alias="_id")
     user_id: PyObjectId
+    organization_id: Optional[PyObjectId] = None  # If set, payment is for organization
     subscription_id: Optional[PyObjectId] = None
 
     # Transaction details
@@ -109,6 +111,7 @@ class UsageRecord(BaseModel):
     """Usage tracking record."""
     id: PyObjectId = Field(default_factory=PyObjectId, alias="_id")
     user_id: PyObjectId
+    organization_id: Optional[PyObjectId] = None  # If set, usage is for organization
     subscription_id: Optional[PyObjectId] = None  # None for free users
 
     # Usage details
