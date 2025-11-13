@@ -61,6 +61,7 @@ import { ProjectLinks } from './pages/projects/ProjectLinks';
 import OrganizationSettingsPage from './pages/organizations/OrganizationSettingsPage';
 import MembersManagementPage from './pages/organizations/MembersManagementPage';
 import OrganizationActivityPage from './pages/organizations/OrganizationActivityPage';
+import InvitationAcceptancePage from './pages/InvitationAcceptancePage';
 
 // Root redirect component that uses auth context
 function RootRedirect() {
@@ -159,6 +160,12 @@ function App() {
               <Route
                 path="/reset-password"
                 element={<ResetPasswordPage />}
+              />
+
+              {/* Invitation Acceptance - Public Route */}
+              <Route
+                path="/invitations/accept"
+                element={<InvitationAcceptancePage />}
               />
 
               {/* Legal Pages - Public Routes */}

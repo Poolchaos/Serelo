@@ -1,12 +1,15 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useOrganization } from '../../contexts/OrganizationContext';
-import { ChevronDown, Check, Plus } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { ChevronDown, Check, Plus, Settings } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import CreateOrganizationModal from './CreateOrganizationModal';
 
 const OrganizationSwitcher: React.FC = () => {
-  const { currentOrganization, organizations, switchOrganization, isLoading } = useOrganization();
+  const { currentOrganization, organizations, switchOrganization, isLoading, refreshOrganizations } = useOrganization();
   const [isOpen, setIsOpen] = useState(false);
+  const [showCreateModal, setShowCreateModal] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const navigate = useNavigate();
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -32,8 +35,20 @@ const OrganizationSwitcher: React.FC = () => {
     return null;
   }
 
+  const handleCreateSuccess = async (organization: { id: string }) => {
+    await refreshOrganizations();
+    switchOrganization(organization.id);
+  };
+
   return (
-    <div className="relative" ref={dropdownRef}>
+    <>
+      <CreateOrganizationModal
+        isOpen={showCreateModal}
+        onClose={() => setShowCreateModal(false)}
+        onSuccess={handleCreateSuccess}
+      />
+
+      <div className="relative" ref={dropdownRef}>
       <button
         onClick={() => setIsOpen(!isOpen)}
         className="flex items-center gap-2 w-full px-3 py-2 text-sm font-medium text-gray-200 hover:bg-gray-800 rounded-lg transition-colors"
@@ -75,25 +90,31 @@ const OrganizationSwitcher: React.FC = () => {
           </div>
 
           <div className="border-t border-gray-700">
-            <Link
-              to="/organizations/new"
+            <button
+              onClick={() => {
+                setIsOpen(false);
+                setShowCreateModal(true);
+              }}
               className="flex items-center gap-2 w-full px-3 py-2 text-sm text-blue-400 hover:bg-gray-700 transition-colors"
-              onClick={() => setIsOpen(false)}
             >
               <Plus className="h-4 w-4" />
               <span>Create Organization</span>
-            </Link>
-            <Link
-              to="/organizations/settings"
+            </button>
+            <button
+              onClick={() => {
+                setIsOpen(false);
+                navigate('/organizations/settings');
+              }}
               className="flex items-center gap-2 w-full px-3 py-2 text-sm text-gray-400 hover:bg-gray-700 transition-colors"
-              onClick={() => setIsOpen(false)}
             >
+              <Settings className="h-4 w-4" />
               <span>Organization Settings</span>
-            </Link>
+            </button>
           </div>
         </div>
       )}
     </div>
+    </>
   );
 };
 
