@@ -102,6 +102,26 @@ async def _create_indexes() -> None:
     await db.jobs.create_index("celeryTaskId")
     await db.jobs.create_index("status")
 
+    # Organizations collection indexes
+    await db.organizations.create_index("slug", unique=True)
+    await db.organizations.create_index([("createdBy", 1), ("createdAt", -1)])
+    
+    # Organization members collection indexes
+    await db.organization_members.create_index([("organizationId", 1), ("userId", 1)], unique=True)
+    await db.organization_members.create_index("userId")
+    await db.organization_members.create_index([("organizationId", 1), ("role", 1)])
+    
+    # Organization invitations collection indexes
+    await db.organization_invitations.create_index("token", unique=True)
+    await db.organization_invitations.create_index([("organizationId", 1), ("status", 1)])
+    await db.organization_invitations.create_index([("email", 1), ("organizationId", 1)])
+    await db.organization_invitations.create_index("expiresAt")
+    
+    # Audit logs collection indexes
+    await db.audit_logs.create_index([("organizationId", 1), ("createdAt", -1)])
+    await db.audit_logs.create_index([("userId", 1), ("createdAt", -1)])
+    await db.audit_logs.create_index("action")
+
     print("✅ Database indexes created")
 async def check_database_health() -> bool:
     """Check if database connection is healthy.
