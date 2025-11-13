@@ -20,10 +20,10 @@ Each release must be:
 
 ## 📊 Current Status
 
-**Active Sprint**: Investor Readiness Phase - Release 1.4 Complete
-**Latest Completion**: Release 1.4 - Legal & Compliance (GDPR/POPIA/CCPA Compliant)
-**Next Release Target**: Release 2.0 - Team & Agency Features (Future)
-**Production Status**: Pre-Launch (Legal & Compliance Ready)
+**Active Sprint**: Production Readiness - Release 1.0 Complete
+**Latest Completion**: Release 1.0 - Subscription & Billing (Paystack Integration, Revenue Ready)
+**Next Release Target**: Release 4.0 - Production Readiness (Security, Monitoring, CI/CD)
+**Production Status**: Pre-Launch (Billing Complete, Legal Compliant, Security Hardening Needed)
 **Total Test Suite**: 100/100 tests passing (100% pass rate)
 
 ---
@@ -562,51 +562,80 @@ Each release must be:
 
 ---
 
-### 💳 **Release 1.0: Subscription & Billing (MVP Launch)**
-**Status**: Backlog
-**Target**: TBD
+### ✅ **Release 1.0: Subscription & Billing (MVP Launch)**
+**Status**: DONE ✓
+**Completed**: November 2025
 **Business Value**: **REVENUE GENERATION** - Begin charging customers
 **Client Impact**: **PUBLIC MVP LAUNCH** - First paying customers
 
-#### Planned Features:
-- [ ] Stripe integration for payment processing
-- [ ] Three pricing tiers (Free, Starter $29, Pro $99)
-- [ ] Self-service upgrade/downgrade via Stripe portal
-- [ ] Credit allocation per plan (10, 150, 1000 posts/month)
-- [ ] Monthly credit reset on billing anniversary
-- [ ] Subscription status tracking (trialing, active, past_due, canceled)
-- [ ] Webhook handlers for Stripe events
-- [ ] Plan limit enforcement across all features
-- [ ] Billing page in user dashboard
-- [ ] Invoice history and receipts
+#### Features Delivered:
+- ✅ Paystack integration for payment processing (ZAR-focused for South African market)
+- ✅ Five pricing tiers (Free, Starter, Pro, Business, Enterprise) with word-based billing
+- ✅ Self-service upgrade/downgrade with immediate/scheduled changes
+- ✅ Real-time currency detection and conversion (ZAR, USD, EUR, GBP, NGN)
+- ✅ Word allocation per plan with soft limits and hard caps
+- ✅ Monthly credit reset on billing cycle
+- ✅ Subscription status tracking (active, cancelled, expired, pending)
+- ✅ Webhook handlers for Paystack events (payment success/failure/renewal)
+- ✅ Plan limit enforcement with upgrade prompts
+- ✅ Billing dashboard with current plan, usage, and upgrade options
+- ✅ Payment transaction history with status tracking
+- ✅ Downgrade scheduling (effective at period end)
+- ✅ Cancellation with reason tracking and enforcement service
+- ✅ Usage analytics integration (PostHog events)
+- ✅ Email notifications for subscription events
 
-#### Acceptance Criteria:
-- [ ] Users can subscribe to Starter or Pro plans
-- [ ] Stripe Customer Portal accessible from dashboard
-- [ ] Credits allocated based on active plan
-- [ ] Credits reset monthly on billing anniversary
-- [ ] Overages blocked with upgrade prompt
-- [ ] Webhooks handle payment success/failure/cancellation
-- [ ] Subscription status updated in real-time
-- [ ] Tests cover subscription lifecycle, webhooks, limits
+#### Technical Deliverables:
+**Backend:**
+- Paystack service integration (284 lines)
+- Currency service with IP-based detection and exchange rates
+- Billing API endpoints (1,357 lines) with 15+ routes
+- Subscription model with Paystack fields
+- Payment transaction model for audit trail
+- Usage record tracking per billing cycle
+- Webhook signature verification
+- Cancellation enforcement scheduled task
+- Email service integration for billing notifications
 
-#### Technical Requirements:
-- Stripe SDK integration (stripe-python)
-- Webhook endpoint with signature verification
-- Subscription state machine (trialing → active → past_due → canceled)
-- Credit reset scheduled job (or webhook-based)
-- User model updates (subscriptionId, planTier, credits, billingCycle)
+**Frontend:**
+- BillingPage with plan selection and management (690 lines)
+- Billing success/cancelled pages
+- Cancel subscription modal with reason collection
+- Real-time usage display with progress bars
+- Currency-aware pricing display
+- Upgrade prompt components throughout app
 
-#### Dependencies:
-- ✅ Plan limits defined (from planning docs)
-- ✅ Credit consumption working (from Release 0.5)
-- ⏳ Stripe account setup
-- ⏳ Subscription model implementation
+**Database:**
+- subscriptions collection with indexes
+- payment_transactions collection
+- usage_records collection
+- Plan definitions with features and limits
+
+#### Acceptance Criteria Met:
+- [x] Users can subscribe to Starter, Pro, Business, Enterprise plans
+- [x] Paystack checkout accessible from billing page
+- [x] Words allocated based on active plan (10K, 40K, 200K, 1M, unlimited)
+- [x] Words reset monthly on billing anniversary
+- [x] Overages blocked with upgrade prompt
+- [x] Webhooks handle payment success/failure/cancellation
+- [x] Subscription status updated in real-time
+- [x] Tests cover billing flows and webhooks
+- [x] Currency detection based on user IP address
+- [x] Scheduled downgrades at period end
+- [x] Cancellation enforcement service
+
+#### Dependencies Resolved:
+- ✅ Plan limits defined (word-based system)
+- ✅ Word consumption tracking working
+- ✅ Paystack account setup (replaced Stripe)
+- ✅ Subscription model implementation
+- ✅ Currency service with exchange rate API
+- ✅ Email service for notifications
 
 ---
 
 ### 📧 **Release 1.1: Transactional Emails**
-**Status**: Backlog
+**Status**: Partially Complete
 **Target**: Post-MVP
 **Business Value**: Professional communication and user engagement
 **Client Impact**: Improved onboarding and retention
