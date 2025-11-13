@@ -17,6 +17,8 @@ import { UsageGate } from '../components/common/UsageGate';
 import { Banner } from '../components/common';
 import { TemplateSelector } from '../components/templates/TemplateSelector';
 import type { Template, VariableValues } from '../types/template';
+import type { PromptTemplate } from '../types/promptTemplate';
+import { promptTemplateService } from '../services/promptTemplateService';
 import { logger } from '../utils/logger';
 
 const log = logger.child({ component: 'GeneratePage' });
@@ -28,13 +30,75 @@ export function GeneratePage() {
   const [isGenerating, setIsGenerating] = useState(false);
   const [generatedContent, setGeneratedContent] = useState('');
 
-  // Template state
+  // Template state (content templates)
   const [showTemplateSelector, setShowTemplateSelector] = useState(false);
   const [selectedTemplate, setSelectedTemplate] = useState<Template | null>(null);
 
+  // Prompt template state
+  const [promptTemplates, setPromptTemplates] = useState<PromptTemplate[]>([]);
+  const [selectedPromptTemplate, setSelectedPromptTemplate] = useState<PromptTemplate | null>(null);
+  const [promptTemplateVariables, setPromptTemplateVariables] = useState<Record<string, string | number>>({});
+  const [isLoadingTemplates, setIsLoadingTemplates] = useState(true);
+
   useEffect(() => {
     document.title = 'Generate Content - Serelo';
+    loadPromptTemplates();
   }, []);
+
+  const loadPromptTemplates = async () => {
+    try {
+      const templates = await promptTemplateService.list({});
+      setPromptTemplates(templates.templates);
+    } catch (error) {
+      log.error('Error loading prompt templates', { error });
+    } finally {
+      setIsLoadingTemplates(false);
+    }
+  };
+
+  const handlePromptTemplateSelect = (templateId: string) => {
+    const template = promptTemplates.find(t => t._id === templateId);
+    if (template) {
+      setSelectedPromptTemplate(template);
+      // Initialize variables with default values
+      const initialVariables: Record<string, string | number> = {};
+      template.variables.forEach(variable => {
+        if (variable.default_value !== undefined) {
+          initialVariables[variable.name] = variable.default_value;
+        } else {
+          initialVariables[variable.name] = variable.type === 'number' ? 0 : '';
+        }
+      });
+      setPromptTemplateVariables(initialVariables);
+    } else {
+      setSelectedPromptTemplate(null);
+      setPromptTemplateVariables({});
+    }
+  };
+
+  const handlePromptTemplateVariableChange = (name: string, value: string | number) => {
+    setPromptTemplateVariables(prev => ({ ...prev, [name]: value }));
+  };
+
+  const handleApplyPromptTemplate = async () => {
+    if (!selectedPromptTemplate) return;
+
+    try {
+      const response = await promptTemplateService.render(selectedPromptTemplate._id, {
+        variable_values: promptTemplateVariables as Record<string, string>,
+      });
+      setPrompt(response.rendered_text);
+      log.info('Prompt template applied', { templateId: selectedPromptTemplate._id });
+    } catch (error) {
+      log.error('Error rendering prompt template', { error });
+      alert('Failed to apply prompt template. Please try again.');
+    }
+  };
+
+  const handleClearPromptTemplate = () => {
+    setSelectedPromptTemplate(null);
+    setPromptTemplateVariables({});
+  };
 
   const handleTemplateSelect = (template: Template, variables: VariableValues) => {
     setSelectedTemplate(template);
@@ -195,6 +259,121 @@ export function GeneratePage() {
                   <option value="creative">Creative</option>
                   <option value="humorous">Humorous</option>
                 </select>
+              </div>
+
+              {/* Prompt Template Section */}
+              <div className="bg-gradient-to-r from-purple-50 to-pink-50 dark:from-purple-900/20 dark:to-pink-900/20 border border-purple-200 dark:border-purple-700 rounded-lg p-4">
+                <div className="flex items-center justify-between mb-3">
+                  <div className="flex items-center gap-2">
+                    <svg className="w-5 h-5 text-purple-600 dark:text-purple-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 9l3 3-3 3m5 0h3M5 20h14a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                    </svg>
+                    <h3 className="text-sm font-semibold text-neutral-900 dark:text-white">Custom Prompt Template</h3>
+                  </div>
+                  {selectedPromptTemplate && (
+                    <button
+                      onClick={handleClearPromptTemplate}
+                      className="text-xs text-error-600 dark:text-error-400 hover:text-error-700 dark:hover:text-error-300 font-medium"
+                    >
+                      Clear
+                    </button>
+                  )}
+                </div>
+
+                {isLoadingTemplates ? (
+                  <div className="flex items-center justify-center py-4">
+                    <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-purple-600"></div>
+                    <span className="ml-2 text-sm text-neutral-600 dark:text-neutral-400">Loading templates...</span>
+                  </div>
+                ) : (
+                  <>
+                    <div className="mb-3">
+                      <label htmlFor="prompt-template" className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-2">
+                        Select Template (Optional)
+                      </label>
+                      <select
+                        id="prompt-template"
+                        value={selectedPromptTemplate?._id || ''}
+                        onChange={(e) => handlePromptTemplateSelect(e.target.value)}
+                        className="block w-full px-3 py-2 border border-neutral-300 dark:border-neutral-600 bg-white dark:bg-neutral-700 text-neutral-900 dark:text-white rounded-md shadow-sm focus:outline-none focus:ring-purple-500 focus:border-purple-500"
+                      >
+                        <option value="">-- No Template --</option>
+                        {promptTemplates.map(template => (
+                          <option key={template._id} value={template._id}>
+                            {template.name} {template.scope === 'system' ? '(System)' : ''}
+                          </option>
+                        ))}
+                      </select>
+                      <p className="mt-1 text-xs text-neutral-500 dark:text-neutral-400">
+                        Use a pre-configured prompt template with custom variables
+                      </p>
+                    </div>
+
+                    {selectedPromptTemplate && selectedPromptTemplate.variables.length > 0 && (
+                      <div className="space-y-3 mt-4 p-3 bg-white dark:bg-neutral-800 rounded-md border border-neutral-200 dark:border-neutral-700">
+                        <h4 className="text-sm font-medium text-neutral-900 dark:text-white mb-2">Template Variables</h4>
+                        {selectedPromptTemplate.variables.map(variable => (
+                          <div key={variable.name}>
+                            <label htmlFor={`var-${variable.name}`} className="block text-xs font-medium text-neutral-700 dark:text-neutral-300 mb-1">
+                              {variable.label} {variable.required && <span className="text-error-500">*</span>}
+                            </label>
+                            {variable.type === 'text' && (
+                              <input
+                                id={`var-${variable.name}`}
+                                type="text"
+                                value={promptTemplateVariables[variable.name] || ''}
+                                onChange={(e) => handlePromptTemplateVariableChange(variable.name, e.target.value)}
+                                placeholder={variable.placeholder}
+                                className="block w-full px-2 py-1.5 text-sm border border-neutral-300 dark:border-neutral-600 bg-white dark:bg-neutral-700 text-neutral-900 dark:text-white rounded-md focus:outline-none focus:ring-purple-500 focus:border-purple-500"
+                              />
+                            )}
+                            {variable.type === 'textarea' && (
+                              <textarea
+                                id={`var-${variable.name}`}
+                                rows={3}
+                                value={promptTemplateVariables[variable.name] || ''}
+                                onChange={(e) => handlePromptTemplateVariableChange(variable.name, e.target.value)}
+                                placeholder={variable.placeholder}
+                                className="block w-full px-2 py-1.5 text-sm border border-neutral-300 dark:border-neutral-600 bg-white dark:bg-neutral-700 text-neutral-900 dark:text-white rounded-md focus:outline-none focus:ring-purple-500 focus:border-purple-500"
+                              />
+                            )}
+                            {variable.type === 'select' && (
+                              <select
+                                id={`var-${variable.name}`}
+                                value={promptTemplateVariables[variable.name] || ''}
+                                onChange={(e) => handlePromptTemplateVariableChange(variable.name, e.target.value)}
+                                className="block w-full px-2 py-1.5 text-sm border border-neutral-300 dark:border-neutral-600 bg-white dark:bg-neutral-700 text-neutral-900 dark:text-white rounded-md focus:outline-none focus:ring-purple-500 focus:border-purple-500"
+                              >
+                                <option value="">-- Select --</option>
+                                {variable.options?.map(option => (
+                                  <option key={option} value={option}>{option}</option>
+                                ))}
+                              </select>
+                            )}
+                            {variable.type === 'number' && (
+                              <input
+                                id={`var-${variable.name}`}
+                                type="number"
+                                value={promptTemplateVariables[variable.name] || 0}
+                                onChange={(e) => handlePromptTemplateVariableChange(variable.name, Number(e.target.value))}
+                                min={variable.min_value}
+                                max={variable.max_value}
+                                placeholder={variable.placeholder}
+                                className="block w-full px-2 py-1.5 text-sm border border-neutral-300 dark:border-neutral-600 bg-white dark:bg-neutral-700 text-neutral-900 dark:text-white rounded-md focus:outline-none focus:ring-purple-500 focus:border-purple-500"
+                              />
+                            )}
+                          </div>
+                        ))}
+                        <button
+                          onClick={handleApplyPromptTemplate}
+                          className="w-full mt-2 bg-purple-600 hover:bg-purple-700 text-white text-sm font-medium py-2 px-4 rounded-md transition-colors"
+                        >
+                          Apply Template to Prompt
+                        </button>
+                      </div>
+                    )}
+                  </>
+                )}
               </div>
 
               {/* Prompt */}
