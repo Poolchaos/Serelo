@@ -36,27 +36,27 @@ class AuditAction(str, Enum):
     ORG_CREATED = "org.created"
     ORG_UPDATED = "org.updated"
     ORG_DELETED = "org.deleted"
-    
+
     # Member actions
     MEMBER_INVITED = "member.invited"
     MEMBER_JOINED = "member.joined"
     MEMBER_ROLE_CHANGED = "member.role_changed"
     MEMBER_REMOVED = "member.removed"
     MEMBER_LEFT = "member.left"
-    
+
     # Project actions
     PROJECT_CREATED = "project.created"
     PROJECT_UPDATED = "project.updated"
     PROJECT_DELETED = "project.deleted"
     PROJECT_MEMBER_ASSIGNED = "project.member_assigned"
     PROJECT_MEMBER_UNASSIGNED = "project.member_unassigned"
-    
+
     # Post actions
     POST_CREATED = "post.created"
     POST_UPDATED = "post.updated"
     POST_DELETED = "post.deleted"
     POST_PUBLISHED = "post.published"
-    
+
     # Billing actions
     SUBSCRIPTION_CREATED = "subscription.created"
     SUBSCRIPTION_UPDATED = "subscription.updated"
@@ -65,23 +65,23 @@ class AuditAction(str, Enum):
 
 class Organization(BaseModel):
     """Organization model for team collaboration."""
-    
+
     id: Optional[PyObjectId] = Field(default=None, alias="_id")
     name: str = Field(..., min_length=1, max_length=100, description="Organization display name")
     slug: str = Field(..., min_length=3, max_length=50, description="URL-friendly identifier (unique)")
-    
+
     # Billing
     plan: str = "free"  # "free" | "starter" | "pro" (organization-level subscription)
-    stripe_customer_id: Optional[str] = None  # Stripe customer ID for organization billing
-    
+    stripe_customer_id: Optional[str] = Field(default=None, alias="stripeCustomerId")  # Stripe customer ID for organization billing
+
     # Settings
-    default_role: OrganizationMemberRole = OrganizationMemberRole.WRITER  # Default role for new members
-    
+    default_role: OrganizationMemberRole = Field(default=OrganizationMemberRole.WRITER, alias="defaultRole")  # Default role for new members
+
     # Metadata
-    created_by: PyObjectId = Field(..., description="User ID who created the organization")
-    created_at: datetime = Field(default_factory=datetime.utcnow)
-    updated_at: datetime = Field(default_factory=datetime.utcnow)
-    
+    created_by: PyObjectId = Field(..., alias="createdBy", description="User ID who created the organization")
+    created_at: datetime = Field(default_factory=datetime.utcnow, alias="createdAt")
+    updated_at: datetime = Field(default_factory=datetime.utcnow, alias="updatedAt")
+
     class Config:
         populate_by_name = True
         arbitrary_types_allowed = True
@@ -101,27 +101,28 @@ class Organization(BaseModel):
 
 class OrganizationMember(BaseModel):
     """Organization membership - links users to organizations with roles."""
-    
+
     id: Optional[PyObjectId] = Field(default=None, alias="_id")
-    organization_id: PyObjectId = Field(..., description="Organization ID")
-    user_id: PyObjectId = Field(..., description="User ID")
+    organization_id: PyObjectId = Field(..., alias="organizationId", description="Organization ID")
+    user_id: PyObjectId = Field(..., alias="userId", description="User ID")
     role: OrganizationMemberRole = Field(..., description="Member role in organization")
-    
+
     # Project assignments (for WRITER role)
     assigned_project_ids: list[PyObjectId] = Field(
         default_factory=list,
+        alias="assignedProjectIds",
         description="Projects this member can access (WRITER role only)"
     )
-    
+
     # Invitation tracking
-    invited_by: Optional[PyObjectId] = None  # User ID who sent the invitation (None for creator)
-    invited_at: Optional[datetime] = None  # When invitation was sent
-    joined_at: datetime = Field(default_factory=datetime.utcnow)  # When user joined/accepted
-    
+    invited_by: Optional[PyObjectId] = Field(default=None, alias="invitedBy")  # User ID who sent the invitation (None for creator)
+    invited_at: Optional[datetime] = Field(default=None, alias="invitedAt")  # When invitation was sent
+    joined_at: datetime = Field(default_factory=datetime.utcnow, alias="joinedAt")  # When user joined/accepted
+
     # Metadata
-    created_at: datetime = Field(default_factory=datetime.utcnow)
-    updated_at: datetime = Field(default_factory=datetime.utcnow)
-    
+    created_at: datetime = Field(default_factory=datetime.utcnow, alias="createdAt")
+    updated_at: datetime = Field(default_factory=datetime.utcnow, alias="updatedAt")
+
     class Config:
         populate_by_name = True
         arbitrary_types_allowed = True
@@ -141,28 +142,29 @@ class OrganizationMember(BaseModel):
 
 class OrganizationInvitation(BaseModel):
     """Pending invitation to join an organization."""
-    
+
     id: Optional[PyObjectId] = Field(default=None, alias="_id")
-    organization_id: PyObjectId = Field(..., description="Organization ID")
+    organization_id: PyObjectId = Field(..., alias="organizationId", description="Organization ID")
     email: EmailStr = Field(..., description="Email address of invitee")
     role: OrganizationMemberRole = Field(..., description="Role to assign upon acceptance")
-    
+
     # Token for secure acceptance link
     token: str = Field(..., description="Unique token for invitation link")
-    
+
     # Invitation status
     status: InvitationStatus = InvitationStatus.PENDING
-    
+
     # Metadata
-    invited_by: PyObjectId = Field(..., description="User ID who sent invitation")
-    invited_at: datetime = Field(default_factory=datetime.utcnow)
+    invited_by: PyObjectId = Field(..., alias="invitedBy", description="User ID who sent invitation")
+    invited_at: datetime = Field(default_factory=datetime.utcnow, alias="invitedAt")
     expires_at: datetime = Field(
         default_factory=lambda: datetime.utcnow() + timedelta(days=7),
+        alias="expiresAt",
         description="Invitation expires after 7 days"
     )
-    accepted_at: Optional[datetime] = None  # When invitation was accepted
-    revoked_at: Optional[datetime] = None  # When invitation was revoked
-    
+    accepted_at: Optional[datetime] = Field(default=None, alias="acceptedAt")  # When invitation was accepted
+    revoked_at: Optional[datetime] = Field(default=None, alias="revokedAt")  # When invitation was revoked
+
     class Config:
         populate_by_name = True
         arbitrary_types_allowed = True
@@ -183,33 +185,33 @@ class OrganizationInvitation(BaseModel):
 
 class AuditLog(BaseModel):
     """Audit log entry for organization activities."""
-    
+
     id: Optional[PyObjectId] = Field(default=None, alias="_id")
-    organization_id: PyObjectId = Field(..., description="Organization ID")
-    
+    organization_id: PyObjectId = Field(..., alias="organizationId", description="Organization ID")
+
     # Actor
-    user_id: PyObjectId = Field(..., description="User who performed the action")
-    user_email: str = Field(..., description="Email of user (snapshot for history)")
-    
+    user_id: PyObjectId = Field(..., alias="userId", description="User who performed the action")
+    user_email: str = Field(..., alias="userEmail", description="Email of user (snapshot for history)")
+
     # Action details
     action: AuditAction = Field(..., description="Type of action performed")
-    resource_type: str = Field(..., description="Type of resource affected (e.g., 'project', 'member', 'post')")
-    resource_id: Optional[str] = None  # ID of affected resource (if applicable)
-    resource_name: Optional[str] = None  # Name/title of resource (for display)
-    
+    resource_type: str = Field(..., alias="resourceType", description="Type of resource affected (e.g., 'project', 'member', 'post')")
+    resource_id: Optional[str] = Field(default=None, alias="resourceId")  # ID of affected resource (if applicable)
+    resource_name: Optional[str] = Field(default=None, alias="resourceName")  # Name/title of resource (for display)
+
     # Additional context
     metadata: dict = Field(
         default_factory=dict,
         description="Additional action-specific data (e.g., role changes, field updates)"
     )
-    
+
     # IP and user agent for security audits
-    ip_address: Optional[str] = None
-    user_agent: Optional[str] = None
-    
+    ip_address: Optional[str] = Field(default=None, alias="ipAddress")
+    user_agent: Optional[str] = Field(default=None, alias="userAgent")
+
     # Timestamp
-    created_at: datetime = Field(default_factory=datetime.utcnow)
-    
+    created_at: datetime = Field(default_factory=datetime.utcnow, alias="createdAt")
+
     class Config:
         populate_by_name = True
         arbitrary_types_allowed = True
@@ -234,7 +236,7 @@ class AuditLog(BaseModel):
 
 class OrganizationResponse(BaseModel):
     """Organization response model (safe for API)."""
-    
+
     id: str
     name: str
     slug: str
@@ -242,10 +244,10 @@ class OrganizationResponse(BaseModel):
     default_role: OrganizationMemberRole
     created_at: str
     updated_at: str
-    
+
     # Member count (computed)
     member_count: Optional[int] = None
-    
+
     class Config:
         json_schema_extra = {
             "example": {
@@ -263,7 +265,7 @@ class OrganizationResponse(BaseModel):
 
 class OrganizationMemberResponse(BaseModel):
     """Organization member response model."""
-    
+
     id: str
     organization_id: str
     user_id: str
@@ -272,7 +274,7 @@ class OrganizationMemberResponse(BaseModel):
     role: OrganizationMemberRole
     assigned_project_ids: list[str]
     joined_at: str
-    
+
     class Config:
         json_schema_extra = {
             "example": {
@@ -290,7 +292,7 @@ class OrganizationMemberResponse(BaseModel):
 
 class OrganizationInvitationResponse(BaseModel):
     """Organization invitation response model."""
-    
+
     id: str
     organization_id: str
     organization_name: str  # For display
@@ -300,7 +302,7 @@ class OrganizationInvitationResponse(BaseModel):
     invited_by_email: str  # For display
     invited_at: str
     expires_at: str
-    
+
     class Config:
         json_schema_extra = {
             "example": {
@@ -319,7 +321,7 @@ class OrganizationInvitationResponse(BaseModel):
 
 class AuditLogResponse(BaseModel):
     """Audit log response model."""
-    
+
     id: str
     user_email: str
     user_name: Optional[str]  # Full name if available
@@ -329,7 +331,7 @@ class AuditLogResponse(BaseModel):
     resource_name: Optional[str]
     metadata: dict
     created_at: str
-    
+
     class Config:
         json_schema_extra = {
             "example": {

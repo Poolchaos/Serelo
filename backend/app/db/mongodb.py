@@ -105,22 +105,33 @@ async def _create_indexes() -> None:
     # Organizations collection indexes
     await db.organizations.create_index("slug", unique=True)
     await db.organizations.create_index([("createdBy", 1), ("createdAt", -1)])
-    
+
     # Organization members collection indexes
     await db.organization_members.create_index([("organizationId", 1), ("userId", 1)], unique=True)
     await db.organization_members.create_index("userId")
     await db.organization_members.create_index([("organizationId", 1), ("role", 1)])
-    
+
     # Organization invitations collection indexes
     await db.organization_invitations.create_index("token", unique=True)
     await db.organization_invitations.create_index([("organizationId", 1), ("status", 1)])
     await db.organization_invitations.create_index([("email", 1), ("organizationId", 1)])
     await db.organization_invitations.create_index("expiresAt")
+
+    # Audit logs collection indexes (may conflict with existing indexes from audit_log_service)
+    try:
+        await db.audit_logs.create_index([("organizationId", 1), ("createdAt", -1)])
+    except Exception:
+        pass  # Index may already exist from audit_log_service
     
-    # Audit logs collection indexes
-    await db.audit_logs.create_index([("organizationId", 1), ("createdAt", -1)])
-    await db.audit_logs.create_index([("userId", 1), ("createdAt", -1)])
-    await db.audit_logs.create_index("action")
+    try:
+        await db.audit_logs.create_index([("userId", 1), ("createdAt", -1)])
+    except Exception:
+        pass  # Index may already exist
+    
+    try:
+        await db.audit_logs.create_index("action")
+    except Exception:
+        pass  # Index may already exist with different name (action_index)
 
     print("✅ Database indexes created")
 async def check_database_health() -> bool:
