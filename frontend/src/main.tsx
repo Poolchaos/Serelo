@@ -13,11 +13,15 @@ import './index.css'
 import { csrfService } from './services/csrfService'
 import { logger } from './utils/logger'
 import { initSentry } from './services/sentry'
+import { initPostHog } from './services/analytics'
 
 const log = logger.child({ component: 'main' });
 
 // Initialize Sentry error tracking (before React initialization)
 initSentry();
+
+// Initialize PostHog analytics (before React initialization)
+initPostHog();
 
 // Initialize CSRF token on app load
 csrfService.fetchToken().catch((error) => {

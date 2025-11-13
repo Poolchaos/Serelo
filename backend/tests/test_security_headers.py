@@ -28,6 +28,9 @@ async def test_content_security_policy_header():
         assert "script-src 'self'" in csp
         assert "style-src 'self'" in csp
         assert "frame-ancestors 'none'" in csp
+        # Verify analytics/monitoring domains are allowed
+        assert "https://*.sentry.io" in csp
+        assert "https://*.posthog.com" in csp
 
 
 @pytest.mark.asyncio

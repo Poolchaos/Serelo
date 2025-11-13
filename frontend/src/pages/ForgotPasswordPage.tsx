@@ -8,10 +8,10 @@
 
 import { useState, FormEvent, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { Loader2, Lock } from 'lucide-react';
+import { Loader2, Lock, Mail } from 'lucide-react';
 import { authService } from '../services/authService';
-import { AuthLayout, AuthFormField } from '../components/auth';
-import { Banner } from '../components/common';
+import { AuthLayout } from '../components/auth';
+import { Banner, FormField } from '../components/common';
 
 export function ForgotPasswordPage() {
   // === STATE ===
@@ -110,7 +110,7 @@ export function ForgotPasswordPage() {
     >
       <form onSubmit={handleSubmit} className="space-y-6" data-testid="forgot-password-form">
         {/* Email input */}
-        <AuthFormField
+        <FormField
           id="email"
           label="Email Address"
           type="email"
@@ -120,6 +120,7 @@ export function ForgotPasswordPage() {
           required
           disabled={loading}
           autoComplete="email"
+          icon={<Mail className="w-5 h-5" />}
         />
 
         {/* Error message */}

@@ -8,7 +8,7 @@
 
 import { useState, FormEvent, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { Loader2 } from 'lucide-react';
+import { Loader2, Mail, Lock, User } from 'lucide-react';
 import { authService } from '../services/authService';
 import { useAuth } from '../hooks/useAuth';
 import { OAuthButtonGroup, OAuthDivider } from '../components/OAuthButton';
@@ -240,6 +240,7 @@ export function RegisterPage() {
             disabled={loading}
             autoComplete="given-name"
             name="firstName"
+            icon={<User className="w-5 h-5" />}
           />
 
           <FormField
@@ -255,6 +256,7 @@ export function RegisterPage() {
             disabled={loading}
             autoComplete="family-name"
             name="lastName"
+            icon={<User className="w-5 h-5" />}
           />
         </div>
 
@@ -272,6 +274,7 @@ export function RegisterPage() {
           disabled={loading}
           autoComplete="email"
           name="email"
+          icon={<Mail className="w-5 h-5" />}
         />
 
         {/* Password with strength meter */}
@@ -288,6 +291,7 @@ export function RegisterPage() {
             autoComplete="new-password"
             helperText="Minimum 12 characters"
             name="password"
+            icon={<Lock className="w-5 h-5" />}
           />
           <PasswordStrengthMeter
             password={password}
@@ -309,6 +313,7 @@ export function RegisterPage() {
           disabled={loading}
           autoComplete="new-password"
           name="confirmPassword"
+          icon={<Lock className="w-5 h-5" />}
         />
 
         {/* Terms of Service checkbox */}
