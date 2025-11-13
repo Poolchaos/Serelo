@@ -28,12 +28,14 @@ from typing import Literal
 
 from .base import BaseLLMProvider
 from .openai_provider import OpenAIProvider
+from .anthropic_provider import AnthropicProvider
+from .google_provider import GoogleProvider
 from .exceptions import LLMProviderError
 
 logger = logging.getLogger(__name__)
 
 # Type alias for supported providers
-ProviderName = Literal["openai"]  # Future: "anthropic", "google"
+ProviderName = Literal["openai", "anthropic", "google"]
 
 
 def get_llm_provider(
@@ -88,30 +90,41 @@ def get_llm_provider(
 
         return OpenAIProvider(api_key=api_key, default_model=default_model)
 
-    # Future provider implementations:
-    # elif provider == "anthropic":
-    #     api_key = os.getenv("ANTHROPIC_API_KEY")
-    #     if not api_key:
-    #         raise LLMProviderError(
-    #             message="ANTHROPIC_API_KEY environment variable not set",
-    #             provider="anthropic",
-    #             retryable=False,
-    #         )
-    #     return AnthropicProvider(api_key=api_key, default_model="claude-3-5-sonnet-20241022")
-    #
-    # elif provider == "google":
-    #     api_key = os.getenv("GOOGLE_API_KEY")
-    #     if not api_key:
-    #         raise LLMProviderError(
-    #             message="GOOGLE_API_KEY environment variable not set",
-    #             provider="google",
-    #             retryable=False,
-    #         )
-    #     return GoogleProvider(api_key=api_key, default_model="gemini-1.5-pro")
+    elif provider == "anthropic":
+        api_key = os.getenv("ANTHROPIC_API_KEY")
+        if not api_key:
+            raise LLMProviderError(
+                message="ANTHROPIC_API_KEY environment variable not set",
+                provider="anthropic",
+                retryable=False,
+            )
+
+        default_model = os.getenv(
+            "ANTHROPIC_DEFAULT_MODEL",
+            "claude-3-5-sonnet-20241022",  # Latest Claude 3.5 Sonnet as of Jan 2025
+        )
+
+        return AnthropicProvider(api_key=api_key, default_model=default_model)
+
+    elif provider == "google":
+        api_key = os.getenv("GOOGLE_API_KEY")
+        if not api_key:
+            raise LLMProviderError(
+                message="GOOGLE_API_KEY environment variable not set",
+                provider="google",
+                retryable=False,
+            )
+
+        default_model = os.getenv(
+            "GOOGLE_DEFAULT_MODEL",
+            "gemini-1.5-pro",  # Latest Gemini 1.5 Pro as of Jan 2025
+        )
+
+        return GoogleProvider(api_key=api_key, default_model=default_model)
 
     else:
         raise LLMProviderError(
-            message=f"Unknown provider: {provider}. Supported: openai",
+            message=f"Unknown provider: {provider}. Supported: openai, anthropic, google",
             provider=provider,
             retryable=False,
         )
