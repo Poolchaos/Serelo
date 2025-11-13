@@ -87,6 +87,7 @@ class LLMResponse:
         Uses rough pricing (accurate as of Jan 2025):
         - GPT-4o: $5/1M input tokens, $15/1M output tokens
         - Claude 3.5 Sonnet: $3/1M input, $15/1M output
+        - Gemini 1.5 Pro: $1.25/1M input (<128k context), $7/1M output
 
         Returns:
             Estimated cost in USD
@@ -98,6 +99,10 @@ class LLMResponse:
         elif "claude-3-5-sonnet" in self.model.lower():
             input_cost = (self.prompt_tokens / 1_000_000) * 3.0
             output_cost = (self.completion_tokens / 1_000_000) * 15.0
+            return input_cost + output_cost
+        elif "gemini-1.5-pro" in self.model.lower():
+            input_cost = (self.prompt_tokens / 1_000_000) * 1.25
+            output_cost = (self.completion_tokens / 1_000_000) * 7.0
             return input_cost + output_cost
         else:
             # Unknown model, use GPT-4o pricing as default
