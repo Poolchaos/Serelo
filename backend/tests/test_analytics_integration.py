@@ -507,7 +507,7 @@ class TestAnalyticsIntegrationEndToEnd:
                 events.append(call.kwargs["event"])
             elif len(call.args) >= 2:
                 events.append(call.args[1])  # Second positional arg is event
-        
+
         assert events == [
             "user_signed_up",
             "user_logged_in",
