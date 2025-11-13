@@ -59,6 +59,7 @@ import { ProjectLinks } from './pages/projects/ProjectLinks';
 
 // Organization pages
 import OrganizationSettingsPage from './pages/organizations/OrganizationSettingsPage';
+import { OrganizationBillingPage } from './pages/OrganizationBillingPage';
 import MembersManagementPage from './pages/organizations/MembersManagementPage';
 import OrganizationActivityPage from './pages/organizations/OrganizationActivityPage';
 import InvitationAcceptancePage from './pages/InvitationAcceptancePage';
@@ -347,6 +348,14 @@ function App() {
                 element={
                   <ProtectedRoute>
                     <MembersManagementPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/organizations/:orgId/billing"
+                element={
+                  <ProtectedRoute>
+                    <OrganizationBillingPage />
                   </ProtectedRoute>
                 }
               />
