@@ -133,6 +133,24 @@ async def _create_indexes() -> None:
     except Exception:
         pass  # Index may already exist with different name (action_index)
 
+    # Prompt templates collection indexes (Release 3.0)
+    await db.prompt_templates.create_index([("userId", 1), ("createdAt", -1)])
+    await db.prompt_templates.create_index([("organizationId", 1), ("createdAt", -1)])
+    await db.prompt_templates.create_index([("scope", 1), ("is_active", 1)])
+    await db.prompt_templates.create_index([("llm_provider", 1), ("is_active", 1)])
+    await db.prompt_templates.create_index("tags")
+    # Unique constraint: name must be unique within scope+owner
+    await db.prompt_templates.create_index(
+        [("name", 1), ("scope", 1), ("userId", 1)],
+        unique=True,
+        partialFilterExpression={"scope": "user", "is_active": True}
+    )
+    await db.prompt_templates.create_index(
+        [("name", 1), ("scope", 1), ("organizationId", 1)],
+        unique=True,
+        partialFilterExpression={"scope": "organization", "is_active": True}
+    )
+
     print("✅ Database indexes created")
 async def check_database_health() -> bool:
     """Check if database connection is healthy.
