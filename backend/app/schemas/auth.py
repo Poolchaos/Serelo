@@ -20,6 +20,7 @@ class RegisterRequest(BaseModel):
     first_name: Optional[str] = Field(None, description="User's first name")
     last_name: Optional[str] = Field(None, description="User's last name")
     captcha_token: Optional[str] = None  # Google reCAPTCHA v3 response token
+    accepted_terms: bool = Field(..., description="User accepted Terms of Service and Privacy Policy")
 
     @field_validator("password")
     @classmethod
@@ -29,6 +30,14 @@ class RegisterRequest(BaseModel):
             raise ValueError("Password must be at least 8 characters long")
         return v
 
+    @field_validator("accepted_terms")
+    @classmethod
+    def validate_terms(cls, v: bool) -> bool:
+        """Validate user accepted terms of service."""
+        if not v:
+            raise ValueError("You must accept the Terms of Service and Privacy Policy to register")
+        return v
+
     class Config:
         json_schema_extra = {
             "example": {
@@ -36,7 +45,8 @@ class RegisterRequest(BaseModel):
                 "password": "************",  # Must meet: 12+ chars, uppercase, lowercase, digit, special
                 "first_name": "John",
                 "last_name": "Doe",
-                "captcha_token": "optional-captcha-token-here"
+                "captcha_token": "optional-captcha-token-here",
+                "accepted_terms": True
             }
         }
 

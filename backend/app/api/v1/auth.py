@@ -146,6 +146,7 @@ async def register_user(request: Request, body: RegisterRequest, db=Depends(get_
             verification_token=verification_token,
             verification_token_expires=verification_expires,
             created_at=datetime.utcnow(),
+            tos_accepted_at=datetime.utcnow() if body.accepted_terms else None,
         )
 
         # Insert user into database

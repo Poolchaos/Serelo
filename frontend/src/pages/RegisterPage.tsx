@@ -155,7 +155,8 @@ export function RegisterPage() {
         password,
         first_name: firstName,
         last_name: lastName,
-        captcha_token: captchaToken
+        captcha_token: captchaToken,
+        accepted_terms: acceptedTerms
       });
 
       toast.success('Registration successful! Please check your email to verify your account before logging in.', {

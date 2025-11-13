@@ -91,6 +91,7 @@ class User(BaseModel):
     deletion_scheduled_at: Optional[datetime] = None  # When permanent deletion will occur
     deletion_reason: Optional[str] = None  # User-provided reason for deletion
     last_login_at: Optional[datetime] = None  # Track last login for inactivity cleanup
+    tos_accepted_at: Optional[datetime] = None  # When user accepted Terms of Service
     created_at: datetime = Field(default_factory=datetime.utcnow)
     updated_at: datetime = Field(default_factory=datetime.utcnow)
 
