@@ -28,13 +28,13 @@ class TestAuthenticationEventTracking:
         registration_data = {
             "email": "newuser@example.com",
             "password": "SecurePass123!",
-            "name": "New User",
-            "captchaToken": "mock-token"
+            "first_name": "New",
+            "last_name": "User",
+            "captchaToken": "mock-token"  # Captcha disabled in tests via conftest.py
         }
 
         # Act
-        with patch('app.api.v1.auth.verify_recaptcha', return_value=True):
-            response = await authenticated_client.post("/api/v1/auth/register", json=registration_data)
+        response = await authenticated_client.post("/api/v1/auth/register", json=registration_data)
 
         # Assert
         assert response.status_code == 201
@@ -53,13 +53,12 @@ class TestAuthenticationEventTracking:
         # Arrange
         login_data = {
             "email": test_user["email"],
-            "password": "TestPassword123!",
-            "captchaToken": "mock-token"
+            "password": "SecurePass123!",
+            "captchaToken": "mock-token"  # Captcha disabled in tests via conftest.py
         }
 
         # Act
-        with patch('app.api.v1.auth.verify_recaptcha', return_value=True):
-            response = await authenticated_client.post("/api/v1/auth/login", json=login_data)
+        response = await authenticated_client.post("/api/v1/auth/login", json=login_data)
 
         # Assert
         assert response.status_code == 200
@@ -71,7 +70,7 @@ class TestAuthenticationEventTracking:
         assert "plan" in call_args.kwargs["properties"]
 
     @patch('app.services.analytics.analytics_service.track')
-    async def test_user_upgraded_event_tracked(self, mock_track, authenticated_client, test_user):
+    async def test_user_upgraded_event_tracked(self, mock_track):
         """Verify user_upgraded event is tracked on subscription purchase."""
         # Arrange - This would normally be triggered by payment webhook
         # For testing, we'll verify the billing.py logic by checking the track call
@@ -79,13 +78,14 @@ class TestAuthenticationEventTracking:
         # Simulate what happens in verify_payment endpoint
         from app.services.analytics import analytics_service
 
+        user_id = str(ObjectId())
         old_plan = "free"
         new_plan = "pro"
         amount = 199.0
 
         # Act
         analytics_service.track(
-            user_id=str(test_user["_id"]),
+            user_id=user_id,
             event="user_upgraded",
             properties={
                 "from_plan": old_plan,
@@ -500,7 +500,14 @@ class TestAnalyticsIntegrationEndToEnd:
         assert mock_track.call_count == 5
 
         # Verify event sequence
-        events = [call.kwargs["event"] for call in mock_track.call_args_list]
+        events = []
+        for call in mock_track.call_args_list:
+            # Handle both args and kwargs access
+            if 'event' in call.kwargs:
+                events.append(call.kwargs["event"])
+            elif len(call.args) >= 2:
+                events.append(call.args[1])  # Second positional arg is event
+        
         assert events == [
             "user_signed_up",
             "user_logged_in",
