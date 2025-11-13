@@ -15,7 +15,7 @@ from slowapi.errors import RateLimitExceeded
 from fastapi_csrf_protect import CsrfProtect
 from fastapi_csrf_protect.exceptions import CsrfProtectError
 
-from app.api.v1 import auth, users, projects, sources, jobs, posts, events, admin_bulk, billing, links, social, incidents, test, status, organizations, invitations, prompt_templates
+from app.api.v1 import auth, users, projects, sources, jobs, posts, events, admin_bulk, billing, links, social, incidents, test, status, organizations, invitations, prompt_templates, health
 from app.routers import templates
 from app.core.config import settings
 from app.core.csrf import csrf_settings
@@ -228,6 +228,7 @@ app.add_middleware(NoSQLInjectionMiddleware)
 Instrumentator().instrument(app).expose(app, endpoint="/metrics", include_in_schema=False)
 
 # Include API routers
+app.include_router(health.router, prefix="/api/v1")  # Health check endpoints (load balancer probes)
 app.include_router(auth.router, prefix="/api/v1")
 app.include_router(users.router, prefix="/api/v1")
 app.include_router(projects.router, prefix="/api/v1")
