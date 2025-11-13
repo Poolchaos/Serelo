@@ -35,7 +35,7 @@ export function PromptTemplatesPage() {
   const [isEditorOpen, setIsEditorOpen] = useState(false);
   const [editingTemplate, setEditingTemplate] = useState<PromptTemplate | undefined>(undefined);
   const [editorMode, setEditorMode] = useState<'create' | 'edit'>('create');
-  
+
   const [isRenderModalOpen, setIsRenderModalOpen] = useState(false);
   const [renderingTemplate, setRenderingTemplate] = useState<PromptTemplate | null>(null);
 

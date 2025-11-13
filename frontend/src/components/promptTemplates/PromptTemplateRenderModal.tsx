@@ -252,7 +252,7 @@ export function PromptTemplateRenderModal({
         {!renderedText && !isRendering && (
           <div className="text-center py-8 bg-gray-50 rounded-lg border-2 border-dashed border-gray-300">
             <p className="text-gray-500">
-              {template.variables.length === 0 
+              {template.variables.length === 0
                 ? 'This template has no variables. Click "Render Template" to see the output.'
                 : 'Fill in the variables above and click "Render Template" to see the result.'}
             </p>
