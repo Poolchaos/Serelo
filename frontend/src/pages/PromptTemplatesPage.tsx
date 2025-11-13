@@ -19,6 +19,7 @@ import { Skeleton } from '../components/common/Skeleton';
 import { Banner } from '../components/common/Banner';
 import { AccessibleButton } from '../components/AccessibleButton';
 import { PromptTemplateEditorModal } from '../components/promptTemplates/PromptTemplateEditorModal';
+import { PromptTemplateRenderModal } from '../components/promptTemplates/PromptTemplateRenderModal';
 import { promptTemplateService } from '../services/promptTemplateService';
 import type { PromptTemplate, PromptTemplateScope, LLMProvider, CreatePromptTemplateData, UpdatePromptTemplateData } from '../types/promptTemplate';
 import { logger } from '../utils/logger';
@@ -34,6 +35,9 @@ export function PromptTemplatesPage() {
   const [isEditorOpen, setIsEditorOpen] = useState(false);
   const [editingTemplate, setEditingTemplate] = useState<PromptTemplate | undefined>(undefined);
   const [editorMode, setEditorMode] = useState<'create' | 'edit'>('create');
+  
+  const [isRenderModalOpen, setIsRenderModalOpen] = useState(false);
+  const [renderingTemplate, setRenderingTemplate] = useState<PromptTemplate | null>(null);
 
   // Filters
   const [scopeFilter, setScopeFilter] = useState<PromptTemplateScope | 'all'>('all');
@@ -110,6 +114,12 @@ export function PromptTemplatesPage() {
       log.error('Failed to save template', { error: err, mode: editorMode });
       throw err;
     }
+  };
+
+  const handleTestTemplate = (template: PromptTemplate) => {
+    log.info('Opening render modal', { id: template._id });
+    setRenderingTemplate(template);
+    setIsRenderModalOpen(true);
   };
 
   const handleDeleteTemplate = async (id: string) => {
@@ -284,6 +294,13 @@ export function PromptTemplatesPage() {
                     </div>
                     <div className="flex gap-2 ml-4">
                       <button
+                        onClick={() => handleTestTemplate(template)}
+                        className="text-green-600 hover:text-green-700 px-3 py-1 rounded hover:bg-green-50"
+                        title="Test template with sample values"
+                      >
+                        Test
+                      </button>
+                      <button
                         onClick={() => handleEditTemplate(template)}
                         className="text-blue-600 hover:text-blue-700 px-3 py-1 rounded hover:bg-blue-50"
                         disabled={template.scope === 'system'}
@@ -338,6 +355,13 @@ export function PromptTemplatesPage() {
         onSave={handleSaveTemplate}
         template={editingTemplate}
         mode={editorMode}
+      />
+
+      {/* Render Preview Modal */}
+      <PromptTemplateRenderModal
+        isOpen={isRenderModalOpen}
+        onClose={() => setIsRenderModalOpen(false)}
+        template={renderingTemplate}
       />
     </Layout>
   );
