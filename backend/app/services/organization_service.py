@@ -146,8 +146,12 @@ class OrganizationService:
         Returns:
             Updated Organization if found, None otherwise
         """
+        # Convert enum values to strings and snake_case to camelCase
+        if "default_role" in updates:
+            updates["defaultRole"] = updates.pop("default_role").value if hasattr(updates.get("default_role"), "value") else updates.get("default_role")
+        
         # Update timestamp
-        updates["updated_at"] = datetime.utcnow()
+        updates["updatedAt"] = datetime.utcnow()
 
         result = await self.db.organizations.update_one(
             {"_id": org_id},
@@ -487,7 +491,7 @@ class OrganizationService:
             # Mark as expired
             await self.db.organization_invitations.update_one(
                 {"_id": invitation.id},
-                {"$set": {"status": InvitationStatus.EXPIRED}}
+                {"$set": {"status": InvitationStatus.EXPIRED.value}}
             )
             return None
 
@@ -509,8 +513,8 @@ class OrganizationService:
         await self.db.organization_invitations.update_one(
             {"_id": invitation.id},
             {"$set": {
-                "status": InvitationStatus.ACCEPTED,
-                "accepted_at": datetime.utcnow()
+                "status": InvitationStatus.ACCEPTED.value,
+                "acceptedAt": datetime.utcnow()
             }}
         )
 
@@ -541,10 +545,10 @@ class OrganizationService:
             True if revoked, False if not found
         """
         result = await self.db.organization_invitations.update_one(
-            {"_id": invitation_id, "status": InvitationStatus.PENDING},
+            {"_id": invitation_id, "status": InvitationStatus.PENDING.value},
             {"$set": {
-                "status": InvitationStatus.REVOKED,
-                "revoked_at": datetime.utcnow()
+                "status": InvitationStatus.REVOKED.value,
+                "revokedAt": datetime.utcnow()
             }}
         )
 

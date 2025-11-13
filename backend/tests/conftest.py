@@ -89,6 +89,11 @@ async def test_db():
     await db.connected_accounts.delete_many({})
     await db.scheduled_posts.delete_many({})
     await db.usage_records.delete_many({})
+    # Organization collections
+    await db.organizations.delete_many({})
+    await db.organization_members.delete_many({})
+    await db.organization_invitations.delete_many({})
+    await db.audit_logs.delete_many({})  # Clear org audit logs too
 
     # Note: We don't close the connection here because other fixtures
     # may still need it. Connection will be closed at session end.

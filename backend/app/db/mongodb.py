@@ -122,12 +122,12 @@ async def _create_indexes() -> None:
         await db.audit_logs.create_index([("organizationId", 1), ("createdAt", -1)])
     except Exception:
         pass  # Index may already exist from audit_log_service
-    
+
     try:
         await db.audit_logs.create_index([("userId", 1), ("createdAt", -1)])
     except Exception:
         pass  # Index may already exist
-    
+
     try:
         await db.audit_logs.create_index("action")
     except Exception:
