@@ -166,6 +166,103 @@ class EmailService:
 
         return await self._send_email(to_email, subject, text_body, html_body)
 
+    async def send_organization_invitation(
+        self,
+        to_email: str,
+        organization_name: str,
+        inviter_name: str,
+        role: str,
+        invitation_token: str
+    ) -> bool:
+        """Send organization invitation email.
+
+        Args:
+            to_email: Recipient email address
+            organization_name: Name of the organization
+            inviter_name: Name of person sending invitation
+            role: Role being offered (owner, editor, writer)
+            invitation_token: Unique invitation token
+
+        Returns:
+            True if email sent successfully, False otherwise
+        """
+        invitation_url = f"{self.frontend_url}/organizations/accept-invitation?token={invitation_token}"
+
+        subject = f"You've been invited to join {organization_name} on Serelo"
+
+        # Capitalize role for display
+        role_display = role.capitalize()
+
+        html_body = f"""
+        <!DOCTYPE html>
+        <html>
+        <head>
+            <meta charset="utf-8">
+            <title>Organization Invitation</title>
+        </head>
+        <body style="font-family: Arial, sans-serif; line-height: 1.6; color: #333;">
+            <div style="max-width: 600px; margin: 0 auto; padding: 20px;">
+                <h1 style="color: #2563eb;">You've been invited!</h1>
+
+                <p>Hello,</p>
+                <p><strong>{inviter_name}</strong> has invited you to join <strong>{organization_name}</strong> on Serelo.</p>
+
+                <div style="background-color: #f3f4f6; padding: 15px; border-radius: 6px; margin: 20px 0;">
+                    <p style="margin: 0;"><strong>Organization:</strong> {organization_name}</p>
+                    <p style="margin: 10px 0 0 0;"><strong>Role:</strong> {role_display}</p>
+                </div>
+
+                <p>As a <strong>{role_display}</strong>, you'll be able to:</p>
+
+                <ul style="margin: 10px 0; padding-left: 20px;">
+                    {"<li>Manage projects, create content, and manage team members</li>" if role == "owner" else ""}
+                    {"<li>Create and edit projects and posts</li>" if role in ["owner", "editor"] else ""}
+                    {"<li>Write content for assigned projects</li>" if role == "writer" else ""}
+                </ul>
+
+                <div style="text-align: center; margin: 30px 0;">
+                    <a href="{invitation_url}"
+                       style="background-color: #2563eb; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; display: inline-block;">
+                        Accept Invitation
+                    </a>
+                </div>
+
+                <p>If the button doesn't work, you can also copy and paste this link into your browser:</p>
+                <p style="word-break: break-all; color: #666;">{invitation_url}</p>
+
+                <p style="margin-top: 30px; font-size: 14px; color: #666;">
+                    This invitation link will expire in 7 days for security reasons.
+                </p>
+
+                <hr style="margin: 30px 0; border: none; border-top: 1px solid #eee;">
+
+                <p style="font-size: 12px; color: #999;">
+                    If you don't want to join this organization, you can safely ignore this email.
+                </p>
+            </div>
+        </body>
+        </html>
+        """
+
+        text_body = f"""
+        You've been invited to join {organization_name} on Serelo!
+
+        {inviter_name} has invited you to join {organization_name} on Serelo.
+
+        Organization: {organization_name}
+        Role: {role_display}
+
+        To accept this invitation, visit the following link:
+
+        {invitation_url}
+
+        This invitation link will expire in 7 days for security reasons.
+
+        If you don't want to join this organization, you can safely ignore this email.
+        """
+
+        return await self._send_email(to_email, subject, text_body, html_body)
+
     async def _send_email(self, to_email: str, subject: str, text_body: str, html_body: str) -> bool:
         """Send email using SMTP.
 

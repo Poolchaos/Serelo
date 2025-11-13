@@ -15,12 +15,15 @@ class ProjectCreateRequest(BaseModel):
 
     name: str = Field(..., min_length=1, max_length=200)
     description: Optional[str] = Field(default=None, max_length=1000)
+    organization_id: Optional[str] = Field(default=None, alias="organizationId")
 
     class Config:
+        populate_by_name = True
         json_schema_extra = {
             "example": {
                 "name": "My SaaS Blog",
-                "description": "Technical blog for our SaaS product"
+                "description": "Technical blog for our SaaS product",
+                "organizationId": "507f1f77bcf86cd799439013"
             }
         }
 
@@ -45,6 +48,7 @@ class ProjectResponse(BaseModel):
 
     id: str
     user_id: str = Field(alias="userId")
+    organization_id: Optional[str] = Field(default=None, alias="organizationId")
     name: str
     description: Optional[str]
     sources_count: int = Field(default=0, alias="sourcesCount")
@@ -61,6 +65,7 @@ class ProjectResponse(BaseModel):
             "example": {
                 "id": "507f1f77bcf86cd799439011",
                 "userId": "507f1f77bcf86cd799439012",
+                "organizationId": "507f1f77bcf86cd799439013",
                 "name": "My SaaS Blog",
                 "description": "Technical blog for our SaaS product",
                 "sourcesCount": 5,

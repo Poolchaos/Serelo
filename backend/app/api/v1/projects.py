@@ -22,6 +22,7 @@ from app.schemas.project import (
     ProjectListResponse,
     DeleteResponse,
 )
+from app.services.organization_service import OrganizationService
 
 router = APIRouter(prefix="/projects", tags=["Projects"])
 
@@ -53,11 +54,48 @@ async def create_project(
         ProjectResponse with created project data
     """
     db = get_database()
+    org_service = OrganizationService(db)
+
+    # Determine organization_id
+    organization_id = None
+    if request.organization_id:
+        # Validate provided organization exists and user has access
+        org_obj_id = ObjectId(request.organization_id)
+        org = await org_service.get_organization(org_obj_id)
+
+        if not org:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail={
+                    "code": "ORGANIZATION_NOT_FOUND",
+                    "message": "Organization not found",
+                },
+            )
+
+        # Check if user is a member
+        member = await org_service.get_member(org_obj_id, ObjectId(current_user["_id"]))
+        if not member:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail={
+                    "code": "NOT_ORGANIZATION_MEMBER",
+                    "message": "You are not a member of this organization",
+                },
+            )
+
+        organization_id = org_obj_id
+    else:
+        # Get user's organizations (use first one)
+        user_orgs = await org_service.list_user_organizations(ObjectId(current_user["_id"]))
+        if user_orgs:
+            organization_id = user_orgs[0].id
+        # If no organizations, organization_id will be None (backward compatible)
 
     # Create new project document
     now = datetime.utcnow()
     project_doc = {
         "userId": ObjectId(current_user["_id"]),
+        "organizationId": organization_id,
         "name": request.name,
         "description": request.description,
         "createdAt": now,
@@ -73,6 +111,7 @@ async def create_project(
     return ProjectResponse(
         id=str(created_project["_id"]),
         user_id=str(created_project["userId"]),
+        organization_id=str(created_project["organizationId"]) if created_project.get("organizationId") else None,
         name=created_project["name"],
         description=created_project.get("description"),
         created_at=created_project["createdAt"].isoformat(),
@@ -134,6 +173,7 @@ async def list_projects(
         projects.append(ProjectResponse(
             id=str(project_id),
             user_id=str(project_doc["userId"]),
+            organization_id=str(project_doc["organizationId"]) if project_doc.get("organizationId") else None,
             name=project_doc["name"],
             description=project_doc.get("description"),
             sources_count=sources_count,
@@ -222,6 +262,7 @@ async def get_project(
     return ProjectResponse(
         id=str(project_doc["_id"]),
         user_id=str(project_doc["userId"]),
+        organization_id=str(project_doc["organizationId"]) if project_doc.get("organizationId") else None,
         name=project_doc["name"],
         description=project_doc.get("description"),
         sources_count=sources_count,
@@ -333,6 +374,7 @@ async def update_project(
     return ProjectResponse(
         id=str(result["_id"]),
         user_id=str(result["userId"]),
+        organization_id=str(result["organizationId"]) if result.get("organizationId") else None,
         name=result["name"],
         description=result.get("description"),
         sources_count=sources_count,

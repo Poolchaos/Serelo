@@ -1,0 +1,179 @@
+import React, { useState, useEffect } from 'react';
+import { useOrganization } from '../../contexts/OrganizationContext';
+import apiClient from '../../services/apiClient';
+import { Users, Settings, Clock } from 'lucide-react';
+import { Link, useLocation } from 'react-router-dom';
+
+interface TabProps {
+  label: string;
+  icon: React.ReactNode;
+  path: string;
+  isActive: boolean;
+}
+
+const Tab: React.FC<TabProps> = ({ label, icon, path, isActive }) => (
+  <Link
+    to={path}
+    className={`flex items-center gap-2 px-4 py-2 font-medium transition-colors ${
+      isActive
+        ? 'text-blue-500 border-b-2 border-blue-500'
+        : 'text-gray-400 hover:text-gray-200'
+    }`}
+  >
+    {icon}
+    <span>{label}</span>
+  </Link>
+);
+
+const OrganizationSettingsPage: React.FC = () => {
+  const { currentOrganization, refreshOrganizations } = useOrganization();
+  const location = useLocation();
+  const [name, setName] = useState('');
+  const [isSaving, setIsSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [saveSuccess, setSaveSuccess] = useState(false);
+
+  useEffect(() => {
+    if (currentOrganization) {
+      setName(currentOrganization.name);
+    }
+  }, [currentOrganization]);
+
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!currentOrganization) return;
+
+    setIsSaving(true);
+    setSaveError(null);
+    setSaveSuccess(false);
+
+    try {
+      await apiClient.patch(`/api/v1/organizations/${currentOrganization.id}`, {
+        name: name.trim(),
+      });
+
+      setSaveSuccess(true);
+      await refreshOrganizations();
+
+      setTimeout(() => setSaveSuccess(false), 3000);
+    } catch (err) {
+      const error = err as any;
+      setSaveError(error.response?.data?.detail?.message || 'Failed to update organization');
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  if (!currentOrganization) {
+    return (
+      <div className="flex items-center justify-center h-64">
+        <div className="text-gray-400">Loading organization...</div>
+      </div>
+    );
+  }
+
+  const currentPath = location.pathname;
+  const isGeneralTab = currentPath === '/organizations/settings' || currentPath === '/organizations/settings/general';
+  const isMembersTab = currentPath === '/organizations/settings/members';
+  const isActivityTab = currentPath === '/organizations/settings/activity';
+
+  return (
+    <div className="max-w-5xl mx-auto px-4 py-8">
+      <div className="mb-6">
+        <h1 className="text-2xl font-bold text-white mb-2">Organization Settings</h1>
+        <p className="text-gray-400">Manage your organization settings and team members</p>
+      </div>
+
+      {/* Tabs */}
+      <div className="flex gap-4 border-b border-gray-700 mb-6">
+        <Tab
+          label="General"
+          icon={<Settings className="h-4 w-4" />}
+          path="/organizations/settings/general"
+          isActive={isGeneralTab}
+        />
+        <Tab
+          label="Members"
+          icon={<Users className="h-4 w-4" />}
+          path="/organizations/settings/members"
+          isActive={isMembersTab}
+        />
+        <Tab
+          label="Activity"
+          icon={<Clock className="h-4 w-4" />}
+          path="/organizations/settings/activity"
+          isActive={isActivityTab}
+        />
+      </div>
+
+      {/* General Settings */}
+      {isGeneralTab && (
+        <div className="bg-gray-800 rounded-lg p-6">
+          <h2 className="text-lg font-semibold text-white mb-4">General Settings</h2>
+
+          <form onSubmit={handleSave} className="space-y-4">
+            <div>
+              <label htmlFor="orgName" className="block text-sm font-medium text-gray-300 mb-2">
+                Organization Name
+              </label>
+              <input
+                type="text"
+                id="orgName"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                className="w-full px-4 py-2 bg-gray-900 border border-gray-700 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                placeholder="Enter organization name"
+                required
+                minLength={1}
+                maxLength={100}
+              />
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-gray-300 mb-2">
+                Organization Slug
+              </label>
+              <div className="px-4 py-2 bg-gray-900 border border-gray-700 rounded-lg text-gray-400">
+                {currentOrganization.slug}
+              </div>
+              <p className="text-sm text-gray-500 mt-1">Slug cannot be changed</p>
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-gray-300 mb-2">
+                Plan
+              </label>
+              <div className="px-4 py-2 bg-gray-900 border border-gray-700 rounded-lg text-gray-400 capitalize">
+                {currentOrganization.plan}
+              </div>
+            </div>
+
+            {saveError && (
+              <div className="p-3 bg-red-900/20 border border-red-500/50 rounded-lg text-red-400 text-sm">
+                {saveError}
+              </div>
+            )}
+
+            {saveSuccess && (
+              <div className="p-3 bg-green-900/20 border border-green-500/50 rounded-lg text-green-400 text-sm">
+                Organization updated successfully
+              </div>
+            )}
+
+            <div className="flex justify-end">
+              <button
+                type="submit"
+                disabled={isSaving || name.trim() === currentOrganization.name}
+                className="px-4 py-2 bg-blue-600 hover:bg-blue-700 disabled:bg-gray-700 disabled:text-gray-400 text-white rounded-lg font-medium transition-colors"
+              >
+                {isSaving ? 'Saving...' : 'Save Changes'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+    </div>
+  );
+};
+
+export default OrganizationSettingsPage;

@@ -16,6 +16,7 @@ import { useAuth } from '../../hooks/useAuth';
 import { useUserPlan } from '../../hooks/useUserPlan';
 import { siteConfig } from '../../config/site';
 import { trackNavigation } from '../../services/analyticsService';
+import OrganizationSwitcher from '../organizations/OrganizationSwitcher';
 
 interface HeaderProps {
   className?: string;
@@ -90,6 +91,11 @@ export function Header({ className = '' }: HeaderProps) {
               </Link>
             </div>
 
+            {/* Organization Switcher */}
+            <div className="hidden lg:block ml-6 xl:ml-8">
+              <OrganizationSwitcher />
+            </div>
+
             {/* Desktop Navigation */}
             <nav className="hidden lg:ml-6 xl:ml-8 lg:flex lg:space-x-1 xl:space-x-4">
               {navItems.map((item) => (
@@ -141,9 +147,9 @@ export function Header({ className = '' }: HeaderProps) {
               <div className="hidden sm:flex items-center space-x-2">
                 <div className="text-sm text-gray-600">
                   <span className={getUsageColor()}>
-                    {usage.posts_used}/{usage.posts_limit === -1 ? '∞' : usage.posts_limit}
+                    {usage.words_used}/{usage.words_limit === -1 ? '∞' : usage.words_limit}
                   </span>
-                  <span className="text-gray-400 ml-1">posts</span>
+                  <span className="text-gray-400 ml-1">words</span>
                 </div>
 
                 {/* Usage Bar */}
@@ -217,7 +223,7 @@ export function Header({ className = '' }: HeaderProps) {
                         <div className="flex justify-between items-center">
                           <span className="text-sm text-gray-600">Usage</span>
                           <span className={`text-sm ${getUsageColor()}`}>
-                            {usage.posts_used}/{usage.posts_limit === -1 ? '∞' : usage.posts_limit} posts
+                            {usage.words_used}/{usage.words_limit === -1 ? '∞' : usage.words_limit} words
                           </span>
                         </div>
                         <div className="mt-1 w-full h-2 bg-gray-200 rounded-full overflow-hidden">
@@ -273,6 +279,11 @@ export function Header({ className = '' }: HeaderProps) {
         {/* Mobile Navigation Menu */}
         {showMobileMenu && (
           <div className="md:hidden border-t border-gray-200">
+            {/* Organization Switcher - Mobile */}
+            <div className="px-4 py-3 border-b border-gray-200">
+              <OrganizationSwitcher />
+            </div>
+
             <nav className="px-4 py-2 space-y-1">
               {navItems.map((item) => (
                 <Link
@@ -295,7 +306,7 @@ export function Header({ className = '' }: HeaderProps) {
         {/* Usage Warning Banner */}
         {warningMessage && (
           <div className={`px-4 py-2 text-sm ${
-            usage?.posts_limit !== -1 && usage?.posts_remaining === 0 ? 'bg-red-50 text-red-800 border-red-200' :
+            usage?.words_limit !== -1 && usage?.words_remaining === 0 ? 'bg-red-50 text-red-800 border-red-200' :
             usage && usage.usage_percentage >= 90 ? 'bg-orange-50 text-orange-800 border-orange-200' :
             'bg-yellow-50 text-yellow-800 border-yellow-200'
           } border-t`}>
@@ -323,7 +334,7 @@ export function Header({ className = '' }: HeaderProps) {
             </h3>
             <p className="text-gray-600 mb-4">
               You're approaching your usage limit. Upgrade to {formatPlanName(upgradeRecommendation.plan_type)}
-              for {upgradeRecommendation.post_limit} posts per month.
+              for {upgradeRecommendation.word_limit.toLocaleString()} words per month.
             </p>
             <div className="flex space-x-3">
               <Link
