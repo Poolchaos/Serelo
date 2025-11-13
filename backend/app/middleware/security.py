@@ -47,7 +47,7 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
             "style-src 'self'; "
             "img-src 'self' data:; "
             "font-src 'self'; "
-            "connect-src 'self'; "
+            "connect-src 'self' https://*.ingest.sentry.io https://*.sentry.io https://*.posthog.com https://us.i.posthog.com; "
             "frame-ancestors 'none'"
         )
 

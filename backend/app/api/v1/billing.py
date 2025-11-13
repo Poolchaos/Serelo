@@ -34,6 +34,7 @@ from app.services.paystack_service import paystack_service
 from app.services.currency_service import currency_service
 from app.services.email_service import email_service, EmailService
 from app.services.cancellation_enforcement_service import get_cancellation_enforcement_service
+from app.services.analytics import analytics_service
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/billing", tags=["billing"])
@@ -589,6 +590,31 @@ async def verify_payment(
 
         await subscriptions_collection.insert_one(subscription.dict())
 
+        # Update user's plan field to match new subscription
+        users_collection = db.users
+        user_doc = await users_collection.find_one({"_id": PyObjectId(current_user["_id"])})
+        old_plan = user_doc.get("plan", "free") if user_doc else "free"
+
+        await users_collection.update_one(
+            {"_id": PyObjectId(current_user["_id"])},
+            {"$set": {"plan": transaction.plan_type, "updated_at": now}}
+        )
+
+        # Track user upgrade event
+        analytics_service.track(
+            user_id=str(current_user["_id"]),
+            event="user_upgraded",
+            properties={
+                "from_plan": old_plan,
+                "to_plan": transaction.plan_type,
+                "amount": float(plan_info["price"]),
+                "currency": plan_info.get("currency", "ZAR"),
+                "payment_method": paystack_data.get("channel", "unknown"),
+                "is_upgrade": is_upgrade,
+                "billing_cycle_days": 30
+            }
+        )
+
         # Send subscription started email for upgrades/new subscriptions
         try:
             from app.services.email_service import EmailService
@@ -1104,6 +1130,33 @@ async def _handle_payment_success(payment_data: dict):
         )
 
         await subscriptions_collection.insert_one(subscription.dict())
+
+        # Update user's plan field to match new subscription
+        users_collection = db.users
+        user_doc = await users_collection.find_one({"_id": user_id})
+        old_plan = user_doc.get("plan", "free") if user_doc else "free"
+
+        await users_collection.update_one(
+            {"_id": user_id},
+            {"$set": {"plan": plan_type, "updated_at": now}}
+        )
+
+        # Track user upgrade event (only for plan changes, not renewals)
+        if old_plan != plan_type:
+            analytics_service.track(
+                user_id=str(user_id),
+                event="user_upgraded",
+                properties={
+                    "from_plan": old_plan,
+                    "to_plan": plan_type,
+                    "amount": amount,
+                    "currency": transaction.currency,
+                    "payment_method": payment_data.get("channel", "unknown"),
+                    "is_upgrade": True,
+                    "billing_cycle_days": 30,
+                    "source": "webhook"
+                }
+            )
 
         logger.info(f"✅ Subscription activated for user {user_id}: {plan_type} ({transaction.currency} {amount})")
 

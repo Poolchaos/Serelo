@@ -66,6 +66,10 @@ class Settings(BaseSettings):
     SENTRY_TRACES_SAMPLE_RATE: float = 0.1  # 10% transaction sampling
     SENTRY_PROFILES_SAMPLE_RATE: float = 0.1  # 10% profiling sampling
 
+    # PostHog Configuration (Product Analytics)
+    POSTHOG_API_KEY: str = ""  # PostHog project API key
+    POSTHOG_HOST: str = "https://us.i.posthog.com"  # PostHog instance URL (US cloud default)
+
     # OAuth User Authentication (Google/GitHub/Microsoft login)
     GOOGLE_AUTH_CLIENT_ID: str = ""
     GOOGLE_AUTH_CLIENT_SECRET: str = ""
