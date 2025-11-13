@@ -15,7 +15,7 @@ from slowapi.errors import RateLimitExceeded
 from fastapi_csrf_protect import CsrfProtect
 from fastapi_csrf_protect.exceptions import CsrfProtectError
 
-from app.api.v1 import auth, users, projects, sources, jobs, posts, events, admin_bulk, billing, links, social, incidents, test, status, organizations, invitations
+from app.api.v1 import auth, users, projects, sources, jobs, posts, events, admin_bulk, billing, links, social, incidents, test, status, organizations, invitations, prompt_templates
 from app.routers import templates
 from app.core.config import settings
 from app.core.csrf import csrf_settings
@@ -241,6 +241,7 @@ app.include_router(links.router, prefix="/api/v1")  # Link library management (R
 app.include_router(social.router, prefix="/api/v1")  # Social media account management
 app.include_router(incidents.router, prefix="/api/v1")  # Security incident management and breach register
 app.include_router(templates.router, prefix="/api/v1")  # Content templates (custom templates for STARTER+)
+app.include_router(prompt_templates.router, prefix="/api/v1")  # Prompt templates for multi-LLM generation (Release 3.0)
 app.include_router(status.router, prefix="/api/v1")  # System status and health monitoring
 app.include_router(organizations.router, prefix="/api/v1")  # Organization management (Release 2.0)
 app.include_router(invitations.router, prefix="/api/v1")  # Organization invitations (Release 2.0)
