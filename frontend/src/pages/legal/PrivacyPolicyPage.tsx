@@ -51,7 +51,7 @@ export function PrivacyPolicyPage() {
           {/* Title */}
           <div className="bg-gradient-to-r from-blue-600 to-indigo-600 px-8 py-8">
             <h1 className="text-4xl font-bold text-white mb-2">Privacy Policy</h1>
-            <p className="text-blue-100 text-sm">Last updated: November 8, 2025 | POPIA & GDPR Compliant</p>
+            <p className="text-blue-100 text-sm">Last updated: November 13, 2025 | POPIA & GDPR Compliant</p>
             <p className="text-blue-100 text-xs mt-1">
               This Privacy Policy is based on official information from our Information Officer and reflects our current data practices.
               As our operations evolve, we will update this policy and notify users via in-app notice and/or email.
@@ -210,10 +210,10 @@ export function PrivacyPolicyPage() {
                       <strong>Resend (Resend Inc.) — US:</strong> Transactional email delivery.
                     </li>
                     <li>
-                      <strong>Plausible (Plausible Insights OÜ) — EU:</strong> Privacy-friendly cookieless analytics.
+                      <strong>PostHog (PostHog Inc.) — US/EU:</strong> Product analytics and user behavior tracking. We collect anonymized usage data to improve the Service. You can opt out via cookie preferences.
                     </li>
                     <li>
-                      <strong>Sentry (Functional Software, Inc.) — US:</strong> Application error monitoring.
+                      <strong>Sentry (Functional Software, Inc.) — US:</strong> Application error monitoring and performance tracking. Error reports may include technical data but exclude personal information where possible.
                     </li>
                   </ul>
                 </div>
@@ -222,12 +222,12 @@ export function PrivacyPolicyPage() {
                   <p className="font-semibold text-blue-900 mb-2">International Data Transfers:</p>
                   <div className="text-blue-800 space-y-2">
                     <p>
-                      Transfers outside South Africa to the US (OpenAI, Resend, Sentry) and EU (Plausible) are protected using EU <strong>Standard Contractual Clauses (SCCs)</strong>
+                      Transfers outside South Africa to the US (OpenAI, Resend, PostHog, Sentry) and EU (PostHog) are protected using EU <strong>Standard Contractual Clauses (SCCs)</strong>
                       incorporated into our Data Processing Agreements. We conduct Transfer Impact Assessments (TIAs) to ensure adequate data protection.
                     </p>
                     <p>
                       <strong>Data locations by type:</strong> Core application data (database, user content) — South Africa (Afrihost); AI prompts/outputs — transiently processed in the US by OpenAI;
-                      Transactional email — processed in the US by Resend; Analytics — processed in the EU by Plausible; Error monitoring — processed in the US by Sentry.
+                      Transactional email — processed in the US by Resend; Analytics — processed in the US/EU by PostHog; Error monitoring — processed in the US by Sentry.
                     </p>
                   </div>
                 </div>
