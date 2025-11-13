@@ -21,6 +21,7 @@ import posthog from 'posthog-js';
  * - Feature flags
  * - User identification
  * - Event tracking
+ * - Consent-aware: respects cookie consent preferences
  */
 export function initPostHog(): void {
   const apiKey = import.meta.env.VITE_POSTHOG_API_KEY;
@@ -59,6 +60,9 @@ export function initPostHog(): void {
       if (environment === 'development') {
         console.log('PostHog initialized', { environment });
       }
+
+      // Check consent after PostHog loads
+      applyPostHogConsent();
     },
 
     // Privacy
@@ -80,6 +84,34 @@ export function initPostHog(): void {
     // Disable in development if needed
     disable_session_recording: environment === 'test',
   });
+
+  // Listen for consent changes
+  if (typeof window !== 'undefined') {
+    window.addEventListener('consent-changed', applyPostHogConsent as EventListener);
+  }
+}
+
+/**
+ * Apply PostHog consent based on cookie preferences
+ */
+function applyPostHogConsent(): void {
+  if (!posthog.__loaded) return;
+
+  // Check if consent API is available
+  if (typeof window === 'undefined' || !window.__sereloConsent) {
+    // Default: opt out until consent is decided
+    posthog.opt_out_capturing();
+    return;
+  }
+
+  const consentAPI = window.__sereloConsent;
+  const analyticsAllowed = consentAPI.allow('analytics');
+
+  if (analyticsAllowed) {
+    posthog.opt_in_capturing();
+  } else {
+    posthog.opt_out_capturing();
+  }
 }
 
 /**
