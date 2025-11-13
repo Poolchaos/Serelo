@@ -314,7 +314,7 @@ export function CookieSettingsModal() {
               />
               <label htmlFor="consent-functional" className="cursor-pointer">
                 <p className="font-medium text-gray-900">Functional</p>
-                <p className="text-sm text-gray-700">Enhancements like preferences and error monitoring.</p>
+                <p className="text-sm text-gray-700">Enhancements like preferences and error monitoring (Sentry) to improve service quality.</p>
               </label>
             </div>
           </div>
@@ -330,7 +330,7 @@ export function CookieSettingsModal() {
               />
               <label htmlFor="consent-analytics" className="cursor-pointer">
                 <p className="font-medium text-gray-900">Analytics</p>
-                <p className="text-sm text-gray-700">Privacy-friendly insights to improve Serelo. Plausible runs cookieless.</p>
+                <p className="text-sm text-gray-700">Privacy-friendly insights to improve Serelo using PostHog. You can opt out anytime.</p>
               </label>
             </div>
           </div>

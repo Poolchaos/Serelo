@@ -22,6 +22,7 @@ import * as Sentry from '@sentry/react';
  * - User session replay (10% sample rate)
  * - React component error boundaries
  * - Breadcrumbs for debugging context
+ * - Consent-aware: respects cookie consent preferences
  *
  * Configuration via environment variables:
  * - VITE_SENTRY_DSN: Sentry project DSN
@@ -39,6 +40,14 @@ export function initSentry(): void {
 
   const environment = import.meta.env.VITE_SENTRY_ENVIRONMENT || import.meta.env.MODE || 'development';
   const release = import.meta.env.VITE_APP_VERSION || 'development';
+
+  // Check consent before initializing
+  const shouldInit = checkSentryConsent();
+
+  if (!shouldInit && environment !== 'development') {
+    console.info('Sentry disabled due to cookie consent preferences');
+    return;
+  }
 
   Sentry.init({
     dsn,
@@ -78,6 +87,11 @@ export function initSentry(): void {
     // Privacy and security
     sendDefaultPii: false,  // Don't automatically send PII
     beforeSend: (event, hint) => {
+      // Re-check consent before sending each event
+      if (!checkSentryConsent() && environment !== 'development') {
+        return null; // Block event
+      }
+
       // Filter out sensitive data before sending to Sentry
       return filterSensitiveData(event, hint);
     },
@@ -104,6 +118,40 @@ export function initSentry(): void {
   });
 
   console.info(`Sentry initialized: ${environment} (${release})`);
+
+  // Listen for consent changes
+  if (typeof window !== 'undefined') {
+    window.addEventListener('consent-changed', handleSentryConsentChange as EventListener);
+  }
+}
+
+/**
+ * Check if Sentry should be enabled based on cookie consent
+ */
+function checkSentryConsent(): boolean {
+  if (typeof window === 'undefined' || !window.__sereloConsent) {
+    // Default: allow in development, deny in production until consent decided
+    const environment = import.meta.env.VITE_SENTRY_ENVIRONMENT || import.meta.env.MODE;
+    return environment === 'development';
+  }
+
+  const consentAPI = window.__sereloConsent;
+  // Sentry is considered "functional" - error monitoring to improve service
+  return consentAPI.allow('functional');
+}
+
+/**
+ * Handle consent changes for Sentry
+ */
+function handleSentryConsentChange(): void {
+  const shouldEnable = checkSentryConsent();
+
+  if (!shouldEnable) {
+    // Close current Sentry client
+    Sentry.close();
+    console.info('Sentry disabled due to consent change');
+  }
+  // Note: Re-enabling Sentry requires page reload in production
 }
 
 /**
