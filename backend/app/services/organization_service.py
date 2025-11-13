@@ -130,6 +130,26 @@ class OrganizationService:
         orgs = await self.db.organizations.find({"_id": {"$in": org_ids}}).to_list(length=100)
         return [Organization(**org) for org in orgs]
 
+    async def get_user_personal_organization(self, user_id: ObjectId) -> Optional[Organization]:
+        """Get user's personal organization (where is_personal=True).
+
+        Args:
+            user_id: User ID
+
+        Returns:
+            Personal organization if found, None otherwise
+        """
+        # Get all memberships for this user
+        memberships = await self.db.organization_members.find({"userId": user_id}).to_list(length=100)
+        org_ids = [m["organizationId"] for m in memberships]
+
+        # Find personal organization
+        doc = await self.db.organizations.find_one({
+            "_id": {"$in": org_ids},
+            "isPersonal": True
+        })
+        return Organization(**doc) if doc else None
+
     async def update_organization(
         self,
         org_id: ObjectId,
@@ -149,7 +169,7 @@ class OrganizationService:
         # Convert enum values to strings and snake_case to camelCase
         if "default_role" in updates:
             updates["defaultRole"] = updates.pop("default_role").value if hasattr(updates.get("default_role"), "value") else updates.get("default_role")
-        
+
         # Update timestamp
         updates["updatedAt"] = datetime.utcnow()
 
