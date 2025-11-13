@@ -31,6 +31,7 @@ export interface RegisterData {
   first_name: string;
   last_name: string;
   captcha_token?: string;
+  accepted_terms: boolean;
 }
 
 export interface User {
@@ -148,9 +149,9 @@ class AuthService {
    * Register new user
    */
   async register(data: RegisterData): Promise<void> {
-    log.debug('Register called', { 
-      email: data.email, 
-      hasCaptcha: !!data.captcha_token 
+    log.debug('Register called', {
+      email: data.email,
+      hasCaptcha: !!data.captcha_token
     });
     try {
       auditLogger.logAuthEvent(
@@ -170,9 +171,9 @@ class AuthService {
         },
         body: JSON.stringify(data),
       });
-      log.debug('Response received', { 
-        status: response.status, 
-        ok: response.ok 
+      log.debug('Response received', {
+        status: response.status,
+        ok: response.ok
       });
 
       if (!response.ok) {
@@ -211,9 +212,9 @@ class AuthService {
 
       log.info('Registration successful', { email: data.email });
     } catch (error) {
-      log.error('Registration error', { 
+      log.error('Registration error', {
         email: data.email,
-        error 
+        error
       });
       if (error instanceof Error && !error.message.includes('Registration failed')) {
         auditLogger.logAuthEvent(
