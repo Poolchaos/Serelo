@@ -41,15 +41,15 @@ _app_start_time = time.time()
 async def health_check() -> Dict[str, str]:
     """
     Basic health check endpoint (liveness probe).
-    
+
     Returns 200 OK if the application is running.
     Does not check dependencies - use /ready for that.
-    
+
     Use this for:
     - Load balancer health checks
     - Kubernetes liveness probe
     - Simple uptime monitoring
-    
+
     Response:
         {
             "status": "healthy",
@@ -70,21 +70,21 @@ async def readiness_check(
 ) -> JSONResponse:
     """
     Readiness check endpoint with dependency verification.
-    
+
     Checks:
     1. MongoDB connection and basic query
     2. Redis connection and ping
     3. S3/MinIO connection (optional - won't fail if unavailable)
-    
+
     Returns:
     - 200 OK if all critical dependencies are healthy
     - 503 Service Unavailable if any critical dependency fails
-    
+
     Use this for:
     - Kubernetes readiness probe
     - Before allowing traffic to new instances
     - Monitoring dependency health
-    
+
     Response (healthy):
         {
             "status": "ready",
@@ -96,7 +96,7 @@ async def readiness_check(
             "uptime_seconds": 3600,
             "timestamp": "2025-11-13T15:30:00Z"
         }
-    
+
     Response (unhealthy):
         {
             "status": "not_ready",
@@ -111,14 +111,14 @@ async def readiness_check(
         }
     """
     from datetime import datetime
-    
+
     checks: Dict[str, str] = {}
     errors: list[str] = []
     overall_status = "ready"
-    
+
     # Calculate uptime
     uptime_seconds = int(time.time() - _app_start_time)
-    
+
     # Check MongoDB
     try:
         # Perform a simple query to verify connection
@@ -130,7 +130,7 @@ async def readiness_check(
         errors.append(f"MongoDB connection failed: {str(e)}")
         overall_status = "not_ready"
         logger.error(f"MongoDB health check: FAIL - {e}")
-    
+
     # Check Redis
     try:
         await redis.ping()
@@ -141,7 +141,7 @@ async def readiness_check(
         errors.append(f"Redis connection failed: {str(e)}")
         overall_status = "not_ready"
         logger.error(f"Redis health check: FAIL - {e}")
-    
+
     # Check S3/MinIO (non-critical)
     try:
         from miniopy_async import Minio
@@ -163,7 +163,7 @@ async def readiness_check(
         checks["s3"] = "unknown"
         # S3 failure is not critical - don't mark overall status as not_ready
         logger.warning(f"S3 health check: SKIP - {e}")
-    
+
     # Build response
     response_data: Dict[str, Any] = {
         "status": overall_status,
@@ -171,13 +171,13 @@ async def readiness_check(
         "uptime_seconds": uptime_seconds,
         "timestamp": datetime.utcnow().isoformat() + "Z"
     }
-    
+
     if errors:
         response_data["errors"] = errors
-    
+
     # Return 503 if not ready, 200 if ready
     status_code = status.HTTP_503_SERVICE_UNAVAILABLE if overall_status == "not_ready" else status.HTTP_200_OK
-    
+
     return JSONResponse(
         status_code=status_code,
         content=response_data
@@ -188,12 +188,12 @@ async def readiness_check(
 async def version_info() -> Dict[str, Any]:
     """
     Application version and environment information.
-    
+
     Useful for:
     - Verifying deployments
     - Debugging environment-specific issues
     - Monitoring deployment versions
-    
+
     Response:
         {
             "version": "1.0.0",
@@ -203,9 +203,9 @@ async def version_info() -> Dict[str, Any]:
         }
     """
     import sys
-    
+
     uptime_seconds = int(time.time() - _app_start_time)
-    
+
     return {
         "version": "1.0.0",  # TODO: Read from package.json or version file
         "environment": settings.ENVIRONMENT,
