@@ -915,6 +915,465 @@ async def reactivate_subscription(
     }
 
 
+# ========== Organization Billing Endpoints ==========
+
+
+@router.get("/organizations/{org_id}/subscription", response_model=SubscriptionInfo)
+async def get_organization_subscription(
+    org_id: str,
+    current_user: dict = Depends(get_current_user),
+    db = Depends(get_database)
+):
+    """
+    Get organization's subscription information.
+
+    Only organization OWNERS can access this endpoint.
+    """
+    # Import here to avoid circular dependency
+    from app.api.v1.organizations import require_owner
+
+    # Verify user is organization owner (will raise 403 if not)
+    await require_owner(org_id, current_user, db)
+
+    subscriptions_collection = db.subscriptions
+    org_object_id = ObjectId(org_id)
+
+    # Find active organization subscription
+    subscription_doc = await subscriptions_collection.find_one({
+        "organization_id": org_object_id,
+        "status": {"$in": [SubscriptionStatus.ACTIVE, SubscriptionStatus.PENDING]}
+    })
+
+    if not subscription_doc:
+        # Count existing word usage for this organization
+        posts_collection = db.posts
+        existing_posts = await posts_collection.find({"organization_id": org_object_id}).to_list(None)
+        existing_words_used = sum(post.get("word_count", 0) for post in existing_posts)
+
+        # Create a free plan subscription for the organization with actual word count
+        new_subscription = Subscription(
+            user_id=current_user["_id"],  # Creator/owner ID for reference
+            organization_id=org_object_id,
+            plan_type=PlanType.FREE,
+            status=SubscriptionStatus.ACTIVE,
+            words_used=existing_words_used,
+            words_limit=PLAN_DEFINITIONS[PlanType.FREE]["word_limit"]
+        )
+
+        await subscriptions_collection.insert_one(new_subscription.dict())
+
+        return SubscriptionInfo(
+            plan_type=PlanType.FREE,
+            status=SubscriptionStatus.ACTIVE,
+            words_used=existing_words_used,
+            words_limit=PLAN_DEFINITIONS[PlanType.FREE]["word_limit"]
+        )
+
+    subscription = Subscription(**subscription_doc)
+
+    # Check if subscription should be expired
+    now = datetime.utcnow()
+    if subscription.cancel_at_period_end and subscription.billing_cycle_end and now > subscription.billing_cycle_end:
+        await subscriptions_collection.update_one(
+            {"_id": subscription.id},
+            {
+                "$set": {
+                    "status": SubscriptionStatus.CANCELLED,
+                    "updated_at": now
+                }
+            }
+        )
+        subscription.status = SubscriptionStatus.CANCELLED
+
+    return SubscriptionInfo(
+        plan_type=subscription.plan_type,
+        status=subscription.status,
+        words_used=subscription.words_used,
+        words_limit=subscription.words_limit,
+        billing_cycle_start=subscription.billing_cycle_start,
+        billing_cycle_end=subscription.billing_cycle_end,
+        paystack_customer_code=subscription.paystack_customer_code,
+        paystack_subscription_code=subscription.paystack_subscription_code,
+        next_billing_date=subscription.next_billing_date,
+        amount=float(subscription.amount) if subscription.amount else None,
+        currency=subscription.currency,
+        cancel_at_period_end=subscription.cancel_at_period_end,
+        downgrade_to=subscription.downgrade_to
+    )
+
+
+@router.get("/organizations/{org_id}/usage", response_model=UsageInfo)
+async def get_organization_usage(
+    org_id: str,
+    current_user: dict = Depends(get_current_user),
+    db = Depends(get_database)
+):
+    """
+    Get organization's usage information.
+
+    Only organization members can access this endpoint.
+    """
+    from app.api.v1.organizations import require_member
+
+    # Verify user is organization member
+    await require_member(org_id, current_user, db)
+
+    subscription_info = await get_organization_subscription(org_id, current_user, db)
+
+    # Handle unlimited plans
+    if subscription_info.words_limit == -1:
+        words_remaining = -1
+        usage_percentage = 0.0
+    else:
+        words_remaining = max(0, subscription_info.words_limit - subscription_info.words_used)
+        usage_percentage = (subscription_info.words_used / subscription_info.words_limit * 100) if subscription_info.words_limit > 0 else 0
+
+    return UsageInfo(
+        words_used=subscription_info.words_used,
+        words_limit=subscription_info.words_limit,
+        words_remaining=words_remaining,
+        usage_percentage=round(usage_percentage, 1)
+    )
+
+
+@router.post("/organizations/{org_id}/checkout", response_model=CreateCheckoutResponse)
+async def create_organization_checkout(
+    org_id: str,
+    request: CreateCheckoutRequest,
+    current_user: dict = Depends(get_current_user),
+    db = Depends(get_database)
+):
+    """
+    Create a Paystack checkout session for organization subscription.
+
+    Only organization OWNERS can access this endpoint.
+
+    Security measures:
+    - Prevents resubscribing during active billing cycle
+    - Blocks orgs with cancel_at_period_end from resubscribing until cycle ends
+    - Prevents payment gaming/fraud
+    """
+    from app.api.v1.organizations import require_owner
+
+    # Verify user is organization owner
+    await require_owner(org_id, current_user, db)
+
+    if request.plan_type == PlanType.FREE:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Cannot create checkout for free plan"
+        )
+
+    subscriptions_collection = db.subscriptions
+    org_object_id = ObjectId(org_id)
+
+    # Check for existing active subscription
+    existing_subscription = await subscriptions_collection.find_one({
+        "organization_id": org_object_id,
+        "status": SubscriptionStatus.ACTIVE,
+        "$or": [
+            {"cancel_at_period_end": False},
+            {"cancel_at_period_end": True}
+        ]
+    })
+
+    if existing_subscription:
+        subscription = Subscription(**existing_subscription)
+        requested_plan = request.plan_type
+
+        # Check if this is an upgrade
+        current_tier = PLAN_HIERARCHY.get(subscription.plan_type, 0)
+        requested_tier = PLAN_HIERARCHY.get(requested_plan, 0)
+        is_upgrade = requested_tier > current_tier
+
+        # ALLOW UPGRADES
+        if is_upgrade:
+            logger.info(f"Organization {org_id} upgrading from {subscription.plan_type} to {requested_plan}")
+
+        # HANDLE DOWNGRADES: Schedule for end of billing period
+        elif requested_tier < current_tier:
+            logger.info(f"Organization {org_id} downgrading from {subscription.plan_type} to {requested_plan}")
+
+            await subscriptions_collection.update_one(
+                {"_id": subscription.id},
+                {
+                    "$set": {
+                        "downgrade_to": requested_plan,
+                        "updated_at": datetime.utcnow()
+                    }
+                }
+            )
+
+            plan_info = PLAN_DEFINITIONS[requested_plan]
+
+            # Send email to organization owner
+            from app.services.email_service import EmailService
+            email_service = EmailService()
+            try:
+                # Get organization name
+                org_doc = await db.organizations.find_one({"_id": org_object_id})
+                org_name = org_doc.get("name", "Organization") if org_doc else "Organization"
+
+                await email_service.send_downgrade_scheduled_email(
+                    to_email=current_user["email"],
+                    user_name=current_user.get("name", ""),
+                    current_plan=subscription.plan_type,
+                    new_plan=requested_plan,
+                    effective_date=subscription.billing_cycle_end,
+                    organization_name=org_name
+                )
+                logger.info(f"Sent organization downgrade scheduled email to {current_user['email']}")
+            except Exception as e:
+                logger.error(f"Failed to send downgrade scheduled email: {e}")
+
+            return {
+                "message": f"Downgrade to {plan_info['name']} scheduled for organization",
+                "status": "success",
+                "downgrade_scheduled": True,
+                "effective_date": subscription.billing_cycle_end.isoformat() if subscription.billing_cycle_end else None,
+                "current_plan": subscription.plan_type,
+                "downgrade_to": requested_plan,
+                "billing_cycle_end": subscription.billing_cycle_end.isoformat() if subscription.billing_cycle_end else None,
+            }
+
+        # BLOCK SAME PLAN resubscription
+        elif requested_tier == current_tier:
+            if subscription.cancel_at_period_end:
+                if subscription.billing_cycle_end and datetime.utcnow() < subscription.billing_cycle_end:
+                    raise HTTPException(
+                        status_code=status.HTTP_400_BAD_REQUEST,
+                        detail=(
+                            f"Organization already has an active subscription that runs until "
+                            f"{subscription.billing_cycle_end.strftime('%B %d, %Y')}. "
+                            f"Cannot subscribe to the same plan until current billing period ends."
+                        )
+                    )
+            else:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail=(
+                        f"Organization already has an active {subscription.plan_type.upper()} subscription. "
+                        f"To upgrade, choose a higher tier plan. To cancel, use the cancellation option."
+                    )
+                )
+
+    plan_info = PLAN_DEFINITIONS[request.plan_type]
+
+    # Get organization details for Paystack customer
+    org_doc = await db.organizations.find_one({"_id": org_object_id})
+    if not org_doc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Organization not found"
+        )
+
+    org_name = org_doc.get("name", "Organization")
+    org_slug = org_doc.get("slug", org_id)
+
+    # Initialize Paystack transaction for organization
+    paystack_service = PaystackService()
+
+    # Use organization slug + current user email for Paystack customer
+    customer_email = f"{org_slug}+{current_user['email']}"
+
+    try:
+        # Create/get Paystack customer for organization
+        customer_code = await paystack_service.create_customer(
+            email=customer_email,
+            first_name=org_name,
+            last_name="(Organization)"
+        )
+
+        # Initialize transaction
+        amount = float(plan_info["price"]) * 100  # Convert to kobo
+        reference = f"org_{org_id}_{secrets.token_urlsafe(16)}"
+
+        transaction_data = await paystack_service.initialize_transaction(
+            email=customer_email,
+            amount=int(amount),
+            reference=reference,
+            plan_code=plan_info.get("paystack_plan_code"),
+            metadata={
+                "organization_id": org_id,
+                "organization_name": org_name,
+                "plan_type": request.plan_type,
+                "user_id": str(current_user["_id"]),
+                "user_email": current_user["email"]
+            }
+        )
+
+        # Create pending subscription
+        new_subscription = Subscription(
+            user_id=current_user["_id"],  # Creator for reference
+            organization_id=org_object_id,
+            plan_type=request.plan_type,
+            status=SubscriptionStatus.PENDING,
+            words_used=0,
+            words_limit=plan_info["word_limit"],
+            paystack_customer_code=customer_code,
+            amount=plan_info["price"],
+            currency=plan_info.get("currency", "ZAR")
+        )
+
+        result = await subscriptions_collection.insert_one(new_subscription.dict())
+
+        # Create payment transaction record
+        transaction = PaymentTransaction(
+            user_id=current_user["_id"],
+            organization_id=org_object_id,
+            reference=reference,
+            amount=plan_info["price"],
+            currency=plan_info.get("currency", "ZAR"),
+            status="pending",
+            plan_type=request.plan_type,
+            paystack_reference=transaction_data.get("reference")
+        )
+
+        await db.payment_transactions.insert_one(transaction.dict())
+
+        return CreateCheckoutResponse(
+            checkout_url=transaction_data["authorization_url"],
+            reference=reference
+        )
+
+    except Exception as e:
+        logger.error(f"Failed to create organization checkout: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to create checkout session: {str(e)}"
+        )
+
+
+@router.post("/organizations/{org_id}/cancel-subscription")
+async def cancel_organization_subscription(
+    org_id: str,
+    request: CancelSubscriptionRequest,
+    current_user: dict = Depends(get_current_user),
+    db = Depends(get_database)
+):
+    """
+    Cancel organization subscription with grace period until billing cycle ends.
+
+    Only organization OWNERS can access this endpoint.
+    """
+    from app.api.v1.organizations import require_owner
+
+    # Verify user is organization owner
+    await require_owner(org_id, current_user, db)
+
+    subscriptions_collection = db.subscriptions
+    org_object_id = ObjectId(org_id)
+
+    # Find active subscription
+    subscription_doc = await subscriptions_collection.find_one({
+        "organization_id": org_object_id,
+        "status": SubscriptionStatus.ACTIVE
+    })
+
+    if not subscription_doc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="No active subscription found for this organization"
+        )
+
+    subscription = Subscription(**subscription_doc)
+
+    if subscription.cancel_at_period_end:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Subscription is already scheduled for cancellation"
+        )
+
+    # Mark for cancellation at period end
+    now = datetime.utcnow()
+    await subscriptions_collection.update_one(
+        {"_id": subscription.id},
+        {
+            "$set": {
+                "cancel_at_period_end": True,
+                "cancelled_at": now,
+                "cancellation_reason": request.reason,
+                "updated_at": now
+            }
+        }
+    )
+
+    # Disable auto-renewal on Paystack
+    if subscription.paystack_subscription_code:
+        try:
+            paystack_service = PaystackService()
+            await paystack_service.disable_subscription(subscription.paystack_subscription_code)
+            logger.info(f"Disabled auto-renewal for organization Paystack subscription: {subscription.paystack_subscription_code}")
+        except Exception as e:
+            logger.error(f"Failed to disable Paystack subscription auto-renewal: {e}")
+
+    # Get organization details for email
+    org_doc = await db.organizations.find_one({"_id": org_object_id})
+    org_name = org_doc.get("name", "Organization") if org_doc else "Organization"
+
+    # Send cancellation confirmation email
+    try:
+        from app.services.email_service import EmailService
+        email_service = EmailService()
+        await email_service.send_cancellation_confirmation_email(
+            to_email=current_user["email"],
+            user_name=current_user.get("name", ""),
+            plan_type=subscription.plan_type,
+            cancellation_date=subscription.billing_cycle_end,
+            reason=request.reason,
+            organization_name=org_name
+        )
+    except Exception as e:
+        logger.error(f"Failed to send cancellation email: {e}")
+
+    return {
+        "message": f"Organization subscription scheduled for cancellation at period end",
+        "cancellation_date": now,
+        "access_until": subscription.billing_cycle_end,
+        "cancel_at_period_end": True,
+        "organization_name": org_name
+    }
+
+
+@router.get("/organizations/{org_id}/history", response_model=List[BillingHistoryItem])
+async def get_organization_billing_history(
+    org_id: str,
+    current_user: dict = Depends(get_current_user),
+    db = Depends(get_database)
+):
+    """
+    Get organization's billing history.
+
+    Only organization OWNERS can access this endpoint.
+    """
+    from app.api.v1.organizations import require_owner
+
+    # Verify user is organization owner
+    await require_owner(org_id, current_user, db)
+
+    transactions_collection = db.payment_transactions
+    org_object_id = ObjectId(org_id)
+
+    transactions = await transactions_collection.find({
+        "organization_id": org_object_id
+    }).sort("created_at", -1).limit(50).to_list(50)
+
+    history = []
+    for transaction_doc in transactions:
+        transaction = PaymentTransaction(**transaction_doc)
+        history.append(BillingHistoryItem(
+            id=str(transaction.id),
+            date=transaction.created_at,
+            amount=transaction.amount,
+            status=transaction.status,
+            plan_type=transaction.plan_type,
+            reference=transaction.reference,
+            description=f"{PLAN_DEFINITIONS[transaction.plan_type]['name']} Plan (Organization)"
+        ))
+
+    return history
+
+
 @router.post("/webhook")
 async def paystack_webhook(
     request: Request,

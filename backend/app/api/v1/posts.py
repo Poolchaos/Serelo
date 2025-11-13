@@ -209,13 +209,20 @@ async def create_post_generation(
 
     # ═══════════════════════════════════════════════════════════════════
     # QUOTA CHECK: Verify user has sufficient word quota before generation
+    # Checks organization subscription first if project belongs to organization
     # ═══════════════════════════════════════════════════════════════════
     from app.services.usage_service import usage_service
+
+    # Get organization_id from project if it exists
+    organization_id = project.get("organization_id")
+    if organization_id:
+        organization_id = str(organization_id)
 
     try:
         await usage_service.check_usage_limit(
             user_id=str(user_id),
-            estimated_words=target_word_count
+            estimated_words=target_word_count,
+            organization_id=organization_id
         )
     except HTTPException as quota_error:
         # Re-raise with additional context
@@ -252,6 +259,7 @@ async def create_post_generation(
     post_doc = {
         "projectId": ObjectId(gen_request.project_id),
         "userId": user_id,
+        "organization_id": ObjectId(organization_id) if organization_id else None,  # Track org for billing
         "status": PostStatus.DRAFT.value,  # Will change to GENERATING when task starts
         "title": None,
         "slug": None,
