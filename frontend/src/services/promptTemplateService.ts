@@ -58,7 +58,7 @@ class PromptTemplateService {
   async list(params?: ListPromptTemplatesParams): Promise<PromptTemplateListResponse> {
     try {
       log.debug('Fetching prompt templates', { params });
-      
+
       const queryParams = new URLSearchParams();
       if (params?.scope) queryParams.append('scope', params.scope);
       if (params?.llm_provider) queryParams.append('llm_provider', params.llm_provider);
@@ -69,12 +69,12 @@ class PromptTemplateService {
 
       const url = queryParams.toString() ? `${this.basePath}?${queryParams}` : this.basePath;
       const response = await apiClient.get<PromptTemplateListResponse>(url);
-      
+
       // Map template IDs
       if (response.data.templates) {
         response.data.templates = mapApiResponse(response.data.templates);
       }
-      
+
       log.debug('Fetched prompt templates successfully', { count: response.data.templates.length });
       return response.data;
     } catch (error) {
