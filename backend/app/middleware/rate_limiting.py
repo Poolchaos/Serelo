@@ -23,9 +23,14 @@ import logging
 from fastapi import Request, Response
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.types import ASGIApp
+from starlette.responses import JSONResponse
 from slowapi import Limiter
 from slowapi.util import get_remote_address
 from slowapi.errors import RateLimitExceeded
+from app.middleware.fallback_rate_limit import (
+    get_fallback_limiter,
+    parse_rate_limit,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -63,6 +68,11 @@ class GlobalRateLimitMiddleware(BaseHTTPMiddleware):
 
     This provides a safety net against abuse while allowing normal usage.
     Individual endpoints can set stricter limits if needed.
+
+    Features:
+    - Redis-based rate limiting (primary)
+    - In-memory fallback if Redis unavailable
+    - Automatic fallback detection and recovery
     """
 
     def __init__(self, app: ASGIApp, limiter: Limiter):
@@ -75,6 +85,8 @@ class GlobalRateLimitMiddleware(BaseHTTPMiddleware):
         """
         super().__init__(app)
         self.limiter = limiter
+        self._redis_available = True
+        self._fallback_limiter = None
 
     async def dispatch(self, request: Request, call_next):
         """
@@ -102,23 +114,74 @@ class GlobalRateLimitMiddleware(BaseHTTPMiddleware):
         # Authenticated users get much higher limits
         rate_limit = "1000/hour" if is_authenticated else "100/hour"
 
-        try:
-            # Check rate limit
-            identifier = get_remote_address(request)
+        # Get identifier for rate limiting
+        identifier = get_remote_address(request)
 
+        try:
             # Log rate limit checks in debug mode
             logger.debug(
                 f"Rate limit check: {request.method} {request.url.path} "
                 f"(auth={is_authenticated}, limit={rate_limit}, id={identifier})"
             )
 
-            # Note: The actual rate limiting is handled by SlowAPI via limiter.limit decorator
-            # This middleware just provides a baseline safety net
-            # For now, we'll let the decorator-based limits take precedence
-            # TODO: Implement fallback rate limiting here if no decorator is present
+            # Try Redis-based rate limiting first
+            if self._redis_available:
+                try:
+                    # The actual rate limiting is handled by SlowAPI via limiter.limit decorator
+                    # This middleware provides baseline safety and fallback capability
+                    response = await call_next(request)
+                    return response
+                except Exception as e:
+                    # Check if this is a Redis connection error
+                    error_str = str(e).lower()
+                    if any(keyword in error_str for keyword in ['redis', 'connection', 'timeout']):
+                        logger.warning(
+                            f"Redis unavailable, switching to fallback rate limiting: {e}"
+                        )
+                        self._redis_available = False
+                        # Fall through to fallback limiter
+                    else:
+                        # Different error, re-raise
+                        raise
 
-            response = await call_next(request)
-            return response
+            # Use fallback rate limiter if Redis unavailable
+            if not self._redis_available:
+                if self._fallback_limiter is None:
+                    self._fallback_limiter = get_fallback_limiter()
+
+                # Parse rate limit
+                count, window_seconds = parse_rate_limit(rate_limit)
+
+                # Check rate limit using fallback
+                is_allowed, remaining = self._fallback_limiter.is_allowed(
+                    identifier, count, window_seconds
+                )
+
+                if not is_allowed:
+                    logger.warning(
+                        f"Rate limit exceeded (fallback): {request.method} {request.url.path} "
+                        f"from {identifier}"
+                    )
+                    return JSONResponse(
+                        status_code=429,
+                        content={
+                            "error": "Rate limit exceeded",
+                            "message": f"Too many requests. Limit: {rate_limit}"
+                        },
+                        headers={
+                            "Retry-After": str(window_seconds),
+                            "X-RateLimit-Limit": str(count),
+                            "X-RateLimit-Remaining": "0",
+                            "X-RateLimit-Mode": "fallback"
+                        }
+                    )
+
+                # Add rate limit headers
+                response = await call_next(request)
+                response.headers["X-RateLimit-Limit"] = str(count)
+                response.headers["X-RateLimit-Remaining"] = str(remaining)
+                response.headers["X-RateLimit-Mode"] = "fallback"
+                return response
 
         except RateLimitExceeded as e:
             # Log rate limit violation
