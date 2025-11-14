@@ -26,6 +26,7 @@ celery_app = Celery(
         "app.tasks.account_deletion",  # GDPR account deletion
         "app.tasks.inactive_accounts",  # Inactive account cleanup
         "app.tasks.concurrency_cleanup",  # Concurrency lock cleanup (CRITICAL)
+        "app.tasks.link_validation_tasks",  # Link validation periodic tasks
     ]
 )
 
@@ -49,6 +50,7 @@ celery_app.conf.task_routes = {
     "app.tasks.generation.*": {"queue": "generation"},  # Release 0.5: Dedicated generation queue
     "app.tasks.cleanup.*": {"queue": "maintenance"},    # Maintenance tasks
     "app.tasks.social_publisher.*": {"queue": "publishing"},  # Social media publishing
+    "app.tasks.link_validation_tasks.*": {"queue": "maintenance"},  # Link validation
 }
 
 # Celery Beat schedule for periodic tasks
@@ -107,5 +109,11 @@ celery_app.conf.beat_schedule = {
     'cleanup-concurrency-locks': {
         'task': 'cleanup_concurrency_locks',
         'schedule': 300.0,  # Every 5 minutes (CRITICAL)
+    },
+    # Revalidate expired link checks once per day at 2 AM UTC
+    'revalidate-expired-links': {
+        'task': 'revalidate_expired_links',
+        'schedule': 86400.0,  # Once per day (24 hours)
+        'kwargs': {'batch_size': 100},  # Validate up to 100 links per run
     },
 }
