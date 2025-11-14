@@ -72,8 +72,12 @@
 **Phase 1 (1-2 days): Display Generation Config ✅ COMPLETE (November 14, 2025)**
 - ✅ Extended GenerationConfig model with all parameters
 - ✅ Store complete config during generation (topic, voice, length, sources, channel, image placeholder, link attachment, linking config)
-- ✅ Tests passing (1055 tests, no regressions)
-- ⏳ Show read-only config on post detail page (UI pending)
+- ✅ Created GenerationConfigDisplay component (collapsible UI)
+- ✅ Integrated into PostDetailPage
+- ✅ Component tests (13 test cases, all scenarios covered)
+- ✅ TypeScript compilation passing
+
+**Commit:** feat(posts): display generation config in post detail UI
 
 **Phase 2 (2-3 days): Simple Regeneration**
 - Add "Regenerate" button with editable config form
