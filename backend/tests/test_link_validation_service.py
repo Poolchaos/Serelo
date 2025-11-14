@@ -7,7 +7,7 @@
 """Tests for link validation service."""
 import pytest
 from datetime import datetime, timedelta
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock, Mock, patch
 import aiohttp
 
 from app.services.link_validation_service import LinkValidationService
@@ -36,7 +36,7 @@ class TestLinkValidationService:
     async def test_validate_valid_url(self, link_service, mock_db):
         """Test validating a valid URL."""
         # Mock HTTP response
-        mock_response = AsyncMock()
+        mock_response = Mock()
         mock_response.status = 200
         mock_response.url = "https://example.com/test"
         mock_response.reason = "OK"
@@ -45,13 +45,19 @@ class TestLinkValidationService:
 
         # Mock robots.txt check
         with patch.object(
-            link_service, "_check_robots_txt", return_value=True
+            link_service, "_check_robots_txt", new_callable=AsyncMock, return_value=True
         ) as mock_robots:
-            # Mock aiohttp session
+            # Mock aiohttp session with proper async context manager
             with patch("aiohttp.ClientSession") as mock_session:
-                mock_session.return_value.__aenter__.return_value.get.return_value.__aenter__.return_value = (
-                    mock_response
-                )
+                mock_get = MagicMock()
+                mock_get.__aenter__ = AsyncMock(return_value=mock_response)
+                mock_get.__aexit__ = AsyncMock(return_value=None)
+
+                mock_session_instance = MagicMock()
+                mock_session_instance.get = Mock(return_value=mock_get)
+                mock_session_instance.__aenter__ = AsyncMock(return_value=mock_session_instance)
+                mock_session_instance.__aexit__ = AsyncMock(return_value=None)
+                mock_session.return_value = mock_session_instance
 
                 result = await link_service.validate_url("https://example.com/test")
 
@@ -68,17 +74,23 @@ class TestLinkValidationService:
     @pytest.mark.asyncio
     async def test_validate_invalid_url_404(self, link_service):
         """Test validating a URL that returns 404."""
-        mock_response = AsyncMock()
+        mock_response = Mock()
         mock_response.status = 404
         mock_response.url = "https://example.com/notfound"
         mock_response.reason = "Not Found"
         mock_response.headers = {}
 
-        with patch.object(link_service, "_check_robots_txt", return_value=True):
+        with patch.object(link_service, "_check_robots_txt", new_callable=AsyncMock, return_value=True):
             with patch("aiohttp.ClientSession") as mock_session:
-                mock_session.return_value.__aenter__.return_value.get.return_value.__aenter__.return_value = (
-                    mock_response
-                )
+                mock_get = MagicMock()
+                mock_get.__aenter__ = AsyncMock(return_value=mock_response)
+                mock_get.__aexit__ = AsyncMock(return_value=None)
+
+                mock_session_instance = MagicMock()
+                mock_session_instance.get = Mock(return_value=mock_get)
+                mock_session_instance.__aenter__ = AsyncMock(return_value=mock_session_instance)
+                mock_session_instance.__aexit__ = AsyncMock(return_value=None)
+                mock_session.return_value = mock_session_instance
 
                 result = await link_service.validate_url(
                     "https://example.com/notfound"
@@ -91,7 +103,7 @@ class TestLinkValidationService:
     @pytest.mark.asyncio
     async def test_validate_url_blocked_by_robots(self, link_service):
         """Test validating a URL blocked by robots.txt."""
-        with patch.object(link_service, "_check_robots_txt", return_value=False):
+        with patch.object(link_service, "_check_robots_txt", new_callable=AsyncMock, return_value=False):
             result = await link_service.validate_url("https://example.com/blocked")
 
             assert result["valid"] is False
@@ -101,18 +113,24 @@ class TestLinkValidationService:
     @pytest.mark.asyncio
     async def test_validate_url_with_redirect(self, link_service):
         """Test validating a URL that redirects."""
-        mock_response = AsyncMock()
+        mock_response = Mock()
         mock_response.status = 200
         mock_response.url = "https://example.com/final"  # Final URL after redirect
         mock_response.reason = "OK"
         mock_response.headers = {"content-type": "text/html"}
         mock_response.text = AsyncMock(return_value="<html></html>")
 
-        with patch.object(link_service, "_check_robots_txt", return_value=True):
+        with patch.object(link_service, "_check_robots_txt", new_callable=AsyncMock, return_value=True):
             with patch("aiohttp.ClientSession") as mock_session:
-                mock_session.return_value.__aenter__.return_value.get.return_value.__aenter__.return_value = (
-                    mock_response
-                )
+                mock_get = MagicMock()
+                mock_get.__aenter__ = AsyncMock(return_value=mock_response)
+                mock_get.__aexit__ = AsyncMock(return_value=None)
+
+                mock_session_instance = MagicMock()
+                mock_session_instance.get = Mock(return_value=mock_get)
+                mock_session_instance.__aenter__ = AsyncMock(return_value=mock_session_instance)
+                mock_session_instance.__aexit__ = AsyncMock(return_value=None)
+                mock_session.return_value = mock_session_instance
 
                 result = await link_service.validate_url(
                     "https://example.com/redirect"
@@ -124,12 +142,14 @@ class TestLinkValidationService:
     @pytest.mark.asyncio
     async def test_validate_url_timeout(self, link_service):
         """Test validating a URL that times out."""
-        with patch.object(link_service, "_check_robots_txt", return_value=True):
+        with patch.object(link_service, "_check_robots_txt", new_callable=AsyncMock, return_value=True):
             with patch("aiohttp.ClientSession") as mock_session:
-                # Simulate timeout
-                mock_session.return_value.__aenter__.return_value.get.side_effect = (
-                    aiohttp.ClientConnectorError(None, OSError("Timeout"))
-                )
+                # Simulate timeout - use a generic exception
+                mock_session_instance = MagicMock()
+                mock_session_instance.get = Mock(side_effect=Exception("Connection timeout"))
+                mock_session_instance.__aenter__ = AsyncMock(return_value=mock_session_instance)
+                mock_session_instance.__aexit__ = AsyncMock(return_value=None)
+                mock_session.return_value = mock_session_instance
 
                 result = await link_service.validate_url("https://example.com/slow")
 
@@ -139,11 +159,15 @@ class TestLinkValidationService:
     @pytest.mark.asyncio
     async def test_validate_url_ssl_error(self, link_service):
         """Test validating a URL with SSL certificate error."""
-        with patch.object(link_service, "_check_robots_txt", return_value=True):
+        with patch.object(link_service, "_check_robots_txt", new_callable=AsyncMock, return_value=True):
             with patch("aiohttp.ClientSession") as mock_session:
-                mock_session.return_value.__aenter__.return_value.get.side_effect = (
-                    aiohttp.ClientSSLError(None, OSError("SSL Error"))
-                )
+                mock_session_instance = MagicMock()
+                # Use a generic exception with SSL in the message
+                ssl_error = Exception("SSL certificate verify failed")
+                mock_session_instance.get = Mock(side_effect=ssl_error)
+                mock_session_instance.__aenter__ = AsyncMock(return_value=mock_session_instance)
+                mock_session_instance.__aexit__ = AsyncMock(return_value=None)
+                mock_session.return_value = mock_session_instance
 
                 result = await link_service.validate_url("https://example.com/ssl")
 
@@ -192,11 +216,17 @@ class TestLinkValidationService:
         mock_response.url = "https://example.com/expired"
         mock_response.headers = {}
 
-        with patch.object(link_service, "_check_robots_txt", return_value=True):
+        with patch.object(link_service, "_check_robots_txt", new_callable=AsyncMock, return_value=True):
             with patch("aiohttp.ClientSession") as mock_session:
-                mock_session.return_value.__aenter__.return_value.get.return_value.__aenter__.return_value = (
-                    mock_response
-                )
+                mock_get = AsyncMock()
+                mock_get.__aenter__.return_value = mock_response
+                mock_get.__aexit__.return_value = AsyncMock()
+
+                mock_session_instance = AsyncMock()
+                mock_session_instance.get.return_value = mock_get
+                mock_session_instance.__aenter__.return_value = mock_session_instance
+                mock_session_instance.__aexit__.return_value = AsyncMock()
+                mock_session.return_value = mock_session_instance
 
                 result = await link_service.validate_url("https://example.com/expired")
 
@@ -221,11 +251,17 @@ class TestLinkValidationService:
         mock_response.url = "https://example.com/force"
         mock_response.headers = {}
 
-        with patch.object(link_service, "_check_robots_txt", return_value=True):
+        with patch.object(link_service, "_check_robots_txt", new_callable=AsyncMock, return_value=True):
             with patch("aiohttp.ClientSession") as mock_session:
-                mock_session.return_value.__aenter__.return_value.get.return_value.__aenter__.return_value = (
-                    mock_response
-                )
+                mock_get = AsyncMock()
+                mock_get.__aenter__.return_value = mock_response
+                mock_get.__aexit__.return_value = AsyncMock()
+
+                mock_session_instance = AsyncMock()
+                mock_session_instance.get.return_value = mock_get
+                mock_session_instance.__aenter__.return_value = mock_session_instance
+                mock_session_instance.__aexit__.return_value = AsyncMock()
+                mock_session.return_value = mock_session_instance
 
                 result = await link_service.validate_url(
                     "https://example.com/force", force_recheck=True
@@ -246,17 +282,23 @@ class TestLinkValidationService:
         </html>
         """
 
-        mock_response = AsyncMock()
+        mock_response = Mock()
         mock_response.status = 200
         mock_response.url = "https://example.com/test"
         mock_response.headers = {"content-type": "text/html"}
         mock_response.text = AsyncMock(return_value=html_with_canonical)
 
-        with patch.object(link_service, "_check_robots_txt", return_value=True):
+        with patch.object(link_service, "_check_robots_txt", new_callable=AsyncMock, return_value=True):
             with patch("aiohttp.ClientSession") as mock_session:
-                mock_session.return_value.__aenter__.return_value.get.return_value.__aenter__.return_value = (
-                    mock_response
-                )
+                mock_get = MagicMock()
+                mock_get.__aenter__ = AsyncMock(return_value=mock_response)
+                mock_get.__aexit__ = AsyncMock(return_value=None)
+
+                mock_session_instance = MagicMock()
+                mock_session_instance.get = Mock(return_value=mock_get)
+                mock_session_instance.__aenter__ = AsyncMock(return_value=mock_session_instance)
+                mock_session_instance.__aexit__ = AsyncMock(return_value=None)
+                mock_session.return_value = mock_session_instance
 
                 result = await link_service.validate_url("https://example.com/test")
 
@@ -276,18 +318,27 @@ class TestLinkValidationService:
 
         # Mock responses for each URL
         def create_mock_response(url):
-            mock_response = AsyncMock()
+            mock_response = Mock()
             mock_response.status = 200
             mock_response.url = url
             mock_response.headers = {}
             return mock_response
 
-        with patch.object(link_service, "_check_robots_txt", return_value=True):
+        with patch.object(link_service, "_check_robots_txt", new_callable=AsyncMock, return_value=True):
             with patch("aiohttp.ClientSession") as mock_session:
-                # Mock different responses for each URL
-                mock_session.return_value.__aenter__.return_value.get.return_value.__aenter__.side_effect = [
-                    create_mock_response(url) for url in urls
-                ]
+                # Create mock gets for each URL
+                mock_gets = []
+                for url in urls:
+                    mock_get = MagicMock()
+                    mock_get.__aenter__ = AsyncMock(return_value=create_mock_response(url))
+                    mock_get.__aexit__ = AsyncMock(return_value=None)
+                    mock_gets.append(mock_get)
+
+                mock_session_instance = MagicMock()
+                mock_session_instance.get = Mock(side_effect=mock_gets)
+                mock_session_instance.__aenter__ = AsyncMock(return_value=mock_session_instance)
+                mock_session_instance.__aexit__ = AsyncMock(return_value=None)
+                mock_session.return_value = mock_session_instance
 
                 results = await link_service.validate_multiple_urls(urls)
 
@@ -304,18 +355,25 @@ class TestLinkValidationService:
             "https://example.com/bad",
         ]
 
-        with patch.object(link_service, "_check_robots_txt", return_value=True):
+        with patch.object(link_service, "_check_robots_txt", new_callable=AsyncMock, return_value=True):
             with patch("aiohttp.ClientSession") as mock_session:
                 # First URL succeeds, second fails
-                mock_good = AsyncMock()
-                mock_good.status = 200
-                mock_good.url = urls[0]
-                mock_good.headers = {}
+                mock_good = MagicMock()
+                mock_good_response = Mock()
+                mock_good_response.status = 200
+                mock_good_response.url = urls[0]
+                mock_good_response.headers = {}
+                mock_good.__aenter__ = AsyncMock(return_value=mock_good_response)
+                mock_good.__aexit__ = AsyncMock(return_value=None)
 
-                mock_session.return_value.__aenter__.return_value.get.return_value.__aenter__.side_effect = [
+                mock_session_instance = MagicMock()
+                mock_session_instance.get = Mock(side_effect=[
                     mock_good,
                     aiohttp.ClientConnectorError(None, OSError("Connection failed")),
-                ]
+                ])
+                mock_session_instance.__aenter__ = AsyncMock(return_value=mock_session_instance)
+                mock_session_instance.__aexit__ = AsyncMock(return_value=None)
+                mock_session.return_value = mock_session_instance
 
                 results = await link_service.validate_multiple_urls(urls)
 
@@ -364,14 +422,20 @@ Disallow: /private/
 Allow: /
 """
 
-        mock_response = AsyncMock()
+        mock_response = Mock()
         mock_response.status = 200
         mock_response.text = AsyncMock(return_value=robots_txt)
 
         with patch("aiohttp.ClientSession") as mock_session:
-            mock_session.return_value.__aenter__.return_value.get.return_value.__aenter__.return_value = (
-                mock_response
-            )
+            mock_get = MagicMock()
+            mock_get.__aenter__ = AsyncMock(return_value=mock_response)
+            mock_get.__aexit__ = AsyncMock(return_value=None)
+
+            mock_session_instance = MagicMock()
+            mock_session_instance.get = Mock(return_value=mock_get)
+            mock_session_instance.__aenter__ = AsyncMock(return_value=mock_session_instance)
+            mock_session_instance.__aexit__ = AsyncMock(return_value=None)
+            mock_session.return_value = mock_session_instance
 
             is_allowed = await link_service._check_robots_txt(
                 "https://example.com/public"
@@ -386,14 +450,20 @@ User-agent: *
 Disallow: /private/
 """
 
-        mock_response = AsyncMock()
+        mock_response = Mock()
         mock_response.status = 200
         mock_response.text = AsyncMock(return_value=robots_txt)
 
         with patch("aiohttp.ClientSession") as mock_session:
-            mock_session.return_value.__aenter__.return_value.get.return_value.__aenter__.return_value = (
-                mock_response
-            )
+            mock_get = MagicMock()
+            mock_get.__aenter__ = AsyncMock(return_value=mock_response)
+            mock_get.__aexit__ = AsyncMock(return_value=None)
+
+            mock_session_instance = MagicMock()
+            mock_session_instance.get = Mock(return_value=mock_get)
+            mock_session_instance.__aenter__ = AsyncMock(return_value=mock_session_instance)
+            mock_session_instance.__aexit__ = AsyncMock(return_value=None)
+            mock_session.return_value = mock_session_instance
 
             is_allowed = await link_service._check_robots_txt(
                 "https://example.com/private/secret"
@@ -403,13 +473,19 @@ Disallow: /private/
     @pytest.mark.asyncio
     async def test_check_robots_txt_missing(self, link_service):
         """Test robots.txt check when robots.txt doesn't exist (404)."""
-        mock_response = AsyncMock()
+        mock_response = Mock()
         mock_response.status = 404
 
         with patch("aiohttp.ClientSession") as mock_session:
-            mock_session.return_value.__aenter__.return_value.get.return_value.__aenter__.return_value = (
-                mock_response
-            )
+            mock_get = MagicMock()
+            mock_get.__aenter__ = AsyncMock(return_value=mock_response)
+            mock_get.__aexit__ = AsyncMock(return_value=None)
+
+            mock_session_instance = MagicMock()
+            mock_session_instance.get = Mock(return_value=mock_get)
+            mock_session_instance.__aenter__ = AsyncMock(return_value=mock_session_instance)
+            mock_session_instance.__aexit__ = AsyncMock(return_value=None)
+            mock_session.return_value = mock_session_instance
 
             # Should default to allowed when robots.txt doesn't exist
             is_allowed = await link_service._check_robots_txt("https://example.com/any")
