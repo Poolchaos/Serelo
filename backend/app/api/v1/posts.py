@@ -39,6 +39,7 @@ from app.schemas.post import (
     BulkPostItem,
     BulkPostStatus,
     MagicEditRequest,
+    PostRegenerateRequest,
 )
 from app.tasks.generation import generate_post
 from app.core.csv_parser import parse_bulk_csv, generate_csv_template, validate_source_filenames, CSVValidationError
@@ -878,15 +879,17 @@ async def resolve_needs_input_marker(
 async def regenerate_post(
     post_id: str,
     request: Request,
+    regen_request: PostRegenerateRequest,
     current_user: dict = Depends(get_current_user),
     db: Any = Depends(get_database),
 ):
     """
-    Regenerate a post using its original GenerationConfig.
+    Regenerate a post with optional configuration modifications.
 
-    Creates a new post with same config, preserves original post.
+    Accepts a request body with any generation config fields you want to override.
+    Fields not provided will use the original post's config.
+    Creates a new independent post, preserves original.
     Only the post owner can regenerate.
-    Returns 404 (not 403) for unauthorized access.
 
     **Plan Requirements**: Starter or Professional plan required.
     """
@@ -935,21 +938,61 @@ async def regenerate_post(
             detail="Post does not have generation config (manually created post)",
         )
 
-    gen_config = original_post["generationConfig"]
-
-    # Convert any ObjectId instances in sourceIds to strings for JSON serialization
-    if gen_config.get("sourceIds"):
-        gen_config["sourceIds"] = [
+    # Start with original config, then apply overrides from request
+    original_config = original_post["generationConfig"]
+    
+    # Convert any ObjectId instances in sourceIds to strings
+    if original_config.get("sourceIds"):
+        original_config["sourceIds"] = [
             str(sid) if isinstance(sid, ObjectId) else sid
-            for sid in gen_config["sourceIds"]
+            for sid in original_config["sourceIds"]
         ]
 
-    # Create new placeholder post
+    # Build merged config: use request values if provided, else fall back to original
+    merged_config = {
+        "topic": regen_request.topic if regen_request.topic is not None else original_config.get("topic"),
+        "sourceIds": regen_request.source_ids if regen_request.source_ids is not None else original_config.get("sourceIds", []),
+        "voice": regen_request.voice if regen_request.voice is not None else original_config.get("voice"),
+        "customInstructions": regen_request.custom_instructions if regen_request.custom_instructions is not None else original_config.get("customInstructions"),
+        "targetLength": regen_request.target_length if regen_request.target_length is not None else original_config.get("targetLength"),
+        "targetWordCount": regen_request.target_word_count if regen_request.target_word_count is not None else original_config.get("targetWordCount"),
+        "channel": regen_request.channel if regen_request.channel is not None else original_config.get("channel", "blog"),
+        "includeImagePlaceholder": regen_request.include_image_placeholder if regen_request.include_image_placeholder is not None else original_config.get("includeImagePlaceholder", False),
+        "linkAttachment": regen_request.link_attachment if regen_request.link_attachment is not None else original_config.get("linkAttachment"),
+        "linkingConfig": regen_request.linking_config.model_dump(by_alias=True) if regen_request.linking_config else original_config.get("linkingConfig"),
+    }
+
+    # Validate sources if provided (same validation as in generate endpoint)
+    if merged_config["sourceIds"] and len(merged_config["sourceIds"]) > 0:
+        source_object_ids = [ObjectId(sid) for sid in merged_config["sourceIds"]]
+        sources = await db.sources.find({
+            "_id": {"$in": source_object_ids},
+            "projectId": original_post["projectId"],
+            "userId": user_id,
+        }).to_list(length=None)
+
+        if len(sources) != len(merged_config["sourceIds"]):
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="One or more sources not found or access denied"
+            )
+
+        # Check parsing status
+        unparsed = [s for s in sources if s.get("status") != "parsed"]
+        if unparsed:
+            unparsed_names = [s.get("fileName", "Unknown") for s in unparsed]
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Sources must be parsed before generation. Unparsed: {', '.join(unparsed_names[:3])}"
+            )
+
+    # Create new placeholder post with merged config
     new_post_doc = {
         "projectId": original_post["projectId"],
         "userId": user_id,
+        "organization_id": original_post.get("organization_id"),  # Preserve org for billing
         "status": PostStatus.DRAFT.value,
-        "generationConfig": gen_config,
+        "generationConfig": merged_config,
         "createdAt": datetime.utcnow(),
         "updatedAt": datetime.utcnow(),
         "wordCount": 0,
@@ -975,18 +1018,23 @@ async def regenerate_post(
     job_result = await db.jobs.insert_one(job_doc)
     job_id = str(job_result.inserted_id)
 
-    # Enqueue Celery task
-    # Ensure all arguments are JSON-serializable
+    # Prepare linking config for Celery task
+    linking_config_for_task = None
+    if merged_config.get("linkingConfig"):
+        from app.schemas.linking import LinkingConfiguration
+        linking_config_for_task = LinkingConfiguration(**merged_config["linkingConfig"])
+
+    # Enqueue Celery task with merged config
     task = generate_post.apply_async(
         args=[
             new_post_id,  # String
             job_id,  # String
-            str(user_id),  # Convert ObjectId to string for JSON serialization
-            gen_config["sourceIds"] or [],  # List of strings (or empty list)
-            gen_config["topic"],  # String
-            gen_config["voice"],  # String
-            "medium",  # Default target length
-            None,  # No linking config for regeneration (for now)
+            str(user_id),  # Convert ObjectId to string
+            merged_config["sourceIds"] or [],  # List of strings
+            merged_config["topic"],  # String
+            merged_config["voice"],  # String
+            merged_config.get("targetLength", "medium"),  # Default to medium if not specified
+            linking_config_for_task,  # LinkingConfiguration or None
         ],
         queue="generation",
     )
@@ -998,7 +1046,7 @@ async def regenerate_post(
     )
 
     return PostGenerateResponse(
-        message=f"Post regeneration started (original: {post_id}). Poll /jobs/{job_id} for progress.",
+        message=f"Post regeneration started with modified config (original: {post_id}). Poll /jobs/{job_id} for progress.",
         job_id=job_id,
         post_id=new_post_id,
     )
