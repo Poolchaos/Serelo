@@ -190,10 +190,10 @@ class TestParseRateLimit:
         """Test that invalid format raises ValueError."""
         with pytest.raises(ValueError, match="Invalid rate limit format"):
             parse_rate_limit("invalid")
-        
+
         with pytest.raises(ValueError, match="Invalid rate limit format"):
             parse_rate_limit("100")
-        
+
         with pytest.raises(ValueError, match="Invalid rate limit format"):
             parse_rate_limit("100/week")
 class TestRateLimiterAccuracy:
