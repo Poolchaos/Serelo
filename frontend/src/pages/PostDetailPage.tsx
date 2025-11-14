@@ -25,6 +25,7 @@ import {
   FileSpreadsheet,
   Send,
   History,
+  RefreshCw,
 } from 'lucide-react';
 import { postService, Post } from '../services/postService';
 import PublisherModal, { PublishData } from '../components/social/PublisherModal';
@@ -37,9 +38,11 @@ import { VersionHistoryPanel } from '../components/posts/VersionHistoryPanel';
 import { NeedsInputBanner } from '../components/posts/NeedsInputBanner';
 import { NeedsInputList } from '../components/posts/NeedsInputList';
 import { GenerationConfigDisplay } from '../components/posts/GenerationConfigDisplay';
+import { RegeneratePostModal } from '../components/posts/RegeneratePostModal';
 import { useTextSelection } from '../hooks/useTextSelection';
 import toast from 'react-hot-toast';
 import { logger } from '../utils/logger';
+import { jobService } from '../services/jobService';
 
 const log = logger.child({ component: 'PostDetailPage' });
 
@@ -54,6 +57,7 @@ export function PostDetailPage() {
   const [showPublisherModal, setShowPublisherModal] = useState(false);
   const [showWordPressModal, setShowWordPressModal] = useState(false);
   const [showVersionHistory, setShowVersionHistory] = useState(false);
+  const [showRegenerateModal, setShowRegenerateModal] = useState(false);
   const [currentVersionNum, setCurrentVersionNum] = useState<number | undefined>();
 
   // Magic Edit integration
@@ -723,6 +727,27 @@ ${post.bodyMd.split('\n').map(line => {
     }
   };
 
+  const handleRegenerate = async (modifiedConfig: Partial<Post['generationConfig']>) => {
+    if (!postId) return;
+
+    try {
+      const { jobId, postId: newPostId } = await postService.regeneratePost(postId, modifiedConfig);
+      toast.success('Regeneration started! Redirecting to new post...');
+      
+      // Poll for completion
+      await jobService.pollJobUntilComplete(jobId, () => {});
+      
+      // Navigate to the new post
+      setTimeout(() => {
+        navigate(`/posts/${newPostId}`);
+      }, 1000);
+    } catch (error) {
+      log.error('Error regenerating post', { error });
+      toast.error('Failed to regenerate post');
+      throw error;
+    }
+  };
+
   if (loading) {
     return (
       <div className="min-h-screen bg-neutral-50 dark:bg-neutral-900 flex items-center justify-center">
@@ -821,6 +846,18 @@ ${post.bodyMd.split('\n').map(line => {
                 <Globe className="w-4 h-4" />
                 WordPress
               </button>
+
+              {/* Regenerate Button - Only show if post has generationConfig */}
+              {post.generationConfig && (
+                <button
+                  onClick={() => setShowRegenerateModal(true)}
+                  className="btn btn-secondary flex items-center gap-2"
+                  title="Regenerate with modified settings"
+                >
+                  <RefreshCw className="w-4 h-4" />
+                  Regenerate
+                </button>
+              )}
 
               {/* Version History Button */}
               <button
@@ -1170,6 +1207,16 @@ ${post.bodyMd.split('\n').map(line => {
           onRestore={handleVersionRestore}
           isOpen={showVersionHistory}
           onClose={() => setShowVersionHistory(false)}
+        />
+      )}
+
+      {/* Regenerate Post Modal */}
+      {post.generationConfig && (
+        <RegeneratePostModal
+          isOpen={showRegenerateModal}
+          onClose={() => setShowRegenerateModal(false)}
+          onRegenerate={handleRegenerate}
+          originalConfig={post.generationConfig}
         />
       )}
     </div>
