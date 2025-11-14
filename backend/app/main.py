@@ -139,9 +139,26 @@ async def lifespan(app: FastAPI):
     yield
     # Shutdown
     print("🛑 Shutting down Serelo API...")
+
+    # Flush analytics and error tracking before stopping services
+    try:
+        from app.services.analytics import analytics_service
+        analytics_service.shutdown()
+    except Exception:
+        pass  # Ignore errors during shutdown
+
+    try:
+        import sentry_sdk
+        sentry_sdk.flush(timeout=2.0)
+    except Exception:
+        pass  # Ignore errors during shutdown
+
     await stop_background_tasks()
     await close_redis_connection()
     await close_mongo_connection()
+
+    # Disable logging after services are stopped to prevent shutdown errors
+    logging.root.handlers = []
 
 
 app = FastAPI(
