@@ -214,13 +214,13 @@ test.describe('Version History', () => {
     await page.waitForSelector('[data-testid="post-content"]');
   });
 
-  // TODO: Version history panel has UI issues on mobile (button interception) and WebKit (strict mode locator)
-  test.skip('should open version history panel', async ({ page }) => {
-    // Click Versions button
-    await page.locator('button:has-text("Versions")').click();
+  // Version history panel test - uses data-testid for better cross-browser support
+  test('should open version history panel', async ({ page }) => {
+    // Click Versions button using data-testid
+    await page.getByTestId('versions-button').click();
 
-    // Panel should open
-    const panel = page.locator('text=Version History');
+    // Panel should open - check for header text
+    const panel = page.getByRole('heading', { name: 'Version History' });
     await expect(panel).toBeVisible({ timeout: 2000 });
   });
 

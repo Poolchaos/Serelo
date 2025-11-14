@@ -38,7 +38,7 @@ class AnalyticsService {
    */
   setUserId(userId: string | null) {
     this.userId = userId;
-    
+
     // Identify user in PostHog
     if (userId) {
       posthogIdentifyUser(userId);
