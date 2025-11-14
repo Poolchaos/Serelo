@@ -89,10 +89,10 @@ class TestEmailFormatValidation:
         """Test that invalid email formats fail validation"""
         invalid_emails = [
             "not-an-email",
-            # "@no-local-part.com",  # TODO: Service currently allows this - needs stricter validation
+            "@no-local-part.com",  # Empty local part
             "no-at-symbol.com",
-            # "double@@at.com",  # TODO: Service currently allows this - needs stricter validation
-            # "spaces in@email.com",  # TODO: Service currently allows this - needs stricter validation
+            "double@@at.com",  # Multiple @ symbols
+            "spaces in@email.com",  # Contains spaces
             "",
             None
         ]

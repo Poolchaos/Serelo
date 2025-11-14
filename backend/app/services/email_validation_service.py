@@ -444,10 +444,60 @@ class EmailValidationService:
             self._log_audit(result, ip_address)
             return result
 
+        # Stricter format validation
+        # Check for multiple @ symbols
+        if email.count("@") != 1:
+            logger.warning(f"Invalid email format (multiple @): {redact_email(email)}")
+            result = EmailValidationResult(
+                email=email,
+                is_valid=False,
+                is_disposable=False,
+                domain="",
+                reason="Invalid email format: multiple @ symbols",
+                should_block=True
+            )
+            self._log_audit(result, ip_address)
+            return result
+
+        # Split and validate local and domain parts
+        parts = email.split("@")
+        local_part = parts[0].strip()
+        domain_part = parts[1].strip() if len(parts) > 1 else ""
+
+        # Check for empty local part
+        if not local_part:
+            logger.warning(f"Invalid email format (empty local part): {redact_email(email)}")
+            result = EmailValidationResult(
+                email=email,
+                is_valid=False,
+                is_disposable=False,
+                domain="",
+                reason="Invalid email format: missing local part",
+                should_block=True
+            )
+            self._log_audit(result, ip_address)
+            return result
+
+        # Check for spaces in email
+        if " " in email:
+            logger.warning(f"Invalid email format (contains spaces): {redact_email(email)}")
+            result = EmailValidationResult(
+                email=email,
+                is_valid=False,
+                is_disposable=False,
+                domain="",
+                reason="Invalid email format: contains spaces",
+                should_block=True
+            )
+            self._log_audit(result, ip_address)
+            return result
+
         # Extract domain
         try:
-            domain = email.split("@")[1].lower().strip()
-        except IndexError:
+            domain = domain_part.lower().strip()
+            if not domain:
+                raise ValueError("Empty domain")
+        except (IndexError, ValueError):
             logger.warning(f"Could not extract domain from email: {redact_email(email)}")
             result = EmailValidationResult(
                 email=email,
