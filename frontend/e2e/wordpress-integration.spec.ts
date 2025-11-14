@@ -1,0 +1,542 @@
+/**
+ * Copyright (c) 2024-2025 ARTEMIS INNOVATIONS (PTY) LTD
+ * All Rights Reserved
+ */
+
+/**
+ * E2E Tests for WordPress Integration
+ *
+ * Tests the complete WordPress connection and publishing workflow:
+ * - Creating WordPress connections
+ * - Testing connection validity
+ * - Publishing posts to WordPress
+ * - Managing publish records
+ */
+
+import { test, expect } from '@playwright/test';
+
+test.describe('WordPress Integration', () => {
+  test.beforeEach(async ({ page }) => {
+    // Login before each test
+    await page.goto('/login');
+    await page.fill('input[name="email"]', 'test@example.com');
+    await page.fill('input[name="password"]', 'TestPassword123!');
+    await page.click('button[type="submit"]');
+    await page.waitForURL('/dashboard');
+  });
+
+  test('should navigate to WordPress connections page', async ({ page }) => {
+    // Navigate to WordPress connections
+    await page.goto('/wordpress');
+
+    // Verify page loaded
+    await expect(page.locator('h1')).toContainText('WordPress');
+    await expect(page.locator('text=Connect your WordPress sites')).toBeVisible();
+  });
+
+  test('should display empty state when no connections exist', async ({ page }) => {
+    await page.goto('/wordpress');
+
+    // Should show empty state or add connection button
+    const addButton = page.locator('button:has-text("Add Connection"), button:has-text("Connect WordPress")');
+    await expect(addButton.first()).toBeVisible();
+  });
+
+  test('should open connection modal when clicking add connection', async ({ page }) => {
+    await page.goto('/wordpress');
+
+    // Click add connection button
+    await page.click('button:has-text("Add Connection"), button:has-text("Connect WordPress")');
+
+    // Verify modal opened
+    await expect(page.locator('text=Connect WordPress Site')).toBeVisible();
+    await expect(page.locator('input[name="siteUrl"]')).toBeVisible();
+    await expect(page.locator('input[name="username"]')).toBeVisible();
+    await expect(page.locator('input[name="applicationPassword"]')).toBeVisible();
+  });
+
+  test('should validate required fields in connection form', async ({ page }) => {
+    await page.goto('/wordpress');
+    await page.click('button:has-text("Add Connection"), button:has-text("Connect WordPress")');
+
+    // Try to submit empty form
+    await page.click('button:has-text("Connect")');
+
+    // Should show validation errors
+    await expect(page.locator('text=required, text=Site URL is required')).toBeVisible();
+  });
+
+  test('should show error for invalid site URL', async ({ page }) => {
+    await page.goto('/wordpress');
+    await page.click('button:has-text("Add Connection"), button:has-text("Connect WordPress")');
+
+    // Fill with invalid URL
+    await page.fill('input[name="siteUrl"]', 'not-a-url');
+    await page.fill('input[name="username"]', 'admin');
+    await page.fill('input[name="applicationPassword"]', 'test password 1234 5678 90ab cdef');
+
+    await page.click('button:has-text("Connect")');
+
+    // Should show URL validation error or connection error
+    await expect(page.locator('text=invalid, text=unreachable')).toBeVisible({ timeout: 10000 });
+  });
+
+  test('should test connection with valid credentials (mock)', async ({ page }) => {
+    // Mock the API response for successful connection
+    await page.route('**/api/v1/wordpress/connections', async (route) => {
+      if (route.request().method() === 'POST') {
+        await route.fulfill({
+          status: 201,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            id: 'mock-connection-id',
+            user_id: 'mock-user-id',
+            site_url: 'https://example.com',
+            site_name: 'Test Blog',
+            username: 'admin',
+            status: 'connected',
+            wp_version: '6.4',
+            wp_user_id: 1,
+            wp_user_roles: ['administrator'],
+            created_at: new Date().toISOString(),
+            last_tested_at: new Date().toISOString()
+          })
+        });
+      }
+    });
+
+    await page.goto('/wordpress');
+    await page.click('button:has-text("Add Connection"), button:has-text("Connect WordPress")');
+
+    // Fill form with valid data
+    await page.fill('input[name="siteUrl"]', 'https://example.com');
+    await page.fill('input[name="username"]', 'admin');
+    await page.fill('input[name="applicationPassword"]', 'test password 1234 5678 90ab cdef');
+
+    // Submit
+    await page.click('button:has-text("Connect")');
+
+    // Should show success message
+    await expect(page.locator('text=connected successfully, text=Connection successful')).toBeVisible({ timeout: 10000 });
+  });
+
+  test('should display connected WordPress sites', async ({ page }) => {
+    // Mock existing connections
+    await page.route('**/api/v1/wordpress/connections', async (route) => {
+      if (route.request().method() === 'GET') {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify([
+            {
+              id: 'connection-1',
+              site_url: 'https://myblog.com',
+              site_name: 'My Blog',
+              username: 'admin',
+              status: 'connected',
+              wp_version: '6.4',
+              created_at: new Date().toISOString()
+            }
+          ])
+        });
+      }
+    });
+
+    await page.goto('/wordpress');
+
+    // Should show connection card
+    await expect(page.locator('text=My Blog')).toBeVisible();
+    await expect(page.locator('text=https://myblog.com')).toBeVisible();
+    await expect(page.locator('text=connected, text=Connected')).toBeVisible();
+  });
+
+  test('should delete WordPress connection', async ({ page }) => {
+    // Mock existing connection
+    await page.route('**/api/v1/wordpress/connections', async (route) => {
+      if (route.request().method() === 'GET') {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify([
+            {
+              id: 'connection-to-delete',
+              site_url: 'https://tobedeleted.com',
+              site_name: 'To Delete',
+              username: 'admin',
+              status: 'connected'
+            }
+          ])
+        });
+      } else if (route.request().method() === 'DELETE') {
+        await route.fulfill({ status: 204 });
+      }
+    });
+
+    await page.goto('/wordpress');
+
+    // Click delete button
+    await page.click('button:has-text("Delete"), button[title*="Delete"]');
+
+    // Confirm deletion
+    await page.click('button:has-text("Confirm"), button:has-text("Delete")');
+
+    // Should show success message
+    await expect(page.locator('text=deleted, text=removed')).toBeVisible({ timeout: 5000 });
+  });
+
+  test('should publish post to WordPress from post detail page', async ({ page }) => {
+    // Mock post data
+    await page.route('**/api/v1/posts/*', async (route) => {
+      if (route.request().method() === 'GET') {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            id: 'test-post-id',
+            title: 'Test Post for WordPress',
+            bodyMd: '# Test Post\n\nThis is a test post.',
+            status: 'generated',
+            userId: 'user-id',
+            projectId: 'project-id',
+            createdAt: new Date().toISOString()
+          })
+        });
+      }
+    });
+
+    // Mock WordPress connections
+    await page.route('**/api/v1/wordpress/connections', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify([
+          {
+            id: 'wp-connection-1',
+            site_url: 'https://myblog.com',
+            site_name: 'My Blog',
+            status: 'connected'
+          }
+        ])
+      });
+    });
+
+    await page.goto('/posts/test-post-id');
+
+    // Wait for post to load
+    await expect(page.locator('h1:has-text("Test Post for WordPress")')).toBeVisible();
+
+    // Click WordPress publish button
+    await page.click('button:has-text("WordPress"), button[title*="WordPress"]');
+
+    // Should open publish modal
+    await expect(page.locator('text=Publish to WordPress')).toBeVisible();
+    await expect(page.locator('select, text=Select connection')).toBeVisible();
+  });
+
+  test('should complete WordPress publish flow with categories and tags', async ({ page }) => {
+    // Mock all required endpoints
+    await page.route('**/api/v1/posts/test-post-id', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          id: 'test-post-id',
+          title: 'Complete Publish Test',
+          bodyMd: '# Test\n\nContent here.',
+          status: 'generated',
+          userId: 'user-id'
+        })
+      });
+    });
+
+    await page.route('**/api/v1/wordpress/connections', async (route) => {
+      await route.fulfill({
+        status: 200,
+        body: JSON.stringify([
+          {
+            id: 'wp-conn',
+            site_url: 'https://myblog.com',
+            site_name: 'My Blog',
+            status: 'connected'
+          }
+        ])
+      });
+    });
+
+    await page.route('**/api/v1/wordpress/connections/wp-conn/site-info', async (route) => {
+      await route.fulfill({
+        status: 200,
+        body: JSON.stringify({
+          categories: [
+            { id: 1, name: 'Technology', slug: 'technology' },
+            { id: 2, name: 'Business', slug: 'business' }
+          ],
+          tags: [
+            { id: 10, name: 'AI', slug: 'ai' },
+            { id: 11, name: 'Marketing', slug: 'marketing' }
+          ]
+        })
+      });
+    });
+
+    await page.route('**/api/v1/wordpress/posts/test-post-id/publish', async (route) => {
+      await route.fulfill({
+        status: 200,
+        body: JSON.stringify({
+          success: true,
+          message: 'Post published successfully',
+          wp_post_id: 123,
+          wp_post_url: 'https://myblog.com/complete-publish-test',
+          wp_status: 'publish',
+          published_at: new Date().toISOString()
+        })
+      });
+    });
+
+    await page.goto('/posts/test-post-id');
+
+    // Open WordPress modal
+    await page.click('button:has-text("WordPress")');
+    await expect(page.locator('text=Publish to WordPress')).toBeVisible();
+
+    // Select connection
+    await page.selectOption('select', 'wp-conn');
+
+    // Wait for categories/tags to load
+    await page.waitForTimeout(1000);
+
+    // Select publish status (if available)
+    const statusSelect = page.locator('select:has-text("Draft"), select:has-text("Publish")');
+    if (await statusSelect.count() > 0) {
+      await statusSelect.selectOption('publish');
+    }
+
+    // Select category (if available)
+    const categoryCheckbox = page.locator('input[type="checkbox"][value="1"]');
+    if (await categoryCheckbox.count() > 0) {
+      await categoryCheckbox.check();
+    }
+
+    // Click publish button
+    await page.click('button:has-text("Publish")');
+
+    // Should show success message
+    await expect(page.locator('text=published successfully, text=Published to WordPress')).toBeVisible({ timeout: 10000 });
+  });
+
+  test('should show publish records for previously published posts', async ({ page }) => {
+    await page.route('**/api/v1/posts/published-post', async (route) => {
+      await route.fulfill({
+        status: 200,
+        body: JSON.stringify({
+          id: 'published-post',
+          title: 'Previously Published',
+          bodyMd: '# Content',
+          status: 'generated'
+        })
+      });
+    });
+
+    await page.route('**/api/v1/wordpress/posts/published-post/publish-records', async (route) => {
+      await route.fulfill({
+        status: 200,
+        body: JSON.stringify([
+          {
+            id: 'record-1',
+            wp_post_id: 456,
+            wp_post_url: 'https://myblog.com/previously-published',
+            wp_status: 'publish',
+            published_at: new Date().toISOString(),
+            connection_id: 'wp-conn'
+          }
+        ])
+      });
+    });
+
+    await page.goto('/posts/published-post');
+
+    // Should show WordPress indicator or publish records
+    // Implementation depends on UI design
+    await expect(page.locator('button:has-text("WordPress")')).toBeVisible();
+  });
+
+  test('should handle WordPress publish errors gracefully', async ({ page }) => {
+    await page.route('**/api/v1/posts/error-post', async (route) => {
+      await route.fulfill({
+        status: 200,
+        body: JSON.stringify({
+          id: 'error-post',
+          title: 'Error Test Post',
+          bodyMd: '# Test',
+          status: 'generated'
+        })
+      });
+    });
+
+    await page.route('**/api/v1/wordpress/connections', async (route) => {
+      await route.fulfill({
+        status: 200,
+        body: JSON.stringify([
+          {
+            id: 'error-conn',
+            site_url: 'https://error.com',
+            site_name: 'Error Site',
+            status: 'connected'
+          }
+        ])
+      });
+    });
+
+    await page.route('**/api/v1/wordpress/posts/error-post/publish', async (route) => {
+      await route.fulfill({
+        status: 500,
+        body: JSON.stringify({
+          detail: 'WordPress API error: Connection timeout'
+        })
+      });
+    });
+
+    await page.goto('/posts/error-post');
+    await page.click('button:has-text("WordPress")');
+    await page.selectOption('select', 'error-conn');
+    await page.click('button:has-text("Publish")');
+
+    // Should show error message
+    await expect(page.locator('text=error, text=failed, text=timeout')).toBeVisible({ timeout: 10000 });
+  });
+
+  test('should allow updating existing WordPress posts', async ({ page }) => {
+    await page.route('**/api/v1/posts/update-post', async (route) => {
+      await route.fulfill({
+        status: 200,
+        body: JSON.stringify({
+          id: 'update-post',
+          title: 'Post to Update',
+          bodyMd: '# Updated Content',
+          status: 'generated'
+        })
+      });
+    });
+
+    await page.route('**/api/v1/wordpress/connections', async (route) => {
+      await route.fulfill({
+        status: 200,
+        body: JSON.stringify([
+          { id: 'wp-conn', site_name: 'My Blog', status: 'connected' }
+        ])
+      });
+    });
+
+    await page.route('**/api/v1/wordpress/posts/update-post/publish-records', async (route) => {
+      await route.fulfill({
+        status: 200,
+        body: JSON.stringify([
+          {
+            id: 'existing-record',
+            wp_post_id: 789,
+            connection_id: 'wp-conn',
+            wp_status: 'draft'
+          }
+        ])
+      });
+    });
+
+    await page.route('**/api/v1/wordpress/posts/update-post/publish', async (route) => {
+      await route.fulfill({
+        status: 200,
+        body: JSON.stringify({
+          success: true,
+          message: 'Post updated successfully',
+          wp_post_id: 789,
+          wp_status: 'publish'
+        })
+      });
+    });
+
+    await page.goto('/posts/update-post');
+    await page.click('button:has-text("WordPress")');
+
+    // Should show update option
+    const updateCheckbox = page.locator('input[type="checkbox"]:near(:text("Update existing"))');
+    if (await updateCheckbox.count() > 0) {
+      await expect(updateCheckbox).toBeVisible();
+      await updateCheckbox.check();
+    }
+
+    await page.selectOption('select', 'wp-conn');
+    await page.click('button:has-text("Publish")');
+
+    await expect(page.locator('text=updated successfully, text=Updated successfully')).toBeVisible({ timeout: 10000 });
+  });
+});
+
+test.describe('WordPress Connection Management', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.goto('/login');
+    await page.fill('input[name="email"]', 'test@example.com');
+    await page.fill('input[name="password"]', 'TestPassword123!');
+    await page.click('button[type="submit"]');
+    await page.waitForURL('/dashboard');
+  });
+
+  test('should retest existing connection', async ({ page }) => {
+    await page.route('**/api/v1/wordpress/connections', async (route) => {
+      if (route.request().method() === 'GET') {
+        await route.fulfill({
+          status: 200,
+          body: JSON.stringify([
+            {
+              id: 'test-conn',
+              site_url: 'https://retest.com',
+              site_name: 'Retest Site',
+              status: 'connected',
+              last_tested_at: new Date(Date.now() - 86400000).toISOString() // 1 day ago
+            }
+          ])
+        });
+      }
+    });
+
+    await page.route('**/api/v1/wordpress/connections/test-conn/test', async (route) => {
+      await route.fulfill({
+        status: 200,
+        body: JSON.stringify({
+          status: 'connected',
+          message: 'Connection test successful'
+        })
+      });
+    });
+
+    await page.goto('/wordpress');
+
+    // Click retest button if available
+    const retestButton = page.locator('button:has-text("Test"), button:has-text("Retest")');
+    if (await retestButton.count() > 0) {
+      await retestButton.first().click();
+      await expect(page.locator('text=test successful, text=connection verified')).toBeVisible({ timeout: 5000 });
+    }
+  });
+
+  test('should display connection error status', async ({ page }) => {
+    await page.route('**/api/v1/wordpress/connections', async (route) => {
+      await route.fulfill({
+        status: 200,
+        body: JSON.stringify([
+          {
+            id: 'error-conn',
+            site_url: 'https://error.com',
+            site_name: 'Error Site',
+            status: 'error',
+            error_message: 'Invalid credentials. Check username and application password.'
+          }
+        ])
+      });
+    });
+
+    await page.goto('/wordpress');
+
+    // Should show error status
+    await expect(page.locator('text=error, text=Error')).toBeVisible();
+    await expect(page.locator('text=Invalid credentials')).toBeVisible();
+  });
+});

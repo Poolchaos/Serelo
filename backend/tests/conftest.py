@@ -11,6 +11,16 @@ import os
 # This must be at the top so rate limiter and other modules see TESTING=1 at import time
 os.environ["TESTING"] = "1"  # Disable rate limiting in tests
 os.environ["JWT_SECRET_KEY"] = "test_secret_key_for_testing_only"
+
+# Generate valid Fernet key for WordPress password encryption tests (avoid hardcoding keys in repo)
+from cryptography.fernet import Fernet
+os.environ["ENCRYPTION_KEY"] = Fernet.generate_key().decode()
+
+# Disable Sentry and PostHog in tests to prevent shutdown logging errors
+os.environ["SENTRY_DSN"] = ""  # Empty DSN disables Sentry
+os.environ["POSTHOG_API_KEY"] = ""  # Empty key disables PostHog
+os.environ["POSTHOG_HOST"] = ""
+
 os.environ["CELERY_TASK_ALWAYS_EAGER"] = "True"  # Run Celery tasks synchronously in tests
 os.environ["MONGODB_DB_NAME"] = "serelo_test_db"  # Use separate test database
 
@@ -56,8 +66,6 @@ async def close_db_at_session_end():
     except RuntimeError:
         # Database was never initialized (no tests used it)
         pass
-
-
 @pytest_asyncio.fixture(scope="function", autouse=True)
 async def cleanup_between_tests():
     """Ensure proper async cleanup between tests to prevent event loop issues."""
