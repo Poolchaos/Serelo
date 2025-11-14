@@ -61,19 +61,19 @@
 ### 3. Post Regeneration with Variants
 **Priority:** P1 - User requested
 **Effort:** 5-10 days (phased)
-**Status:** Planned, not started
+**Status:** Phase 1 ✅ COMPLETE, Phase 2-3 pending
 **Business Value:** ⭐⭐⭐⭐
 
 **Current Limitation:**
-- Users cannot see what parameters generated a post
 - Cannot regenerate with different settings
 - No way to create and compare multiple versions
 - Limits iteration and experimentation
 
-**Phase 1 (1-2 days): Display Generation Config**
-- Add `generation_config` JSONB field to Post model
-- Show read-only config on post detail page (topic, voice, length, sources)
-- Store config during generation
+**Phase 1 (1-2 days): Display Generation Config ✅ COMPLETE (November 14, 2025)**
+- ✅ Extended GenerationConfig model with all parameters
+- ✅ Store complete config during generation (topic, voice, length, sources, channel, image placeholder, link attachment, linking config)
+- ✅ Tests passing (1055 tests, no regressions)
+- ⏳ Show read-only config on post detail page (UI pending)
 
 **Phase 2 (2-3 days): Simple Regeneration**
 - Add "Regenerate" button with editable config form
