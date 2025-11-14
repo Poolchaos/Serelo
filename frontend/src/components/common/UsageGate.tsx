@@ -37,8 +37,8 @@ export function UsageGate({
   const handleClick = async (e: React.MouseEvent) => {
     const canProceed = await checkUsageLimit();
 
-    // Check if blocked: not unlimited (-1) AND no posts remaining
-    if (!canProceed || (usage && usage.posts_limit !== -1 && usage.posts_remaining <= 0)) {
+    // Check if blocked: not unlimited (-1) AND no words remaining
+    if (!canProceed || (usage && usage.words_limit !== -1 && usage.words_remaining <= 0)) {
       e.preventDefault();
       e.stopPropagation();
 
@@ -52,7 +52,7 @@ export function UsageGate({
   };
 
   const upgradeRecommendation = getUpgradeRecommendation();
-  const isBlocked = usage && usage.posts_limit !== -1 && usage.posts_remaining <= 0;
+  const isBlocked = usage && usage.words_limit !== -1 && usage.words_remaining <= 0;
 
   const formatPlanName = (planType: string) => {
     return planType.charAt(0).toUpperCase() + planType.slice(1);
@@ -83,7 +83,7 @@ export function UsageGate({
               </h3>
 
               <p className="text-gray-600 mb-4">
-                You've reached your monthly limit of {usage?.posts_limit} posts.
+                You've reached your monthly limit of {usage?.words_limit === -1 ? 'unlimited' : usage?.words_limit.toLocaleString()} words.
                 To {action}, please upgrade your plan.
               </p>
 
@@ -93,7 +93,7 @@ export function UsageGate({
                     Recommended: {formatPlanName(upgradeRecommendation.plan_type)} Plan
                   </h4>
                   <ul className="text-sm text-blue-800 space-y-1">
-                    <li>• {upgradeRecommendation.post_limit} posts per month</li>
+                    <li>• {upgradeRecommendation.word_limit.toLocaleString()} words per month</li>
                     <li>• R{upgradeRecommendation.price.toFixed(2)} per month</li>
                     {upgradeRecommendation.features.slice(0, 2).map((feature, index) => (
                       <li key={index}>• {feature}</li>
@@ -157,14 +157,14 @@ export function UsageWarning({ className = '', threshold = 75 }: UsageWarningPro
 
   return (
     <div className={`rounded-lg p-4 mb-4 ${
-      usage.posts_remaining === 0 ? 'bg-red-50 border border-red-200' :
+      usage.words_remaining === 0 ? 'bg-red-50 border border-red-200' :
       usage.usage_percentage >= 90 ? 'bg-orange-50 border border-orange-200' :
       'bg-yellow-50 border border-yellow-200'
     } ${className}`}>
       <div className="flex items-start">
         <div className="flex-shrink-0">
           <svg className={`h-5 w-5 ${
-            usage.posts_remaining === 0 ? 'text-red-400' :
+            usage.words_remaining === 0 ? 'text-red-400' :
             usage.usage_percentage >= 90 ? 'text-orange-400' :
             'text-yellow-400'
           }`} fill="currentColor" viewBox="0 0 20 20">
@@ -174,7 +174,7 @@ export function UsageWarning({ className = '', threshold = 75 }: UsageWarningPro
 
         <div className="ml-3 flex-1">
           <p className={`text-sm ${
-            usage.posts_remaining === 0 ? 'text-red-800' :
+            usage.words_remaining === 0 ? 'text-red-800' :
             usage.usage_percentage >= 90 ? 'text-orange-800' :
             'text-yellow-800'
           }`}>
@@ -186,7 +186,7 @@ export function UsageWarning({ className = '', threshold = 75 }: UsageWarningPro
               <a
                 href="/billing"
                 className={`text-sm font-medium underline hover:no-underline ${
-                  usage.posts_remaining === 0 ? 'text-red-800' :
+                  usage.words_remaining === 0 ? 'text-red-800' :
                   usage.usage_percentage >= 90 ? 'text-orange-800' :
                   'text-yellow-800'
                 }`}
