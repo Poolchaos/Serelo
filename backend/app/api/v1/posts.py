@@ -940,7 +940,7 @@ async def regenerate_post(
 
     # Start with original config, then apply overrides from request
     original_config = original_post["generationConfig"]
-    
+
     # Convert any ObjectId instances in sourceIds to strings
     if original_config.get("sourceIds"):
         original_config["sourceIds"] = [
