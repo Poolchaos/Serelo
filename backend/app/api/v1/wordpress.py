@@ -13,6 +13,8 @@ from bson import ObjectId
 from fastapi import APIRouter, Depends, HTTPException, status
 
 from app.api.v1.users import get_current_user
+from app.core.config import settings
+from app.core.encryption import get_encryption_service
 from app.db.mongodb import get_database
 from app.models.wordpress import (
     WordPressConnection,
@@ -82,14 +84,25 @@ async def create_wordpress_connection(
             detail="Connection already exists for this WordPress site"
         )
 
-    # Create connection object
+    # Encrypt the application password before storing
+    try:
+        encryption_service = get_encryption_service(settings.ENCRYPTION_KEY)
+        encrypted_password = encryption_service.encrypt(connection_data.application_password)
+    except Exception as e:
+        logger.error(f"Failed to encrypt WordPress password: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to secure credentials"
+        )
+
+    # Create connection object with encrypted password
     connection = WordPressConnection(
         user_id=ObjectId(current_user["_id"]),
         organization_id=ObjectId(connection_data.organization_id) if connection_data.organization_id else None,
         site_url=connection_data.site_url,
         site_name=connection_data.site_name,
         username=connection_data.username,
-        application_password=connection_data.application_password,  # TODO: Encrypt in production
+        application_password=encrypted_password,  # Encrypted in production
         status=WordPressConnectionStatus.TESTING
     )
 

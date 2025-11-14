@@ -18,6 +18,8 @@ from typing import Optional, Dict, Any, List
 import httpx
 from datetime import datetime
 
+from app.core.config import settings
+from app.core.encryption import get_encryption_service
 from app.models.wordpress import (
     WordPressConnection,
     WordPressConnectionStatus,
@@ -60,8 +62,17 @@ class WordPressService:
         self.base_url = f"{connection.site_url}/wp-json/wp/v2"
         self.timeout = 30.0  # 30 second timeout for API calls
 
+        # Decrypt the application password
+        try:
+            encryption_service = get_encryption_service(settings.ENCRYPTION_KEY)
+            decrypted_password = encryption_service.decrypt(connection.application_password)
+        except Exception as e:
+            logger.error(f"Failed to decrypt WordPress password: {e}")
+            # Fall back to assuming unencrypted (for backward compatibility during migration)
+            decrypted_password = connection.application_password
+
         # Create Basic Auth header from username:application_password
-        credentials = f"{connection.username}:{connection.application_password}"
+        credentials = f"{connection.username}:{decrypted_password}"
         encoded = base64.b64encode(credentials.encode()).decode()
         self.headers = {
             "Authorization": f"Basic {encoded}",

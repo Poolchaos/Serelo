@@ -79,6 +79,11 @@ class Settings(BaseSettings):
     MICROSOFT_AUTH_CLIENT_SECRET: str = ""
     OAUTH_STATE_SECRET: str = ""  # Secret for signing state tokens (HMAC)
 
+    # Encryption Configuration
+    # Used for encrypting sensitive data at rest (OAuth tokens, WordPress passwords, etc.)
+    # Generate with: python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+    ENCRYPTION_KEY: str = ""  # Base64-encoded Fernet key
+
     model_config = SettingsConfigDict(
         env_file="../.env",  # Look in project root
         env_file_encoding="utf-8",
