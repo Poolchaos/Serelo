@@ -449,7 +449,7 @@ Yes.
 - Permanent and immediate
 
 **Account deletion:**
-- Contact support@serelo.com
+- Contact support@artemisinnovations.co.za
 - Full data deletion within 30 days
 - Complies with GDPR/POPIA
 
@@ -577,7 +577,7 @@ See Terms of Service for full details.
 - Step-by-step tutorials
 - Troubleshooting
 
-**Email Support:** support@serelo.com
+**Email Support:** support@artemisinnovations.co.za
 - Response: 24-48 hours
 - Include: account email, issue details, screenshots
 
@@ -588,7 +588,7 @@ See Terms of Service for full details.
 ### What if I found a bug?
 
 **Report bugs:**
-- Email: support@serelo.com
+- Email: support@artemisinnovations.co.za
 - Include:
   - What you were doing
   - What happened vs expected
@@ -602,7 +602,7 @@ See Terms of Service for full details.
 Yes! We love feedback.
 
 **Submit ideas:**
-- Email: team@serelo.com
+- Email: team@artemisinnovations.co.za
 - Describe use case
 - Explain benefit
 
@@ -766,10 +766,10 @@ Not hours of rewriting.
 
 ### Contact Information
 
-- **Support:** support@serelo.com
-- **Billing:** billing@serelo.com
-- **Sales (Enterprise):** sales@serelo.com
-- **General:** team@serelo.com
+- **Support:** support@artemisinnovations.co.za
+- **Billing:** billing@artemisinnovations.co.za
+- **Sales (Enterprise):** sales@artemisinnovations.co.za
+- **General:** team@artemisinnovations.co.za
 
 ---
 
@@ -779,7 +779,7 @@ Not hours of rewriting.
 
 1. **Search Help Center** - Use search bar (top)
 2. **Check Related Articles** - More detailed guides
-3. **Contact Support** - support@serelo.com
+3. **Contact Support** - support@artemisinnovations.co.za
 
 **We're here to help!**
 
@@ -794,4 +794,4 @@ Not hours of rewriting.
 
 ---
 
-**Have a question we didn't answer?** Email us at support@serelo.com and we'll add it to this FAQ!
+**Have a question we didn't answer?** Email us at support@artemisinnovations.co.za and we'll add it to this FAQ!

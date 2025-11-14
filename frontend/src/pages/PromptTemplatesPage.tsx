@@ -18,6 +18,8 @@ import { Layout } from '../components/layout/Layout';
 import { Skeleton } from '../components/common/Skeleton';
 import { Banner } from '../components/common/Banner';
 import { AccessibleButton } from '../components/AccessibleButton';
+import { AlertModal } from '../components/AlertModal';
+import { ConfirmationModal } from '../components/ConfirmationModal';
 import { PromptTemplateEditorModal } from '../components/promptTemplates/PromptTemplateEditorModal';
 import { PromptTemplateRenderModal } from '../components/promptTemplates/PromptTemplateRenderModal';
 import { promptTemplateService } from '../services/promptTemplateService';
@@ -48,6 +50,11 @@ export function PromptTemplatesPage() {
   const [currentPage, setCurrentPage] = useState(0);
   const [totalCount, setTotalCount] = useState(0);
   const pageSize = 20;
+
+  // Modal states
+  const [alertMessage, setAlertMessage] = useState<string | null>(null);
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [templateToDelete, setTemplateToDelete] = useState<string | null>(null);
 
   useEffect(() => {
     loadTemplates();
@@ -123,17 +130,24 @@ export function PromptTemplatesPage() {
   };
 
   const handleDeleteTemplate = async (id: string) => {
-    if (!confirm('Are you sure you want to delete this template?')) {
-      return;
-    }
+    setTemplateToDelete(id);
+    setShowDeleteConfirm(true);
+  };
+
+  const handleConfirmedDelete = async () => {
+    if (!templateToDelete) return;
+
+    setShowDeleteConfirm(false);
 
     try {
-      await promptTemplateService.delete(id);
-      log.info('Deleted template', { id });
+      await promptTemplateService.delete(templateToDelete);
+      log.info('Deleted template', { id: templateToDelete });
       loadTemplates();
     } catch (err) {
-      log.error('Failed to delete template', { error: err, id });
-      alert('Failed to delete template. Please try again.');
+      log.error('Failed to delete template', { error: err, id: templateToDelete });
+      setAlertMessage('Failed to delete template. Please try again.');
+    } finally {
+      setTemplateToDelete(null);
     }
   };
 
@@ -362,6 +376,29 @@ export function PromptTemplatesPage() {
         isOpen={isRenderModalOpen}
         onClose={() => setIsRenderModalOpen(false)}
         template={renderingTemplate}
+      />
+
+      {/* Alert Modal */}
+      <AlertModal
+        isOpen={!!alertMessage}
+        onClose={() => setAlertMessage(null)}
+        message={alertMessage || ''}
+        variant="error"
+      />
+
+      {/* Delete Confirmation Modal */}
+      <ConfirmationModal
+        isOpen={showDeleteConfirm}
+        onClose={() => {
+          setShowDeleteConfirm(false);
+          setTemplateToDelete(null);
+        }}
+        onConfirm={handleConfirmedDelete}
+        title="Delete Template?"
+        message="Are you sure you want to delete this template?"
+        variant="danger"
+        confirmLabel="Delete"
+        cancelLabel="Cancel"
       />
     </Layout>
   );

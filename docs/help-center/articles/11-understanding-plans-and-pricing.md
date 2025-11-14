@@ -319,7 +319,7 @@ For large agencies and enterprises with unlimited needs.
 - Platform reselling content generation
 
 ### Custom Pricing
-Contact sales@serelo.com for:
+Contact sales@artemisinnovations.co.za for:
 - Volume discounts
 - Multi-year contracts
 - Custom SLAs
@@ -623,13 +623,13 @@ Credit/debit cards via PayStack (Visa, Mastercard, Amex).
 Yes, all prices include 15% VAT.
 
 **Do you offer annual plans?**
-Not yet. Contact sales@serelo.com for multi-month discounts.
+Not yet. Contact sales@artemisinnovations.co.za for multi-month discounts.
 
 **Can I pause my subscription?**
 No, but you can cancel and reactivate anytime (FREE plan always available).
 
 **What if I need more than ENTERPRISE?**
-Contact sales@serelo.com for custom solutions and volume discounts.
+Contact sales@artemisinnovations.co.za for custom solutions and volume discounts.
 
 ---
 
@@ -638,7 +638,7 @@ Contact sales@serelo.com for custom solutions and volume discounts.
 Not sure which plan is right for you? We can help!
 
 **Contact Sales:**
-- Email: sales@serelo.com
+- Email: sales@artemisinnovations.co.za
 - Subject: "Plan Selection Help"
 - Include: Your use case, estimated monthly posts, number of clients/projects
 

@@ -18,6 +18,7 @@ import { useAuth } from '../hooks/useAuth';
 import { oauthService, OAuthProvider } from '../services/oauthService';
 import toast from 'react-hot-toast';
 import { logger } from '../utils/logger';
+import { ConfirmationModal } from './ConfirmationModal';
 
 const log = logger.child({ component: 'ConnectedAccounts' });
 
@@ -54,6 +55,8 @@ const PROVIDER_CONFIG: Record<
 export function ConnectedAccounts({ className = '' }: ConnectedAccountsProps) {
   const { user, refetchUser } = useAuth();
   const [loadingProviders, setLoadingProviders] = useState<Set<OAuthProvider>>(new Set());
+  const [showDisconnectConfirm, setShowDisconnectConfirm] = useState(false);
+  const [providerToDisconnect, setProviderToDisconnect] = useState<OAuthProvider | null>(null);
 
   const isProviderLinked = (provider: OAuthProvider): boolean => {
     return oauthService.isProviderLinked(provider, user?.social_connections);
@@ -97,31 +100,35 @@ export function ConnectedAccounts({ className = '' }: ConnectedAccountsProps) {
       return;
     }
 
-    const confirmed = window.confirm(
-      `Are you sure you want to disconnect your ${PROVIDER_CONFIG[provider].name} account?`
-    );
+    // Store provider and show confirmation
+    setProviderToDisconnect(provider);
+    setShowDisconnectConfirm(true);
+  };
 
-    if (!confirmed) return;
+  const handleConfirmedDisconnect = async () => {
+    if (!providerToDisconnect) return;
 
-    setLoadingProviders((prev) => new Set(prev).add(provider));
+    setShowDisconnectConfirm(false);
+    setLoadingProviders((prev) => new Set(prev).add(providerToDisconnect));
 
     try {
-      await oauthService.unlinkAccount(provider);
-      toast.success(`${PROVIDER_CONFIG[provider].name} account disconnected`);
+      await oauthService.unlinkAccount(providerToDisconnect);
+      toast.success(`${PROVIDER_CONFIG[providerToDisconnect].name} account disconnected`);
       await refetchUser(); // Refresh user data to update connections
     } catch (error) {
       const errorMessage =
         error instanceof Error
           ? error.message
-          : `Failed to disconnect ${PROVIDER_CONFIG[provider].name} account`;
+          : `Failed to disconnect ${PROVIDER_CONFIG[providerToDisconnect].name} account`;
       toast.error(errorMessage);
-      log.error('Failed to disconnect OAuth account', { provider, error });
+      log.error('Failed to disconnect OAuth account', { provider: providerToDisconnect, error });
     } finally {
       setLoadingProviders((prev) => {
         const next = new Set(prev);
-        next.delete(provider);
+        next.delete(providerToDisconnect);
         return next;
       });
+      setProviderToDisconnect(null);
     }
   };
 
@@ -238,6 +245,25 @@ export function ConnectedAccounts({ className = '' }: ConnectedAccountsProps) {
           </div>
         </div>
       </div>
+
+      {/* Disconnect Confirmation Modal */}
+      <ConfirmationModal
+        isOpen={showDisconnectConfirm}
+        onClose={() => {
+          setShowDisconnectConfirm(false);
+          setProviderToDisconnect(null);
+        }}
+        onConfirm={handleConfirmedDisconnect}
+        title="Disconnect Account?"
+        message={
+          providerToDisconnect
+            ? `Are you sure you want to disconnect your ${PROVIDER_CONFIG[providerToDisconnect].name} account?`
+            : ''
+        }
+        variant="warning"
+        confirmLabel="Disconnect"
+        cancelLabel="Cancel"
+      />
     </div>
   );
 }

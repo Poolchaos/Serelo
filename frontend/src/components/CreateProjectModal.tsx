@@ -7,6 +7,7 @@
  */
 
 import { useState, FormEvent, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 
 interface CreateProjectModalProps {
   isOpen: boolean;
@@ -93,7 +94,29 @@ export function CreateProjectModal({
       setNameError('');
       onClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to create project');
+      console.error('[CreateProjectModal] Error details:', err);
+
+      let errorMessage = 'Failed to create project';
+
+      // Type guard for AxiosError
+      if (err && typeof err === 'object' && 'isAxiosError' in err) {
+        const axiosError = err as { response?: { status: number; data?: { detail?: string; message?: string } }; request?: unknown };
+
+        if (axiosError.response) {
+          // The request was made and the server responded with a status code
+          // that falls out of the range of 2xx
+          const status = axiosError.response.status;
+          const data = axiosError.response.data;
+          errorMessage = `Server error (${status}): ${data?.detail || data?.message || 'Unknown error'}`;
+        } else if (axiosError.request) {
+          // The request was made but no response was received
+          errorMessage = 'No response from server. Please check your connection or try disabling browser extensions.';
+        }
+      } else if (err instanceof Error) {
+        errorMessage = err.message;
+      }
+
+      setError(errorMessage);
     } finally {
       setLoading(false);
     }
@@ -109,7 +132,9 @@ export function CreateProjectModal({
     }
   };
 
-  return (
+  if (!isOpen) return null;
+
+  const modalContent = (
     <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
       <div className="bg-white rounded-lg shadow-xl max-w-md w-full mx-4">
         <div className="p-6">
@@ -193,4 +218,6 @@ export function CreateProjectModal({
       </div>
     </div>
   );
+
+  return createPortal(modalContent, document.body);
 }

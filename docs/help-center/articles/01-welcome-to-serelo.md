@@ -199,7 +199,7 @@ No, sources are optional. However, they significantly improve quality and accura
 
 - **Browse Articles:** Check our [Getting Started](#) section for step-by-step guides
 - **Contact Support:** Visit our [Contact Us](#) page
-- **Report Issues:** Email security@serelo.com for technical problems
+- **Report Issues:** Email security@artemisinnovations.co.za for technical problems
 
 ---
 

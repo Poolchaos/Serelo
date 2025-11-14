@@ -158,6 +158,29 @@ async def register_user(request: Request, body: RegisterRequest, db=Depends(get_
                 detail=AUTH_STRINGS["REGISTRATION_FAILED"]
             )
 
+        user_id = result.inserted_id
+
+        # Create default organization for the new user
+        try:
+            from app.services.organization_service import OrganizationService
+            org_service = OrganizationService()
+
+            # Create organization with user's name
+            org_name = f"{body.first_name}'s Organization"
+            org_slug = f"{body.first_name.lower()}-{str(user_id)[-6:]}"  # Use last 6 chars of user ID
+
+            await org_service.create_organization(
+                name=org_name,
+                slug=org_slug,
+                created_by=user_id,
+                plan="free"
+            )
+            logger.info(f"Created default organization for user {user_id}")
+        except Exception as org_error:
+            # Log error but don't fail registration
+            logger.error(f"Failed to create default organization for user {user_id}: {org_error}")
+            # Continue with registration - user can create organization later
+
         # Send verification email (skip in test mode since users are auto-verified)
         if not test_mode:
             try:
@@ -394,7 +417,8 @@ async def login_user(request: Request, body: LoginRequest, response: Response, d
             httponly=True,
             secure=True,  # Enable for HTTPS in production
             samesite="lax",  # Changed from "strict" to allow cookies after tab wake-up
-            max_age=7 * 24 * 60 * 60,  # 7 days
+            max_age=30 * 24 * 60 * 60,  # 30 days (matches REFRESH_TOKEN_EXPIRE_DAYS)
+            path="/",
         )
 
         logger.info("Creating response User object")
@@ -423,7 +447,7 @@ async def login_user(request: Request, body: LoginRequest, response: Response, d
         return TokenResponse(
             access_token=access_token,
             token_type="bearer",
-            expires_in=30 * 60,  # 30 minutes
+            expires_in=15 * 60,  # 15 minutes (matches ACCESS_TOKEN_EXPIRE_MINUTES)
             user=user_response
         )
 
@@ -530,7 +554,7 @@ async def refresh_token(
     return TokenResponse(
         access_token=new_access_token,
         token_type="bearer",
-        expires_in=30 * 60,  # 30 minutes
+        expires_in=15 * 60,  # 15 minutes (matches ACCESS_TOKEN_EXPIRE_MINUTES)
         user=user_response
     )
 
@@ -1394,7 +1418,7 @@ async def oauth_callback(
                 detail="Failed to create user account"
             )
 
-        # Initialize subscription for new user (quota created on first use)
+        # Initialize subscription for new user
         from app.models.billing import Subscription, SubscriptionStatus, PLAN_DEFINITIONS
         from app.schemas.billing import PlanType
 
@@ -1402,7 +1426,8 @@ async def oauth_callback(
             user_id=new_user.id,
             plan_type=PlanType.FREE,
             status=SubscriptionStatus.ACTIVE,
-            posts_limit=PLAN_DEFINITIONS[PlanType.FREE]["post_limit"]
+            words_used=0,
+            words_limit=PLAN_DEFINITIONS[PlanType.FREE]["word_limit"]
         )
         await db.subscriptions.insert_one(subscription.model_dump(by_alias=True, exclude={"id"}))
 

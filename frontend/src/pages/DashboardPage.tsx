@@ -14,11 +14,15 @@ import { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import { useUserPlan } from '../hooks/useUserPlan';
+import { useOrganization } from '../contexts/OrganizationContext';
 import { Layout } from '../components/layout/Layout';
 import { projectService, Project } from '../services/projectService';
 import { CreateProjectModal } from '../components/CreateProjectModal';
+import { ConfirmationModal } from '../components/ConfirmationModal';
+import { AlertModal } from '../components/AlertModal';
 import { userService, UserActivity, UserStats } from '../services/userService';
 import { PostsChart } from '../components/dashboard/PostsChart';
+import EmptyOrganizationState from '../components/organizations/EmptyOrganizationState';
 import {
   SkeletonStatCard,
   SkeletonProjectCard,
@@ -34,12 +38,16 @@ const log = logger.child({ component: 'DashboardPage' });
 export function DashboardPage() {
   const { user } = useAuth();
   const { usage, subscription } = useUserPlan(); // Use live billing data
+  const { currentOrganization, organizations, isLoading: orgLoading, refreshOrganizations } = useOrganization();
   const [projects, setProjects] = useState<Project[]>([]);
   const [recentActivity, setRecentActivity] = useState<UserActivity[]>([]);
   const [stats, setStats] = useState<UserStats | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [timeRange, setTimeRange] = useState<'today' | 'week' | 'month'>('today'); // Default to today
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [projectToDelete, setProjectToDelete] = useState<string | null>(null);
+  const [alertMessage, setAlertMessage] = useState<string | null>(null);
 
   const getDaysFromTimeRange = () => {
     switch (timeRange) {
@@ -98,15 +106,21 @@ export function DashboardPage() {
   };
 
   const handleDeleteProject = async (id: string) => {
-    if (!confirm('Are you sure you want to delete this project?')) {
-      return;
-    }
+    setProjectToDelete(id);
+    setShowDeleteConfirm(true);
+  };
+
+  const confirmDeleteProject = async () => {
+    if (!projectToDelete) return;
 
     try {
-      await projectService.deleteProject(id);
-      setProjects(projects.filter(p => p.id !== id));
+      await projectService.deleteProject(projectToDelete);
+      setProjects(projects.filter(p => p.id !== projectToDelete));
     } catch (err) {
-      alert(err instanceof Error ? err.message : 'Failed to delete project');
+      setAlertMessage(err instanceof Error ? err.message : 'Failed to delete project');
+    } finally {
+      setShowDeleteConfirm(false);
+      setProjectToDelete(null);
     }
   };
 
@@ -163,7 +177,7 @@ export function DashboardPage() {
     }
   };
 
-  if (isLoading) {
+  if (isLoading || orgLoading) {
     return (
       <Layout showBreadcrumbs={false}>
         <div className="space-y-8">
@@ -207,6 +221,19 @@ export function DashboardPage() {
             </div>
           </div>
         </div>
+      </Layout>
+    );
+  }
+
+  // Show empty organization state if user has no organizations
+  if (!currentOrganization && organizations.length === 0) {
+    return (
+      <Layout showBreadcrumbs={false}>
+        <EmptyOrganizationState
+          onOrganizationCreated={async (_organization) => {
+            await refreshOrganizations();
+          }}
+        />
       </Layout>
     );
   }
@@ -510,6 +537,29 @@ export function DashboardPage() {
           isOpen={isModalOpen}
           onClose={() => setIsModalOpen(false)}
           onSubmit={handleCreateProject}
+        />
+
+        {/* Delete Confirmation Modal */}
+        <ConfirmationModal
+          isOpen={showDeleteConfirm}
+          onClose={() => {
+            setShowDeleteConfirm(false);
+            setProjectToDelete(null);
+          }}
+          onConfirm={confirmDeleteProject}
+          title="Delete Project"
+          message="Are you sure you want to delete this project? This action cannot be undone."
+          confirmText="Delete"
+          cancelText="Cancel"
+          variant="danger"
+        />
+
+        {/* Error Alert Modal */}
+        <AlertModal
+          isOpen={!!alertMessage}
+          onClose={() => setAlertMessage(null)}
+          message={alertMessage || ''}
+          variant="error"
         />
       </div>
     </Layout>

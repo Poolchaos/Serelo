@@ -66,8 +66,19 @@ class ProjectService {
    * Create a new project
    */
   async createProject(data: CreateProjectData): Promise<Project> {
-    const response = await apiClient.post<Project>('/projects', data);
-    return response.data;
+    console.log('[ProjectService] Creating project with data:', data);
+    try {
+      const response = await apiClient.post<Project>('/projects', data);
+      console.log('[ProjectService] Project created successfully:', response.data);
+      return response.data;
+    } catch (error) {
+      console.error('[ProjectService] Failed to create project:', error);
+      if (error instanceof Error) {
+        console.error('[ProjectService] Error message:', error.message);
+        console.error('[ProjectService] Error stack:', error.stack);
+      }
+      throw error;
+    }
   }
 
   /**

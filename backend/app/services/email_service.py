@@ -1162,7 +1162,7 @@ class EmailService:
                 <hr style="margin: 30px 0; border: none; border-top: 1px solid #eee;">
 
                 <p style="font-size: 12px; color: #999;">
-                    Questions? Contact us at support@serelo.com
+                    Questions? Contact us at support@artemisinnovations.co.za
                 </p>
 
                 <p style="font-size: 12px; color: #999;">
@@ -1189,7 +1189,7 @@ class EmailService:
 
         View your billing details: {billing_url}
 
-        Questions? Contact us at support@serelo.com
+        Questions? Contact us at support@artemisinnovations.co.za
 
         Best regards,
         The Serelo Team
@@ -1259,7 +1259,7 @@ class EmailService:
                 <hr style="margin: 30px 0; border: none; border-top: 1px solid #eee;">
 
                 <p style="font-size: 12px; color: #999;">
-                    Need help? Check out our <a href="{self.frontend_url}/help">Help Center</a> or contact support@serelo.com
+                    Need help? Check out our <a href="{self.frontend_url}/help">Help Center</a> or contact support@artemisinnovations.co.za
                 </p>
 
                 <p style="font-size: 12px; color: #999;">
@@ -1290,7 +1290,7 @@ class EmailService:
 
         Get started: {dashboard_url}
 
-        Need help? Check out our Help Center or contact support@serelo.com
+        Need help? Check out our Help Center or contact support@artemisinnovations.co.za
 
         Best regards,
         The Serelo Team
@@ -1365,7 +1365,7 @@ class EmailService:
                 <hr style="margin: 30px 0; border: none; border-top: 1px solid #eee;">
 
                 <p style="font-size: 12px; color: #999;">
-                    Need help? Contact us at billing@serelo.com
+                    Need help? Contact us at billing@artemisinnovations.co.za
                 </p>
 
                 <p style="font-size: 12px; color: #999;">
@@ -1397,7 +1397,7 @@ class EmailService:
 
         Note: If payment continues to fail, your subscription may be cancelled and you'll lose access to {plan_name} features.
 
-        Need help? Contact us at billing@serelo.com
+        Need help? Contact us at billing@artemisinnovations.co.za
 
         Best regards,
         The Serelo Team

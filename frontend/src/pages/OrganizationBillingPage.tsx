@@ -168,7 +168,7 @@ export function OrganizationBillingPage() {
     try {
       setIsLoadingPlans(true);
       const response = await httpClient.get<ApiPlan[]>('/api/v1/billing/plans');
-      
+
       const mappedPlans = response.data.map((plan: ApiPlan) => ({
         id: plan.plan_type,
         name: plan.name,
@@ -471,7 +471,7 @@ export function OrganizationBillingPage() {
             <div className="p-6">
               <h3 className="text-lg font-semibold text-gray-900 mb-2">Cancel Subscription</h3>
               <p className="text-gray-600 mb-4">
-                If you cancel, your organization will retain access until the end of the current billing period 
+                If you cancel, your organization will retain access until the end of the current billing period
                 ({formatDate(subscription.billing_cycle_end)}).
               </p>
               <AccessibleButton

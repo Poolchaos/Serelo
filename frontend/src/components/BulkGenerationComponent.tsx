@@ -15,6 +15,7 @@ import { useUserPlan } from '../hooks/useUserPlan';
 import type { Template, VariableValues } from '../types/template';
 import { CSVErrorModal, type CSVError, type ErrorSummary } from './bulk/CSVErrorModal';
 import { logger } from '../utils/logger';
+import { ConfirmationModal } from './ConfirmationModal';
 
 const log = logger.child({ component: 'BulkGenerationComponent' });
 
@@ -62,6 +63,10 @@ export function BulkGenerationComponent({ projectId, onJobCreated }: BulkGenerat
   const [csvErrors, setCsvErrors] = useState<CSVError[]>([]);
   const [errorSummary, setErrorSummary] = useState<ErrorSummary | null>(null);
   const [errorDocsUrl, setErrorDocsUrl] = useState<string | undefined>(undefined);
+
+  // Confirmation modal state
+  const [showRetryConfirm, setShowRetryConfirm] = useState(false);
+  const [retriableCount, setRetriableCount] = useState(0);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -209,15 +214,16 @@ export function BulkGenerationComponent({ projectId, onJobCreated }: BulkGenerat
       return;
     }
 
-    // Show confirmation modal
-    const confirmed = window.confirm(
-      `Retry ${retriableFailed.length} failed post${retriableFailed.length > 1 ? 's' : ''}?\n\n` +
-      `This will charge ${retriableFailed.length} credit${retriableFailed.length > 1 ? 's' : ''} from your quota. ` +
-      `If retry fails due to temporary errors, credits will be automatically refunded.`
-    );
+    // Store count and show confirmation modal
+    setRetriableCount(retriableFailed.length);
+    setShowRetryConfirm(true);
+  };
 
-    if (!confirmed) return;
+  // Handle confirmed retry
+  const handleConfirmedRetry = async () => {
+    if (!activeBulkJobId) return;
 
+    setShowRetryConfirm(false);
     setUploading(true);
 
     try {
@@ -235,7 +241,7 @@ export function BulkGenerationComponent({ projectId, onJobCreated }: BulkGenerat
         throw new Error(errorData.detail || 'Failed to retry posts');
       }
 
-      toast.success(`Retrying ${retriableFailed.length} post${retriableFailed.length > 1 ? 's' : ''}...`);
+      toast.success(`Retrying ${retriableCount} post${retriableCount > 1 ? 's' : ''}...`);
 
     } catch (error) {
       log.error('Failed to retry failed posts', { error, bulkJobId: activeBulkJobId });
@@ -868,6 +874,25 @@ export function BulkGenerationComponent({ projectId, onJobCreated }: BulkGenerat
           docsUrl={errorDocsUrl}
         />
       )}
+
+      {/* Retry Confirmation Modal */}
+      <ConfirmationModal
+        isOpen={showRetryConfirm}
+        onClose={() => setShowRetryConfirm(false)}
+        onConfirm={handleConfirmedRetry}
+        title="Retry Failed Posts?"
+        message={
+          <>
+            Retry <strong>{retriableCount}</strong> failed post{retriableCount > 1 ? 's' : ''}?
+            <br /><br />
+            This will charge <strong>{retriableCount}</strong> credit{retriableCount > 1 ? 's' : ''} from your quota.
+            If retry fails due to temporary errors, credits will be automatically refunded.
+          </>
+        }
+        variant="warning"
+        confirmLabel="Retry Posts"
+        cancelLabel="Cancel"
+      />
     </div>
   );
 }

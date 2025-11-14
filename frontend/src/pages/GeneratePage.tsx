@@ -15,6 +15,7 @@ import { useEffect } from 'react';
 import { Layout } from '../components/layout/Layout';
 import { UsageGate } from '../components/common/UsageGate';
 import { Banner } from '../components/common';
+import { AlertModal } from '../components/AlertModal';
 import { TemplateSelector } from '../components/templates/TemplateSelector';
 import type { Template, VariableValues } from '../types/template';
 import type { PromptTemplate } from '../types/promptTemplate';
@@ -29,6 +30,8 @@ export function GeneratePage() {
   const [contentType, setContentType] = useState('blog-post');
   const [isGenerating, setIsGenerating] = useState(false);
   const [generatedContent, setGeneratedContent] = useState('');
+  const [alertMessage, setAlertMessage] = useState<string | null>(null);
+  const [alertVariant, setAlertVariant] = useState<'success' | 'error' | 'warning' | 'info'>('error');
 
   // Template state (content templates)
   const [showTemplateSelector, setShowTemplateSelector] = useState(false);
@@ -91,7 +94,8 @@ export function GeneratePage() {
       log.info('Prompt template applied', { templateId: selectedPromptTemplate._id });
     } catch (error) {
       log.error('Error rendering prompt template', { error });
-      alert('Failed to apply prompt template. Please try again.');
+      setAlertMessage('Failed to apply prompt template. Please try again.');
+      setAlertVariant('error');
     }
   };
 
@@ -124,7 +128,8 @@ export function GeneratePage() {
 
   const handleGenerate = async () => {
     if (!prompt.trim()) {
-      alert('Please enter a prompt for content generation');
+      setAlertMessage('Please enter a prompt for content generation');
+      setAlertVariant('warning');
       return;
     }
 
@@ -151,7 +156,8 @@ export function GeneratePage() {
       }
     } catch (error) {
       log.error('Error generating content', { error });
-      alert('Failed to generate content. Please try again.');
+      setAlertMessage('Failed to generate content. Please try again.');
+      setAlertVariant('error');
     } finally {
       setIsGenerating(false);
     }
@@ -464,6 +470,14 @@ export function GeneratePage() {
           isOpen={showTemplateSelector}
           onClose={() => setShowTemplateSelector(false)}
           onSelect={handleTemplateSelect}
+        />
+
+        {/* Alert Modal */}
+        <AlertModal
+          isOpen={!!alertMessage}
+          onClose={() => setAlertMessage(null)}
+          message={alertMessage || ''}
+          variant={alertVariant}
         />
       </UsageGate>
     </Layout>

@@ -212,9 +212,9 @@ PLAN_DEFINITIONS = {
     },
     PlanType.ENTERPRISE: {
         "name": "Enterprise",
-        "price": Decimal("3999.00"),
+        "price": None,  # Contact us for pricing
         "currency": "ZAR",
-        "price_usd": Decimal("199.00"),
+        "price_usd": None,
         "word_limit": -1,  # Unlimited
         "max_words_per_post": 20000,
         "max_users": -1,  # Unlimited
@@ -230,7 +230,8 @@ PLAN_DEFINITIONS = {
             "99.9% uptime SLA",
             "4-hour response time guarantee"
         ],
-        "paystack_plan_code": "PLN_u2ybd8cj1itdwq5",
+        "paystack_plan_code": None,  # Contact sales, no self-service
+        "contact_sales": True,  # Flag to indicate this plan requires sales contact
     },
 }
 

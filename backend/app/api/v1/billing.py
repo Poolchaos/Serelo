@@ -150,8 +150,12 @@ async def get_plans(
 
         logger.info(f"Plan {plan_type}: base_price_zar = {base_price_zar}, target_currency = {user_currency}")
 
+        # Handle "Contact Sales" plans (price is None)
+        if base_price_zar is None:
+            price = None
+            logger.info(f"Plan {plan_type}: Contact sales plan, price = None")
         # Convert to user's currency if needed
-        if user_currency == "ZAR":
+        elif user_currency == "ZAR":
             price = base_price_zar
             logger.info(f"Plan {plan_type}: using ZAR base price = {price}")
         else:
@@ -171,14 +175,15 @@ async def get_plans(
         plans.append(PlanDetails(
             plan_type=plan_type,
             name=plan_info["name"],
-            price=float(price) if isinstance(price, Decimal) else price,
+            price=float(price) if isinstance(price, Decimal) and price is not None else price,
             currency=user_currency,
             post_limit=word_limit,  # Using word_limit but keeping field name for compatibility
             post_limit_display=word_limit_display,
             max_users=max_users,
             max_users_display=max_users_display,
             features=plan_info["features"],
-            is_popular=plan_info.get("is_popular", False)
+            is_popular=plan_info.get("is_popular", False),
+            contact_sales=plan_info.get("contact_sales", False)
         ))
 
     return plans
@@ -299,6 +304,13 @@ async def create_checkout(
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Cannot create checkout for free plan"
+        )
+
+    # Prevent direct checkout for Enterprise plan
+    if request.plan_type == PlanType.ENTERPRISE:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Enterprise plan requires contacting sales. Please email sales@artemisinnovations.co.za"
         )
 
     subscriptions_collection = db.subscriptions
