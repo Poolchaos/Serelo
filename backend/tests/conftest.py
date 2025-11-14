@@ -378,3 +378,235 @@ def mock_authenticated_client():
     client.patch = AsyncMock(return_value=create_mock_response())
     client.delete = AsyncMock(return_value=create_mock_response())
     return client
+
+
+# =============================================================================
+# OAuth Test Fixtures
+# =============================================================================
+
+@pytest.fixture
+def oauth_state_token():
+    """Generate a mock OAuth state token."""
+    return "test_state_token_abc123xyz"
+
+
+@pytest.fixture
+def oauth_code_verifier():
+    """Generate a mock PKCE code verifier."""
+    return "test_code_verifier_long_random_string_abc123xyz789"
+
+
+@pytest.fixture
+def oauth_code_challenge():
+    """Generate a mock PKCE code challenge."""
+    return "test_code_challenge_base64url_encoded_sha256"
+
+
+@pytest.fixture
+def oauth_authorization_code():
+    """Generate a mock OAuth authorization code."""
+    return "test_authorization_code_from_provider"
+
+
+@pytest.fixture
+def oauth_access_token():
+    """Generate a mock OAuth access token."""
+    return "test_access_token_bearer_abc123"
+
+
+@pytest.fixture
+def oauth_refresh_token():
+    """Generate a mock OAuth refresh token."""
+    return "test_refresh_token_for_renewal"
+
+
+@pytest.fixture
+def mock_oauth_token_response(oauth_access_token, oauth_refresh_token):
+    """Mock OAuth token exchange response."""
+    return {
+        "access_token": oauth_access_token,
+        "token_type": "Bearer",
+        "expires_in": 3600,
+        "refresh_token": oauth_refresh_token,
+        "scope": "openid email profile"
+    }
+
+
+@pytest.fixture
+def mock_google_user_info():
+    """Mock Google OAuth user info response."""
+    return {
+        "id": "google_user_123456",
+        "email": "testuser@gmail.com",
+        "verified_email": True,
+        "given_name": "Test",
+        "family_name": "User",
+        "name": "Test User",
+        "picture": "https://lh3.googleusercontent.com/a/default-user"
+    }
+
+
+@pytest.fixture
+def mock_github_user_info():
+    """Mock GitHub OAuth user info response."""
+    return {
+        "id": 98765432,
+        "login": "testuser",
+        "name": "Test User",
+        "email": "testuser@github.com",
+        "avatar_url": "https://avatars.githubusercontent.com/u/98765432",
+        "bio": "Test developer"
+    }
+
+
+@pytest.fixture
+def mock_github_emails():
+    """Mock GitHub emails API response."""
+    return [
+        {
+            "email": "secondary@example.com",
+            "primary": False,
+            "verified": True,
+            "visibility": "private"
+        },
+        {
+            "email": "testuser@github.com",
+            "primary": True,
+            "verified": True,
+            "visibility": "private"
+        }
+    ]
+
+
+@pytest.fixture
+def mock_microsoft_user_info():
+    """Mock Microsoft OAuth user info response."""
+    return {
+        "id": "ms_user_abc123",
+        "userPrincipalName": "testuser@outlook.com",
+        "mail": "testuser@outlook.com",
+        "givenName": "Test",
+        "surname": "User",
+        "displayName": "Test User"
+    }
+
+
+@pytest.fixture
+def oauth_user_data_google(mock_google_user_info):
+    """Normalized user data from Google OAuth."""
+    return {
+        "provider": "google",
+        "provider_id": mock_google_user_info["id"],
+        "email": mock_google_user_info["email"],
+        "first_name": mock_google_user_info["given_name"],
+        "last_name": mock_google_user_info["family_name"],
+        "avatar_url": mock_google_user_info["picture"],
+        "email_verified": mock_google_user_info["verified_email"]
+    }
+
+
+@pytest.fixture
+def oauth_user_data_github(mock_github_user_info):
+    """Normalized user data from GitHub OAuth."""
+    return {
+        "provider": "github",
+        "provider_id": str(mock_github_user_info["id"]),
+        "email": mock_github_user_info["email"],
+        "username": mock_github_user_info["login"],
+        "first_name": mock_github_user_info["name"].split()[0] if mock_github_user_info["name"] else "",
+        "last_name": mock_github_user_info["name"].split()[-1] if mock_github_user_info["name"] and len(mock_github_user_info["name"].split()) > 1 else "",
+        "avatar_url": mock_github_user_info["avatar_url"]
+    }
+
+
+@pytest.fixture
+def oauth_user_data_microsoft(mock_microsoft_user_info):
+    """Normalized user data from Microsoft OAuth."""
+    return {
+        "provider": "microsoft",
+        "provider_id": mock_microsoft_user_info["id"],
+        "email": mock_microsoft_user_info["userPrincipalName"],
+        "first_name": mock_microsoft_user_info["givenName"],
+        "last_name": mock_microsoft_user_info["surname"],
+        "email_verified": True
+    }
+
+
+@pytest_asyncio.fixture
+async def mock_oauth_service_google(
+    mock_oauth_token_response,
+    mock_google_user_info,
+    oauth_user_data_google
+):
+    """Mock Google OAuth service with complete flow."""
+    from unittest.mock import AsyncMock, Mock
+    from httpx import Response
+
+    service = Mock()
+    service.provider = "google"
+    service.client_id = "test_google_client_id"
+    service.client_secret = "test_google_client_secret"
+    service.authorization_url = "https://accounts.google.com/o/oauth2/v2/auth"
+    service.token_url = "https://oauth2.googleapis.com/token"
+    service.user_info_url = "https://www.googleapis.com/oauth2/v2/userinfo"
+    service.scopes = ["openid", "email", "profile"]
+
+    # Mock methods
+    service.generate_state_token = Mock(return_value="test_state_token")
+    service.generate_pkce_pair = Mock(return_value=("verifier", "challenge"))
+    service.get_authorization_url = Mock(return_value="https://accounts.google.com/o/oauth2/v2/auth?client_id=test&...")
+    service.exchange_code_for_token = AsyncMock(return_value=mock_oauth_token_response)
+    service.get_user_info = AsyncMock(return_value=oauth_user_data_google)
+
+    return service
+
+
+@pytest_asyncio.fixture
+async def mock_oauth_service_github(
+    mock_oauth_token_response,
+    mock_github_user_info,
+    oauth_user_data_github
+):
+    """Mock GitHub OAuth service with complete flow."""
+    from unittest.mock import AsyncMock, Mock
+
+    service = Mock()
+    service.provider = "github"
+    service.client_id = "test_github_client_id"
+    service.client_secret = "test_github_client_secret"
+    service.authorization_url = "https://github.com/login/oauth/authorize"
+    service.token_url = "https://github.com/login/oauth/access_token"
+    service.user_info_url = "https://api.github.com/user"
+    service.scopes = ["user:email", "read:user"]
+
+    # Mock methods
+    service.generate_state_token = Mock(return_value="test_state_token")
+    service.generate_pkce_pair = Mock(return_value=("verifier", "challenge"))
+    service.get_authorization_url = Mock(return_value="https://github.com/login/oauth/authorize?client_id=test&...")
+    service.exchange_code_for_token = AsyncMock(return_value=mock_oauth_token_response)
+    service.get_user_info = AsyncMock(return_value=oauth_user_data_github)
+
+    return service
+
+
+@pytest_asyncio.fixture
+async def oauth_state_data(oauth_state_token, oauth_code_verifier):
+    """Mock OAuth state data stored in Redis."""
+    return {
+        "state": oauth_state_token,
+        "code_verifier": oauth_code_verifier,
+        "provider": "google",
+        "timestamp": "2025-11-14T12:00:00Z"
+    }
+
+
+@pytest_asyncio.fixture
+async def mock_redis_with_oauth_state(redis, oauth_state_token, oauth_state_data):
+    """Mock Redis with OAuth state data."""
+    import json
+    await redis.setex(
+        f"oauth:state:{oauth_state_token}",
+        600,  # 10 minutes
+        json.dumps(oauth_state_data)
+    )
+    return redis

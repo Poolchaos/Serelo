@@ -302,32 +302,199 @@ class TestUserInfoFetching:
 class TestOAuthCallbackEndpoint:
     """Test OAuth callback endpoint scenarios."""
 
-    async def test_oauth_callback_new_user_registration(self, client: AsyncClient, db, redis):
+    async def test_oauth_callback_new_user_registration(
+        self,
+        client: AsyncClient,
+        db,
+        mock_redis_with_oauth_state,
+        oauth_state_token,
+        oauth_authorization_code,
+        mock_oauth_service_google,
+        oauth_user_data_google
+    ):
         """Test OAuth callback creates new user account."""
-        # This will require mocking the full OAuth flow
-        # TODO: Implement after setting up OAuth fixtures
-        pass
+        with patch('app.api.v1.auth_oauth.get_auth_oauth_service', return_value=mock_oauth_service_google):
+            response = await client.get(
+                f"/api/v1/auth/oauth/google/callback?code={oauth_authorization_code}&state={oauth_state_token}"
+            )
 
-    async def test_oauth_callback_existing_user_login(self, client: AsyncClient, db, redis):
+            assert response.status_code == 200
+            data = response.json()
+            assert "access_token" in data
+            assert "user" in data
+            assert data["user"]["email"] == oauth_user_data_google["email"]
+
+            # Verify user was created in database
+            user = await db.users.find_one({"email": oauth_user_data_google["email"]})
+            assert user is not None
+            assert user["oauth_accounts"][0]["provider"] == "google"
+            assert user["oauth_accounts"][0]["provider_id"] == oauth_user_data_google["provider_id"]
+
+    async def test_oauth_callback_existing_user_login(
+        self,
+        client: AsyncClient,
+        db,
+        mock_redis_with_oauth_state,
+        oauth_state_token,
+        oauth_authorization_code,
+        mock_oauth_service_google,
+        oauth_user_data_google
+    ):
         """Test OAuth callback logs in existing user."""
-        pass
+        from bson import ObjectId
+        from datetime import datetime
 
-    async def test_oauth_callback_account_linking(self, client: AsyncClient, db, redis):
+        # Create existing user with OAuth account
+        existing_user_id = ObjectId()
+        await db.users.insert_one({
+            "_id": existing_user_id,
+            "email": oauth_user_data_google["email"],
+            "first_name": oauth_user_data_google["first_name"],
+            "last_name": oauth_user_data_google["last_name"],
+            "oauth_accounts": [{
+                "provider": "google",
+                "provider_id": oauth_user_data_google["provider_id"],
+                "connected_at": datetime.utcnow()
+            }],
+            "created_at": datetime.utcnow(),
+            "is_active": True
+        })
+
+        with patch('app.api.v1.auth_oauth.get_auth_oauth_service', return_value=mock_oauth_service_google):
+            response = await client.get(
+                f"/api/v1/auth/oauth/google/callback?code={oauth_authorization_code}&state={oauth_state_token}"
+            )
+
+            assert response.status_code == 200
+            data = response.json()
+            assert "access_token" in data
+            assert data["user"]["id"] == str(existing_user_id)
+
+    async def test_oauth_callback_account_linking(
+        self,
+        authenticated_client: AsyncClient,
+        db,
+        mock_redis_with_oauth_state,
+        oauth_state_token,
+        oauth_authorization_code,
+        mock_oauth_service_github,
+        oauth_user_data_github
+    ):
         """Test OAuth callback links account to authenticated user."""
-        pass
+        # authenticated_client already has a user logged in
+        user_id = authenticated_client.test_user_id
 
-    async def test_oauth_callback_invalid_state(self, client: AsyncClient, db, redis):
+        with patch('app.api.v1.auth_oauth.get_auth_oauth_service', return_value=mock_oauth_service_github):
+            response = await authenticated_client.get(
+                f"/api/v1/auth/oauth/github/callback?code={oauth_authorization_code}&state={oauth_state_token}"
+            )
+
+            assert response.status_code == 200
+            data = response.json()
+            assert "message" in data
+            assert "linked" in data["message"].lower()
+
+            # Verify OAuth account was added to user
+            from bson import ObjectId
+            user = await db.users.find_one({"_id": ObjectId(user_id)})
+            assert any(
+                acc["provider"] == "github" and acc["provider_id"] == oauth_user_data_github["provider_id"]
+                for acc in user.get("oauth_accounts", [])
+            )
+
+    async def test_oauth_callback_invalid_state(
+        self,
+        client: AsyncClient,
+        db,
+        redis,
+        oauth_authorization_code
+    ):
         """Test OAuth callback rejects invalid state token."""
-        pass
+        response = await client.get(
+            f"/api/v1/auth/oauth/google/callback?code={oauth_authorization_code}&state=invalid_state_token"
+        )
 
-    async def test_oauth_callback_expired_state(self, client: AsyncClient, db, redis):
+        assert response.status_code in [400, 401]
+        data = response.json()
+        assert "error" in data or "detail" in data
+
+    async def test_oauth_callback_expired_state(
+        self,
+        client: AsyncClient,
+        db,
+        redis,
+        oauth_state_token,
+        oauth_authorization_code,
+        oauth_state_data
+    ):
         """Test OAuth callback rejects expired state token."""
-        pass
+        import json
+        # Store state with very short TTL (already expired)
+        await redis.setex(
+            f"oauth:state:{oauth_state_token}",
+            -1,  # Negative TTL = expired
+            json.dumps(oauth_state_data)
+        )
 
-    async def test_oauth_callback_provider_error(self, client: AsyncClient, db, redis):
+        response = await client.get(
+            f"/api/v1/auth/oauth/google/callback?code={oauth_authorization_code}&state={oauth_state_token}"
+        )
+
+        assert response.status_code in [400, 401]
+        data = response.json()
+        assert "expired" in str(data).lower() or "invalid" in str(data).lower()
+
+    async def test_oauth_callback_provider_error(
+        self,
+        client: AsyncClient,
+        db,
+        redis,
+        oauth_state_token
+    ):
         """Test OAuth callback handles provider error response."""
-        pass
+        response = await client.get(
+            f"/api/v1/auth/oauth/google/callback?error=access_denied&error_description=User+denied+access&state={oauth_state_token}"
+        )
 
-    async def test_oauth_callback_duplicate_account_conflict(self, client: AsyncClient, db, redis):
+        assert response.status_code in [400, 401]
+        data = response.json()
+        assert "error" in data or "detail" in data
+
+    async def test_oauth_callback_duplicate_account_conflict(
+        self,
+        authenticated_client: AsyncClient,
+        db,
+        mock_redis_with_oauth_state,
+        oauth_state_token,
+        oauth_authorization_code,
+        mock_oauth_service_google,
+        oauth_user_data_google
+    ):
         """Test OAuth callback handles duplicate account linking attempt."""
-        pass
+        from bson import ObjectId
+        from datetime import datetime
+
+        # Create another user who already has this OAuth account linked
+        other_user_id = ObjectId()
+        await db.users.insert_one({
+            "_id": other_user_id,
+            "email": "other@example.com",
+            "first_name": "Other",
+            "last_name": "User",
+            "oauth_accounts": [{
+                "provider": "google",
+                "provider_id": oauth_user_data_google["provider_id"],
+                "connected_at": datetime.utcnow()
+            }],
+            "created_at": datetime.utcnow(),
+            "is_active": True
+        })
+
+        with patch('app.api.v1.auth_oauth.get_auth_oauth_service', return_value=mock_oauth_service_google):
+            response = await authenticated_client.get(
+                f"/api/v1/auth/oauth/google/callback?code={oauth_authorization_code}&state={oauth_state_token}"
+            )
+
+            assert response.status_code in [400, 409]
+            data = response.json()
+            assert "already" in str(data).lower() or "conflict" in str(data).lower()
