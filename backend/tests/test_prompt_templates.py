@@ -207,6 +207,70 @@ async def test_create_system_template_fails_for_non_admin(authenticated_client):
     assert response.status_code == 403  # Forbidden
 
 
+@pytest.mark.asyncio
+async def test_create_system_template_success_for_admin(test_db):
+    """Test that admin users can create system templates."""
+    from app.models.user import UserRole
+    from app.db.mongodb import get_database
+
+    # Create admin user
+    client = AsyncClient(app=app, base_url="http://test")
+    admin_data = {
+        "email": "superuser@test.com",
+        "password": "SecurePass123!@#",
+        "first_name": "Super",
+        "last_name": "User"
+    }
+
+    # Register admin user
+    register_response = await client.post(
+        "/api/v1/auth/register",
+        json={**admin_data, "accepted_terms": True}
+    )
+    assert register_response.status_code == 201
+
+    # Manually set role to admin (in production this would be done differently)
+    db = get_database()
+    users_collection = db.get_collection("users")
+    await users_collection.update_one(
+        {"email": admin_data["email"]},
+        {"$set": {"role": UserRole.ADMIN.value}}
+    )
+
+    # Login as admin
+    login_response = await client.post(
+        "/api/v1/auth/login",
+        json={"email": admin_data["email"], "password": admin_data["password"]}
+    )
+    assert login_response.status_code == 200
+    token = login_response.json()["access_token"]
+    client.headers["Authorization"] = f"Bearer {token}"
+
+    # Create system template
+    response = await client.post(
+        "/api/v1/prompt-templates",
+        json={
+            "name": "Admin System Template",
+            "description": "Global template created by admin",
+            "template_text": "System prompt: {{instruction}}",
+            "variables": [{"name": "instruction", "label": "Instruction", "type": "text", "required": True}],
+            "scope": "system",
+            "llm_provider": "openai",
+            "tags": ["system", "admin-created"]
+        }
+    )
+
+    assert response.status_code == 201
+    data = response.json()
+    assert data["scope"] == "system"
+    assert data["name"] == "Admin System Template"
+    assert data["user_id"] is None  # System templates have no user_id
+
+    await client.aclose()
+
+
+
+
 # List Templates Tests
 
 

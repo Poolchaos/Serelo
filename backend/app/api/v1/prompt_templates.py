@@ -11,7 +11,7 @@ from fastapi import APIRouter, HTTPException, status, Depends, Query
 from bson import ObjectId
 from pydantic import ValidationError as PydanticValidationError
 
-from app.core.dependencies import get_current_user
+from app.core.dependencies import get_current_user, require_admin
 from app.models.user import User
 from app.schemas.prompt_template import (
     PromptTemplateCreate,
@@ -133,11 +133,14 @@ async def create_template(
                 )
 
     elif request.scope == PromptTemplateScope.SYSTEM:
-        # TODO: Add admin check when RBAC is fully implemented
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Creating system templates requires admin privileges"
-        )
+        # Verify user has admin privileges for system templates
+        from app.models.user import UserRole
+        if current_user.role != UserRole.ADMIN:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Creating system templates requires admin privileges"
+            )
+        # Admin verified, system template will be created
 
     # Create template
     try:
