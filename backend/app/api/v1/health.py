@@ -28,6 +28,7 @@ from redis.asyncio import Redis
 
 from app.db.mongodb import get_database
 from app.db.redis import get_redis
+from app.version import __version__
 from app.core.config import settings
 
 logger = logging.getLogger(__name__)
@@ -207,7 +208,7 @@ async def version_info() -> Dict[str, Any]:
     uptime_seconds = int(time.time() - _app_start_time)
 
     return {
-        "version": "1.0.0",  # TODO: Read from package.json or version file
+        "version": __version__,
         "environment": settings.ENVIRONMENT,
         "python_version": f"{sys.version_info.major}.{sys.version_info.minor}.{sys.version_info.micro}",
         "uptime_seconds": uptime_seconds
