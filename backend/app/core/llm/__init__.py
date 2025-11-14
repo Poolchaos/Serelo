@@ -17,6 +17,7 @@ Components:
 - LLMResponse: Standardized response format from all providers
 - LLMError hierarchy: Comprehensive exception types for error handling
 - Provider factory: get_llm_provider() for instantiation
+- Multi-provider fallback: get_llm_with_fallback() for production reliability (NEW)
 
 Usage:
     from app.core.llm import get_llm_provider, LLMMessage
@@ -28,6 +29,16 @@ Usage:
     ]
     response = await provider.generate(messages, temperature=0.7)
     print(response.content)
+
+NEW - Production-Ready Multi-Provider Fallback:
+    from app.core.llm import get_llm_with_fallback, LLMMessage
+
+    # Automatically tries OpenAI -> Anthropic -> Google on failures
+    service = get_llm_with_fallback()
+    response = await service.generate_with_fallback(
+        messages=[LLMMessage(role="user", content="Generate content")],
+        temperature=0.5
+    )
 """
 
 from .base import BaseLLMProvider, LLMMessage, LLMResponse
@@ -38,7 +49,8 @@ from .exceptions import (
     LLMInsufficientDataError,
     LLMValidationError,
 )
-from .factory import get_llm_provider
+from .factory import get_llm_provider, get_llm_with_fallback
+from .config import get_llm_config
 
 __all__ = [
     "BaseLLMProvider",
@@ -50,4 +62,6 @@ __all__ = [
     "LLMInsufficientDataError",
     "LLMValidationError",
     "get_llm_provider",
+    "get_llm_with_fallback",
+    "get_llm_config",
 ]
