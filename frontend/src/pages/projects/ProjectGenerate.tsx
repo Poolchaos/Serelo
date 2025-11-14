@@ -325,8 +325,8 @@ export function ProjectGenerate() {
           externalLinksPerK: { min: 0, max: 0 },
         } : linkingConfig,
         channel, // Content channel (blog, linkedin, facebook)
-        includeImagePlaceholder: channel !== 'blog' ? includeImagePlaceholder : undefined,
-        linkAttachment: channel !== 'blog' && linkAttachment.trim() ? linkAttachment.trim() : undefined,
+        includeImagePlaceholder: includeImagePlaceholder,
+        linkAttachment: linkAttachment.trim() ? linkAttachment.trim() : undefined,
       });
 
       setActiveJobId(response.jobId);
@@ -640,53 +640,57 @@ export function ProjectGenerate() {
           </div>
         )}
 
-        {/* Social Media Specific Fields */}
-        {channel !== 'blog' && (
-          <div className="mb-4 p-4 bg-gray-50 rounded-lg border border-gray-200 space-y-4">
-            <h3 className="text-sm font-semibold text-gray-900 mb-3">
-              {channel === 'linkedin' ? 'LinkedIn' : 'Facebook'} Post Options
-            </h3>
+        {/* Content Enhancement Options */}
+        <div className="mb-4 p-4 bg-gray-50 rounded-lg border border-gray-200 space-y-4">
+          <h3 className="text-sm font-semibold text-gray-900 mb-3">
+            {channel === 'blog' ? 'Content Enhancement' : `${channel === 'linkedin' ? 'LinkedIn' : 'Facebook'} Post Options`}
+          </h3>
 
-            {/* Image Placeholder */}
-            <div className="flex items-start gap-3">
-              <input
-                type="checkbox"
-                id="includeImagePlaceholder"
-                checked={includeImagePlaceholder}
-                onChange={(e) => setIncludeImagePlaceholder(e.target.checked)}
-                disabled={generating}
-                className="mt-1 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
-              />
-              <div className="flex-1">
-                <label htmlFor="includeImagePlaceholder" className="text-sm font-medium text-gray-900 cursor-pointer">
-                  Include AI Image Placeholder
-                </label>
-                <p className="text-xs text-gray-600 mt-1">
-                  Adds an AI-generated <code className="px-1 py-0.5 bg-gray-200 rounded text-xs">[IMAGE: description]</code> tag with a contextual 2-sentence description of what visual would best accompany your content. Replace with an actual image when publishing.
-                </p>
-              </div>
-            </div>
-
-            {/* Link Attachment */}
-            <div>
-              <label htmlFor="linkAttachment" className="block text-sm font-medium text-gray-900 mb-1.5">
-                Link Attachment (Optional)
+          {/* Image Placeholder */}
+          <div className="flex items-start gap-3">
+            <input
+              type="checkbox"
+              id="includeImagePlaceholder"
+              checked={includeImagePlaceholder}
+              onChange={(e) => setIncludeImagePlaceholder(e.target.checked)}
+              disabled={generating}
+              className="mt-1 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+            />
+            <div className="flex-1">
+              <label htmlFor="includeImagePlaceholder" className="text-sm font-medium text-gray-900 cursor-pointer">
+                Include AI Image Placeholder
               </label>
-              <input
-                type="url"
-                id="linkAttachment"
-                value={linkAttachment}
-                onChange={(e) => setLinkAttachment(e.target.value)}
-                placeholder="https://example.com/article"
-                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                disabled={generating}
-              />
               <p className="text-xs text-gray-600 mt-1">
-                Add a URL to include as a link preview. The platform will automatically generate a preview card with title, description, and thumbnail.
+                {channel === 'blog'
+                  ? 'Adds AI-generated markdown image placeholders with SEO-optimized descriptions. Replace with actual images when publishing.'
+                  : 'Adds an AI-generated [IMAGE: description] tag with a contextual 2-sentence description of what visual would best accompany your content. Replace with an actual image when publishing.'
+                }
               </p>
             </div>
           </div>
-        )}
+
+          {/* Link Attachment */}
+          <div>
+            <label htmlFor="linkAttachment" className="block text-sm font-medium text-gray-900 mb-1.5">
+              Link Attachment (Optional)
+            </label>
+            <input
+              type="url"
+              id="linkAttachment"
+              value={linkAttachment}
+              onChange={(e) => setLinkAttachment(e.target.value)}
+              placeholder="https://example.com/article"
+              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+              disabled={generating}
+            />
+            <p className="text-xs text-gray-600 mt-1">
+              {channel === 'blog'
+                ? 'Add a URL to reference or cite. Will be included as a contextual link within the content.'
+                : 'Add a URL to include as a link preview. The platform will automatically generate a preview card with title, description, and thumbnail.'
+              }
+            </p>
+          </div>
+        </div>
 
         {/* Source Selection */}
         {sources.length > 0 && (
