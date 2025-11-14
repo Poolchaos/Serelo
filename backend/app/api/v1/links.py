@@ -20,6 +20,7 @@ from app.models.internal_link import InternalLink, LinkPriority
 from app.models.project import Project
 from app.core.plan_gating import require_feature, Feature
 from app.schemas.billing import PlanType
+from app.services.link_validation_service import get_link_validation_service
 
 router = APIRouter(prefix="/projects/{project_id}/links", tags=["Link Library"])
 
@@ -711,3 +712,82 @@ async def import_links_csv(
         skipped=skipped,
         errors=errors,
     )
+
+
+# ============================================================================
+# Link Validation Endpoints
+# ============================================================================
+
+
+class LinkValidationRequest(BaseModel):
+    """Request schema for validating a URL."""
+    url: str = Field(min_length=1, max_length=2000)
+    force_recheck: bool = Field(default=False, alias="forceRecheck")
+
+    class Config:
+        populate_by_name = True
+
+
+class LinkValidationResponse(BaseModel):
+    """Response schema for URL validation."""
+    url: str
+    valid: bool
+    status_code: int = Field(alias="statusCode")
+    effective_url: Optional[str] = Field(None, alias="effectiveUrl")
+    canonical_url: Optional[str] = Field(None, alias="canonicalUrl")
+    is_robots_allowed: bool = Field(alias="isRobotsAllowed")
+    error_message: Optional[str] = Field(None, alias="errorMessage")
+    cached: bool
+    last_checked: Optional[datetime] = Field(None, alias="lastChecked")
+
+    class Config:
+        populate_by_name = True
+
+
+@router.post(
+    "/validate",
+    response_model=LinkValidationResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Validate a URL",
+    description="Check if a URL is valid, following redirects and checking robots.txt compliance.",
+)
+@limiter.limit("20/minute")
+async def validate_url(
+    request: Request,
+    project_id: str,
+    body: LinkValidationRequest,
+    current_user: Annotated[dict, Depends(get_current_user)],
+    db=Depends(get_database),
+):
+    """
+    Validate a URL by checking:
+    - HTTP status code
+    - Robots.txt compliance
+    - SSL certificate validity
+    - Redirect chains
+    - Canonical URL extraction
+    
+    Results are cached for 7 days unless force_recheck is True.
+    """
+    # Verify project ownership
+    project = await db.projects.find_one({
+        "_id": ObjectId(project_id),
+        "userId": ObjectId(current_user["_id"])
+    })
+    
+    if not project:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=ERROR_STRINGS["project"]["not_found"]
+        )
+
+    # Get validation service
+    validation_service = get_link_validation_service(db)
+    
+    # Validate the URL
+    result = await validation_service.validate_url(
+        body.url,
+        force_recheck=body.force_recheck
+    )
+    
+    return LinkValidationResponse(**result)
