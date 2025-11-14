@@ -22,6 +22,7 @@ import { BillingSuccessPage } from './pages/BillingSuccessPage';
 import { BillingCancelledPage } from './pages/BillingCancelledPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { SocialAccountsPage } from './pages/SocialAccountsPage';
+import WordPressConnectionsPage from './pages/WordPressConnectionsPage';
 import { CalendarPage } from './pages/calendar/CalendarPage';
 import PublishingProfilesPage from './pages/PublishingProfilesPage';
 import { TemplatesPage } from './pages/TemplatesPage';
@@ -290,6 +291,14 @@ function App() {
                 element={
                   <ProtectedRoute>
                     <SocialAccountsPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/wordpress-connections"
+                element={
+                  <ProtectedRoute>
+                    <WordPressConnectionsPage />
                   </ProtectedRoute>
                 }
               />

@@ -5,6 +5,7 @@
 # ARTEMIS INNOVATIONS (PTY) LTD.
 
 """Organization management endpoints."""
+import logging
 from typing import Annotated, List
 
 from fastapi import APIRouter, HTTPException, status, Depends
@@ -26,6 +27,7 @@ from app.models.organization import (
     OrganizationMemberResponse,
 )
 
+logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/organizations", tags=["Organizations"])
 
 
@@ -91,8 +93,7 @@ async def create_organization(
     Raises:
         HTTPException: If slug already exists (400)
     """
-    db = get_database()
-    org_service = OrganizationService(db)
+    org_service = OrganizationService()
 
     try:
         org = await org_service.create_organization(
@@ -128,11 +129,35 @@ async def list_organizations(
     Returns:
         List of organizations
     """
-    db = get_database()
-    org_service = OrganizationService(db)
+    try:
+        logger.info(f"[ORGANIZATIONS] Fetching organizations for user: {current_user.get('_id')}")
+        org_service = OrganizationService()
 
-    orgs = await org_service.list_user_organizations(ObjectId(current_user["_id"]))
-    return [OrganizationResponse.model_validate(org) for org in orgs]
+        orgs = await org_service.list_user_organizations(ObjectId(current_user["_id"]))
+        logger.info(f"[ORGANIZATIONS] Found {len(orgs)} organizations")
+
+        validated_orgs = []
+        for i, org in enumerate(orgs):
+            try:
+                # Convert Organization model to dict (without aliases for response model)
+                org_dict = org.model_dump(by_alias=False)
+                # Convert ObjectId to string and datetime to ISO format
+                org_dict["id"] = str(org_dict.get("id", ""))
+                org_dict.pop("_id", None)  # Remove _id field
+                org_dict["created_at"] = org.created_at.isoformat() if hasattr(org.created_at, 'isoformat') else str(org.created_at)
+                org_dict["updated_at"] = org.updated_at.isoformat() if hasattr(org.updated_at, 'isoformat') else str(org.updated_at)
+
+                validated_org = OrganizationResponse.model_validate(org_dict)
+                validated_orgs.append(validated_org)
+            except Exception as validation_error:
+                logger.error(f"[ORGANIZATIONS] Failed to validate organization {i}: {org}. Error: {validation_error}")
+                raise
+
+        logger.info(f"[ORGANIZATIONS] Successfully returning {len(validated_orgs)} organizations")
+        return validated_orgs
+    except Exception as e:
+        logger.error(f"[ORGANIZATIONS] Error in list_organizations: {type(e).__name__}: {str(e)}", exc_info=True)
+        raise
 
 
 @router.get(
@@ -165,8 +190,7 @@ async def get_organization(
     Raises:
         HTTPException: If organization not found (404)
     """
-    db = get_database()
-    org_service = OrganizationService(db)
+    org_service = OrganizationService()
 
     org = await org_service.get_organization(ObjectId(org_id))
     if not org:
@@ -210,8 +234,7 @@ async def update_organization(
     Raises:
         HTTPException: If organization not found (404)
     """
-    db = get_database()
-    org_service = OrganizationService(db)
+    org_service = OrganizationService()
 
     # Build updates dict
     updates = {}
@@ -265,8 +288,7 @@ async def delete_organization(
     Raises:
         HTTPException: If organization not found (404)
     """
-    db = get_database()
-    org_service = OrganizationService(db)
+    org_service = OrganizationService()
 
     deleted = await org_service.delete_organization(
         ObjectId(org_id),
@@ -311,8 +333,7 @@ async def list_members(
     Returns:
         List of members
     """
-    db = get_database()
-    org_service = OrganizationService(db)
+    org_service = OrganizationService()
 
     members = await org_service.list_members(ObjectId(org_id))
     return [OrganizationMemberResponse.model_validate(m) for m in members]
@@ -350,8 +371,7 @@ async def get_member(
     Raises:
         HTTPException: If member not found (404)
     """
-    db = get_database()
-    org_service = OrganizationService(db)
+    org_service = OrganizationService()
 
     member_data = await org_service.get_member(ObjectId(org_id), ObjectId(user_id))
     if not member_data:
@@ -397,8 +417,7 @@ async def update_member_role(
     Raises:
         HTTPException: If member not found (404) or trying to change own role (400)
     """
-    db = get_database()
-    org_service = OrganizationService(db)
+    org_service = OrganizationService()
 
     # Prevent changing own role
     if user_id == str(current_user["_id"]):
@@ -454,8 +473,7 @@ async def remove_member(
     Raises:
         HTTPException: If member not found (404) or trying to remove self (400)
     """
-    db = get_database()
-    org_service = OrganizationService(db)
+    org_service = OrganizationService()
 
     # Prevent removing yourself
     if user_id == str(current_user["_id"]):
@@ -512,8 +530,7 @@ async def assign_projects_to_member(
     Raises:
         HTTPException: If member not found (404)
     """
-    db = get_database()
-    org_service = OrganizationService(db)
+    org_service = OrganizationService()
 
     # Convert string IDs to ObjectIds
     project_ids = [ObjectId(pid) for pid in request.project_ids]
@@ -575,8 +592,7 @@ async def get_audit_log(
     """
     from app.models.organization import AuditAction
 
-    db = get_database()
-    org_service = OrganizationService(db)
+    org_service = OrganizationService()
 
     # Validate limit
     if limit > 1000:

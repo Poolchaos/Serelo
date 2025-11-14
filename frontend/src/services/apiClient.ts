@@ -89,10 +89,26 @@ const apiClient = axios.create({
 // Request interceptor - Add tokens
 apiClient.interceptors.request.use(
   async (config: InternalAxiosRequestConfig) => {
+    // Log token status before request
+    const timeUntilExpiration = authService.getTimeUntilExpiration();
+    if (timeUntilExpiration !== null && timeUntilExpiration < 300) { // Less than 5 minutes
+      log.warn('Access token expiring soon', {
+        endpoint: config.url,
+        method: config.method,
+        timeUntilExpirationSeconds: timeUntilExpiration,
+        timeUntilExpirationMinutes: Math.floor(timeUntilExpiration / 60)
+      });
+    }
+
     // Add access token from localStorage
     const accessToken = authService.getAccessToken();
     if (accessToken) {
       config.headers.Authorization = `Bearer ${accessToken}`;
+    } else {
+      log.warn('No access token available for request', {
+        endpoint: config.url,
+        method: config.method
+      });
     }
 
     // Add CSRF token for protected methods
@@ -161,13 +177,22 @@ apiClient.interceptors.response.use(
 
       const timestamp = new Date().toISOString();
       const endpoint = originalRequest.url || 'unknown';
+      const timeUntilExpiration = authService.getTimeUntilExpiration();
+      const isExpired = authService.isTokenExpired(0);
+
       log.warn('401 Unauthorized received', {
         timestamp,
         endpoint,
         method: originalRequest.method,
         silentMode: originalRequest.silentAuthFailure || false,
-        hasAuthHeader: !!originalRequest.headers?.Authorization
+        hasAuthHeader: !!originalRequest.headers?.Authorization,
+        tokenExpired: isExpired,
+        timeUntilExpirationSeconds: timeUntilExpiration,
+        hasRefreshCookie: document.cookie.includes('refresh_token')
       });
+
+      // Log full token status for debugging
+      authService.logTokenStatus();
 
       try {
         // Try to refresh token

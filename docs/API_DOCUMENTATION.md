@@ -1410,7 +1410,7 @@ print(f"Generation started: {job['job_id']}")
 
 ## Support
 
-**Technical Support:** support@serelo.com
+**Technical Support:** support@artemisinnovations.co.za
 **Documentation:** https://docs.serelo.com
 **Status Page:** https://status.serelo.com (coming soon)
 

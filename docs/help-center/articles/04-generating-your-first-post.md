@@ -499,8 +499,8 @@ Now that you've generated your first post:
 ## Need Help?
 
 - **Browse Documentation:** [Help Center Home](#)
-- **Contact Support:** support@serelo.com (24-48 hour response)
-- **Report Bugs:** security@serelo.com (technical issues)
+- **Contact Support:** support@artemisinnovations.co.za (24-48 hour response)
+- **Report Bugs:** security@artemisinnovations.co.za (technical issues)
 
 ---
 

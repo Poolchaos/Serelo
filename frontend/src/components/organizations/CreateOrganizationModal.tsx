@@ -67,7 +67,7 @@ const CreateOrganizationModal: React.FC<CreateOrganizationModalProps> = ({
     setIsSubmitting(true);
 
     try {
-      const response = await apiClient.post('/api/v1/organizations', formData);
+      const response = await apiClient.post('/organizations', formData);
       onSuccess(response.data);
       setFormData({ name: '', slug: '', plan: 'free' });
       onClose();

@@ -31,14 +31,34 @@ const OrganizationSwitcher: React.FC = () => {
     );
   }
 
-  if (!currentOrganization) {
-    return null;
-  }
-
   const handleCreateSuccess = async (organization: { id: string }) => {
     await refreshOrganizations();
     switchOrganization(organization.id);
   };
+
+  // Show button to create first organization if none exist
+  if (!currentOrganization && organizations.length === 0) {
+    return (
+      <>
+        <CreateOrganizationModal
+          isOpen={showCreateModal}
+          onClose={() => setShowCreateModal(false)}
+          onSuccess={handleCreateSuccess}
+        />
+        <button
+          onClick={() => setShowCreateModal(true)}
+          className="flex items-center gap-2 px-3 py-2 text-sm font-medium text-gray-700 hover:text-white hover:bg-gray-800 rounded-lg transition-colors border border-gray-700 border-dashed"
+        >
+          <Plus className="h-4 w-4" />
+          <span>Create Organization</span>
+        </button>
+      </>
+    );
+  }
+
+  if (!currentOrganization) {
+    return null;
+  }
 
   return (
     <>

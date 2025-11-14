@@ -26,7 +26,7 @@ const InvitationAcceptancePage: React.FC = () => {
     setError(null);
 
     try {
-      const response = await apiClient.post('/api/v1/invitations/accept', {
+      const response = await apiClient.post('/invitations/accept', {
         token: token,
       });
 

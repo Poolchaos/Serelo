@@ -35,6 +35,7 @@ export function Header({ className = '' }: HeaderProps) {
   const navigate = useNavigate();
 
   const [showUserMenu, setShowUserMenu] = useState(false);
+  const [showMoreMenu, setShowMoreMenu] = useState(false);
   const [showUpgradePrompt, setShowUpgradePrompt] = useState(false);
   const [showMobileMenu, setShowMobileMenu] = useState(false);
 
@@ -70,14 +71,18 @@ export function Header({ className = '' }: HeaderProps) {
   };
 
   const navItems = [
-    { path: '/dashboard', label: 'Dashboard' },
-    { path: '/projects', label: 'Projects' },
-    { path: '/templates', label: 'Templates' },
-    { path: '/prompt-templates', label: 'Prompt Templates' },
-    { path: '/calendar', label: 'Calendar' },
-    { path: '/social-accounts', label: 'Social Accounts' },
-    { path: '/billing', label: 'Billing' },
+    { path: '/dashboard', label: 'Dashboard', primary: true },
+    { path: '/projects', label: 'Projects', primary: true },
+    { path: '/templates', label: 'Templates', primary: false },
+    { path: '/prompt-templates', label: 'Prompt Templates', primary: false },
+    { path: '/calendar', label: 'Calendar', primary: false },
+    { path: '/social-accounts', label: 'Social Accounts', primary: false },
+    { path: '/wordpress-connections', label: 'WordPress', primary: false },
+    { path: '/billing', label: 'Billing', primary: true },
   ];
+
+  const primaryNavItems = navItems.filter(item => item.primary);
+  const secondaryNavItems = navItems.filter(item => !item.primary);
 
   return (
     <header className={`bg-white border-b border-gray-200 shadow-sm ${className}`}>
@@ -97,25 +102,61 @@ export function Header({ className = '' }: HeaderProps) {
               <OrganizationSwitcher />
             </div>
 
-            {/* Desktop Navigation */}
-            <nav className="hidden lg:ml-6 xl:ml-8 lg:flex lg:space-x-1 xl:space-x-4">
-              {navItems.map((item) => (
+            {/* Desktop Navigation - Only primary items */}
+            <nav className="hidden lg:ml-8 lg:flex lg:space-x-6">
+              {primaryNavItems.map((item) => (
                 <Link
                   key={item.path}
                   to={item.path}
-                  className={`px-2 xl:px-3 py-2 text-sm font-medium transition-colors whitespace-nowrap ${
+                  className={`px-3 py-2 text-sm font-medium transition-colors whitespace-nowrap ${
                     isActivePath(item.path)
                       ? 'text-blue-600 border-b-2 border-blue-600'
-                      : 'text-gray-500 hover:text-gray-900'
+                      : 'text-gray-700 hover:text-gray-900'
                   }`}
                   onClick={() => {
-                    // Track header navigation
                     trackNavigation.headerNavClick(item.path, item.label);
                   }}
                 >
                   {item.label}
                 </Link>
               ))}
+
+              {/* More dropdown for secondary items */}
+              {secondaryNavItems.length > 0 && (
+                <div className="relative">
+                  <button
+                    onClick={() => setShowMoreMenu(prev => !prev)}
+                    className="px-3 py-2 text-sm font-medium text-gray-700 hover:text-gray-900 transition-colors flex items-center space-x-1"
+                  >
+                    <span>More</span>
+                    <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                    </svg>
+                  </button>
+
+                  {showMoreMenu && (
+                    <div className="absolute right-0 mt-2 w-56 bg-white rounded-lg shadow-lg border border-gray-200 py-1 z-50">
+                      {secondaryNavItems.map((item) => (
+                        <Link
+                          key={item.path}
+                          to={item.path}
+                          className={`block px-4 py-2 text-sm transition-colors ${
+                            isActivePath(item.path)
+                              ? 'bg-blue-50 text-blue-600 font-medium'
+                              : 'text-gray-700 hover:bg-gray-50'
+                          }`}
+                          onClick={() => {
+                            setShowMoreMenu(false);
+                            trackNavigation.headerNavClick(item.path, item.label);
+                          }}
+                        >
+                          {item.label}
+                        </Link>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
             </nav>
 
             {/* Mobile menu button */}

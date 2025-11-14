@@ -50,7 +50,7 @@ export interface ListPromptTemplatesParams {
 }
 
 class PromptTemplateService {
-  private basePath = '/api/v1/prompt-templates';
+  private basePath = '/prompt-templates';
 
   /**
    * List prompt templates with optional filters

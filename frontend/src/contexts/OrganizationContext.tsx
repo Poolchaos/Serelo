@@ -45,7 +45,7 @@ export const OrganizationProvider: React.FC<{ children: ReactNode }> = ({ childr
       setIsLoading(true);
       setError(null);
 
-      const response = await apiClient.get('/api/v1/organizations');
+      const response = await apiClient.get('/organizations');
       const orgs = response.data.organizations || [];
       setOrganizations(orgs);
 
@@ -61,7 +61,7 @@ export const OrganizationProvider: React.FC<{ children: ReactNode }> = ({ childr
 
         // Fetch current user's membership for this org
         const membershipResponse = await apiClient.get(
-          `/api/v1/organizations/${selectedOrg.id}/members/me`
+          `/organizations/${selectedOrg.id}/members/me`
         );
         setCurrentMembership(membershipResponse.data);
       }
@@ -83,7 +83,7 @@ export const OrganizationProvider: React.FC<{ children: ReactNode }> = ({ childr
       // Fetch membership for new org
       try {
         const membershipResponse = await apiClient.get(
-          `/api/v1/organizations/${orgId}/members/me`
+          `/organizations/${orgId}/members/me`
         );
         setCurrentMembership(membershipResponse.data);
       } catch (err) {

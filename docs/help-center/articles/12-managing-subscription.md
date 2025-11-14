@@ -437,7 +437,7 @@ Timeline:
 
 **Tax Certificates:**
 - Available on request
-- Email billing@serelo.com
+- Email billing@artemisinnovations.co.za
 - Provide invoice numbers
 
 **Business Accounts:**
@@ -611,14 +611,14 @@ Timeline:
 - Discounts planned for future
 
 **Interested?**
-- Email team@serelo.com
+- Email team@artemisinnovations.co.za
 - Provide organization details
 - We're building programs
 
 ### Enterprise Custom Pricing
 
 **For ENTERPRISE inquiries:**
-- Contact: sales@serelo.com
+- Contact: sales@artemisinnovations.co.za
 - Custom quotes
 - Volume discounts
 - Custom terms
@@ -706,18 +706,18 @@ ROI: R50,000 - R999 = R49,001 value/month
 ## Getting Help
 
 **Billing Support:**
-- Email: billing@serelo.com
+- Email: billing@artemisinnovations.co.za
 - Response time: 24-48 hours
 - Include: Invoice number, account email
 
 **General Support:**
 - Help Center (you're here!)
 - In-app chat widget
-- Email: support@serelo.com
+- Email: support@artemisinnovations.co.za
 
 **Upgrade Consultation:**
 - Unsure which plan?
-- Email: sales@serelo.com
+- Email: sales@artemisinnovations.co.za
 - We'll help you choose
 
 ---

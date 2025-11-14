@@ -28,6 +28,7 @@ import {
 } from 'lucide-react';
 import { postService, Post } from '../services/postService';
 import PublisherModal, { PublishData } from '../components/social/PublisherModal';
+import PublishToWordPressModal from '../components/wordpress/PublishToWordPressModal';
 import { createScheduledPost } from '../services/scheduledPostService';
 import { SEOAnalysisPanel } from '../components/seo/SEOAnalysisPanel';
 import { PremiumSEOAuditButton } from '../components/seo/PremiumSEOAuditButton';
@@ -50,6 +51,7 @@ export function PostDetailPage() {
   const [copied, setCopied] = useState(false);
   const [viewMode, setViewMode] = useState<'rendered' | 'markdown'>('rendered');
   const [showPublisherModal, setShowPublisherModal] = useState(false);
+  const [showWordPressModal, setShowWordPressModal] = useState(false);
   const [showVersionHistory, setShowVersionHistory] = useState(false);
   const [currentVersionNum, setCurrentVersionNum] = useState<number | undefined>();
 
@@ -809,6 +811,16 @@ ${post.bodyMd.split('\n').map(line => {
                 Publish
               </button>
 
+              {/* WordPress Publish Button */}
+              <button
+                onClick={() => setShowWordPressModal(true)}
+                className="btn btn-secondary flex items-center gap-2"
+                title="Publish to WordPress"
+              >
+                <Globe className="w-4 h-4" />
+                WordPress
+              </button>
+
               {/* Version History Button */}
               <button
                 onClick={() => setShowVersionHistory(true)}
@@ -1120,6 +1132,17 @@ ${post.bodyMd.split('\n').map(line => {
         content={post.bodyMd || ''}
         postTitle={post.title || undefined}
         onPublish={handlePublish}
+      />
+
+      {/* WordPress Publish Modal */}
+      <PublishToWordPressModal
+        isOpen={showWordPressModal}
+        onClose={() => setShowWordPressModal(false)}
+        postId={postId!}
+        postTitle={post.title || 'Untitled Post'}
+        onSuccess={() => {
+          toast.success('Published to WordPress successfully!');
+        }}
       />
 
       {/* Magic Edit Toolbar */}

@@ -42,7 +42,7 @@ class PlanDetails(BaseModel):
     """Plan information and pricing."""
     plan_type: PlanType
     name: str
-    price: float = Field(..., description="Price in the specified currency")
+    price: Optional[float] = Field(None, description="Price in the specified currency (None for contact sales)")
     currency: str = Field(default="ZAR", description="Currency code")
     post_limit: int = Field(..., description="Maximum posts per month (-1 for unlimited)")
     post_limit_display: str = Field(default="", description="Human-readable post limit")
@@ -50,6 +50,7 @@ class PlanDetails(BaseModel):
     max_users_display: str = Field(default="", description="Human-readable user limit")
     features: list[str] = Field(default_factory=list)
     is_popular: bool = False
+    contact_sales: bool = Field(default=False, description="True if plan requires contacting sales")
 
 
 class CreateCheckoutRequest(BaseModel):

@@ -16,6 +16,7 @@ class UserProfileResponse(BaseModel):
     id: str
     email: EmailStr
     plan: str
+    is_verified: bool = Field(default=False, alias="isVerified")
     created_at: datetime = Field(alias="createdAt")
     updated_at: datetime = Field(alias="updatedAt")
 

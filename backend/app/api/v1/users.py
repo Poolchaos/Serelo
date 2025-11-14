@@ -161,6 +161,7 @@ async def get_me(
         id=str(current_user["_id"]),
         email=current_user["email"],
         plan=current_user["plan"],
+        is_verified=current_user.get("is_verified", False),
         created_at=created_at,
         updated_at=updated_at,
         total_projects=total_projects,
