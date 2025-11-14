@@ -199,6 +199,20 @@ class PostService {
   }
 
   /**
+   * Regenerate a post with optional configuration modifications
+   */
+  async regeneratePost(
+    postId: string,
+    modifiedConfig?: Partial<GenerationConfig>
+  ): Promise<{ jobId: string; postId: string; message: string }> {
+    const response = await apiClient.post<{ jobId: string; postId: string; message: string }>(
+      `/posts/${postId}/regenerate`,
+      modifiedConfig || {}
+    );
+    return response.data;
+  }
+
+  /**
    * Resolve a needs-input marker
    * Sprint 2: Source-grounded generation
    */
