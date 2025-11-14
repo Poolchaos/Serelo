@@ -174,6 +174,7 @@ async def authenticated_client(test_db) -> AsyncGenerator:
                 "password": "SecurePass123!",
                 "first_name": "Test",
                 "last_name": "User",
+                "accepted_terms": True,
             },
         )
 

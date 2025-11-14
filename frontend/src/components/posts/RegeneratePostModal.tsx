@@ -29,7 +29,7 @@ export function RegeneratePostModal({
   originalConfig,
 }: RegeneratePostModalProps) {
   const { subscription } = useUserPlan();
-  
+
   // Form state - initialized with original config
   const [topic, setTopic] = useState(originalConfig.topic || '');
   const [voice, setVoice] = useState(originalConfig.voice || VoicePreset.PROFESSIONAL);

@@ -42,7 +42,6 @@ import { RegeneratePostModal } from '../components/posts/RegeneratePostModal';
 import { useTextSelection } from '../hooks/useTextSelection';
 import toast from 'react-hot-toast';
 import { logger } from '../utils/logger';
-import { jobService } from '../services/jobService';
 
 const log = logger.child({ component: 'PostDetailPage' });
 
@@ -733,10 +732,10 @@ ${post.bodyMd.split('\n').map(line => {
     try {
       const { jobId, postId: newPostId } = await postService.regeneratePost(postId, modifiedConfig);
       toast.success('Regeneration started! Redirecting to new post...');
-      
+
       // Poll for completion
-      await jobService.pollJobUntilComplete(jobId, () => {});
-      
+      await postService.pollJobStatus(jobId);
+
       // Navigate to the new post
       setTimeout(() => {
         navigate(`/posts/${newPostId}`);
