@@ -47,12 +47,26 @@ export interface Post {
   metaDescription?: string;
   keywords?: string[];
   voice: string;  // Updated to support all 11 voice presets
+  generationConfig?: GenerationConfig;  // Complete generation parameters for regeneration
   linkMetadata?: LinkMetadata;  // Optional: Linking metadata from generation
   needsInput?: NeedsInputMarker[];  // Sprint 2: Source-grounded generation markers
   sourceTokensUsed?: number;  // Sprint 2: Tokens from source context
   sourceTruncated?: boolean;  // Sprint 2: Whether sources were truncated
   createdAt: string;
   updatedAt: string;
+}
+
+export interface GenerationConfig {
+  topic: string;
+  sourceIds: string[];
+  voice: string;
+  targetLength: string;
+  customInstructions?: string;
+  targetWordCount?: number;
+  channel?: string;
+  includeImagePlaceholder?: boolean;
+  linkAttachment?: string;
+  linkingConfig?: LinkingConfig;
 }
 
 export interface LinkingConfig {
