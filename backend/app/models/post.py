@@ -120,6 +120,11 @@ class GenerationConfig(BaseModel):
     target_length: str = Field(default="feature", alias="targetLength")  # snippet, feature, deep-dive, pillar
     core_angle: Optional[str] = Field(default=None, alias="coreAngle")  # Specific angle/focus for the post
     custom_instructions: Optional[str] = Field(default=None, alias="customInstructions")
+    target_word_count: Optional[int] = Field(default=None, alias="targetWordCount")  # Resolved word count
+    channel: Optional[str] = None  # Content channel: blog, linkedin, facebook
+    include_image_placeholder: Optional[bool] = Field(default=False, alias="includeImagePlaceholder")
+    link_attachment: Optional[str] = Field(default=None, alias="linkAttachment")  # URL for link preview
+    linking_config: Optional[dict] = Field(default=None, alias="linkingConfig")  # Internal/external linking config
 
     class Config:
         populate_by_name = True
