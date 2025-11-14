@@ -214,6 +214,111 @@ class TestEmailService:
             # Check message is multipart
             assert message.is_multipart() or True  # Email should have alternative parts
 
+    @pytest.mark.asyncio
+    async def test_send_plan_downgrade_warning_email(self, service, mock_smtp):
+        """Test sending plan downgrade warning email (not cancellation)."""
+        downgrade_date = datetime.utcnow() + timedelta(days=7)
+        connected_accounts = [
+            {"platform": "twitter", "account_name": "@testuser"},
+            {"platform": "facebook", "account_name": "Test Page"}
+        ]
+
+        result = await service.send_plan_downgrade_warning_email(
+            to_email="test@example.com",
+            user_name="John Doe",
+            days_remaining=7,
+            downgrade_date=downgrade_date,
+            current_plan="Pro",
+            downgrade_to_plan="Starter",
+            connected_accounts=connected_accounts,
+            scheduled_posts_count=15
+        )
+
+        assert result is True
+        mock_smtp.send_message.assert_called_once()
+
+        # Verify message content
+        call_args = mock_smtp.send_message.call_args
+        message = call_args[0][0] if call_args[0] else None
+
+        if message:
+            subject = str(message['Subject'])
+            # Should mention the plan change and days
+            assert "Starter" in subject.upper() or "Plan" in subject
+            assert "7 days" in subject or "7" in subject
+
+    @pytest.mark.asyncio
+    async def test_send_plan_downgrade_warning_email_urgent(self, service, mock_smtp):
+        """Test plan downgrade warning with 1 day remaining (urgent)."""
+        downgrade_date = datetime.utcnow() + timedelta(days=1)
+        connected_accounts = [
+            {"platform": "linkedin", "account_name": "Company Page"}
+        ]
+
+        result = await service.send_plan_downgrade_warning_email(
+            to_email="test@example.com",
+            user_name="Jane Smith",
+            days_remaining=1,
+            downgrade_date=downgrade_date,
+            current_plan="Enterprise",
+            downgrade_to_plan="Pro",
+            connected_accounts=connected_accounts,
+            scheduled_posts_count=50
+        )
+
+        assert result is True
+        mock_smtp.send_message.assert_called_once()
+
+    @pytest.mark.asyncio
+    async def test_send_plan_downgrade_warning_vs_cancellation_warning(self, service, mock_smtp):
+        """Test that plan downgrade warning differs from cancellation warning."""
+        downgrade_date = datetime.utcnow() + timedelta(days=3)
+        connected_accounts = [
+            {"platform": "twitter", "account_name": "@testuser"}
+        ]
+
+        # Send plan downgrade warning
+        await service.send_plan_downgrade_warning_email(
+            to_email="test@example.com",
+            user_name="Test User",
+            days_remaining=3,
+            downgrade_date=downgrade_date,
+            current_plan="Pro",
+            downgrade_to_plan="Starter",
+            connected_accounts=connected_accounts,
+            scheduled_posts_count=10
+        )
+
+        plan_downgrade_call = mock_smtp.send_message.call_args
+        mock_smtp.reset_mock()
+
+        # Send cancellation warning (downgrade to free)
+        await service.send_downgrade_warning_email(
+            to_email="test@example.com",
+            user_name="Test User",
+            days_remaining=3,
+            downgrade_date=downgrade_date,
+            current_plan="Pro",
+            connected_accounts=connected_accounts,
+            scheduled_posts_count=10
+        )
+
+        cancellation_call = mock_smtp.send_message.call_args
+
+        # Both should be called successfully
+        assert plan_downgrade_call is not None
+        assert cancellation_call is not None
+
+        # Get subjects to verify they're different
+        plan_msg = plan_downgrade_call[0][0]
+        cancel_msg = cancellation_call[0][0]
+
+        plan_subject = str(plan_msg['Subject']) if plan_msg else ""
+        cancel_subject = str(cancel_msg['Subject']) if cancel_msg else ""
+
+        # Subjects should be different (plan downgrade mentions new plan)
+        assert plan_subject != cancel_subject or "Starter" in plan_subject.upper()
+
 
 class TestEmailServiceIntegration:
     """Integration tests for email service."""
