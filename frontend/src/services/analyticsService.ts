@@ -10,11 +10,12 @@
  * Analytics Service
  * Tracks user interactions and navigation patterns for data-driven UX decisions
  *
- * Currently logs to console in development. In production, this would send to
- * an analytics platform (e.g., PostHog, Mixpanel, Google Analytics).
+ * Integrates with PostHog for production analytics while maintaining
+ * console logging for development and local event storage for debugging.
  */
 
 import { logger } from '../utils/logger';
+import { trackEvent as posthogTrackEvent, identifyUser as posthogIdentifyUser } from './analytics';
 
 const log = logger.child({ component: 'AnalyticsService' });
 
@@ -37,6 +38,11 @@ class AnalyticsService {
    */
   setUserId(userId: string | null) {
     this.userId = userId;
+    
+    // Identify user in PostHog
+    if (userId) {
+      posthogIdentifyUser(userId);
+    }
   }
 
   /**
@@ -84,14 +90,13 @@ class AnalyticsService {
   }
 
   /**
-   * Send event to analytics platform (placeholder for future integration)
+   * Send event to analytics platform
    */
   private sendToAnalyticsPlatform(event: AnalyticsEvent) {
-    // TODO: Integrate with PostHog, Mixpanel, or Google Analytics
-    // Example:
-    // posthog.capture(event.event, event.properties);
+    // Send to PostHog
+    posthogTrackEvent(event.event, event.properties);
 
-    // For now, we can use a beacon to send to our own endpoint
+    // Also send to our backend for custom analytics if needed
     if (navigator.sendBeacon) {
       const blob = new Blob([JSON.stringify(event)], { type: 'application/json' });
       navigator.sendBeacon('/api/v1/analytics/events', blob);
