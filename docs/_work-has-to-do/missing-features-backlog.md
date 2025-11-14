@@ -79,7 +79,33 @@
 
 **Commit:** feat(posts): display generation config in post detail UI
 
-**Phase 2 (2-3 days): Simple Regeneration**
+**Phase 2 (2-3 days): Simple Regeneration ✅ COMPLETE (November 14, 2025)**
+- ✅ Created PostRegenerateRequest schema (all fields optional)
+- ✅ Updated regenerate endpoint to accept config modifications
+- ✅ Merges request overrides with original config (null-safe)
+- ✅ Validates modified sources if changed
+- ✅ Backend tests: success, full override, partial override
+- ✅ Created RegeneratePostModal component
+- ✅ Pre-populates form with original config
+- ✅ All fields editable (topic, voice, channel, word count, custom instructions, image, link)
+- ✅ Only sends changed fields to API
+- ✅ Integrated into PostDetailPage with conditional button
+- ✅ handleRegenerate with job polling and navigation
+- ✅ Toast notifications for user feedback
+
+**User Flow:**
+1. Click "Regenerate" button on post detail page (only shows for AI-generated posts)
+2. Modal opens with pre-filled form showing original generation config
+3. Edit any parameters (topic, voice, channel, word count, instructions, etc.)
+4. Submit regenerates with modified config
+5. Polls job until complete
+6. Auto-navigates to new post
+
+**Commits:**
+- feat(posts): add regeneration with config modification (backend)
+- feat(posts): add regeneration modal and UI integration (frontend)
+
+**Phase 3 (3-5 days): Variant Tree**
 - Add "Regenerate" button with editable config form
 - Create new independent post with modified settings
 - Endpoint: `POST /api/posts/{id}/regenerate`
