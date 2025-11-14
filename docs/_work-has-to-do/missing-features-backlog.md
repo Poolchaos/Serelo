@@ -9,62 +9,52 @@
 ## 🚨 CRITICAL: Must Complete Before Scale
 
 ### 1. Usage Model Migration (Per-Post → Per-Word)
-**Priority:** P0 - BLOCKER for competitive positioning
-**Effort:** 9 days
-**Status:** Planned, not started
+**Priority:** ~~P0~~ ✅ COMPLETE
+**Effort:** 2 hours (verification only)
+**Status:** Complete - System was already word-based
 **Business Value:** ⭐⭐⭐⭐⭐
 
-**Why Critical:**
-- Current per-post model not aligned with industry standard
-- Competitors (Copy.ai, Jasper, Writesonic) all use word-based quotas
-- Unfair pricing: 100-word snippet costs same as 2000-word article
-- OpenAI charges per token, not per API call - cost model misaligned
-- Harder to compare with competitors ("50 posts" vs "75,000 words")
+**DISCOVERY:** System was built with word-based billing from the start!
+- Backend: Subscription model uses words_used/words_limit
+- Backend: Plan definitions use word limits (10K-1M words)
+- Backend: Usage service tracks word counts
+- Backend: Generation tasks count actual words
+- Frontend: 95% already word-based
+- Fixed: 6 legacy references in UsageGate component
 
-**Implementation Required:**
-- Database schema: Add `words_used`, `words_limit` to Subscription model
-- Update plan definitions: Convert post limits to word limits
-- Update usage tracking: Increment by word count instead of 1
-- Update quota checks: Check word quota before generation
-- Frontend: Show word quotas instead of post quotas
-- Migration script: Convert existing subscriptions
-
-**Documented In:** `docs/_work-has-to-do/usage-model-migration.md`
+**Completed:** November 14, 2025
+**Commit:** fix: Complete word-based billing verification and cleanup
 
 ---
 
 ## ⚠️ HIGH PRIORITY: Product Differentiation
 
 ### 2. Image Placeholder Enhancement for Blogs
-**Priority:** P1 - Quick win
-**Effort:** 2 hours (Phase 1), 1 week (Phase 2)
-**Status:** Partially implemented (social only)
+**Priority:** P1 - Phase 1 ✅ COMPLETE
+**Effort:** 2 hours (Phase 1 complete), 1 week (Phase 2 pending)
+**Status:** Phase 1 complete, Phase 2 planned
 **Business Value:** ⭐⭐⭐⭐
 
-**Current State:**
-- ✅ Image placeholders work for LinkedIn/Facebook posts
-- ❌ Arbitrarily disabled for blog posts
-- ❌ No SEO-optimized alt text for blogs
-- ❌ No featured vs inline image distinction
+**Phase 1 Complete (November 14, 2025):**
+- ✅ Removed `channel !== 'blog'` restrictions from frontend
+- ✅ Enabled image placeholder checkbox for all channels
+- ✅ Updated UI messaging for blog-specific context
+- ✅ Reuses existing AI image description generation
+- ✅ TypeScript compilation verified
 
-**Why Important:**
-- Blogs need images MORE than social posts
-- SEO requires alt text and image optimization
-- Inconsistent UX (works for social but not blogs)
-- Quick win to improve blog content quality
+**Changes Made:**
+- API call: Removed channel restriction on `includeImagePlaceholder` and `linkAttachment`
+- UI: Changed "Social Media Specific Fields" to "Content Enhancement Options"
+- UI: Added blog-specific messaging for image placeholders and link attachments
+- Backend: No changes needed (already supported all channels)
 
-**Phase 1 (2 hours):**
-- Remove `channel !== 'blog'` restriction in frontend
-- Enable image placeholder checkbox for all channels
-- Reuse existing AI image description generation
+**Phase 2 Remaining (1 week):**
+- ❌ Generate SEO-optimized alt text specific to blog content
+- ❌ Distinguish featured image vs inline images
+- ❌ Suggest optimal image dimensions for blogs
+- ❌ Add image filename suggestions for SEO
 
-**Phase 2 (1 week):**
-- Generate SEO-optimized alt text
-- Distinguish featured image vs inline images
-- Suggest optimal image dimensions
-- Add image filename suggestions
-
-**Documented In:** `docs/todo/IMAGE_PLACEHOLDER_ENHANCEMENT.md`
+**Commit:** fix(blog): Enable image placeholders and link attachments for blog posts
 
 ---
 
