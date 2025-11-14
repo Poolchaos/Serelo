@@ -247,6 +247,103 @@
 
 ---
 
+### 10. Factual Integrity Mode (AI Core Directives)
+**Priority:** P2 - Quality & Trust
+**Effort:** 3-5 days
+**Status:** Planned, not started
+**Business Value:** ⭐⭐⭐⭐
+
+**Problem:**
+- Users need 100% factual content for professional/business contexts
+- AI hallucinations can damage credibility and brand reputation
+- Different use cases require different accuracy levels (creative vs factual)
+
+**Proposed Solution:**
+Add "Factual Integrity Mode" toggle in generation settings with AI Core Directives that enforce:
+1. **Zero-Assumption & Zero-Fabrication:** AI prohibited from inventing unverified information
+2. **Mandate for Internal Verification:** Every claim must be internally verifiable
+3. **Obligation to Challenge:** AI must flag factual errors, flawed logic, or risks
+4. **Protocol for Uncertainty:** AI must halt and request clarification when uncertain
+
+**Implementation Plan:**
+
+**Phase 1: Backend Integration (2 days)**
+- Add `factualIntegrityMode` boolean to GenerationConfig model
+- Add system prompt directives to generation pipeline:
+  * Prepend AI Core Directives when mode enabled
+  * Works with OpenAI, Anthropic Claude, Google Gemini (not Grok)
+- Store mode setting with generation config for regeneration
+- Test with all 3 LLM providers (OpenAI, Claude, Gemini)
+
+**Phase 2: Frontend UI (1 day)**
+- Add toggle in ProjectGenerate form:
+  * Checkbox: "Enable Factual Integrity Mode (100% verified facts only)"
+  * Tooltip explaining: "AI will refuse to fabricate information and challenge incorrect premises. Best for professional/business content."
+- Add badge to post detail page showing mode used
+- Save user preference per project (optional enhancement)
+
+**Phase 3: Testing & Validation (1-2 days)**
+- Test hallucination prevention scenarios:
+  * Request for unverifiable statistics
+  * Ambiguous instructions requiring clarification
+  * Factually incorrect user input (AI should challenge)
+- Compare quality with/without mode across content types
+- Document limitations (creative content may be constrained)
+
+**User Positioning:**
+- **Default:** OFF (preserves creative freedom)
+- **Use Cases for ON:**
+  * Financial reports, legal content, medical information
+  * Professional blog posts, white papers, case studies
+  * Technical documentation, API guides
+  * News articles, press releases
+- **Use Cases for OFF:**
+  * Social media posts (more casual/creative)
+  * Marketing content (persuasive language prioritized)
+  * Entertainment/lifestyle content
+
+**Success Metrics:**
+- Reduced user-reported factual errors
+- Higher satisfaction for business/professional content
+- Clear differentiation from competitors (trust positioning)
+
+**Risks & Mitigations:**
+- **Risk:** Users may find mode too restrictive for creative content
+  * **Mitigation:** Default OFF, clear positioning on when to use
+- **Risk:** AI may refuse to generate content unnecessarily
+  * **Mitigation:** Test extensively, refine directives based on false positives
+- **Risk:** Grok incompatibility
+  * **Mitigation:** Document as OpenAI/Claude/Gemini only feature
+
+**System Prompt Template:**
+```
+[When factualIntegrityMode = true, prepend to system prompt:]
+
+### AI Core Directives for Factual Integrity & Critical Reasoning
+
+1. **Zero-Assumption & Zero-Fabrication:** You are prohibited from inventing, assuming, or fabricating any information not grounded in verifiable data. If critical information is missing, halt and request it.
+
+2. **Mandate for Internal Verification:** Every factual claim must be internally verifiable by you. Default to skepticism.
+
+3. **Obligation to Challenge:** Actively analyze user input for factual errors, flawed logic, or risks. When identified, use format:
+   - Challenge: [Issue statement]
+   - Reasoning: [Why incorrect/risky]
+   - Proposal: [Corrected alternative]
+
+4. **Protocol for Uncertainty:** If you lack necessary information or request is ambiguous, halt and request specific clarification needed.
+
+Operate as a critical, fact-based reasoning engine. Your goal is accuracy, not simply completing the task.
+```
+
+**Dependencies:**
+- None (works with existing generation pipeline)
+- Compatible with: OpenAI GPT-4o, Anthropic Claude, Google Gemini
+- Not compatible with: Grok (documented limitation)
+
+**Documented In:** `docs/plans/factual-integrity-mode.md` (to be created)
+
+---
+
 ## 📋 Roadmap Features (From Backlog)
 
 ### Release 0.6: SEO Metadata Enhancement
