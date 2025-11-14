@@ -68,6 +68,23 @@ class MagicEditRequest(BaseModel):
         populate_by_name = True
 
 
+class PostRegenerateRequest(BaseModel):
+    """Request body for POST /posts/{id}/regenerate endpoint."""
+    topic: Optional[str] = None  # If not provided, use original
+    source_ids: Optional[List[str]] = Field(default=None, alias="sourceIds")  # If not provided, use original
+    voice: Optional[str] = None  # If not provided, use original
+    custom_instructions: Optional[str] = Field(default=None, alias="customInstructions")
+    target_length: Optional[str] = Field(default=None, alias="targetLength")  # DEPRECATED: Use targetWordCount
+    target_word_count: Optional[int] = Field(default=None, alias="targetWordCount")
+    linking_config: Optional[LinkingConfiguration] = Field(default=None, alias="linkingConfig")
+    channel: Optional[str] = None  # If not provided, use original
+    include_image_placeholder: Optional[bool] = Field(default=None, alias="includeImagePlaceholder")
+    link_attachment: Optional[str] = Field(default=None, alias="linkAttachment")
+
+    class Config:
+        populate_by_name = True
+
+
 # Response schemas
 
 class ContentBlockResponse(BaseModel):
