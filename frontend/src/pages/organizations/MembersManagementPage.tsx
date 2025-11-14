@@ -2,6 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { useOrganization } from '../../contexts/OrganizationContext';
 import apiClient from '../../services/apiClient';
 import { Users, Mail, Trash2, UserPlus, Shield, Edit, PenLine } from 'lucide-react';
+import { AlertModal } from '../../components/AlertModal';
+import { ConfirmationModal } from '../../components/ConfirmationModal';
 
 interface OrganizationMember {
   id: string;
@@ -45,6 +47,15 @@ const MembersManagementPage: React.FC = () => {
   const [invitations, setInvitations] = useState<Invitation[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  // Alert modal state
+  const [alertMessage, setAlertMessage] = useState<string | null>(null);
+
+  // Confirmation modal states
+  const [showRevokeConfirm, setShowRevokeConfirm] = useState(false);
+  const [invitationToRevoke, setInvitationToRevoke] = useState<string | null>(null);
+  const [showRemoveConfirm, setShowRemoveConfirm] = useState(false);
+  const [memberToRemove, setMemberToRemove] = useState<string | null>(null);
 
   // Invite modal state
   const [showInviteModal, setShowInviteModal] = useState(false);
@@ -120,28 +131,50 @@ const MembersManagementPage: React.FC = () => {
   };
 
   const handleRevokeInvitation = async (invitationId: string) => {
-    if (!currentOrganization || !confirm('Are you sure you want to revoke this invitation?')) return;
+    if (!currentOrganization) return;
+
+    setInvitationToRevoke(invitationId);
+    setShowRevokeConfirm(true);
+  };
+
+  const handleConfirmedRevoke = async () => {
+    if (!invitationToRevoke) return;
+
+    setShowRevokeConfirm(false);
 
     try {
-      await apiClient.delete(`/api/v1/organizations/invitations/${invitationId}`);
+      await apiClient.delete(`/api/v1/organizations/invitations/${invitationToRevoke}`);
       fetchInvitations();
     } catch (err) {
       const error = err as any;
-      alert(error.response?.data?.detail?.message || 'Failed to revoke invitation');
+      setAlertMessage(error.response?.data?.detail?.message || 'Failed to revoke invitation');
+    } finally {
+      setInvitationToRevoke(null);
     }
   };
 
   const handleRemoveMember = async (memberId: string) => {
-    if (!currentOrganization || !confirm('Are you sure you want to remove this member?')) return;
+    if (!currentOrganization) return;
+
+    setMemberToRemove(memberId);
+    setShowRemoveConfirm(true);
+  };
+
+  const handleConfirmedRemove = async () => {
+    if (!memberToRemove || !currentOrganization) return;
+
+    setShowRemoveConfirm(false);
 
     try {
       await apiClient.delete(
-        `/api/v1/organizations/${currentOrganization.id}/members/${memberId}`
+        `/api/v1/organizations/${currentOrganization.id}/members/${memberToRemove}`
       );
       fetchMembers();
     } catch (err) {
       const error = err as any;
-      alert(error.response?.data?.detail?.message || 'Failed to remove member');
+      setAlertMessage(error.response?.data?.detail?.message || 'Failed to remove member');
+    } finally {
+      setMemberToRemove(null);
     }
   };
 
@@ -156,7 +189,7 @@ const MembersManagementPage: React.FC = () => {
       fetchMembers();
     } catch (err) {
       const error = err as any;
-      alert(error.response?.data?.detail?.message || 'Failed to update role');
+      setAlertMessage(error.response?.data?.detail?.message || 'Failed to update role');
     }
   };
 
@@ -367,6 +400,44 @@ const MembersManagementPage: React.FC = () => {
           </div>
         </div>
       )}
+
+      {/* Alert Modal */}
+      <AlertModal
+        isOpen={!!alertMessage}
+        onClose={() => setAlertMessage(null)}
+        message={alertMessage || ''}
+        variant="error"
+      />
+
+      {/* Revoke Invitation Confirmation */}
+      <ConfirmationModal
+        isOpen={showRevokeConfirm}
+        onClose={() => {
+          setShowRevokeConfirm(false);
+          setInvitationToRevoke(null);
+        }}
+        onConfirm={handleConfirmedRevoke}
+        title="Revoke Invitation?"
+        message="Are you sure you want to revoke this invitation?"
+        variant="warning"
+        confirmLabel="Revoke"
+        cancelLabel="Cancel"
+      />
+
+      {/* Remove Member Confirmation */}
+      <ConfirmationModal
+        isOpen={showRemoveConfirm}
+        onClose={() => {
+          setShowRemoveConfirm(false);
+          setMemberToRemove(null);
+        }}
+        onConfirm={handleConfirmedRemove}
+        title="Remove Member?"
+        message="Are you sure you want to remove this member from the organization?"
+        variant="danger"
+        confirmLabel="Remove"
+        cancelLabel="Cancel"
+      />
     </div>
   );
 };

@@ -6,16 +6,19 @@
 
 """Main FastAPI application entry point."""
 import os
+import logging
+import traceback
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 from fastapi_csrf_protect import CsrfProtect
 from fastapi_csrf_protect.exceptions import CsrfProtectError
 
-from app.api.v1 import auth, users, projects, sources, jobs, posts, events, admin_bulk, billing, links, social, incidents, test, status, organizations, invitations, prompt_templates, health
+from app.api.v1 import auth, users, projects, sources, jobs, posts, events, admin_bulk, billing, links, social, incidents, test, status, organizations, invitations, prompt_templates, health, wordpress
 from app.routers import templates
 from app.core.config import settings
 from app.core.csrf import csrf_settings
@@ -28,6 +31,8 @@ from app.db.redis import connect_to_redis, close_redis_connection
 from app.db.init_indexes import ensure_incident_indexes, ensure_template_indexes
 from app.middleware.security import SecurityHeadersMiddleware
 from app.middleware.request_size import RequestSizeLimitMiddleware
+
+logger = logging.getLogger(__name__)
 from app.middleware.nosql_protection import NoSQLInjectionMiddleware
 from app.middleware.session_activity import SessionActivityMiddleware
 from app.middleware.sentry_context import SentryContextMiddleware
@@ -170,7 +175,6 @@ async def csrf_protect_exception_handler(request: Request, exc: CsrfProtectError
     Returns:
         JSONResponse with 403 status and error details
     """
-    from fastapi.responses import JSONResponse
     return JSONResponse(
         status_code=403,
         content={
@@ -181,15 +185,48 @@ async def csrf_protect_exception_handler(request: Request, exc: CsrfProtectError
         }
     )
 
+# Global exception handler for debugging
+@app.exception_handler(Exception)
+async def global_exception_handler(request: Request, exc: Exception):
+    """Handle all unhandled exceptions with detailed logging.
+
+    Args:
+        request: The HTTP request that caused the exception
+        exc: The exception that was raised
+
+    Returns:
+        JSONResponse with 500 status and error details
+    """
+    # Log full stack trace
+    logger.error(f"Unhandled exception for {request.method} {request.url}")
+    logger.error(f"Exception type: {type(exc).__name__}")
+    logger.error(f"Exception message: {str(exc)}")
+    logger.error(f"Full traceback:\n{traceback.format_exc()}")
+
+    return JSONResponse(
+        status_code=500,
+        content={
+            "detail": {
+                "code": "INTERNAL_SERVER_ERROR",
+                "message": "An internal server error occurred",
+                "error": str(exc) if settings.ENVIRONMENT == "development" else None
+            }
+        }
+    )
+
 # CORS middleware configuration
 # In production, restrict to specific frontend domains
+# NOTE: Cannot use ["*"] with allow_credentials=True, must specify exact origins
 allowed_origins = (
-    ["*"] if settings.ENVIRONMENT == "development"
+    [
+        settings.FRONTEND_URL,
+        "http://localhost:3000",
+        "http://localhost:3003",
+        "http://localhost:5173",
+    ] if settings.ENVIRONMENT == "development"
     else [
         settings.FRONTEND_URL,
-        "https://serelo.com",
-        "https://www.serelo.com",
-        "https://app.serelo.com",
+        "https://app.serelo.artemisinnovations.co.za",
     ]
 )
 
@@ -246,6 +283,7 @@ app.include_router(prompt_templates.router, prefix="/api/v1")  # Prompt template
 app.include_router(status.router, prefix="/api/v1")  # System status and health monitoring
 app.include_router(organizations.router, prefix="/api/v1")  # Organization management (Release 2.0)
 app.include_router(invitations.router, prefix="/api/v1")  # Organization invitations (Release 2.0)
+app.include_router(wordpress.router, prefix="/api/v1")  # WordPress integration (Release 2.1)
 app.include_router(test.router, prefix="/api/v1")  # Test utilities for E2E testing
 
 

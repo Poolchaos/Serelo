@@ -18,6 +18,8 @@ import { useState, useEffect } from 'react';
 import { Layout } from '../components/layout/Layout';
 import { TemplateCard, TemplateEditorModal } from '../components/templates';
 import { Skeleton } from '../components/common/Skeleton';
+import { AlertModal } from '../components/AlertModal';
+import { ConfirmationModal } from '../components/ConfirmationModal';
 import { Banner } from '../components/common/Banner';
 import { AccessibleButton } from '../components/AccessibleButton';
 import { templateService } from '../services/templateService';
@@ -43,6 +45,11 @@ export function TemplatesPage() {
   const [categoryFilter, setCategoryFilter] = useState<TemplateCategory | 'all'>('all');
   const [typeFilter, setTypeFilter] = useState<'all' | 'system' | 'personal'>('all');
   const [searchQuery, setSearchQuery] = useState('');
+
+  // Modal states
+  const [alertMessage, setAlertMessage] = useState<string | null>(null);
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [templateToDelete, setTemplateToDelete] = useState<Template | null>(null);
 
   // Check if user can create templates (STARTER+ plans)
   const canCreateTemplates = subscription?.plan_type !== 'free' && subscription?.plan_type !== undefined;
@@ -129,16 +136,23 @@ export function TemplatesPage() {
   };
 
   const handleDeleteTemplate = async (template: Template) => {
-    if (!confirm(`Are you sure you want to delete "${template.name}"? This action cannot be undone.`)) {
-      return;
-    }
+    setTemplateToDelete(template);
+    setShowDeleteConfirm(true);
+  };
+
+  const handleConfirmedDelete = async () => {
+    if (!templateToDelete) return;
+
+    setShowDeleteConfirm(false);
 
     try {
-      await templateService.deleteTemplate(template._id);
-      setTemplates((prev) => prev?.filter((t) => t._id !== template._id) || []);
+      await templateService.deleteTemplate(templateToDelete._id);
+      setTemplates((prev) => prev?.filter((t) => t._id !== templateToDelete._id) || []);
     } catch (err) {
-      alert('Failed to delete template. Please try again.');
-      log.error('Error deleting template', { error: err, templateId: template._id });
+      setAlertMessage('Failed to delete template. Please try again.');
+      log.error('Error deleting template', { error: err, templateId: templateToDelete._id });
+    } finally {
+      setTemplateToDelete(null);
     }
   };
 
@@ -367,6 +381,33 @@ export function TemplatesPage() {
         onSave={handleSaveTemplate}
         template={editingTemplate}
         mode={editorMode}
+      />
+
+      {/* Alert Modal */}
+      <AlertModal
+        isOpen={!!alertMessage}
+        onClose={() => setAlertMessage(null)}
+        message={alertMessage || ''}
+        variant="error"
+      />
+
+      {/* Delete Confirmation Modal */}
+      <ConfirmationModal
+        isOpen={showDeleteConfirm}
+        onClose={() => {
+          setShowDeleteConfirm(false);
+          setTemplateToDelete(null);
+        }}
+        onConfirm={handleConfirmedDelete}
+        title="Delete Template?"
+        message={
+          templateToDelete
+            ? `Are you sure you want to delete "${templateToDelete.name}"? This action cannot be undone.`
+            : ''
+        }
+        variant="danger"
+        confirmLabel="Delete"
+        cancelLabel="Cancel"
       />
     </Layout>
   );

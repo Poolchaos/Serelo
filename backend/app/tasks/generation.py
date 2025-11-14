@@ -2191,7 +2191,7 @@ def generate_post(
                     )
                 )
                 if usage_recorded:
-                    logger.info(f"✓ Recorded {total_words} words usage for user {user_id}" + 
+                    logger.info(f"✓ Recorded {total_words} words usage for user {user_id}" +
                                (f" (org: {organization_id})" if organization_id else ""))
                 else:
                     logger.warning(f"Failed to record usage for user {user_id}")

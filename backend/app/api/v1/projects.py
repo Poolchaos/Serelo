@@ -54,7 +54,7 @@ async def create_project(
         ProjectResponse with created project data
     """
     db = get_database()
-    org_service = OrganizationService(db)
+    org_service = OrganizationService()
 
     # Determine organization_id
     organization_id = None

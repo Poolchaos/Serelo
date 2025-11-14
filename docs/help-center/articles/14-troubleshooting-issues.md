@@ -616,7 +616,7 @@ Run into a problem? This guide covers solutions to the most common issues users 
 
 **How to Contact:**
 
-**Email:** support@serelo.com
+**Email:** support@artemisinnovations.co.za
 
 **Include:**
 1. Your account email
@@ -720,7 +720,7 @@ If issue persists:
    - Detailed how-tos
 
 2. **Contact Support**
-   - support@serelo.com
+   - support@artemisinnovations.co.za
    - Include details and screenshots
 
 3. **Join Community** (Coming Soon)

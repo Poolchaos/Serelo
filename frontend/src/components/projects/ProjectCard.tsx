@@ -10,9 +10,11 @@
  * Project Card Component
  * Displays individual project with stats and actions
  */
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Project } from '../../services/projectService';
 import { trackNavigation } from '../../services/analyticsService';
+import { ConfirmationModal } from '../ConfirmationModal';
 
 interface ProjectCardProps {
   project: Project;
@@ -21,6 +23,8 @@ interface ProjectCardProps {
 }
 
 export function ProjectCard({ project, onDelete, onEdit }: ProjectCardProps) {
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+
   const formatDate = (dateString: string) => {
     return new Date(dateString).toLocaleDateString('en-US', {
       year: 'numeric',
@@ -31,9 +35,14 @@ export function ProjectCard({ project, onDelete, onEdit }: ProjectCardProps) {
 
   const handleDelete = (e: React.MouseEvent) => {
     e.preventDefault();
-    if (onDelete && confirm(`Delete project "${project.name}"?`)) {
+    setShowDeleteConfirm(true);
+  };
+
+  const confirmDelete = () => {
+    if (onDelete) {
       onDelete(project.id);
     }
+    setShowDeleteConfirm(false);
   };
 
   const handleEdit = (e: React.MouseEvent) => {
@@ -44,27 +53,28 @@ export function ProjectCard({ project, onDelete, onEdit }: ProjectCardProps) {
   };
 
   return (
-    <Link
-      to={`/projects/${project.id}`}
-      className="block bg-white rounded-lg border border-gray-200 hover:border-blue-300 hover:shadow-md transition-all duration-200"
-      onClick={() => {
-        // Track project card click from dashboard
-        trackNavigation.projectCardClick(project.id, project.name);
-      }}
-    >
-      <div className="p-6">
-        {/* Header */}
-        <div className="flex items-start justify-between mb-3">
-          <div className="flex-1 min-w-0">
-            <h3 className="text-lg font-semibold text-gray-900 truncate">
-              {project.name}
-            </h3>
-            {project.description && (
-              <p className="mt-1 text-sm text-gray-600 line-clamp-2">
-                {project.description}
-              </p>
-            )}
-          </div>
+    <>
+      <Link
+        to={`/projects/${project.id}`}
+        className="block bg-white rounded-lg border border-gray-200 hover:border-blue-300 hover:shadow-md transition-all duration-200"
+        onClick={() => {
+          // Track project card click from dashboard
+          trackNavigation.projectCardClick(project.id, project.name);
+        }}
+      >
+        <div className="p-6">
+          {/* Header */}
+          <div className="flex items-start justify-between mb-3">
+            <div className="flex-1 min-w-0">
+              <h3 className="text-lg font-semibold text-gray-900 truncate">
+                {project.name}
+              </h3>
+              {project.description && (
+                <p className="mt-1 text-sm text-gray-600 line-clamp-2">
+                  {project.description}
+                </p>
+              )}
+            </div>
 
           {/* Actions Dropdown */}
           <div className="ml-4 flex items-center space-x-2">
@@ -127,5 +137,18 @@ export function ProjectCard({ project, onDelete, onEdit }: ProjectCardProps) {
         </div>
       </div>
     </Link>
+
+    {/* Delete Confirmation Modal */}
+    <ConfirmationModal
+      isOpen={showDeleteConfirm}
+      onClose={() => setShowDeleteConfirm(false)}
+      onConfirm={confirmDelete}
+      title="Delete Project"
+      message={`Are you sure you want to delete "${project.name}"? This action cannot be undone.`}
+      confirmText="Delete"
+      cancelText="Cancel"
+      variant="danger"
+    />
+  </>
   );
 }

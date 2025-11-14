@@ -16,6 +16,7 @@ import { ProjectsList } from '../components/projects/ProjectsList';
 import { projectService, Project } from '../services/projectService';
 import { Banner } from '../components/common/Banner';
 import { AccessibleButton } from '../components/AccessibleButton';
+import { AlertModal } from '../components/AlertModal';
 import { logger } from '../utils/logger';
 
 const log = logger.child({ component: 'ProjectsPage' });
@@ -24,6 +25,7 @@ export function ProjectsPage() {
   const [projects, setProjects] = useState<Project[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [alertMessage, setAlertMessage] = useState<string | null>(null);
 
   useEffect(() => {
     document.title = 'Projects - Serelo';
@@ -63,7 +65,7 @@ export function ProjectsPage() {
       setProjects(projects.filter((p) => p.id !== id));
     } catch (err) {
       log.error('Error deleting project', { error: err, projectId: id });
-      alert(err instanceof Error ? err.message : 'Failed to delete project');
+      setAlertMessage(err instanceof Error ? err.message : 'Failed to delete project');
     }
   };
 
@@ -101,6 +103,14 @@ export function ProjectsPage() {
           onDeleteProject={handleDeleteProject}
         />
       </div>
+
+      {/* Error Alert Modal */}
+      <AlertModal
+        isOpen={!!alertMessage}
+        onClose={() => setAlertMessage(null)}
+        message={alertMessage || ''}
+        variant="error"
+      />
     </Layout>
   );
 }

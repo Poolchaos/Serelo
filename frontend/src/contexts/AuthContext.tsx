@@ -150,33 +150,58 @@ export function AuthProvider({ children }: AuthProviderProps) {
   // Initialize auth state on mount
   useEffect(() => {
     const initializeAuth = async () => {
+      const isReload = performance.navigation.type === 1;
+      const pageLoadType = isReload ? 'reload' : 'initial load';
+
+      log.info('Initializing auth state', {
+        pageLoadType,
+        timestamp: new Date().toISOString(),
+        userAgent: navigator.userAgent
+      });
+
+      // Log initial token status
+      authService.logTokenStatus();
+
       const existingToken = authService.getAccessToken();
       if (existingToken) {
+        log.info('Found existing access token', {
+          tokenLength: existingToken.length,
+          isExpired: authService.isTokenExpired(0),
+          timeUntilExpirationSeconds: authService.getTimeUntilExpiration()
+        });
+
         setToken(existingToken);
         // Fetch user immediately if token exists
         try {
           const response = await httpClient.get<User>('/api/v1/users/me');
           setUser(response.data);
+          log.info('User profile fetched successfully during initialization');
         } catch (error) {
           log.error('Failed to fetch user during initialization', { error });
           if (error instanceof HttpError && error.status === 401) {
+            log.warn('Access token returned 401, attempting refresh');
             // Token expired, try refresh
             try {
               const refreshSuccess = await authService.refreshAccessToken();
               if (refreshSuccess) {
+                log.info('Token refresh successful during initialization');
                 const newToken = authService.getAccessToken();
                 setToken(newToken);
                 const userResponse = await httpClient.get<User>('/api/v1/users/me');
                 setUser(userResponse.data);
+                log.info('User profile fetched after refresh');
+              } else {
+                log.warn('Token refresh returned false');
               }
             } catch (refreshError) {
-              log.info('Refresh token failed, user needs to login');
+              log.info('Refresh token failed, user needs to login', { error: refreshError });
               setToken(null);
               setUser(null);
             }
           }
         }
       } else {
+        log.info('No existing access token found, checking for refresh token');
         // Try to refresh token on app start
         try {
           const refreshSuccess = await authService.refreshAccessToken();

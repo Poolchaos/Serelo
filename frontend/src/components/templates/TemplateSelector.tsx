@@ -18,6 +18,7 @@ import { useState, useEffect } from 'react';
 import { Template, TemplateCategory, VariableValues } from '../../types/template';
 import { templateService } from '../../services/templateService';
 import { TemplateCard } from './TemplateCard';
+import { AlertModal } from '../AlertModal';
 import { DynamicVariableForm } from './DynamicVariableForm';
 import { Skeleton } from '../common/Skeleton';
 import { logger } from '../../utils/logger';
@@ -43,6 +44,7 @@ export function TemplateSelector({
   const [variableValues, setVariableValues] = useState<VariableValues>({});
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [alertMessage, setAlertMessage] = useState<string | null>(null);
 
   // Filters
   const [categoryFilter, setCategoryFilter] = useState<TemplateCategory | 'all'>('all');
@@ -116,7 +118,7 @@ export function TemplateSelector({
       .filter((v) => !variableValues[v.name] || variableValues[v.name] === '');
 
     if (missingRequired.length > 0) {
-      alert(`Please fill in all required fields: ${missingRequired.map((v) => v.label).join(', ')}`);
+      setAlertMessage(`Please fill in all required fields: ${missingRequired.map((v) => v.label).join(', ')}`);
       return;
     }
 
@@ -315,6 +317,14 @@ export function TemplateSelector({
           )}
         </div>
       </div>
+
+      {/* Alert Modal */}
+      <AlertModal
+        isOpen={!!alertMessage}
+        onClose={() => setAlertMessage(null)}
+        message={alertMessage || ''}
+        variant="warning"
+      />
     </div>
   );
 }

@@ -29,26 +29,28 @@ const log = logger.child({ component: 'BillingPage' });
 interface PlanTier {
   id: string;
   name: string;
-  price: number;
+  price: number | null;
   currency: string;
   words_limit: number;
   words_limit_display: string;
   max_users_display: string;
   features: string[];
   popular?: boolean;
+  contact_sales?: boolean;
 }
 
 interface ApiPlan {
   plan_type: string;
   name: string;
-  price: string;
+  price: string | null;
   currency: string;
-  word_limit: number;
-  word_limit_display: string;
+  post_limit: number;  // API returns post_limit (which is actually word limit)
+  post_limit_display: string;
   max_users: number;
   max_users_display: string;
   features: string[];
   is_popular?: boolean;
+  contact_sales?: boolean;
 }
 
 export function BillingPage() {
@@ -109,15 +111,16 @@ export function BillingPage() {
       const mappedPlans = response.data.map((plan: ApiPlan) => ({
         id: plan.plan_type,
         name: plan.name,
-        price: parseFloat(plan.price),
+        price: plan.price ? parseFloat(plan.price) : null,
         currency: plan.currency, // Use currency from API
-        words_limit: plan.word_limit,
-        words_limit_display: plan.word_limit_display,
-        max_users_display: plan.max_users_display,
-        features: plan.features,
-        popular: plan.is_popular || false
+        words_limit: plan.post_limit !== undefined ? plan.post_limit : 0,  // API returns post_limit for word limits
+        words_limit_display: plan.post_limit_display || '',
+        max_users_display: plan.max_users_display || '',
+        features: Array.isArray(plan.features) ? plan.features : [],
+        popular: plan.is_popular || false,
+        contact_sales: plan.contact_sales || false
       }));
-      log.debug('Mapped plans', { planCount: mappedPlans.length });
+      log.debug('Mapped plans', { planCount: mappedPlans.length, plans: mappedPlans });
       setPlans(mappedPlans);
     } catch (error) {
       log.error('Error loading plans', {
@@ -359,11 +362,13 @@ export function BillingPage() {
                   )}
                 </h3>
                 <p className={`text-sm ${subscription.status === 'cancelled' || subscription.cancel_at_period_end || subscription.downgrade_to ? 'text-warning-700' : 'text-primary-700'}`}>
-                  {usage && (
+                  {usage && usage.words_used !== undefined && usage.words_limit !== undefined ? (
                     <>
                       {usage.words_used.toLocaleString()}/{usage.words_limit === -1 ? 'Unlimited' : usage.words_limit.toLocaleString()} words used this month
-                      {usage.words_limit === -1 ? '' : ` (${usage.words_remaining.toLocaleString()} remaining)`}
+                      {usage.words_limit === -1 || usage.words_remaining === undefined ? '' : ` (${usage.words_remaining.toLocaleString()} remaining)`}
                     </>
+                  ) : (
+                    <span className="text-gray-500">Loading usage...</span>
                   )}
                 </p>
                 {subscription.downgrade_to && subscription.billing_cycle_end && (
@@ -455,7 +460,7 @@ export function BillingPage() {
         )}
 
         {/* Usage Stats */}
-        {usage && (
+        {usage && usage.words_used !== undefined && usage.words_limit !== undefined && (
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             <Card variant="default" padding="default">
               <div className="flex items-center">
@@ -501,7 +506,7 @@ export function BillingPage() {
                 <div className="ml-4">
                   <p className="text-sm font-medium text-gray-500">Remaining</p>
                   <p className="text-2xl font-bold text-gray-900">
-                    {usage.words_limit === -1 ? '∞' : usage.words_remaining.toLocaleString()}
+                    {usage.words_limit === -1 || usage.words_remaining === undefined ? '∞' : usage.words_remaining.toLocaleString()}
                   </p>
                 </div>
               </div>
@@ -573,21 +578,34 @@ export function BillingPage() {
               <div className="text-center">
                 <h3 className="text-2xl font-bold text-gray-900">{plan.name}</h3>
                 <div className="mt-4">
-                  <span className="text-4xl font-bold text-gray-900">
-                    {formatCurrency(plan.price)}
-                  </span>
-                  <span className="text-gray-500">/month</span>
+                  {plan.contact_sales ? (
+                    <>
+                      <span className="text-3xl font-bold text-gray-900">Contact Sales</span>
+                      <p className="text-sm text-gray-600 mt-2">Custom pricing for your needs</p>
+                    </>
+                  ) : (
+                    <>
+                      <span className="text-4xl font-bold text-gray-900">
+                        {plan.price !== null ? formatCurrency(plan.price) : 'N/A'}
+                      </span>
+                      <span className="text-gray-500">/month</span>
+                    </>
+                  )}
                 </div>
                 <p className="mt-2 text-sm text-gray-600">
-                  {plan.words_limit_display || `${plan.words_limit.toLocaleString()} words per month`}
+                  {plan.words_limit_display || (
+                    plan.words_limit === -1 ? 'Unlimited words' :
+                    plan.words_limit !== undefined ? `${plan.words_limit.toLocaleString()} words per month` :
+                    'Loading...'
+                  )}
                 </p>
                 <p className="text-xs text-gray-500">
-                  (~{Math.floor(plan.words_limit / 1500)} posts estimated)
+                  {plan.words_limit === -1 || plan.words_limit === undefined ? '' : `(~${Math.floor(plan.words_limit / 1500)} posts estimated)`}
                 </p>
               </div>
 
               <ul className="mt-8 space-y-4">
-                {plan.features.map((feature, index) => (
+                {plan.features && Array.isArray(plan.features) && plan.features.map((feature, index) => (
                   <li key={index} className="flex items-start">
                     <svg className="flex-shrink-0 h-5 w-5 text-success-500 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
@@ -616,6 +634,20 @@ export function BillingPage() {
                   >
                     Free Plan
                   </AccessibleButton>
+                ) : plan.contact_sales ? (
+                  // Enterprise plan - Contact Sales
+                  <a
+                    href="mailto:sales@artemisinnovations.co.za?subject=Enterprise Plan Inquiry"
+                    className="block w-full"
+                  >
+                    <AccessibleButton
+                      variant="primary"
+                      size="lg"
+                      className="w-full bg-purple-600 hover:bg-purple-700"
+                    >
+                      Contact Sales
+                    </AccessibleButton>
+                  </a>
                 ) : subscription?.cancel_at_period_end && subscription?.status === 'active' ? (
                   // User has cancelled but still in grace period - prevent resubscription
                   <div className="space-y-2">

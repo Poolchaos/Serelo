@@ -106,6 +106,17 @@ class AuthService {
       // Store only access token (refresh token in cookie)
       localStorage.setItem('access_token', data.access_token);
 
+      // Store token expiration time for monitoring (default 15 min if not provided)
+      const expiresIn = data.expires_in || 900; // 900 seconds = 15 minutes
+      const expiresAt = Date.now() + (expiresIn * 1000);
+      localStorage.setItem('access_token_expires_at', expiresAt.toString());
+
+      log.info('Access token stored', {
+        expiresIn: `${expiresIn}s`,
+        expiresAt: new Date(expiresAt).toISOString(),
+        willExpireIn: `${Math.floor(expiresIn / 60)} minutes`
+      });
+
       // Fetch new CSRF token after login (don't block on failure)
       try {
         await csrfService.fetchToken();
@@ -350,10 +361,17 @@ class AuthService {
       // Update access token
       localStorage.setItem('access_token', data.access_token);
 
+      // Update token expiration time
+      const expiresIn = data.expires_in || 900; // 900 seconds = 15 minutes
+      const expiresAt = Date.now() + (expiresIn * 1000);
+      localStorage.setItem('access_token_expires_at', expiresAt.toString());
+
       log.info('Token refresh successful', {
         endTime,
-        tokenType: data.token_type,
-        expiresIn: data.expires_in
+        expiresIn: `${expiresIn}s`,
+        expiresAt: new Date(expiresAt).toISOString(),
+        willExpireIn: `${Math.floor(expiresIn / 60)} minutes`,
+        tokenType: data.token_type
       });
 
       auditLogger.logAuthEvent(
@@ -512,6 +530,69 @@ class AuthService {
       log.error('Password reset confirmation error', { error });
       throw error;
     }
+  }
+
+  /**
+   * Check if access token is expired or will expire soon
+   */
+  isTokenExpired(bufferSeconds: number = 60): boolean {
+    const expiresAt = localStorage.getItem('access_token_expires_at');
+    if (!expiresAt) {
+      log.warn('No token expiration time found in localStorage');
+      return true;
+    }
+
+    const expirationTime = parseInt(expiresAt, 10);
+    const now = Date.now();
+    const timeUntilExpiration = expirationTime - now;
+    const isExpired = timeUntilExpiration <= (bufferSeconds * 1000);
+
+    if (isExpired) {
+      log.warn('Access token expired or expiring soon', {
+        expiresAt: new Date(expirationTime).toISOString(),
+        now: new Date(now).toISOString(),
+        timeUntilExpirationSeconds: Math.floor(timeUntilExpiration / 1000),
+        bufferSeconds
+      });
+    }
+
+    return isExpired;
+  }
+
+  /**
+   * Get time until token expiration
+   */
+  getTimeUntilExpiration(): number | null {
+    const expiresAt = localStorage.getItem('access_token_expires_at');
+    if (!expiresAt) {
+      return null;
+    }
+
+    const expirationTime = parseInt(expiresAt, 10);
+    const now = Date.now();
+    const timeUntilExpiration = expirationTime - now;
+
+    return Math.floor(timeUntilExpiration / 1000); // Return seconds
+  }
+
+  /**
+   * Log current token status
+   */
+  logTokenStatus(): void {
+    const hasAccessToken = !!localStorage.getItem('access_token');
+    const expiresAt = localStorage.getItem('access_token_expires_at');
+    const timeUntilExpiration = this.getTimeUntilExpiration();
+    const hasRefreshCookie = document.cookie.includes('refresh_token');
+
+    log.info('Token status check', {
+      hasAccessToken,
+      hasRefreshCookie,
+      expiresAt: expiresAt ? new Date(parseInt(expiresAt, 10)).toISOString() : 'unknown',
+      timeUntilExpirationSeconds: timeUntilExpiration,
+      timeUntilExpirationMinutes: timeUntilExpiration ? Math.floor(timeUntilExpiration / 60) : null,
+      isExpired: this.isTokenExpired(0),
+      isExpiringSoon: this.isTokenExpired(300) // 5 minutes
+    });
   }
 }
 

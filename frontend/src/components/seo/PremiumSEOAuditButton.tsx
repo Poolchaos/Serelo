@@ -15,6 +15,7 @@
 import { useState } from 'react';
 import { useUserPlan } from '../../hooks/useUserPlan';
 import { logger } from '../../utils/logger';
+import { AlertModal } from '../AlertModal';
 
 const log = logger.child({ component: 'PremiumSEOAuditButton' });
 
@@ -26,6 +27,7 @@ interface PremiumSEOAuditButtonProps {
 export function PremiumSEOAuditButton({ postId, onUpgradeClick }: PremiumSEOAuditButtonProps) {
   const { subscription } = useUserPlan();
   const [showModal, setShowModal] = useState(false);
+  const [showComingSoonAlert, setShowComingSoonAlert] = useState(false);
 
   // Premium SEO Audit is available on Pro tier
   const isProfessional = subscription?.plan_type === 'pro';
@@ -34,7 +36,7 @@ export function PremiumSEOAuditButton({ postId, onUpgradeClick }: PremiumSEOAudi
     if (isProfessional) {
       // Phase 3: This will trigger the actual premium audit
       log.debug('Premium audit will be implemented in Phase 3', { postId });
-      alert('Premium SEO Audit feature coming soon in Phase 3!');
+      setShowComingSoonAlert(true);
     } else {
       // Track analytics event (Phase 1.5 validation)
       trackPremiumAuditClick();
@@ -156,6 +158,14 @@ export function PremiumSEOAuditButton({ postId, onUpgradeClick }: PremiumSEOAudi
           </div>
         </div>
       )}
+
+      {/* Coming Soon Alert */}
+      <AlertModal
+        isOpen={showComingSoonAlert}
+        onClose={() => setShowComingSoonAlert(false)}
+        message="Premium SEO Audit feature coming soon in Phase 3!"
+        variant="info"
+      />
     </>
   );
 }
