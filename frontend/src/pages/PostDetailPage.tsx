@@ -860,9 +860,11 @@ ${post.bodyMd.split('\n').map(line => {
 
               {/* Version History Button */}
               <button
+                data-testid="versions-button"
                 onClick={() => setShowVersionHistory(true)}
                 className="btn btn-secondary flex items-center gap-2"
                 title="View version history"
+                aria-label="View version history"
               >
                 <History className="w-4 h-4" />
                 Versions
