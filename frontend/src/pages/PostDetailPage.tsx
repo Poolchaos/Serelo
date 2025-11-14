@@ -36,6 +36,7 @@ import { MagicEditToolbar } from '../components/posts/MagicEditToolbar';
 import { VersionHistoryPanel } from '../components/posts/VersionHistoryPanel';
 import { NeedsInputBanner } from '../components/posts/NeedsInputBanner';
 import { NeedsInputList } from '../components/posts/NeedsInputList';
+import { GenerationConfigDisplay } from '../components/posts/GenerationConfigDisplay';
 import { useTextSelection } from '../hooks/useTextSelection';
 import toast from 'react-hot-toast';
 import { logger } from '../utils/logger';
@@ -995,6 +996,11 @@ ${post.bodyMd.split('\n').map(line => {
               sourceTokensUsed={post.sourceTokensUsed}
               sourceTruncated={post.sourceTruncated}
             />
+          )}
+
+          {/* Generation Config Display (Post Regeneration Phase 1) */}
+          {post.generationConfig && (
+            <GenerationConfigDisplay config={post.generationConfig} />
           )}
 
           {/* Post Content */}
