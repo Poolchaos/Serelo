@@ -786,6 +786,132 @@ class EmailService:
 
         return await self._send_email(to_email, subject, text_body, html_body)
 
+    async def send_plan_downgrade_warning_email(
+        self,
+        to_email: str,
+        user_name: str,
+        days_remaining: int,
+        downgrade_date: datetime,
+        current_plan: str,
+        downgrade_to_plan: str,
+        connected_accounts: list,
+        scheduled_posts_count: int
+    ) -> bool:
+        """Send warning email about upcoming plan downgrade (not cancellation).
+
+        This is specifically for plan changes (e.g., Pro to Starter), not for
+        cancellations that downgrade to Free. Includes option to cancel the downgrade.
+
+        Args:
+            to_email: Recipient email address
+            user_name: User's name
+            days_remaining: Days until downgrade (7, 3, or 1)
+            downgrade_date: Date when downgrade will occur
+            current_plan: Current subscription plan
+            downgrade_to_plan: Plan user is downgrading to
+            connected_accounts: List of connected social accounts
+            scheduled_posts_count: Number of scheduled posts that will be cancelled
+
+        Returns:
+            True if email sent successfully, False otherwise
+        """
+        # Adjust urgency based on days remaining
+        urgency_color = "#dc2626" if days_remaining == 1 else "#f59e0b" if days_remaining == 3 else "#2563eb"
+        urgency_bg = "#fef2f2" if days_remaining == 1 else "#fef3c7" if days_remaining == 3 else "#eff6ff"
+
+        days_text = "1 day" if days_remaining == 1 else f"{days_remaining} days"
+        subject = f"⚠️ Your Plan Changes to {downgrade_to_plan.upper()} in {days_text}"
+
+        # Format accounts list
+        accounts_html = ""
+        if connected_accounts:
+            accounts_html = "<ul style='margin: 10px 0; padding-left: 20px;'>"
+            for account in connected_accounts[:5]:  # Show first 5
+                platform = account.get("platform", "Unknown").capitalize()
+                account_name = account.get("account_name", "Unknown")
+                accounts_html += f"<li>{platform}: {account_name}</li>"
+            if len(connected_accounts) > 5:
+                accounts_html += f"<li><em>...and {len(connected_accounts) - 5} more</em></li>"
+            accounts_html += "</ul>"
+
+        html_body = f"""
+        <!DOCTYPE html>
+        <html>
+        <head>
+            <meta charset="utf-8">
+            <title>Plan Downgrade Notice</title>
+        </head>
+        <body style="font-family: Arial, sans-serif; line-height: 1.6; color: #333;">
+            <div style="max-width: 600px; margin: 0 auto; padding: 20px;">
+                <h1 style="color: {urgency_color};">⚠️ Plan Change in {days_text}</h1>
+
+                <p>Hello {user_name},</p>
+
+                <p>This is a reminder that your plan will change from <strong>{current_plan.upper()}</strong> to <strong>{downgrade_to_plan.upper()}</strong> on <strong>{downgrade_date.strftime('%B %d, %Y')}</strong>.</p>
+
+                <div style="background-color: {urgency_bg}; border-left: 4px solid {urgency_color}; padding: 15px; margin: 20px 0;">
+                    <h3 style="margin-top: 0; color: {urgency_color};">What Will Change:</h3>
+                    <ul style="margin: 10px 0;">
+                        <li><strong>{scheduled_posts_count}</strong> scheduled posts exceeding your new limit will be cancelled</li>
+                        <li>Some features will be limited or unavailable on the {downgrade_to_plan.upper()} plan</li>
+                        <li>Your connected accounts ({len(connected_accounts)} total) will remain active</li>
+                    </ul>
+                </div>
+
+                <h3>Your Connected Social Accounts:</h3>
+                {accounts_html}
+
+                <h3>Features You'll Lose:</h3>
+                <ul style="margin: 10px 0; padding-left: 20px;">
+                    <li>Some advanced AI features</li>
+                    <li>Higher post generation limits</li>
+                    <li>Advanced scheduling options</li>
+                    <li>Priority support (depending on plan)</li>
+                </ul>
+
+                <div style="background-color: #dcfce7; border-left: 4px solid #16a34a; padding: 15px; margin: 20px 0;">
+                    <h3 style="margin-top: 0; color: #16a34a;">Changed Your Mind?</h3>
+                    <p style="margin-bottom: 15px;">You can cancel this downgrade and keep your current {current_plan.upper()} plan.</p>
+                    <a href="{self.frontend_url}/billing" style="display: inline-block; background-color: #16a34a; color: white; padding: 12px 24px; text-decoration: none; border-radius: 5px; margin-top: 10px; font-weight: bold;">Cancel Downgrade</a>
+                </div>
+
+                <p style="margin-top: 30px; color: #666; font-size: 14px;">
+                    If you're happy with the plan change, you don't need to do anything. The change will happen automatically on {downgrade_date.strftime('%B %d, %Y')}.
+                </p>
+
+                <p style="color: #666; font-size: 14px;">
+                    Best regards,<br>
+                    The Serelo Team
+                </p>
+            </div>
+        </body>
+        </html>
+        """
+
+        text_body = f"""
+        ⚠️ Plan Change in {days_text}
+
+        Hello {user_name},
+
+        This is a reminder that your plan will change from {current_plan.upper()} to {downgrade_to_plan.upper()} on {downgrade_date.strftime('%B %d, %Y')}.
+
+        What Will Change:
+        - {scheduled_posts_count} scheduled posts exceeding your new limit will be cancelled
+        - Some features will be limited or unavailable on the {downgrade_to_plan.upper()} plan
+        - Your connected accounts ({len(connected_accounts)} total) will remain active
+
+        Changed Your Mind?
+        You can cancel this downgrade and keep your current {current_plan.upper()} plan.
+        Visit: {self.frontend_url}/billing
+
+        If you're happy with the plan change, you don't need to do anything.
+
+        Best regards,
+        The Serelo Team
+        """
+
+        return await self._send_email(to_email, subject, text_body, html_body)
+
     async def send_inactive_account_warning_email(
         self,
         to_email: str,

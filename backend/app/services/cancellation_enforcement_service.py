@@ -194,14 +194,14 @@ class CancellationEnforcementService:
 
             # Send appropriate warning email
             if is_downgrade and downgrade_to_plan:
-                # For now, use the same email method but with context about plan change
-                # TODO: Create dedicated send_plan_downgrade_warning_email method
-                email_sent = await self.email_service.send_downgrade_warning_email(
+                # Use dedicated method for plan downgrade warnings
+                email_sent = await self.email_service.send_plan_downgrade_warning_email(
                     to_email=user["email"],
                     user_name=user.get("name", ""),
                     days_remaining=days_remaining,
                     downgrade_date=billing_cycle_end,
-                    current_plan=f"{current_plan} (downgrading to {downgrade_to_plan})",
+                    current_plan=current_plan,
+                    downgrade_to_plan=downgrade_to_plan,
                     connected_accounts=connected_accounts,
                     scheduled_posts_count=scheduled_posts_count
                 )
