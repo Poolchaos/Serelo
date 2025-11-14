@@ -9,6 +9,7 @@ from datetime import datetime
 from typing import Annotated, List, Optional
 import csv
 import io
+import logging
 
 from fastapi import APIRouter, HTTPException, status, Depends, Request, UploadFile, File, Query
 from bson import ObjectId
@@ -21,6 +22,8 @@ from app.models.project import Project
 from app.core.plan_gating import require_feature, Feature
 from app.schemas.billing import PlanType
 from app.services.link_validation_service import get_link_validation_service
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/projects/{project_id}/links", tags=["Link Library"])
 
@@ -226,6 +229,19 @@ async def create_link(
 
     result = await db.internal_links.insert_one(link_data)
     link_data["_id"] = result.inserted_id
+
+    # Trigger background validation for external URLs
+    if request.target_url.startswith(("http://", "https://")):
+        try:
+            validation_service = get_link_validation_service(db)
+            # Fire and forget - don't wait for validation
+            import asyncio
+            asyncio.create_task(
+                validation_service.validate_url(request.target_url)
+            )
+        except Exception as e:
+            # Log but don't fail link creation
+            logger.warning(f"Background validation failed for {request.target_url}: {e}")
 
     return LinkResponse(
         _id=str(link_data["_id"]),
@@ -469,6 +485,19 @@ async def update_link(
         {"$set": update_data}
     )
 
+    # Trigger background validation if target URL changed to an external URL
+    if request.target_url is not None and request.target_url.startswith(("http://", "https://")):
+        try:
+            validation_service = get_link_validation_service(db)
+            # Fire and forget - don't wait for validation
+            import asyncio
+            asyncio.create_task(
+                validation_service.validate_url(request.target_url)
+            )
+        except Exception as e:
+            # Log but don't fail link update
+            logger.warning(f"Background validation failed for {request.target_url}: {e}")
+
     # Get updated link
     updated_link = await db.internal_links.find_one({"_id": ObjectId(link_id)})
 
@@ -707,6 +736,21 @@ async def import_links_csv(
             errors.append({"row": row_num, "error": str(e)})
             skipped += 1
 
+    # Trigger background validation for all imported external URLs
+    external_urls = [url for url in existing_urls if url.startswith(("http://", "https://"))]
+    if external_urls:
+        try:
+            validation_service = get_link_validation_service(db)
+            # Fire and forget - validate all imported URLs
+            import asyncio
+            asyncio.create_task(
+                validation_service.validate_multiple_urls(list(external_urls))
+            )
+            logger.info(f"Triggered validation for {len(external_urls)} external URLs from CSV import")
+        except Exception as e:
+            # Log but don't fail import
+            logger.warning(f"Background validation failed for CSV import: {e}")
+
     return CSVImportResponse(
         imported=imported,
         skipped=skipped,
@@ -766,7 +810,7 @@ async def validate_url(
     - SSL certificate validity
     - Redirect chains
     - Canonical URL extraction
-    
+
     Results are cached for 7 days unless force_recheck is True.
     """
     # Verify project ownership
@@ -774,7 +818,7 @@ async def validate_url(
         "_id": ObjectId(project_id),
         "userId": ObjectId(current_user["_id"])
     })
-    
+
     if not project:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -783,11 +827,11 @@ async def validate_url(
 
     # Get validation service
     validation_service = get_link_validation_service(db)
-    
+
     # Validate the URL
     result = await validation_service.validate_url(
         body.url,
         force_recheck=body.force_recheck
     )
-    
+
     return LinkValidationResponse(**result)
