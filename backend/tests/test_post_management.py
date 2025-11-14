@@ -363,6 +363,7 @@ async def test_regenerate_post_success(authenticated_client, generated_post, tes
 
         response = await authenticated_client.post(
             f"/api/v1/posts/{generated_post['id']}/regenerate",
+            json={},  # Empty body uses original config
         )
 
         assert response.status_code == 202
@@ -375,6 +376,66 @@ async def test_regenerate_post_success(authenticated_client, generated_post, tes
         new_post = await test_db.posts.find_one({"_id": ObjectId(data["postId"])})
         assert new_post is not None
         assert new_post["generationConfig"] == generated_post["generationConfig"]
+
+
+@pytest.mark.asyncio
+async def test_regenerate_post_with_modified_config(authenticated_client, generated_post, test_db):
+    """Test regeneration with modified configuration parameters."""
+    with patch("app.api.v1.posts.generate_post") as mock_task:
+        mock_task.apply_async.return_value = MagicMock(id="test-task-id")
+
+        # Regenerate with modified config
+        modified_config = {
+            "topic": "Modified Topic",
+            "voice": "Casual",
+            "customInstructions": "Be more concise",
+            "targetWordCount": 1000,
+            "channel": "linkedin",
+            "includeImagePlaceholder": True,
+        }
+
+        response = await authenticated_client.post(
+            f"/api/v1/posts/{generated_post['id']}/regenerate",
+            json=modified_config,
+        )
+
+        assert response.status_code == 202
+        data = response.json()
+
+        # Verify new post has modified config
+        new_post = await test_db.posts.find_one({"_id": ObjectId(data["postId"])})
+        assert new_post is not None
+        assert new_post["generationConfig"]["topic"] == "Modified Topic"
+        assert new_post["generationConfig"]["voice"] == "Casual"
+        assert new_post["generationConfig"]["customInstructions"] == "Be more concise"
+        assert new_post["generationConfig"]["targetWordCount"] == 1000
+        assert new_post["generationConfig"]["channel"] == "linkedin"
+        assert new_post["generationConfig"]["includeImagePlaceholder"] is True
+        
+        # Verify original fields are preserved if not modified
+        assert new_post["generationConfig"]["sourceIds"] == generated_post["generationConfig"]["sourceIds"]
+
+
+@pytest.mark.asyncio
+async def test_regenerate_post_partial_config_override(authenticated_client, generated_post, test_db):
+    """Test regeneration with only some config fields modified."""
+    with patch("app.api.v1.posts.generate_post") as mock_task:
+        mock_task.apply_async.return_value = MagicMock(id="test-task-id")
+
+        # Only modify voice, keep everything else
+        response = await authenticated_client.post(
+            f"/api/v1/posts/{generated_post['id']}/regenerate",
+            json={"voice": "Witty"},
+        )
+
+        assert response.status_code == 202
+        data = response.json()
+
+        # Verify new post has modified voice but original other fields
+        new_post = await test_db.posts.find_one({"_id": ObjectId(data["postId"])})
+        assert new_post["generationConfig"]["voice"] == "Witty"
+        assert new_post["generationConfig"]["topic"] == generated_post["generationConfig"]["topic"]
+        assert new_post["generationConfig"]["sourceIds"] == generated_post["generationConfig"]["sourceIds"]
 
 
 @pytest.mark.asyncio
