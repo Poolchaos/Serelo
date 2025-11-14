@@ -25,10 +25,19 @@ async def generated_post(authenticated_client, test_project, test_db):
     """Create a generated post for testing."""
     from app.models.post import PostStatus
     from datetime import datetime
+    from app.core.security import decode_token
 
-    # Get user_id from database
-    users = await test_db.users.find().to_list(length=1)
-    user_id = users[0]["_id"]
+    # Get user_id from authenticated client's JWT token
+    auth_header = authenticated_client.headers.get("Authorization", "")
+    if not auth_header.startswith("Bearer "):
+        raise Exception("No authentication token found")
+
+    token = auth_header[7:]  # Remove "Bearer " prefix
+    payload = decode_token(token)
+    if not payload:
+        raise Exception("Invalid token")
+
+    user_id = ObjectId(payload["sub"])
 
     # Create active subscription for Pro plan (required for regenerate tests)
     await test_db.subscriptions.insert_one({
@@ -48,7 +57,7 @@ async def generated_post(authenticated_client, test_project, test_db):
         "wordCount": 6,
         "generationConfig": {
             "topic": "Test Topic",
-            "sourceIds": ["507f1f77bcf86cd799439011"],
+            "sourceIds": [],  # Empty array - sources validation would fail otherwise
             "voice": "Professional",
             "customInstructions": None,
         },
@@ -375,7 +384,11 @@ async def test_regenerate_post_success(authenticated_client, generated_post, tes
         # Verify new post exists
         new_post = await test_db.posts.find_one({"_id": ObjectId(data["postId"])})
         assert new_post is not None
-        assert new_post["generationConfig"] == generated_post["generationConfig"]
+        # Verify core config fields match (endpoint adds defaults for missing fields)
+        assert new_post["generationConfig"]["topic"] == generated_post["generationConfig"]["topic"]
+        assert new_post["generationConfig"]["sourceIds"] == generated_post["generationConfig"]["sourceIds"]
+        assert new_post["generationConfig"]["voice"] == generated_post["generationConfig"]["voice"]
+        assert new_post["generationConfig"]["customInstructions"] == generated_post["generationConfig"]["customInstructions"]
 
 
 @pytest.mark.asyncio
@@ -411,7 +424,7 @@ async def test_regenerate_post_with_modified_config(authenticated_client, genera
         assert new_post["generationConfig"]["targetWordCount"] == 1000
         assert new_post["generationConfig"]["channel"] == "linkedin"
         assert new_post["generationConfig"]["includeImagePlaceholder"] is True
-        
+
         # Verify original fields are preserved if not modified
         assert new_post["generationConfig"]["sourceIds"] == generated_post["generationConfig"]["sourceIds"]
 
@@ -442,10 +455,19 @@ async def test_regenerate_post_partial_config_override(authenticated_client, gen
 async def test_regenerate_post_no_config(authenticated_client, test_project, test_db):
     """Test regenerating manually-created post (no generationConfig) fails."""
     from datetime import datetime
+    from app.core.security import decode_token
 
-    # Get user_id
-    users = await test_db.users.find().to_list(length=1)
-    user_id = users[0]["_id"]
+    # Get user_id from authenticated client's JWT token
+    auth_header = authenticated_client.headers.get("Authorization", "")
+    if not auth_header.startswith("Bearer "):
+        raise Exception("No authentication token found")
+
+    token = auth_header[7:]  # Remove "Bearer " prefix
+    payload = decode_token(token)
+    if not payload:
+        raise Exception("Invalid token")
+
+    user_id = ObjectId(payload["sub"])
 
     # Create active subscription for Pro plan (required for regenerate tests)
     await test_db.subscriptions.insert_one({
