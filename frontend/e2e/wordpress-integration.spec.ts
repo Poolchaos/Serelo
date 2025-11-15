@@ -302,8 +302,8 @@ test.describe('WordPress Integration', () => {
     // Select connection
     await page.selectOption('select', 'wp-conn');
 
-    // Wait for categories/tags to load
-    await page.waitForTimeout(1000);
+    // Wait for categories/tags to load (deterministic wait for network idle)
+    await page.waitForLoadState('networkidle', { timeout: 3000 }).catch(() => {});
 
     // Select publish status (if available)
     const statusSelect = page.locator('select:has-text("Draft"), select:has-text("Publish")');

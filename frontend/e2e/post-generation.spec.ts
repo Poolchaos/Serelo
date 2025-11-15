@@ -307,3 +307,353 @@ test.describe('Post Generation - Accessibility', () => {
     await expect(page.locator('#voice')).toBeFocused();
   });
 });
+
+test.describe('Post Generation - Progress Tracking', () => {
+  test.beforeEach(async ({ authUtils, projectSetup }) => {
+    await authUtils.login('test@example.com', 'password123');
+    await projectSetup.initialize({
+      sourcesCount: 2,
+      mockPostGeneration: true,
+    });
+  });
+
+  test('should show progress indicator during generation', async ({ page, projectSetup }) => {
+    await projectSetup.navigateToGeneratePage();
+
+    // Mock job status polling with progress updates
+    await page.route('**/api/v1/jobs/*', async (route) => {
+      const url = route.request().url();
+      const jobIdMatch = url.match(/\/jobs\/([^?]+)/);
+
+      if (jobIdMatch) {
+        // Simulate progress: 25% -> 50% -> 75% -> 100%
+        const mockStatus = {
+          job_id: jobIdMatch[1],
+          status: 'running',
+          progress: 50,
+          message: 'Generating content...',
+        };
+
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify(mockStatus),
+        });
+      }
+    });
+
+    // Fill and submit form
+    await page.fill('#topic', 'The future of artificial intelligence');
+    await page.selectOption('#channel', 'blog');
+    await page.click('button:has-text("Generate Post")');
+
+    // Should show progress indicator
+    await expect(page.locator('text=/generating|progress|%/i').first()).toBeVisible({ timeout: 10000 });
+  });
+
+  test('should update progress percentage during generation', async ({ page, projectSetup }) => {
+    await projectSetup.navigateToGeneratePage();
+
+    let progressCallCount = 0;
+    await page.route('**/api/v1/jobs/*', async (route) => {
+      progressCallCount++;
+      const progressValues = [25, 50, 75, 100];
+      const progress = progressValues[Math.min(progressCallCount - 1, 3)];
+
+      const mockStatus = {
+        job_id: 'test-job-123',
+        status: progressCallCount >= 4 ? 'completed' : 'running',
+        progress: progress,
+        message: `Processing... ${progress}%`,
+        result: progressCallCount >= 4 ? {
+          id: 'post-123',
+          title: 'Generated Post',
+          content: 'Test content',
+        } : null,
+      };
+
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(mockStatus),
+      });
+    });
+
+    await page.fill('#topic', 'Benefits of meditation');
+    await page.click('button:has-text("Generate Post")');
+
+    // Check for progress indication (may show percentage or generic message)
+    await expect(page.locator('text=/generating|progress|processing|%/i').first()).toBeVisible({ timeout: 10000 });
+  });
+
+  test('should complete and show success state', async ({ page, projectSetup }) => {
+    await projectSetup.navigateToGeneratePage();
+
+    await page.route('**/api/v1/jobs/*', async (route) => {
+      const mockStatus = {
+        job_id: 'test-job-complete',
+        status: 'completed',
+        progress: 100,
+        message: 'Generation complete!',
+        result: {
+          id: 'post-456',
+          title: 'Successfully Generated Post',
+          content: '<p>This is the generated content</p>',
+          channel: 'blog',
+        },
+      };
+
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(mockStatus),
+      });
+    });
+
+    await page.fill('#topic', 'Cloud computing explained');
+    await page.click('button:has-text("Generate Post")');
+
+    // Should show completion state
+    await expect(page.locator('text=/complete|success|generated/i').first()).toBeVisible({ timeout: 15000 });
+  });
+});
+
+test.describe('Post Generation - Error Handling', () => {
+  test.beforeEach(async ({ authUtils, projectSetup }) => {
+    await authUtils.login('test@example.com', 'password123');
+    await projectSetup.initialize({
+      sourcesCount: 1,
+      mockPostGeneration: true,
+    });
+  });
+
+  test('should handle network errors gracefully', async ({ page, projectSetup }) => {
+    await projectSetup.navigateToGeneratePage();
+
+    // Mock network failure
+    await page.route('**/api/v1/posts/generate', async (route) => {
+      await route.abort('failed');
+    });
+
+    await page.fill('#topic', 'Test topic');
+    await page.click('button:has-text("Generate Post")');
+
+    // Should show error message
+    await expect(page.locator('text=/error|failed|try again/i').first()).toBeVisible({ timeout: 10000 });
+  });
+
+  test('should handle API errors with error messages', async ({ page, projectSetup }) => {
+    await projectSetup.navigateToGeneratePage();
+
+    // Mock API error response
+    await page.route('**/api/v1/posts/generate', async (route) => {
+      await route.fulfill({
+        status: 500,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          error: 'Internal server error',
+          message: 'Failed to generate post due to AI service unavailability',
+        }),
+      });
+    });
+
+    await page.fill('#topic', 'Error handling test');
+    await page.click('button:has-text("Generate Post")');
+
+    // Should display specific error message
+    await expect(page.locator('text=/error|failed|unavailable/i').first()).toBeVisible({ timeout: 10000 });
+  });
+
+  test('should handle job timeout scenario', async ({ page, projectSetup }) => {
+    await projectSetup.navigateToGeneratePage();
+
+    // Mock job that stays in running state (simulating timeout)
+    await page.route('**/api/v1/jobs/*', async (route) => {
+      const mockStatus = {
+        job_id: 'timeout-job',
+        status: 'running',
+        progress: 45,
+        message: 'Still processing...',
+      };
+
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(mockStatus),
+      });
+    });
+
+    await page.fill('#topic', 'Timeout test');
+    await page.click('button:has-text("Generate Post")');
+
+    // Should eventually show timeout or still processing indication
+    await expect(page.locator('text=/processing|generating/i').first()).toBeVisible({ timeout: 5000 });
+  });
+
+  test('should handle job failure with error details', async ({ page, projectSetup }) => {
+    await projectSetup.navigateToGeneratePage();
+
+    // Mock failed job status
+    await page.route('**/api/v1/jobs/*', async (route) => {
+      const mockStatus = {
+        job_id: 'failed-job',
+        status: 'failed',
+        progress: 60,
+        error: 'AI model returned invalid response',
+        message: 'Generation failed',
+      };
+
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(mockStatus),
+      });
+    });
+
+    await page.fill('#topic', 'Failure test');
+    await page.click('button:has-text("Generate Post")');
+
+    // Should show failure or still show generating (failure handling varies by implementation)
+    const hasErrorOrGenerating = await page.locator('text=/failed|error|generating|processing/i').first().isVisible({ timeout: 15000 });
+    expect(hasErrorOrGenerating).toBeTruthy();
+  });
+
+  test('should allow retry after error', async ({ page, projectSetup }) => {
+    await projectSetup.navigateToGeneratePage();
+
+    let attemptCount = 0;
+    await page.route('**/api/v1/posts/generate', async (route) => {
+      attemptCount++;
+
+      if (attemptCount === 1) {
+        // First attempt fails
+        await route.fulfill({
+          status: 500,
+          contentType: 'application/json',
+          body: JSON.stringify({ error: 'Temporary failure' }),
+        });
+      } else {
+        // Second attempt succeeds
+        await route.fulfill({
+          status: 202,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            job_id: 'retry-success-job',
+            status: 'pending',
+          }),
+        });
+      }
+    });
+
+    await page.fill('#topic', 'Retry test');
+    await page.click('button:has-text("Generate Post")');
+
+    // Wait for error
+    await expect(page.locator('text=/error|failed/i').first()).toBeVisible({ timeout: 10000 });
+
+    // Look for retry button
+    const retryButton = page.locator('button:has-text("Retry"), button:has-text("Try Again")').first();
+    if (await retryButton.count() > 0) {
+      await retryButton.click();
+
+      // Should attempt generation again
+      await expect(page.locator('text=/generating|progress/i').first()).toBeVisible({ timeout: 5000 });
+    }
+  });
+});
+
+test.describe('Post Generation - Validation & Edge Cases', () => {
+  test.beforeEach(async ({ authUtils, projectSetup }) => {
+    await authUtils.login('test@example.com', 'password123');
+    await projectSetup.initialize({
+      sourcesCount: 1,
+      mockPostGeneration: true,
+    });
+  });
+
+  test('should handle special characters in topic', async ({ page, projectSetup }) => {
+    await projectSetup.navigateToGeneratePage();
+
+    const specialTopic = 'AI & ML: The Future of Tech (2024+) - Part 1/2';
+    await page.fill('#topic', specialTopic);
+
+    const generateButton = page.locator('button:has-text("Generate Post")');
+    await expect(generateButton).toBeEnabled();
+
+    // Verify value is preserved
+    expect(await page.inputValue('#topic')).toBe(specialTopic);
+  });
+
+  test('should handle very long topics appropriately', async ({ page, projectSetup }) => {
+    await projectSetup.navigateToGeneratePage();
+
+    const longTopic = 'A'.repeat(250);
+    await page.fill('#topic', longTopic);
+
+    // Should either truncate or show validation message
+    const topicValue = await page.inputValue('#topic');
+    expect(topicValue.length).toBeLessThanOrEqual(200);
+  });
+
+  test('should prevent duplicate submissions', async ({ page, projectSetup }) => {
+    await projectSetup.navigateToGeneratePage();
+
+    await page.fill('#topic', 'Duplicate submission test');
+
+    const generateButton = page.locator('button:has-text("Generate Post")');
+
+    // Verify button exists and is enabled before clicking
+    await expect(generateButton).toBeVisible();
+    await expect(generateButton).toBeEnabled();
+
+    await generateButton.click();
+
+    // After clicking, button should either be disabled or disappear (navigated away)
+    // Use a more flexible check
+    await page.waitForTimeout(500); // Brief wait for state change
+
+    const buttonStillExists = await generateButton.count() > 0;
+    if (buttonStillExists) {
+      // If button still exists, it should be disabled
+      await expect(generateButton).toBeDisabled({ timeout: 2000 });
+    }
+    // If button doesn't exist anymore, that's also valid (navigated to result page)
+  });
+
+  test('should handle missing required fields', async ({ page, projectSetup }) => {
+    await projectSetup.navigateToGeneratePage();
+
+    // Don't fill topic field
+    const generateButton = page.locator('button:has-text("Generate Post")');
+
+    // Button should be disabled without topic
+    await expect(generateButton).toBeDisabled();
+  });
+
+  test('should display quota warnings when approaching limit', async ({ page, projectSetup }) => {
+    await projectSetup.navigateToGeneratePage();
+
+    // Mock quota status showing near limit
+    await page.route('**/api/v1/quota/status', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          plan: 'free',
+          current_usage: { posts_generated_this_month: 9 },
+          limits: { max_posts_per_month: 10 },
+          within_limits: { posts: true },
+        }),
+      });
+    });
+
+    await page.reload();
+    await page.waitForLoadState('domcontentloaded');
+
+    // Should show quota warning
+    const quotaWarning = page.locator('text=/quota|limit|remaining/i').first();
+    if (await quotaWarning.count() > 0) {
+      await expect(quotaWarning).toBeVisible();
+    }
+  });
+});

@@ -30,21 +30,31 @@ test.describe('Bulk Generation - Cancellation Enforcement', () => {
       await apiMockUtils.mockSubscriptionInfo({
         plan_type: 'free',
         status: 'active',
-        posts_used: 5,
-        posts_limit: 50,
+        words_used: 500,
+        words_limit: 5000,
       });
 
       await apiMockUtils.mockUsageInfo({
-        posts_used: 5,
-        posts_limit: 50,
-        posts_remaining: 45,
+        words_used: 500,
+        words_limit: 5000,
+        words_remaining: 4500,
         usage_percentage: 10,
       });
+
+      await apiMockUtils.mockBillingPlans();
+
+      // Re-setup project and sources mocks right before navigation
+      await apiMockUtils.mockGetProject(projectSetup.project);
+      await apiMockUtils.mockSourcesList(projectSetup.project.id, projectSetup.sources);
+      await apiMockUtils.mockPostsList(projectSetup.project.id, []);
+
 
       // Navigate to bulk generation page
       await page.goto(`/projects/${projectSetup.project.id}/bulk`);
       await page.waitForLoadState('domcontentloaded');
-      await page.waitForTimeout(1000); // Give React time to render
+
+      // Wait for React to render upgrade prompt
+      await page.locator('h2:has-text("Bulk Generation - Pro Feature")').waitFor({ state: 'visible', timeout: 10000 });
 
       // Should show upgrade prompt
       await expect(page.locator('h2:has-text("Bulk Generation - Pro Feature")')).toBeVisible({ timeout: 10000 });
@@ -67,27 +77,33 @@ test.describe('Bulk Generation - Cancellation Enforcement', () => {
       await apiMockUtils.mockSubscriptionInfo({
         plan_type: 'starter',
         status: 'active',
-        posts_used: 20,
-        posts_limit: 200,
+        words_used: 2000,
+        words_limit: 20000,
         next_billing_date: new Date(Date.now() + 20 * 24 * 60 * 60 * 1000).toISOString(),
       });
 
       await apiMockUtils.mockUsageInfo({
-        posts_used: 20,
-        posts_limit: 200,
-        posts_remaining: 180,
+        words_used: 2000,
+        words_limit: 20000,
+        words_remaining: 18000,
         usage_percentage: 10,
       });
+
+      await apiMockUtils.mockBillingPlans();
+
+      // Re-setup project and sources mocks right before navigation
+      await apiMockUtils.mockGetProject(projectSetup.project);
+      await apiMockUtils.mockSourcesList(projectSetup.project.id, projectSetup.sources);
+      await apiMockUtils.mockPostsList(projectSetup.project.id, []);
 
       // Navigate to bulk generation page
       await page.goto(`/projects/${projectSetup.project.id}/bulk`);
       await page.waitForLoadState('domcontentloaded');
-      await page.waitForTimeout(1000);
 
       // Should show bulk generation component
       await expect(page.locator('h2:has-text("Bulk Post Generation")')).toBeVisible();
-      await expect(page.locator('text=Upload CSV File')).toBeVisible();
-      await expect(page.locator('button:has-text("Download Template")')).toBeVisible();
+      await expect(page.locator('text=Drag and drop your CSV or Excel file here')).toBeVisible();
+      await expect(page.locator('button:has-text("Download Excel Template")')).toBeVisible();
 
       // Should NOT show upgrade prompt
       await expect(page.locator('h2:has-text("Bulk Generation - Pro Feature")')).not.toBeVisible();
@@ -98,26 +114,35 @@ test.describe('Bulk Generation - Cancellation Enforcement', () => {
       await apiMockUtils.mockSubscriptionInfo({
         plan_type: 'pro',
         status: 'active',
-        posts_used: 100,
-        posts_limit: -1, // unlimited
+        words_used: 10000,
+        words_limit: -1, // unlimited
         next_billing_date: new Date(Date.now() + 15 * 24 * 60 * 60 * 1000).toISOString(),
       });
 
       await apiMockUtils.mockUsageInfo({
-        posts_used: 100,
-        posts_limit: -1,
-        posts_remaining: -1,
+        words_used: 10000,
+        words_limit: -1,
+        words_remaining: -1,
         usage_percentage: 0,
       });
+
+      await apiMockUtils.mockBillingPlans();
+
+      // Re-setup project and sources mocks right before navigation
+      await apiMockUtils.mockGetProject(projectSetup.project);
+      await apiMockUtils.mockSourcesList(projectSetup.project.id, projectSetup.sources);
+      await apiMockUtils.mockPostsList(projectSetup.project.id, []);
+
 
       // Navigate to bulk generation page
       await page.goto(`/projects/${projectSetup.project.id}/bulk`);
       await page.waitForLoadState('domcontentloaded');
-      await page.waitForTimeout(1000);
+      // Wait for page content to settle
+      await page.waitForLoadState('networkidle', { timeout: 2000 }).catch(() => {});
 
       // Should show bulk generation component
       await expect(page.locator('h2:has-text("Bulk Post Generation")')).toBeVisible();
-      await expect(page.locator('text=Upload CSV File')).toBeVisible();
+      await expect(page.locator('text=Drag and drop your CSV or Excel file here')).toBeVisible();
     });
   });
 
@@ -129,22 +154,31 @@ test.describe('Bulk Generation - Cancellation Enforcement', () => {
       await apiMockUtils.mockSubscriptionInfo({
         plan_type: 'starter',
         status: 'cancelled',
-        posts_used: 30,
-        posts_limit: 200,
+        words_used: 30,
+        words_limit: 20000,
         next_billing_date: downgradeDate.toISOString(),
       });
 
       await apiMockUtils.mockUsageInfo({
-        posts_used: 30,
-        posts_limit: 200,
-        posts_remaining: 170,
+        words_used: 30,
+        words_limit: 20000,
+        words_remaining: 170,
         usage_percentage: 15,
       });
+
+      await apiMockUtils.mockBillingPlans();
+
+      // Re-setup project and sources mocks right before navigation
+      await apiMockUtils.mockGetProject(projectSetup.project);
+      await apiMockUtils.mockSourcesList(projectSetup.project.id, projectSetup.sources);
+      await apiMockUtils.mockPostsList(projectSetup.project.id, []);
+
 
       // Navigate to bulk generation page
       await page.goto(`/projects/${projectSetup.project.id}/bulk`);
       await page.waitForLoadState('domcontentloaded');
-      await page.waitForTimeout(1000);
+      // Wait for page content to settle
+      await page.waitForLoadState('networkidle', { timeout: 2000 }).catch(() => {});
 
       // Should show cancellation warning (not bulk generator)
       await expect(page.locator('h2:has-text("Subscription Ending - Bulk Generation Closing")')).toBeVisible();
@@ -182,22 +216,31 @@ test.describe('Bulk Generation - Cancellation Enforcement', () => {
       await apiMockUtils.mockSubscriptionInfo({
         plan_type: 'pro',
         status: 'cancelled',
-        posts_used: 150,
-        posts_limit: -1,
+        words_used: 150,
+        words_limit: -1,
         next_billing_date: downgradeDate.toISOString(),
       });
 
       await apiMockUtils.mockUsageInfo({
-        posts_used: 150,
-        posts_limit: -1,
-        posts_remaining: -1,
+        words_used: 150,
+        words_limit: -1,
+        words_remaining: -1,
         usage_percentage: 0,
       });
+
+      await apiMockUtils.mockBillingPlans();
+
+      // Re-setup project and sources mocks right before navigation
+      await apiMockUtils.mockGetProject(projectSetup.project);
+      await apiMockUtils.mockSourcesList(projectSetup.project.id, projectSetup.sources);
+      await apiMockUtils.mockPostsList(projectSetup.project.id, []);
+
 
       // Navigate to bulk generation page
       await page.goto(`/projects/${projectSetup.project.id}/bulk`);
       await page.waitForLoadState('domcontentloaded');
-      await page.waitForTimeout(1000);
+      // Wait for page content to settle
+      await page.waitForLoadState('networkidle', { timeout: 2000 }).catch(() => {});
 
       // Should show urgency in warning
       await expect(page.locator('text=Access Ends in 3 Days')).toBeVisible();
@@ -214,22 +257,31 @@ test.describe('Bulk Generation - Cancellation Enforcement', () => {
       await apiMockUtils.mockSubscriptionInfo({
         plan_type: 'starter',
         status: 'cancelled',
-        posts_used: 50,
-        posts_limit: 200,
+        words_used: 5000,
+        words_limit: 20000,
         next_billing_date: downgradeDate.toISOString(),
       });
 
       await apiMockUtils.mockUsageInfo({
-        posts_used: 50,
-        posts_limit: 200,
-        posts_remaining: 150,
+        words_used: 5000,
+        words_limit: 20000,
+        words_remaining: 150,
         usage_percentage: 25,
       });
+
+      await apiMockUtils.mockBillingPlans();
+
+      // Re-setup project and sources mocks right before navigation
+      await apiMockUtils.mockGetProject(projectSetup.project);
+      await apiMockUtils.mockSourcesList(projectSetup.project.id, projectSetup.sources);
+      await apiMockUtils.mockPostsList(projectSetup.project.id, []);
+
 
       // Navigate to bulk generation page
       await page.goto(`/projects/${projectSetup.project.id}/bulk`);
       await page.waitForLoadState('domcontentloaded');
-      await page.waitForTimeout(1000);
+      // Wait for page content to settle
+      await page.waitForLoadState('networkidle', { timeout: 2000 }).catch(() => {});
 
       // Should show 0 or 1 days (depending on time calculation)
       await expect(page.locator('text=/Access Ends in (0|1) Day/')).toBeVisible();
@@ -244,22 +296,31 @@ test.describe('Bulk Generation - Cancellation Enforcement', () => {
       await apiMockUtils.mockSubscriptionInfo({
         plan_type: 'starter',
         status: 'cancelled',
-        posts_used: 40,
-        posts_limit: 200,
+        words_used: 40,
+        words_limit: 20000,
         next_billing_date: downgradeDate.toISOString(),
       });
 
       await apiMockUtils.mockUsageInfo({
-        posts_used: 40,
-        posts_limit: 200,
-        posts_remaining: 160,
+        words_used: 40,
+        words_limit: 20000,
+        words_remaining: 160,
         usage_percentage: 20,
       });
+
+      await apiMockUtils.mockBillingPlans();
+
+      // Re-setup project and sources mocks right before navigation
+      await apiMockUtils.mockGetProject(projectSetup.project);
+      await apiMockUtils.mockSourcesList(projectSetup.project.id, projectSetup.sources);
+      await apiMockUtils.mockPostsList(projectSetup.project.id, []);
+
 
       // Navigate to bulk generation page
       await page.goto(`/projects/${projectSetup.project.id}/bulk`);
       await page.waitForLoadState('domcontentloaded');
-      await page.waitForTimeout(1000);
+      // Wait for page content to settle
+      await page.waitForLoadState('networkidle', { timeout: 2000 }).catch(() => {});
 
       // Click reactivate button
       await page.click('a:has-text("Reactivate Subscription")');
@@ -273,21 +334,30 @@ test.describe('Bulk Generation - Cancellation Enforcement', () => {
       await apiMockUtils.mockSubscriptionInfo({
         plan_type: 'free',
         status: 'active',
-        posts_used: 10,
-        posts_limit: 50,
+        words_used: 1000,
+        words_limit: 5000,
       });
 
       await apiMockUtils.mockUsageInfo({
-        posts_used: 10,
-        posts_limit: 50,
-        posts_remaining: 40,
+        words_used: 1000,
+        words_limit: 5000,
+        words_remaining: 40,
         usage_percentage: 20,
       });
+
+      await apiMockUtils.mockBillingPlans();
+
+      // Re-setup project and sources mocks right before navigation
+      await apiMockUtils.mockGetProject(projectSetup.project);
+      await apiMockUtils.mockSourcesList(projectSetup.project.id, projectSetup.sources);
+      await apiMockUtils.mockPostsList(projectSetup.project.id, []);
+
 
       // Navigate to bulk generation page
       await page.goto(`/projects/${projectSetup.project.id}/bulk`);
       await page.waitForLoadState('domcontentloaded');
-      await page.waitForTimeout(1000);
+      // Wait for page content to settle
+      await page.waitForLoadState('networkidle', { timeout: 2000 }).catch(() => {});
 
       // Click upgrade button
       await page.click('a:has-text("View Plans & Upgrade")');
@@ -305,22 +375,31 @@ test.describe('Bulk Generation - Cancellation Enforcement', () => {
       await apiMockUtils.mockSubscriptionInfo({
         plan_type: 'starter',
         status: 'cancelled',
-        posts_used: 60,
-        posts_limit: 200,
+        words_used: 60,
+        words_limit: 20000,
         next_billing_date: downgradeDate.toISOString(),
       });
 
       await apiMockUtils.mockUsageInfo({
-        posts_used: 60,
-        posts_limit: 200,
-        posts_remaining: 140,
+        words_used: 60,
+        words_limit: 20000,
+        words_remaining: 140,
         usage_percentage: 30,
       });
+
+      await apiMockUtils.mockBillingPlans();
+
+      // Re-setup project and sources mocks right before navigation
+      await apiMockUtils.mockGetProject(projectSetup.project);
+      await apiMockUtils.mockSourcesList(projectSetup.project.id, projectSetup.sources);
+      await apiMockUtils.mockPostsList(projectSetup.project.id, []);
+
 
       // Navigate to bulk generation page
       await page.goto(`/projects/${projectSetup.project.id}/bulk`);
       await page.waitForLoadState('domcontentloaded');
-      await page.waitForTimeout(1000);
+      // Wait for page content to settle
+      await page.waitForLoadState('networkidle', { timeout: 2000 }).catch(() => {});
 
       // Check for warning styling
       const warningCard = page.locator('.border-yellow-300');
@@ -341,22 +420,31 @@ test.describe('Bulk Generation - Cancellation Enforcement', () => {
       await apiMockUtils.mockSubscriptionInfo({
         plan_type: 'pro',
         status: 'cancelled',
-        posts_used: 200,
-        posts_limit: -1,
+        words_used: 200,
+        words_limit: -1,
         next_billing_date: downgradeDate.toISOString(),
       });
 
       await apiMockUtils.mockUsageInfo({
-        posts_used: 200,
-        posts_limit: -1,
-        posts_remaining: -1,
+        words_used: 200,
+        words_limit: -1,
+        words_remaining: -1,
         usage_percentage: 0,
       });
+
+      await apiMockUtils.mockBillingPlans();
+
+      // Re-setup project and sources mocks right before navigation
+      await apiMockUtils.mockGetProject(projectSetup.project);
+      await apiMockUtils.mockSourcesList(projectSetup.project.id, projectSetup.sources);
+      await apiMockUtils.mockPostsList(projectSetup.project.id, []);
+
 
       // Navigate to bulk generation page
       await page.goto(`/projects/${projectSetup.project.id}/bulk`);
       await page.waitForLoadState('domcontentloaded');
-      await page.waitForTimeout(1000);
+      // Wait for page content to settle
+      await page.waitForLoadState('networkidle', { timeout: 2000 }).catch(() => {});
 
       // Check for benefit list
       await expect(page.locator('text=Reactivate to Keep:')).toBeVisible();
@@ -376,22 +464,31 @@ test.describe('Bulk Generation - Cancellation Enforcement', () => {
       await apiMockUtils.mockSubscriptionInfo({
         plan_type: 'starter',
         status: 'cancelled',
-        posts_used: 70,
-        posts_limit: 200,
+        words_used: 70,
+        words_limit: 20000,
         next_billing_date: downgradeDate.toISOString(),
       });
 
       await apiMockUtils.mockUsageInfo({
-        posts_used: 70,
-        posts_limit: 200,
-        posts_remaining: 130,
+        words_used: 70,
+        words_limit: 20000,
+        words_remaining: 130,
         usage_percentage: 35,
       });
+
+      await apiMockUtils.mockBillingPlans();
+
+      // Re-setup project and sources mocks right before navigation
+      await apiMockUtils.mockGetProject(projectSetup.project);
+      await apiMockUtils.mockSourcesList(projectSetup.project.id, projectSetup.sources);
+      await apiMockUtils.mockPostsList(projectSetup.project.id, []);
+
 
       // Navigate to bulk generation page
       await page.goto(`/projects/${projectSetup.project.id}/bulk`);
       await page.waitForLoadState('domcontentloaded');
-      await page.waitForTimeout(1000);
+      // Wait for page content to settle
+      await page.waitForLoadState('networkidle', { timeout: 2000 }).catch(() => {});
 
       // Should show warning header
       await expect(page.locator('h2:has-text("Subscription Ending - Bulk Generation Closing")')).toBeVisible();
