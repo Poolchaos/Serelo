@@ -46,7 +46,7 @@ export const AccessibleButton = forwardRef<HTMLButtonElement, AccessibleButtonPr
 
     const variantClasses = {
       primary: `
-        bg-primary-500 text-white hover:bg-primary-600
+        bg-primary-700 text-white hover:bg-primary-800
         focus:ring-primary-500 disabled:bg-primary-300
         dark:bg-primary-600 dark:hover:bg-primary-700 dark:disabled:bg-primary-800
       `,

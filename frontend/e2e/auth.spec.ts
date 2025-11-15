@@ -66,15 +66,15 @@ test.describe('Authentication - Login Flow', () => {
     // Attempt login with invalid credentials
     await authUtils.login('invalid@example.com', 'wrongpassword');
 
-    // Wait for error message to appear (deterministic wait)
-    await page.locator('[data-testid="error-message"], .error, .alert-error').first().waitFor({
+    // Wait for error banner to appear (Banner component uses role="alert" for errors)
+    await page.locator('[role="alert"]').first().waitFor({
       state: 'visible',
       timeout: 10000
     });
 
     // Verify error message is displayed
-    await expect(page.locator('[data-testid="error-message"], .error, .alert-error').first()).toBeVisible();
-    await expect(page.locator('[data-testid="error-message"], .error, .alert-error').first()).toContainText(/Invalid|credentials|password|incorrect/i);
+    await expect(page.locator('[role="alert"]').first()).toBeVisible();
+    await expect(page.locator('[role="alert"]').first()).toContainText(/Invalid|credentials|password|incorrect|Authentication Error/i);
 
     // Verify still on login page
     await expect(page).toHaveURL(/\/login/);
@@ -91,14 +91,14 @@ test.describe('Authentication - Login Flow', () => {
     await authUtils.login('test@example.com', 'password123');
 
     // Wait for error message to appear (deterministic wait)
-    await page.locator('[data-testid="error-message"], .error, .alert-error').first().waitFor({
+    await page.locator('[role="alert"]').first().waitFor({
       state: 'visible',
       timeout: 10000
     });
 
     // Verify error handling
-    await expect(page.locator('[data-testid="error-message"], .error, .alert-error')).toBeVisible();
-    await expect(page.locator('[data-testid="error-message"], .error, .alert-error')).toContainText(/server|error|try again/i);
+    await expect(page.locator('[role="alert"]')).toBeVisible();
+    await expect(page.locator('[role="alert"]')).toContainText(/server|error|try again/i);
   });
 
   test('should validate form fields', async ({ page, authUtils }) => {
@@ -133,7 +133,7 @@ test.describe('Authentication - Login Flow', () => {
     // Wait for either navigation or error (deterministic wait)
     await Promise.race([
       page.waitForURL(url => !url.pathname.includes('/login'), { timeout: 10000 }),
-      page.locator('[data-testid="error-message"], .error, .alert-error').first().waitFor({ state: 'visible', timeout: 10000 })
+      page.locator('[role="alert"]').first().waitFor({ state: 'visible', timeout: 10000 })
     ]).catch(() => {
       // Test will verify final state regardless
     });
@@ -189,8 +189,8 @@ test.describe('Authentication - Registration Flow', () => {
     await authUtils.register('test@example.com', 'ValidPassword123!');
 
     // Verify error message with longer timeout for CI
-    await expect(page.locator('[data-testid="error-message"], .error, .alert-error').first()).toBeVisible({ timeout: 10000 });
-    await expect(page.locator('[data-testid="error-message"], .error, .alert-error').first()).toContainText(/already exists|taken|already registered/i);
+    await expect(page.locator('[role="alert"]').first()).toBeVisible({ timeout: 10000 });
+    await expect(page.locator('[role="alert"]').first()).toContainText(/already exists|taken|already registered/i);
   });
 
   test('should validate password confirmation', async ({ page, authUtils }) => {
@@ -224,8 +224,8 @@ test.describe('Authentication - Password Reset Flow', () => {
     await page.click('button[type="submit"]');
 
     // Verify success message
-    await expect(page.locator('[data-testid="success-message"], .success, .alert-success')).toBeVisible();
-    await expect(page.locator('[data-testid="success-message"], .success, .alert-success')).toContainText(/email.*sent|check.*email|sent.*password.*reset/i);
+    await expect(page.locator('[role="status"]')).toBeVisible();
+    await expect(page.locator('[role="status"]')).toContainText(/email.*sent|check.*email|sent.*password.*reset/i);
   });
 
   test('should handle password reset confirmation', async ({ page }) => {
@@ -262,7 +262,7 @@ test.describe('Authentication - Password Reset Flow', () => {
     await page.click('button[type="submit"]');
 
     // Wait for success message to appear (after API completes and React re-renders)
-    await expect(page.locator('[data-testid="success-message"]')).toBeVisible({ timeout: 5000 });
+    await expect(page.locator('[role="status"]')).toBeVisible({ timeout: 5000 });
 
     // Wait for redirect to login (happens after 2 second delay in component)
     await expect(page).toHaveURL(/\/login/, { timeout: 5000 });
@@ -299,3 +299,4 @@ test.describe('Authentication - Session Management', () => {
     expect(await authUtils.isAuthenticated()).toBe(false);
   });
 });
+

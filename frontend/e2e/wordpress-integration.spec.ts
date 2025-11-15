@@ -27,7 +27,7 @@ test.describe('WordPress Integration', () => {
 
   test('should navigate to WordPress connections page', async ({ page }) => {
     // Navigate to WordPress connections
-    await page.goto('/wordpress');
+    await page.goto('/wordpress-connections');
 
     // Verify page loaded
     await expect(page.locator('h1')).toContainText('WordPress');
@@ -35,7 +35,7 @@ test.describe('WordPress Integration', () => {
   });
 
   test('should display empty state when no connections exist', async ({ page }) => {
-    await page.goto('/wordpress');
+    await page.goto('/wordpress-connections');
 
     // Should show empty state or add connection button
     const addButton = page.locator('button:has-text("Add Connection"), button:has-text("Connect WordPress")');
@@ -43,7 +43,7 @@ test.describe('WordPress Integration', () => {
   });
 
   test('should open connection modal when clicking add connection', async ({ page }) => {
-    await page.goto('/wordpress');
+    await page.goto('/wordpress-connections');
 
     // Click add connection button
     await page.click('button:has-text("Add Connection"), button:has-text("Connect WordPress")');
@@ -56,7 +56,7 @@ test.describe('WordPress Integration', () => {
   });
 
   test('should validate required fields in connection form', async ({ page }) => {
-    await page.goto('/wordpress');
+    await page.goto('/wordpress-connections');
     await page.click('button:has-text("Add Connection"), button:has-text("Connect WordPress")');
 
     // Try to submit empty form
@@ -67,7 +67,7 @@ test.describe('WordPress Integration', () => {
   });
 
   test('should show error for invalid site URL', async ({ page }) => {
-    await page.goto('/wordpress');
+    await page.goto('/wordpress-connections');
     await page.click('button:has-text("Add Connection"), button:has-text("Connect WordPress")');
 
     // Fill with invalid URL
@@ -105,7 +105,7 @@ test.describe('WordPress Integration', () => {
       }
     });
 
-    await page.goto('/wordpress');
+    await page.goto('/wordpress-connections');
     await page.click('button:has-text("Add Connection"), button:has-text("Connect WordPress")');
 
     // Fill form with valid data
@@ -142,7 +142,7 @@ test.describe('WordPress Integration', () => {
       }
     });
 
-    await page.goto('/wordpress');
+    await page.goto('/wordpress-connections');
 
     // Should show connection card
     await expect(page.locator('text=My Blog')).toBeVisible();
@@ -172,7 +172,7 @@ test.describe('WordPress Integration', () => {
       }
     });
 
-    await page.goto('/wordpress');
+    await page.goto('/wordpress-connections');
 
     // Click delete button
     await page.click('button:has-text("Delete"), button[title*="Delete"]');
@@ -507,7 +507,7 @@ test.describe('WordPress Connection Management', () => {
       });
     });
 
-    await page.goto('/wordpress');
+    await page.goto('/wordpress-connections');
 
     // Click retest button if available
     const retestButton = page.locator('button:has-text("Test"), button:has-text("Retest")');
@@ -533,7 +533,7 @@ test.describe('WordPress Connection Management', () => {
       });
     });
 
-    await page.goto('/wordpress');
+    await page.goto('/wordpress-connections');
 
     // Should show error status
     await expect(page.locator('text=error, text=Error')).toBeVisible();

@@ -112,11 +112,11 @@ test.describe('Accessibility - Auth Pages Compliance', () => {
     await page.fill('input[type="password"]', 'wrongpassword');
     await page.click('button[type="submit"]');
 
-    // Wait for error message
-    await page.waitForSelector('[data-testid="error-message"], .error, .alert-error');
+    // Wait for error banner (Banner component uses role="alert" for errors)
+    await page.waitForSelector('[role="alert"]');
 
     // Verify error message has proper ARIA attributes
-    const errorMessage = page.locator('[data-testid="error-message"], .error, .alert-error').first();
+    const errorMessage = page.locator('[role="alert"]').first();
 
     const ariaLive = await errorMessage.getAttribute('aria-live');
     const role = await errorMessage.getAttribute('role');

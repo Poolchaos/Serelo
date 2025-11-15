@@ -14,7 +14,7 @@ import { useState, useEffect } from 'react';
 import { Layout } from '../components/layout/Layout';
 import { userService, UserProfile } from '../services/userService';
 import toast from 'react-hot-toast';
-import { User, Lock, Bell, Copy, Trash2, AlertTriangle } from 'lucide-react';
+import { User, Lock, Bell, Copy, Trash2, AlertTriangle, Check } from 'lucide-react';
 import { SkeletonStatCard, SkeletonInput, SkeletonButton } from '../components/common/Skeleton';
 import { ConnectedAccounts } from '../components/ConnectedAccounts';
 import { logger } from '../utils/logger';
@@ -315,13 +315,15 @@ export function ProfilePage() {
                     <span className="text-gray-600 dark:text-gray-400">Email Status:</span>
                     <div className="flex items-center gap-2">
                       {profile?.is_verified ? (
-                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-success-100 dark:bg-success-900/20 text-success-800 dark:text-success-300">
-                          ✓ Verified
+                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium bg-success-100 dark:bg-success-900/20 text-success-800 dark:text-success-300">
+                          <Check className="h-3 w-3" />
+                          Verified
                         </span>
                       ) : (
                         <div className="flex items-center gap-2">
-                          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-warning-100 dark:bg-warning-900/20 text-warning-800 dark:text-warning-300">
-                            ⚠ Not Verified
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium bg-warning-100 dark:bg-warning-900/20 text-warning-800 dark:text-warning-300">
+                            <AlertTriangle className="h-3 w-3" />
+                            Not Verified
                           </span>
                           <button
                             onClick={async () => {

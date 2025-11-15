@@ -126,7 +126,7 @@ export const ErrorTable: React.FC<ErrorTableProps> = ({ errors }) => {
                 <div className="flex items-start gap-2 pt-3">
                   <Lightbulb className="h-4 w-4 text-blue-600 flex-shrink-0 mt-0.5" />
                   <div className="flex-1">
-                    <p className="text-xs font-medium text-blue-900 mb-1">💡 SUGGESTION</p>
+                    <p className="text-xs font-medium text-blue-900 mb-1">SUGGESTION</p>
                     <p className="text-sm text-blue-800">{error.suggestion}</p>
                   </div>
                 </div>
