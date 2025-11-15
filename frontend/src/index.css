@@ -104,7 +104,7 @@ body {
 }
 
 .btn-primary {
-  @apply bg-primary-500 text-white hover:bg-primary-600 disabled:bg-gray-300 disabled:cursor-not-allowed;
+  @apply bg-primary-700 text-white hover:bg-primary-800 disabled:bg-gray-300 disabled:cursor-not-allowed;
 }
 
 .btn-secondary {

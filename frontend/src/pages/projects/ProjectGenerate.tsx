@@ -9,7 +9,7 @@
 import { useState, useEffect } from 'react';
 import { useOutletContext, useParams, useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
-import { Sparkles, Loader2, Lightbulb, Lock, FileText, X } from 'lucide-react';
+import { Sparkles, Loader2, Lightbulb, Lock, FileText, X, Clock } from 'lucide-react';
 import { postService, Post } from '../../services/postService';
 import { jobService } from '../../services/jobService';
 import { linkService } from '../../services/linkService';
@@ -178,7 +178,7 @@ export function ProjectGenerate() {
       setProgressMessage(lastEvent.message || 'AI provider experiencing issues. Your request is queued and will process automatically when restored.');
       toast('Generation queued due to service issues. Will resume automatically.', {
         duration: 5000,
-        icon: '⏳'
+        icon: <Clock className="h-4 w-4" />
       });
     } else if (lastEvent.type === 'job_complete') {
       if (lastEvent.postId) {

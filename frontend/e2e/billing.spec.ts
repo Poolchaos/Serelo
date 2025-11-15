@@ -71,10 +71,10 @@ test.describe('Billing and Subscriptions - Core Functionality', () => {
     test('should display usage statistics', async ({ page }) => {
       await page.goto('/billing');
 
-      // Verify stat labels (use first() to avoid strict mode)
-      await expect(page.locator('text=/Posts Used/i').first()).toBeVisible();
-      await expect(page.locator('text=/Monthly Limit/i').first()).toBeVisible();
-      await expect(page.locator('text=/Remaining/i').first()).toBeVisible();
+      // Verify stat labels - billing now uses word-based quotas
+      await expect(page.locator('text=/Words Used/i').first()).toBeVisible();
+      await expect(page.locator('text=/Words? Limit/i').first()).toBeVisible();
+      await expect(page.locator('text=/Words? Remaining/i').first()).toBeVisible();
     });
 
     test('should show payment information section', async ({ page }) => {
