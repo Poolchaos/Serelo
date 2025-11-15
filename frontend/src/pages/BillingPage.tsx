@@ -485,7 +485,7 @@ export function BillingPage() {
                   </svg>
                 </div>
                 <div className="ml-4">
-                  <p className="text-sm font-medium text-gray-500">Monthly Limit</p>
+                  <p className="text-sm font-medium text-gray-500">Words Limit</p>
                   <p className="text-2xl font-bold text-gray-900">
                     {usage.words_limit === -1 ? 'Unlimited' : usage.words_limit.toLocaleString()}
                   </p>
@@ -504,7 +504,7 @@ export function BillingPage() {
                   </svg>
                 </div>
                 <div className="ml-4">
-                  <p className="text-sm font-medium text-gray-500">Remaining</p>
+                  <p className="text-sm font-medium text-gray-500">Words Remaining</p>
                   <p className="text-2xl font-bold text-gray-900">
                     {usage.words_limit === -1 || usage.words_remaining === undefined ? '∞' : usage.words_remaining.toLocaleString()}
                   </p>
@@ -569,7 +569,7 @@ export function BillingPage() {
               >
               {plan.popular && (
                 <div className="absolute top-0 left-1/2 transform -translate-x-1/2 -translate-y-1/2">
-                  <span className="bg-primary-500 text-white px-4 py-1 text-sm font-medium rounded-full">
+                  <span className="bg-primary-700 text-white px-4 py-1 text-sm font-medium rounded-full">
                     Most Popular
                   </span>
                 </div>

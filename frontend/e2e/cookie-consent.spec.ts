@@ -171,6 +171,9 @@ test.describe('Cookie Consent System', () => {
     // Accept all first
     await page.getByRole('button', { name: 'Accept all' }).click();
 
+    // Wait for consent to be saved
+    await page.waitForTimeout(500);
+
     // Open settings again
     await page.evaluate(() => {
       window.dispatchEvent(new CustomEvent('open-cookie-settings'));
@@ -192,7 +195,8 @@ test.describe('Cookie Consent System', () => {
       return stored ? JSON.parse(stored) : null;
     });
 
-    expect(consent.categories.analytics).toBe(true); // unchanged
+    expect(consent).not.toBeNull();
+    expect(consent?.categories?.analytics).toBe(true); // unchanged
   });
 
   // SKIPPED: Homepage in test environment doesn't render full Layout with Footer component.
@@ -390,7 +394,7 @@ test.describe('Cookie Consent System', () => {
     });
 
     expect(consent).toBeTruthy();
-    expect(consent?.categories.functional).toBe(true);
+    expect(consent?.categories?.functional).toBe(true);
   });
 
   test('essential cookies should always be enabled', async ({ page }) => {
