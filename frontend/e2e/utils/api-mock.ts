@@ -594,8 +594,8 @@ export class ApiMockUtils {
   async mockSubscriptionInfo(subscription: {
     plan_type: string;
     status: string;
-    posts_used: number;
-    posts_limit: number;
+    words_used: number;
+    words_limit: number;
     billing_cycle_start?: string;
     billing_cycle_end?: string;
     next_billing_date?: string;
@@ -614,9 +614,9 @@ export class ApiMockUtils {
    * Mock usage info endpoint
    */
   async mockUsageInfo(usage: {
-    posts_used: number;
-    posts_limit: number;
-    posts_remaining: number;
+    words_used: number;
+    words_limit: number;
+    words_remaining: number;
     usage_percentage: number;
   }) {
     await this.page.route('**/api/v1/billing/usage', async (route) => {
@@ -624,6 +624,50 @@ export class ApiMockUtils {
         status: 200,
         contentType: 'application/json',
         body: JSON.stringify(usage),
+      });
+    });
+  }
+
+  /**
+   * Mock billing plans endpoint
+   */
+  async mockBillingPlans() {
+    await this.page.route('**/api/v1/billing/plans**', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify([
+          {
+            plan_type: 'free',
+            name: 'Free',
+            price: 0,
+            currency: 'ZAR',
+            interval: 'month',
+            word_limit: 5000,
+            features: ['Basic features'],
+            is_popular: false,
+          },
+          {
+            plan_type: 'starter',
+            name: 'Starter',
+            price: 199,
+            currency: 'ZAR',
+            interval: 'month',
+            word_limit: 20000,
+            features: ['Bulk generation', 'More words'],
+            is_popular: true,
+          },
+          {
+            plan_type: 'pro',
+            name: 'Pro',
+            price: 499,
+            currency: 'ZAR',
+            interval: 'month',
+            word_limit: -1,
+            features: ['Unlimited words', 'Priority support'],
+            is_popular: false,
+          },
+        ]),
       });
     });
   }
@@ -677,6 +721,122 @@ export class ApiMockUtils {
           status: 200,
           contentType: 'application/json',
           body: JSON.stringify(response),
+        });
+      } else {
+        await route.continue();
+      }
+    });
+  }
+
+  /**
+   * Mock active bulk job check endpoint (returns no active job by default)
+   */
+  async mockNoActiveBulkJob(projectId: string) {
+    await this.page.route(`**/api/v1/posts/projects/${projectId}/active-bulk-job`, async (route) => {
+      await route.fulfill({
+        status: 404,
+        contentType: 'application/json',
+        body: JSON.stringify({ message: 'No active bulk job found' }),
+      });
+    });
+  }
+
+  /**
+   * Mock bulk generation start endpoint
+   */
+  async mockBulkGenerationStart(projectId: string, response?: {
+    bulkJobId?: string;
+    totalPosts?: number;
+    individualJobs?: string[];
+  }) {
+    const bulkJobId = response?.bulkJobId || 'bulk-job-123';
+    const totalPosts = response?.totalPosts || 3;
+    const individualJobs = response?.individualJobs || Array.from({ length: totalPosts }, (_, i) => `job-${i + 1}`);
+
+    await this.page.route(`**/api/v1/posts/projects/${projectId}/generate-bulk`, async (route) => {
+      if (route.request().method() === 'POST') {
+        await route.fulfill({
+          status: 202,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            bulkJobId,
+            totalPosts,
+            individualJobs,
+            postsStatus: individualJobs.map((jobId, i) => ({
+              jobId,
+              topic: `Topic ${i + 1}`,
+              status: 'pending',
+            })),
+          }),
+        });
+      } else {
+        await route.continue();
+      }
+    });
+  }
+
+  /**
+   * Mock bulk job progress endpoint
+   */
+  async mockBulkJobProgress(bulkJobId: string, progress: {
+    totalPosts: number;
+    completedPosts: number;
+    failedPosts: number;
+    runningPosts: number;
+    pendingPosts: number;
+    overallStatus: 'pending' | 'running' | 'completed' | 'failed';
+    postsStatus?: Array<{
+      jobId: string;
+      topic: string;
+      status: 'pending' | 'running' | 'completed' | 'failed';
+      error?: string;
+    }>;
+  }) {
+    // Mock both the regular progress endpoint and the SSE stream endpoint
+    await this.page.route(new RegExp(`\\/api\\/v1\\/posts\\/bulk-jobs\\/${bulkJobId}\\/progress(?:\\/stream)?`), async (route) => {
+      const url = route.request().url();
+
+      // For SSE stream requests, return a simple message then close
+      if (url.includes('/stream')) {
+        await route.fulfill({
+          status: 200,
+          contentType: 'text/event-stream',
+          body: `data: ${JSON.stringify({ type: 'progress', ...progress, bulkJobId })}\n\n`,
+        });
+      } else {
+        // Regular progress request
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            bulkJobId,
+            totalPosts: progress.totalPosts,
+            completedPosts: progress.completedPosts,
+            failedPosts: progress.failedPosts,
+            runningPosts: progress.runningPosts,
+            pendingPosts: progress.pendingPosts,
+            overallStatus: progress.overallStatus,
+            postsStatus: progress.postsStatus || [],
+          }),
+        });
+      }
+    });
+  }
+
+  /**
+   * Mock bulk job cancellation endpoint
+   */
+  async mockBulkJobCancel(bulkJobId: string) {
+    await this.page.route(`**/api/v1/posts/bulk-jobs/${bulkJobId}/cancel`, async (route) => {
+      if (route.request().method() === 'POST') {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            message: 'Bulk job cancelled successfully',
+            bulkJobId,
+            cancelledAt: new Date().toISOString(),
+          }),
         });
       } else {
         await route.continue();
