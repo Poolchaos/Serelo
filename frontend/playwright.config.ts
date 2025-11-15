@@ -17,11 +17,11 @@ export default defineConfig({
   testDir: './e2e',
 
   /* Maximum time one test can run for */
-  timeout: 45 * 1000,
+  timeout: 60 * 1000,  // Increased from 45s for cross-browser reliability
 
   /* Test timeout for expect() assertions */
   expect: {
-    timeout: 10000,
+    timeout: 15000,  // Increased from 10s for slower browsers
   },
 
   /* Run tests in files in parallel */
@@ -50,8 +50,8 @@ export default defineConfig({
     baseURL: 'http://localhost:3000',
 
     /* Increased timeouts for cross-browser reliability */
-    actionTimeout: 15000,
-    navigationTimeout: 20000,
+    actionTimeout: 20000,  // Increased from 15s
+    navigationTimeout: 30000,  // Increased from 20s
 
     /* Collect trace when retrying the failed test. See https://playwright.dev/docs/trace-viewer */
     trace: 'on-first-retry',

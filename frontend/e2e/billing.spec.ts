@@ -55,7 +55,9 @@ test.describe('Billing and Subscriptions - Core Functionality', () => {
     test('should show current plan section', async ({ page }) => {
       await page.goto('/billing');
       await page.waitForLoadState('domcontentloaded');
-      await page.waitForTimeout(1000);
+
+      // Wait for page content to settle (React render complete)
+      await page.waitForLoadState('networkidle', { timeout: 2000 }).catch(() => {});
 
       // Should show "Current Plan:" text (use this as primary assertion instead of CSS class)
       await expect(page.locator('text=/Current Plan:/i')).toBeVisible({ timeout: 10000 });

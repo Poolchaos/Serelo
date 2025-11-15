@@ -393,7 +393,7 @@ async def test_circuit_breaker_skips_failing_provider(fallback_service, test_mes
         # Circuit should be open for OpenAI
         assert fallback_service.provider_health["openai"].circuit_open is True
         assert fallback_service.provider_health["openai"].failure_count == 3
-        
+
         # All 3 providers should have circuit breakers open (all failed 3 times each)
         for provider_name in ["openai", "anthropic", "google"]:
             health = fallback_service.provider_health[provider_name]
