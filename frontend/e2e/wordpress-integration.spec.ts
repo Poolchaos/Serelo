@@ -74,7 +74,7 @@ test.describe('WordPress Integration', () => {
     await page.click('[data-testid="wordpress-connect-submit"]');
 
     // Should show URL validation error or connection error
-    await expect(page.locator('text=invalid, text=unreachable')).toBeVisible({ timeout: 10000 });
+    await expect(page.locator('[data-testid="wordpress-connect-error"]')).toContainText('Site URL must start with');
   });
 
   test('should test connection with valid credentials (mock)', async ({ page }) => {
