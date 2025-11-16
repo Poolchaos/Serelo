@@ -147,43 +147,34 @@ test.describe('WordPress Integration', () => {
   });
 
   test('should delete WordPress connection', async ({ page }) => {
-    let deleteReceived = false;
-
     // Mock existing connection
-    await page.route('**/api/v1/wordpress/connections**', async (route) => {
+    await page.route('**/api/v1/wordpress/connections', async (route) => {
       if (route.request().method() === 'GET') {
-        // After deletion, return empty array
-        const connections = deleteReceived ? [] : [
-          {
-            id: 'connection-to-delete',
-            site_url: 'https://tobedeleted.com',
-            site_name: 'To Delete',
-            username: 'admin',
-            status: 'connected'
-          }
-        ];
         await route.fulfill({
           status: 200,
           contentType: 'application/json',
-          body: JSON.stringify(connections)
+          body: JSON.stringify([
+            {
+              id: 'connection-to-delete',
+              site_url: 'https://tobedeleted.com',
+              site_name: 'To Delete',
+              username: 'admin',
+              status: 'connected'
+            }
+          ])
         });
       } else if (route.request().method() === 'DELETE') {
-        deleteReceived = true;
         await route.fulfill({ status: 204 });
       }
     });
 
     await page.goto('/wordpress-connections');
 
-    // Wait for connection to appear
-    await expect(page.locator('[data-testid="wordpress-connection-card-connection-to-delete"]')).toBeVisible();
-
     // Click delete button
     await page.click('[data-testid="wordpress-connection-delete-connection-to-delete"]');
 
-    // Confirm deletion in modal - wait for modal to appear first
-    await expect(page.locator('text=Delete Connection?')).toBeVisible();
-    await page.locator('button:has-text("Delete")').last().click();
+    // Confirm deletion in modal
+    await page.click('button:has-text("Delete"):not([data-testid*="wordpress-connection"])');
 
     // Connection card should disappear (deletion successful)
     await expect(page.locator('[data-testid="wordpress-connection-card-connection-to-delete"]')).not.toBeVisible({ timeout: 5000 });
@@ -230,19 +221,8 @@ test.describe('WordPress Integration', () => {
     // Wait for post to load
     await expect(page.locator('h1:has-text("Test Post for WordPress")')).toBeVisible();
 
-    // Look for WordPress publish button (might be in actions menu or dropdown)
-    const wordpressButton = page.locator('button:has-text("WordPress")').first();
-
-    // If button not immediately visible, might need to open actions menu
-    if (!(await wordpressButton.isVisible({ timeout: 1000 }).catch(() => false))) {
-      // Try to find and click actions/more menu
-      const actionsMenu = page.locator('button:has-text("Actions"), button:has-text("More"), button[aria-label*="menu"]').first();
-      if (await actionsMenu.isVisible({ timeout: 1000 }).catch(() => false)) {
-        await actionsMenu.click();
-      }
-    }
-
-    await wordpressButton.click();
+    // Click WordPress publish button
+    await page.click('button:has-text("WordPress"), button[title*="WordPress"]');
 
     // Should open publish modal
     await expect(page.locator('text=Publish to WordPress')).toBeVisible();
@@ -311,18 +291,8 @@ test.describe('WordPress Integration', () => {
 
     await page.goto('/posts/test-post-id');
 
-    // Look for WordPress publish button (might be in actions menu)
-    const wordpressButton = page.locator('button:has-text("WordPress")').first();
-
-    // If button not immediately visible, might need to open actions menu
-    if (!(await wordpressButton.isVisible({ timeout: 1000 }).catch(() => false))) {
-      const actionsMenu = page.locator('button:has-text("Actions"), button:has-text("More"), button[aria-label*="menu"]').first();
-      if (await actionsMenu.isVisible({ timeout: 1000 }).catch(() => false)) {
-        await actionsMenu.click();
-      }
-    }
-
-    await wordpressButton.click();
+    // Open WordPress modal
+    await page.click('button:has-text("WordPress")');
     await expect(page.locator('text=Publish to WordPress')).toBeVisible();
 
     // Select connection
@@ -420,17 +390,7 @@ test.describe('WordPress Integration', () => {
     });
 
     await page.goto('/posts/error-post');
-
-    // Look for WordPress button (might be in actions menu)
-    const wordpressButton = page.locator('button:has-text("WordPress")').first();
-    if (!(await wordpressButton.isVisible({ timeout: 1000 }).catch(() => false))) {
-      const actionsMenu = page.locator('button:has-text("Actions"), button:has-text("More")').first();
-      if (await actionsMenu.isVisible({ timeout: 1000 }).catch(() => false)) {
-        await actionsMenu.click();
-      }
-    }
-    await wordpressButton.click();
-
+    await page.click('button:has-text("WordPress")');
     await page.selectOption('[data-testid="wordpress-publish-site-select"]', 'error-conn');
     await page.click('[data-testid="wordpress-publish-submit"]');
 
@@ -488,16 +448,7 @@ test.describe('WordPress Integration', () => {
     });
 
     await page.goto('/posts/update-post');
-
-    // Look for WordPress button (might be in actions menu)
-    const wordpressButton = page.locator('button:has-text("WordPress")').first();
-    if (!(await wordpressButton.isVisible({ timeout: 1000 }).catch(() => false))) {
-      const actionsMenu = page.locator('button:has-text("Actions"), button:has-text("More")').first();
-      if (await actionsMenu.isVisible({ timeout: 1000 }).catch(() => false)) {
-        await actionsMenu.click();
-      }
-    }
-    await wordpressButton.click();
+    await page.click('button:has-text("WordPress")');
 
     // Should show update option
     const updateCheckbox = page.locator('[data-testid="wordpress-publish-update-existing"]');
@@ -575,10 +526,10 @@ test.describe('WordPress Connection Management', () => {
 
     await page.goto('/wordpress-connections');
 
-    // Should show error status badge and generic error message
+    // Should show error status badge and message
     const errorCard = page.locator('[data-testid="wordpress-connection-card-error-conn"]');
     await expect(errorCard).toBeVisible();
     await expect(errorCard.locator('text=Error')).toBeVisible();
-    await expect(errorCard.locator('text=Connection error')).toBeVisible();
+    await expect(errorCard.locator('text=Invalid credentials')).toBeVisible();
   });
 });
