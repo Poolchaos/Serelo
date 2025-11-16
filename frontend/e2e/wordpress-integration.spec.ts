@@ -59,7 +59,7 @@ test.describe('WordPress Integration', () => {
     await page.click('[data-testid="wordpress-connect-submit"]');
 
     // Should show validation errors
-    await expect(page.locator('text=required, text=Site URL is required')).toBeVisible();
+    await expect(page.locator('[data-testid="wordpress-connect-error"]')).toContainText('WordPress site URL is required');
   });
 
   test('should show error for invalid site URL', async ({ page }) => {
