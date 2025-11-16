@@ -155,6 +155,7 @@ export default function ConnectWordPressModal({
   const footer = (
     <div className="flex gap-3">
       <button
+        data-testid="wordpress-connect-cancel"
         onClick={handleClose}
         disabled={isSubmitting}
         className="flex-1 px-4 py-2 border border-neutral-300 dark:border-neutral-600 rounded-lg text-neutral-700 dark:text-neutral-300 font-medium hover:bg-neutral-50 dark:hover:bg-neutral-700 transition-colors disabled:opacity-50"
@@ -162,6 +163,7 @@ export default function ConnectWordPressModal({
         Cancel
       </button>
       <button
+        data-testid="wordpress-connect-submit"
         onClick={handleSubmit}
         disabled={isSubmitting}
         className="flex-1 px-4 py-2 bg-primary text-white rounded-lg font-medium hover:bg-primary/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
@@ -200,6 +202,7 @@ export default function ConnectWordPressModal({
             </label>
             <input
               type="url"
+              data-testid="wordpress-site-url"
               value={form.siteUrl}
               onChange={(e) => handleChange('siteUrl', e.target.value)}
               placeholder="https://example.com"
@@ -217,6 +220,7 @@ export default function ConnectWordPressModal({
             </label>
             <input
               type="text"
+              data-testid="wordpress-site-name"
               value={form.siteName}
               onChange={(e) => handleChange('siteName', e.target.value)}
               placeholder="My Blog"
@@ -234,6 +238,7 @@ export default function ConnectWordPressModal({
             </label>
             <input
               type="text"
+              data-testid="wordpress-username"
               value={form.username}
               onChange={(e) => handleChange('username', e.target.value)}
               placeholder="admin"
@@ -248,6 +253,7 @@ export default function ConnectWordPressModal({
             </label>
             <input
               type="password"
+              data-testid="wordpress-app-password"
               value={form.applicationPassword}
               onChange={(e) => handleChange('applicationPassword', e.target.value)}
               placeholder="xxxx xxxx xxxx xxxx xxxx xxxx"
