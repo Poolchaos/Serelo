@@ -147,6 +147,7 @@ export default function WordPressConnectionsPage() {
             </p>
           </div>
           <button
+            data-testid="wordpress-connections-add-button"
             onClick={() => setConnectModalOpen(true)}
             className="inline-flex items-center gap-2 px-4 py-2 bg-primary text-white rounded-lg font-medium hover:bg-primary/90 transition-colors"
           >
@@ -172,6 +173,7 @@ export default function WordPressConnectionsPage() {
               You can connect multiple WordPress sites for different publishing needs.
             </p>
             <button
+              data-testid="wordpress-connections-empty-add-button"
               onClick={() => setConnectModalOpen(true)}
               className="inline-flex items-center gap-2 px-6 py-3 bg-primary text-white rounded-lg font-medium hover:bg-primary/90 transition-colors"
             >
@@ -185,6 +187,7 @@ export default function WordPressConnectionsPage() {
             {connections.map((connection) => (
               <div
                 key={connection.id}
+                data-testid={`wordpress-connection-card-${connection.id}`}
                 className="bg-white dark:bg-neutral-800 rounded-lg border border-neutral-200 dark:border-neutral-700 p-6 hover:shadow-md transition-shadow"
               >
                 <div className="flex items-start justify-between">
@@ -235,6 +238,7 @@ export default function WordPressConnectionsPage() {
                   {/* Actions */}
                   <div className="flex items-center gap-2 ml-4">
                     <button
+                      data-testid={`wordpress-connection-test-${connection.id}`}
                       onClick={() => handleTestConnection(connection.id)}
                       disabled={testingId === connection.id || deletingId === connection.id}
                       className="inline-flex items-center gap-2 px-3 py-2 border border-neutral-300 dark:border-neutral-600 rounded-lg text-sm font-medium text-neutral-700 dark:text-neutral-300 hover:bg-neutral-50 dark:hover:bg-neutral-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
@@ -253,6 +257,7 @@ export default function WordPressConnectionsPage() {
                       )}
                     </button>
                     <button
+                      data-testid={`wordpress-connection-delete-${connection.id}`}
                       onClick={() => handleDeleteConnection(connection.id, connection.site_name || connection.site_url)}
                       disabled={testingId === connection.id || deletingId === connection.id}
                       className="inline-flex items-center gap-2 px-3 py-2 border border-red-300 dark:border-red-600 rounded-lg text-sm font-medium text-red-700 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"

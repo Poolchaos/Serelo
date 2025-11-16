@@ -401,7 +401,7 @@ export default function PublishToWordPressModal({
 
         {/* Error Message */}
         {error && (
-          <div 
+          <div
             data-testid="wordpress-publish-error"
             className="flex items-start gap-3 p-3 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg"
           >
@@ -412,7 +412,7 @@ export default function PublishToWordPressModal({
 
         {/* Success Message */}
         {publishSuccess && (
-          <div 
+          <div
             data-testid="wordpress-publish-success"
             className="flex items-start gap-3 p-3 bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 rounded-lg"
           >
