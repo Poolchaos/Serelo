@@ -46,9 +46,9 @@ test.describe('WordPress Integration', () => {
 
     // Verify modal opened
     await expect(page.locator('text=Connect WordPress Site')).toBeVisible();
-    await expect(page.locator('input[name="siteUrl"]')).toBeVisible();
-    await expect(page.locator('input[name="username"]')).toBeVisible();
-    await expect(page.locator('input[name="applicationPassword"]')).toBeVisible();
+    await expect(page.locator('[data-testid="wordpress-site-url"]')).toBeVisible();
+    await expect(page.locator('[data-testid="wordpress-username"]')).toBeVisible();
+    await expect(page.locator('[data-testid="wordpress-app-password"]')).toBeVisible();
   });
 
   test('should validate required fields in connection form', async ({ page }) => {
@@ -56,7 +56,7 @@ test.describe('WordPress Integration', () => {
     await page.click('button:has-text("Add Connection"), button:has-text("Connect WordPress")');
 
     // Try to submit empty form
-    await page.click('button:has-text("Connect")');
+    await page.click('[data-testid="wordpress-connect-submit"]');
 
     // Should show validation errors
     await expect(page.locator('text=required, text=Site URL is required')).toBeVisible();
@@ -67,11 +67,11 @@ test.describe('WordPress Integration', () => {
     await page.click('button:has-text("Add Connection"), button:has-text("Connect WordPress")');
 
     // Fill with invalid URL
-    await page.fill('input[name="siteUrl"]', 'not-a-url');
-    await page.fill('input[name="username"]', 'admin');
-    await page.fill('input[name="applicationPassword"]', 'test password 1234 5678 90ab cdef');
+    await page.fill('[data-testid="wordpress-site-url"]', 'not-a-url');
+    await page.fill('[data-testid="wordpress-username"]', 'admin');
+    await page.fill('[data-testid="wordpress-app-password"]', 'test password 1234 5678 90ab cdef');
 
-    await page.click('button:has-text("Connect")');
+    await page.click('[data-testid="wordpress-connect-submit"]');
 
     // Should show URL validation error or connection error
     await expect(page.locator('text=invalid, text=unreachable')).toBeVisible({ timeout: 10000 });
@@ -105,12 +105,12 @@ test.describe('WordPress Integration', () => {
     await page.click('button:has-text("Add Connection"), button:has-text("Connect WordPress")');
 
     // Fill form with valid data
-    await page.fill('input[name="siteUrl"]', 'https://example.com');
-    await page.fill('input[name="username"]', 'admin');
-    await page.fill('input[name="applicationPassword"]', 'test password 1234 5678 90ab cdef');
+    await page.fill('[data-testid="wordpress-site-url"]', 'https://example.com');
+    await page.fill('[data-testid="wordpress-username"]', 'admin');
+    await page.fill('[data-testid="wordpress-app-password"]', 'test password 1234 5678 90ab cdef');
 
     // Submit
-    await page.click('button:has-text("Connect")');
+    await page.click('[data-testid="wordpress-connect-submit"]');
 
     // Should show success message
     await expect(page.locator('text=connected successfully, text=Connection successful')).toBeVisible({ timeout: 10000 });
