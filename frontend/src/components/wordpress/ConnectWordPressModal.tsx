@@ -285,7 +285,7 @@ export default function ConnectWordPressModal({
 
           {/* Error Message */}
           {error && (
-            <div 
+            <div
               data-testid="wordpress-connect-error"
               className="flex items-start gap-3 p-3 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg"
             >

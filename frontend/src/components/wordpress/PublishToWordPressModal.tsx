@@ -185,6 +185,7 @@ export default function PublishToWordPressModal({
   const footer = (
     <div className="flex gap-3">
       <button
+        data-testid="wordpress-publish-cancel"
         onClick={onClose}
         disabled={isPublishing}
         className="flex-1 px-4 py-2 border border-neutral-300 dark:border-neutral-600 rounded-lg text-neutral-700 dark:text-neutral-300 font-medium hover:bg-neutral-50 dark:hover:bg-neutral-700 transition-colors disabled:opacity-50"
@@ -192,6 +193,7 @@ export default function PublishToWordPressModal({
         Cancel
       </button>
       <button
+        data-testid="wordpress-publish-submit"
         onClick={handlePublish}
         disabled={!selectedConnection || isLoadingConnections || isLoadingSiteInfo || isPublishing || connections.length === 0}
         className="flex-1 px-4 py-2 bg-primary text-white rounded-lg font-medium hover:bg-primary/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
@@ -246,6 +248,7 @@ export default function PublishToWordPressModal({
               </div>
               {onAddConnection && (
                 <button
+                  data-testid="wordpress-publish-add-connection"
                   onClick={onAddConnection}
                   className="w-full flex items-center justify-center gap-2 px-4 py-2 border border-neutral-300 dark:border-neutral-600 rounded-lg text-neutral-700 dark:text-neutral-300 font-medium hover:bg-neutral-50 dark:hover:bg-neutral-700 transition-colors"
                 >
@@ -257,6 +260,7 @@ export default function PublishToWordPressModal({
           ) : (
             <div className="space-y-2">
               <select
+                data-testid="wordpress-publish-site-select"
                 value={selectedConnection}
                 onChange={(e) => setSelectedConnection(e.target.value)}
                 className="w-full px-3 py-2 border border-neutral-300 dark:border-neutral-600 rounded-lg bg-white dark:bg-neutral-800 text-neutral-900 dark:text-neutral-100 focus:outline-none focus:ring-2 focus:ring-primary"
@@ -285,6 +289,7 @@ export default function PublishToWordPressModal({
               Publish Status <span className="text-red-500">*</span>
             </label>
             <select
+              data-testid="wordpress-publish-status"
               value={publishStatus}
               onChange={(e) => setPublishStatus(e.target.value as 'draft' | 'publish')}
               className="w-full px-3 py-2 border border-neutral-300 dark:border-neutral-600 rounded-lg bg-white dark:bg-neutral-800 text-neutral-900 dark:text-neutral-100 focus:outline-none focus:ring-2 focus:ring-primary"
@@ -311,6 +316,7 @@ export default function PublishToWordPressModal({
                 {categories.map(category => (
                   <label key={category.id} className="flex items-center gap-2 cursor-pointer hover:bg-neutral-50 dark:hover:bg-neutral-800 p-1 rounded">
                     <input
+                      data-testid={`wordpress-publish-category-${category.id}`}
                       type="checkbox"
                       checked={selectedCategories.includes(category.id)}
                       onChange={() => toggleCategory(category.id)}
@@ -349,6 +355,7 @@ export default function PublishToWordPressModal({
               {tags.map(tag => (
                 <label key={tag.id} className="flex items-center gap-2 cursor-pointer hover:bg-neutral-50 dark:hover:bg-neutral-800 p-1 rounded">
                   <input
+                    data-testid={`wordpress-publish-tag-${tag.id}`}
                     type="checkbox"
                     checked={selectedTags.includes(tag.id)}
                     onChange={() => toggleTag(tag.id)}
@@ -380,6 +387,7 @@ export default function PublishToWordPressModal({
         {selectedConnection && (
           <label className="flex items-center gap-2 cursor-pointer">
             <input
+              data-testid="wordpress-publish-update-existing"
               type="checkbox"
               checked={updateExisting}
               onChange={(e) => setUpdateExisting(e.target.checked)}
@@ -393,7 +401,10 @@ export default function PublishToWordPressModal({
 
         {/* Error Message */}
         {error && (
-          <div className="flex items-start gap-3 p-3 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg">
+          <div 
+            data-testid="wordpress-publish-error"
+            className="flex items-start gap-3 p-3 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg"
+          >
             <AlertCircle className="w-5 h-5 text-red-600 dark:text-red-400 flex-shrink-0 mt-0.5" />
             <p className="text-sm text-red-800 dark:text-red-200">{error}</p>
           </div>
@@ -401,7 +412,10 @@ export default function PublishToWordPressModal({
 
         {/* Success Message */}
         {publishSuccess && (
-          <div className="flex items-start gap-3 p-3 bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 rounded-lg">
+          <div 
+            data-testid="wordpress-publish-success"
+            className="flex items-start gap-3 p-3 bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 rounded-lg"
+          >
             <CheckCircle2 className="w-5 h-5 text-green-600 dark:text-green-400 flex-shrink-0 mt-0.5" />
             <div className="flex-1">
               <p className="text-sm font-semibold text-green-800 dark:text-green-200">

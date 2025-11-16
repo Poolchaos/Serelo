@@ -296,25 +296,22 @@ test.describe('WordPress Integration', () => {
     await expect(page.locator('text=Publish to WordPress')).toBeVisible();
 
     // Select connection
-    await page.selectOption('select', 'wp-conn');
+    await page.selectOption('[data-testid="wordpress-publish-site-select"]', 'wp-conn');
 
     // Wait for categories/tags to load (deterministic wait for network idle)
     await page.waitForLoadState('networkidle', { timeout: 3000 }).catch(() => {});
 
     // Select publish status (if available)
-    const statusSelect = page.locator('select:has-text("Draft"), select:has-text("Publish")');
-    if (await statusSelect.count() > 0) {
-      await statusSelect.selectOption('publish');
-    }
+    await page.selectOption('[data-testid="wordpress-publish-status"]', 'publish');
 
     // Select category (if available)
-    const categoryCheckbox = page.locator('input[type="checkbox"][value="1"]');
+    const categoryCheckbox = page.locator('[data-testid="wordpress-publish-category-1"]');
     if (await categoryCheckbox.count() > 0) {
       await categoryCheckbox.check();
     }
 
     // Click publish button
-    await page.click('button:has-text("Publish")');
+    await page.click('[data-testid="wordpress-publish-submit"]');
 
     // Should show success message
     await expect(page.locator('text=published successfully, text=Published to WordPress')).toBeVisible({ timeout: 10000 });
@@ -394,11 +391,12 @@ test.describe('WordPress Integration', () => {
 
     await page.goto('/posts/error-post');
     await page.click('button:has-text("WordPress")');
-    await page.selectOption('select', 'error-conn');
-    await page.click('button:has-text("Publish")');
+    await page.selectOption('[data-testid="wordpress-publish-site-select"]', 'error-conn');
+    await page.click('[data-testid="wordpress-publish-submit"]');
 
     // Should show error message
-    await expect(page.locator('text=error, text=failed, text=timeout')).toBeVisible({ timeout: 10000 });
+    await expect(page.locator('[data-testid="wordpress-publish-error"]')).toBeVisible({ timeout: 10000 });
+    await expect(page.locator('[data-testid="wordpress-publish-error"]')).toContainText('timeout');
   });
 
   test('should allow updating existing WordPress posts', async ({ page }) => {
@@ -453,16 +451,16 @@ test.describe('WordPress Integration', () => {
     await page.click('button:has-text("WordPress")');
 
     // Should show update option
-    const updateCheckbox = page.locator('input[type="checkbox"]:near(:text("Update existing"))');
+    const updateCheckbox = page.locator('[data-testid="wordpress-publish-update-existing"]');
     if (await updateCheckbox.count() > 0) {
       await expect(updateCheckbox).toBeVisible();
       await updateCheckbox.check();
     }
 
-    await page.selectOption('select', 'wp-conn');
-    await page.click('button:has-text("Publish")');
+    await page.selectOption('[data-testid="wordpress-publish-site-select"]', 'wp-conn');
+    await page.click('[data-testid="wordpress-publish-submit"]');
 
-    await expect(page.locator('text=updated successfully, text=Updated successfully')).toBeVisible({ timeout: 10000 });
+    await expect(page.locator('[data-testid="wordpress-publish-success"]')).toBeVisible({ timeout: 10000 });
   });
 });
 
