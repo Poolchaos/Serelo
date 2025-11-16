@@ -13,16 +13,12 @@
  * - Managing publish records
  */
 
-import { test, expect } from '@playwright/test';
+import { test, expect } from './fixtures';
 
 test.describe('WordPress Integration', () => {
-  test.beforeEach(async ({ page }) => {
-    // Login before each test
-    await page.goto('/login');
-    await page.fill('input[name="email"]', 'test@example.com');
-    await page.fill('input[name="password"]', 'TestPassword123!');
-    await page.click('button[type="submit"]');
-    await page.waitForURL('/dashboard');
+  test.beforeEach(async ({ authUtils, projectSetup }) => {
+    await projectSetup.initialize({ sourcesCount: 1, mockPostGeneration: false });
+    await authUtils.login('test@example.com', 'password123');
   });
 
   test('should navigate to WordPress connections page', async ({ page }) => {
@@ -471,12 +467,9 @@ test.describe('WordPress Integration', () => {
 });
 
 test.describe('WordPress Connection Management', () => {
-  test.beforeEach(async ({ page }) => {
-    await page.goto('/login');
-    await page.fill('input[name="email"]', 'test@example.com');
-    await page.fill('input[name="password"]', 'TestPassword123!');
-    await page.click('button[type="submit"]');
-    await page.waitForURL('/dashboard');
+  test.beforeEach(async ({ authUtils, projectSetup }) => {
+    await projectSetup.initialize({ sourcesCount: 1, mockPostGeneration: false });
+    await authUtils.login('test@example.com', 'password123');
   });
 
   test('should retest existing connection', async ({ page }) => {

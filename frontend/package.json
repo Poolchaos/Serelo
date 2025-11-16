@@ -23,8 +23,8 @@
     "date-fns": "^4.1.0",
     "docx": "^9.5.1",
     "jspdf": "^3.0.3",
-    "posthog-js": "^1.96.1",
     "lucide-react": "^0.545.0",
+    "posthog-js": "^1.96.1",
     "react": "^18.2.0",
     "react-big-calendar": "^1.19.4",
     "react-dnd": "^16.0.1",
@@ -40,6 +40,7 @@
   "devDependencies": {
     "@axe-core/playwright": "^4.10.2",
     "@playwright/test": "^1.56.0",
+    "@types/node": "^24.10.1",
     "@types/react": "^18.2.43",
     "@types/react-big-calendar": "^1.16.3",
     "@types/react-dom": "^18.2.17",
