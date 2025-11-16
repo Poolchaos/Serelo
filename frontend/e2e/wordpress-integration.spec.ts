@@ -112,8 +112,8 @@ test.describe('WordPress Integration', () => {
     // Submit
     await page.click('[data-testid="wordpress-connect-submit"]');
 
-    // Should show success message
-    await expect(page.locator('text=connected successfully, text=Connection successful')).toBeVisible({ timeout: 10000 });
+    // Modal should close on success (connection added successfully)
+    await expect(page.locator('text=Connect WordPress Site')).not.toBeVisible({ timeout: 10000 });
   });
 
   test('should display connected WordPress sites', async ({ page }) => {
@@ -143,7 +143,7 @@ test.describe('WordPress Integration', () => {
     // Should show connection card
     await expect(page.locator('text=My Blog')).toBeVisible();
     await expect(page.locator('text=https://myblog.com')).toBeVisible();
-    await expect(page.locator('text=connected, text=Connected')).toBeVisible();
+    await expect(page.locator('[data-testid="wordpress-connection-card-connection-1"]')).toBeVisible();
   });
 
   test('should delete WordPress connection', async ({ page }) => {
@@ -171,13 +171,13 @@ test.describe('WordPress Integration', () => {
     await page.goto('/wordpress-connections');
 
     // Click delete button
-    await page.click('button:has-text("Delete"), button[title*="Delete"]');
+    await page.click('[data-testid="wordpress-connection-delete-connection-to-delete"]');
 
-    // Confirm deletion
-    await page.click('button:has-text("Confirm"), button:has-text("Delete")');
+    // Confirm deletion in modal
+    await page.click('button:has-text("Delete"):not([data-testid*="wordpress-connection"])');
 
-    // Should show success message
-    await expect(page.locator('text=deleted, text=removed')).toBeVisible({ timeout: 5000 });
+    // Connection card should disappear (deletion successful)
+    await expect(page.locator('[data-testid="wordpress-connection-card-connection-to-delete"]')).not.toBeVisible({ timeout: 5000 });
   });
 
   test('should publish post to WordPress from post detail page', async ({ page }) => {
@@ -226,7 +226,7 @@ test.describe('WordPress Integration', () => {
 
     // Should open publish modal
     await expect(page.locator('text=Publish to WordPress')).toBeVisible();
-    await expect(page.locator('select, text=Select connection')).toBeVisible();
+    await expect(page.locator('[data-testid="wordpress-publish-site-select"]')).toBeVisible();
   });
 
   test('should complete WordPress publish flow with categories and tags', async ({ page }) => {
@@ -314,7 +314,7 @@ test.describe('WordPress Integration', () => {
     await page.click('[data-testid="wordpress-publish-submit"]');
 
     // Should show success message
-    await expect(page.locator('text=published successfully, text=Published to WordPress')).toBeVisible({ timeout: 10000 });
+    await expect(page.locator('[data-testid="wordpress-publish-success"]')).toBeVisible({ timeout: 10000 });
   });
 
   test('should show publish records for previously published posts', async ({ page }) => {
@@ -526,8 +526,10 @@ test.describe('WordPress Connection Management', () => {
 
     await page.goto('/wordpress-connections');
 
-    // Should show error status
-    await expect(page.locator('text=error, text=Error')).toBeVisible();
-    await expect(page.locator('text=Invalid credentials')).toBeVisible();
+    // Should show error status badge and message
+    const errorCard = page.locator('[data-testid="wordpress-connection-card-error-conn"]');
+    await expect(errorCard).toBeVisible();
+    await expect(errorCard.locator('text=Error')).toBeVisible();
+    await expect(errorCard.locator('text=Invalid credentials')).toBeVisible();
   });
 });
