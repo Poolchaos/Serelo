@@ -109,7 +109,7 @@ export class AuthUtils {
       apiSucceeded = responseStatus >= 200 && responseStatus < 300;
       const body = await response.text().catch(() => 'Unable to read body');
       console.log('[AUTH] API Response received:', { status: responseStatus, apiSucceeded, bodyPreview: body.substring(0, 200) });
-      
+
       // FAIL FAST: If API returns error status, throw immediately
       if (!apiSucceeded) {
         throw new Error(`Login API failed with status ${responseStatus}: ${body.substring(0, 200)}`);
@@ -172,17 +172,17 @@ export class AuthUtils {
     } catch (error) {
       const currentURL = this.page.url();
       console.log('[AUTH] ERROR: Dashboard navigation did not complete, current URL:', currentURL);
-      
+
       // If we're redirected back to login with sessionExpired, authentication failed
       if (currentURL.includes('/login?sessionExpired')) {
         throw new Error('Login failed: Redirected back to login with sessionExpired parameter');
       }
-      
+
       // If we're still on login page, authentication failed
       if (currentURL.includes('/login')) {
         throw new Error('Login failed: Still on login page after authentication attempt');
       }
-      
+
       throw new Error(`Login failed: Expected dashboard, got ${currentURL}`);
     }
 
@@ -201,11 +201,11 @@ export class AuthUtils {
           ok: response.ok
         };
       });
-      
+
       if (!testResponse.ok) {
         throw new Error(`Token validation failed: /api/v1/users/me returned ${testResponse.status}`);
       }
-      
+
       console.log('[AUTH] Token validity confirmed');
     } catch (error) {
       console.log('[AUTH] ERROR: Token validation failed:', error instanceof Error ? error.message : error);
