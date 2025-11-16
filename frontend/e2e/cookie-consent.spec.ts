@@ -9,13 +9,24 @@
 import { test, expect } from '@playwright/test';
 
 // Type declaration for window API
+interface ConsentState {
+  categories?: {
+    essential?: boolean;
+    functional?: boolean;
+    analytics?: boolean;
+    marketing?: boolean;
+  };
+  timestamp?: number;
+  version?: number;
+}
+
 declare global {
   interface Window {
     __sereloConsent?: {
-      get: () => unknown;
+      get: () => ConsentState | null;
       allow: (category: string) => boolean;
       version: number;
-      onChange: (cb: (state: unknown) => void) => () => void;
+      onChange: (cb: (state: ConsentState | null) => void) => () => void;
       openSettings: () => void;
     };
   }
