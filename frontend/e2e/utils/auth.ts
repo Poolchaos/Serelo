@@ -102,15 +102,21 @@ export class AuthUtils {
 
     // Wait for API response
     let apiSucceeded = false;
+    let responseStatus = 0;
     try {
       const response = await responsePromise;
-      const status = response.status();
-      apiSucceeded = status >= 200 && status < 300;
+      responseStatus = response.status();
+      apiSucceeded = responseStatus >= 200 && responseStatus < 300;
       const body = await response.text().catch(() => 'Unable to read body');
-      console.log('[AUTH] API Response received:', { status, apiSucceeded, bodyPreview: body.substring(0, 200) });
+      console.log('[AUTH] API Response received:', { status: responseStatus, apiSucceeded, bodyPreview: body.substring(0, 200) });
+      
+      // FAIL FAST: If API returns error status, throw immediately
+      if (!apiSucceeded) {
+        throw new Error(`Login API failed with status ${responseStatus}: ${body.substring(0, 200)}`);
+      }
     } catch (error) {
-      console.log('[AUTH] API response wait failed:', error instanceof Error ? error.message : error);
-      // Continue even if response wait fails - test will catch the actual issue
+      console.log('[AUTH] Login failed:', error instanceof Error ? error.message : error);
+      throw error; // Re-throw to fail test immediately
     }
 
     // Wait for React to finish state update by observing DOM/URL changes
@@ -152,7 +158,8 @@ export class AuthUtils {
       );
       console.log('[AUTH] Access token confirmed in localStorage');
     } catch (error) {
-      console.log('[AUTH] WARNING: Access token not found in localStorage after login');
+      console.log('[AUTH] ERROR: Access token not found in localStorage after login');
+      throw new Error('Login failed: Access token not stored in localStorage');
     }
 
     // CRITICAL: Wait for navigation to dashboard to complete
@@ -163,12 +170,51 @@ export class AuthUtils {
       await this.page.waitForURL('**/dashboard', { timeout: 10000 });
       console.log('[AUTH] Dashboard navigation complete');
     } catch (error) {
-      console.log('[AUTH] WARNING: Dashboard navigation did not complete, current URL:', this.page.url());
+      const currentURL = this.page.url();
+      console.log('[AUTH] ERROR: Dashboard navigation did not complete, current URL:', currentURL);
+      
+      // If we're redirected back to login with sessionExpired, authentication failed
+      if (currentURL.includes('/login?sessionExpired')) {
+        throw new Error('Login failed: Redirected back to login with sessionExpired parameter');
+      }
+      
+      // If we're still on login page, authentication failed
+      if (currentURL.includes('/login')) {
+        throw new Error('Login failed: Still on login page after authentication attempt');
+      }
+      
+      throw new Error(`Login failed: Expected dashboard, got ${currentURL}`);
+    }
+
+    // Verify token validity by making a test API call
+    console.log('[AUTH] Verifying token validity with API call...');
+    try {
+      const testResponse = await this.page.evaluate(async () => {
+        const token = localStorage.getItem('access_token');
+        const response = await fetch('/api/v1/users/me', {
+          headers: {
+            'Authorization': `Bearer ${token}`
+          }
+        });
+        return {
+          status: response.status,
+          ok: response.ok
+        };
+      });
+      
+      if (!testResponse.ok) {
+        throw new Error(`Token validation failed: /api/v1/users/me returned ${testResponse.status}`);
+      }
+      
+      console.log('[AUTH] Token validity confirmed');
+    } catch (error) {
+      console.log('[AUTH] ERROR: Token validation failed:', error instanceof Error ? error.message : error);
+      throw new Error('Login failed: Token is not valid for API calls');
     }
 
     // Check current URL after wait
     const currentURL = this.page.url();
-    console.log('[AUTH] State update complete. Current URL:', currentURL);
+    console.log('[AUTH] Authentication complete. Current URL:', currentURL);
   }
 
   /**
