@@ -149,7 +149,7 @@ test.describe('WordPress Integration', () => {
   test('should delete WordPress connection', async ({ page }) => {
     // Mock existing connection with stateful delete handler so subsequent GET after DELETE returns empty
     let deleted = false;
-    
+
     // Mock the connections list endpoint
     await page.route('**/api/v1/wordpress/connections', async (route) => {
       if (route.request().method() === 'GET') {
@@ -192,7 +192,7 @@ test.describe('WordPress Integration', () => {
 
     // Wait for the DELETE request to complete and the subsequent GET to refresh the list
     await page.waitForResponse(resp => resp.url().includes('/api/v1/wordpress/connections/connection-to-delete') && resp.request().method() === 'DELETE');
-    
+
     // Connection card should disappear (deletion successful)
     await expect(page.locator('[data-testid="wordpress-connection-card-connection-to-delete"]')).not.toBeVisible({ timeout: 5000 });
   });
@@ -239,7 +239,7 @@ test.describe('WordPress Integration', () => {
     await expect(page.locator('h1:has-text("Test Post for WordPress")')).toBeVisible();
 
     // Click WordPress publish button
-  await page.click('button:has-text("WordPress"), button[title*="WordPress"]');
+  await page.click('[data-testid="wordpress-publish-button"]');
 
   // Should open publish modal - target the modal heading to avoid matching menu items
   await expect(page.locator('h2:has-text("Publish to WordPress")')).toBeVisible();
@@ -309,7 +309,7 @@ test.describe('WordPress Integration', () => {
     await page.goto('/posts/test-post-id');
 
     // Open WordPress modal
-  await page.click('button:has-text("WordPress")');
+  await page.click('[data-testid="wordpress-publish-button"]');
   // Prefer the modal heading to avoid ambiguity with menu list items
   await expect(page.locator('h2:has-text("Publish to WordPress")')).toBeVisible();
 
@@ -368,7 +368,7 @@ test.describe('WordPress Integration', () => {
 
     // Should show WordPress indicator or publish records
     // Implementation depends on UI design
-    await expect(page.locator('button:has-text("WordPress")')).toBeVisible();
+    await expect(page.locator('[data-testid="wordpress-publish-button"]')).toBeVisible();
   });
 
   test('should handle WordPress publish errors gracefully', async ({ page }) => {
@@ -408,7 +408,7 @@ test.describe('WordPress Integration', () => {
     });
 
     await page.goto('/posts/error-post');
-    await page.click('button:has-text("WordPress")');
+    await page.click('[data-testid="wordpress-publish-button"]');
     await page.selectOption('[data-testid="wordpress-publish-site-select"]', 'error-conn');
     await page.click('[data-testid="wordpress-publish-submit"]');
 
@@ -466,7 +466,7 @@ test.describe('WordPress Integration', () => {
     });
 
     await page.goto('/posts/update-post');
-    await page.click('button:has-text("WordPress")');
+    await page.click('[data-testid="wordpress-publish-button"]');
 
     // Should show update option
     const updateCheckbox = page.locator('[data-testid="wordpress-publish-update-existing"]');
