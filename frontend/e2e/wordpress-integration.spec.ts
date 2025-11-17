@@ -177,17 +177,15 @@ test.describe('WordPress Integration', () => {
     await page.goto('/wordpress-connections');
 
     // Click delete button
-  await page.click('[data-testid="wordpress-connection-delete-connection-to-delete"]');
+    await page.click('[data-testid="wordpress-connection-delete-connection-to-delete"]');
 
-  // Confirm deletion in modal - wait for modal then click the visible Delete button (modal)
-  await expect(page.locator('h3:has-text("Delete Connection?")')).toBeVisible();
-  await page.click('button:has-text("Delete")');
+    // Confirm deletion in modal - use the confirmation modal's data-testid
+    await expect(page.locator('h3:has-text("Delete Connection?")')).toBeVisible();
+    await page.click('[data-testid="confirmation-confirm"]');
 
-  // Connection card should disappear (deletion successful)
-  await expect(page.locator('[data-testid="wordpress-connection-card-connection-to-delete"]')).not.toBeVisible({ timeout: 5000 });
-  });
-
-  test('should publish post to WordPress from post detail page', async ({ page }) => {
+    // Connection card should disappear (deletion successful)
+    await expect(page.locator('[data-testid="wordpress-connection-card-connection-to-delete"]')).not.toBeVisible({ timeout: 5000 });
+  });  test('should publish post to WordPress from post detail page', async ({ page }) => {
     // Mock post data
     await page.route('**/api/v1/posts/*', async (route) => {
       if (route.request().method() === 'GET') {
@@ -535,7 +533,7 @@ test.describe('WordPress Connection Management', () => {
     await page.goto('/wordpress-connections');
 
     // Should show error status badge and message
-    const errorCard = page.locator('[data-testid="wordpress-connection-card-error-conn"]');      
+    const errorCard = page.locator('[data-testid="wordpress-connection-card-error-conn"]');
     await expect(errorCard).toBeVisible();
     // Check the actual error message displayed in the UI
     await expect(errorCard.locator('text=Connection error. Please test or reconnect.')).toBeVisible();
