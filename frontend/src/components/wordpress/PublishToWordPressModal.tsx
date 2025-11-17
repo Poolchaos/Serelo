@@ -221,7 +221,7 @@ export default function PublishToWordPressModal({
       loading={isPublishing}
       footer={footer}
     >
-      <div className="space-y-4">
+      <div data-testid="wordpress-publish-modal" className="space-y-4">
         <p className="text-sm text-neutral-600 dark:text-neutral-400">
           Publish "{postTitle}" directly to your WordPress site.
         </p>
