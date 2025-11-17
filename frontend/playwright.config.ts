@@ -97,12 +97,13 @@ export default defineConfig({
   globalTeardown: './e2e/global-teardown.ts',
 
   /* Run your local dev server before starting the tests */
-  webServer: {
-    command: 'npm run dev',
-    url: 'http://localhost:3000',
-    reuseExistingServer: !process.env.CI,
-    timeout: 120 * 1000, // 2 minutes
-  },
+  // webServer disabled - tests run against Docker frontend on port 3003
+  // webServer: {
+  //   command: 'npm run dev',
+  //   url: 'http://localhost:3000',
+  //   reuseExistingServer: !process.env.CI,
+  //   timeout: 120 * 1000, // 2 minutes
+  // },
 
   /* Output directory */
   outputDir: 'test-results/',
