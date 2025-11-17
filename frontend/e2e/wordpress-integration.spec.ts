@@ -149,6 +149,8 @@ test.describe('WordPress Integration', () => {
   test('should delete WordPress connection', async ({ page }) => {
     // Mock existing connection with stateful delete handler so subsequent GET after DELETE returns empty
     let deleted = false;
+    
+    // Mock the connections list endpoint
     await page.route('**/api/v1/wordpress/connections', async (route) => {
       if (route.request().method() === 'GET') {
         const body = deleted
@@ -168,7 +170,12 @@ test.describe('WordPress Integration', () => {
           contentType: 'application/json',
           body: JSON.stringify(body),
         });
-      } else if (route.request().method() === 'DELETE') {
+      }
+    });
+
+    // Mock the specific delete endpoint
+    await page.route('**/api/v1/wordpress/connections/connection-to-delete', async (route) => {
+      if (route.request().method() === 'DELETE') {
         deleted = true;
         await route.fulfill({ status: 204 });
       }
@@ -183,9 +190,14 @@ test.describe('WordPress Integration', () => {
     await expect(page.locator('h3:has-text("Delete Connection?")')).toBeVisible();
     await page.click('[data-testid="confirmation-confirm"]');
 
+    // Wait for the DELETE request to complete and the subsequent GET to refresh the list
+    await page.waitForResponse(resp => resp.url().includes('/api/v1/wordpress/connections/connection-to-delete') && resp.request().method() === 'DELETE');
+    
     // Connection card should disappear (deletion successful)
     await expect(page.locator('[data-testid="wordpress-connection-card-connection-to-delete"]')).not.toBeVisible({ timeout: 5000 });
-  });  test('should publish post to WordPress from post detail page', async ({ page }) => {
+  });
+
+  test('should publish post to WordPress from post detail page', async ({ page }) => {
     // Mock post data
     await page.route('**/api/v1/posts/*', async (route) => {
       if (route.request().method() === 'GET') {
