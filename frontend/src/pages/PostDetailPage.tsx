@@ -783,8 +783,8 @@ ${post.bodyMd.split('\n').map(line => {
               <h1 className="text-xl font-bold text-neutral-900 dark:text-white">Post Details</h1>
             </div>
             <div className="flex items-center gap-3">
-              {/* View Mode Toggle */}
-              <div className="flex rounded-lg border border-neutral-300 dark:border-neutral-600 overflow-hidden">
+              {/* View Mode Toggle - Hidden on mobile */}
+              <div className="hidden md:flex rounded-lg border border-neutral-300 dark:border-neutral-600 overflow-hidden">
                 <button
                   onClick={() => setViewMode('rendered')}
                   className={`px-4 py-2 text-sm font-medium transition-colors ${
@@ -807,10 +807,10 @@ ${post.bodyMd.split('\n').map(line => {
                 </button>
               </div>
 
-              {/* Copy Button */}
+              {/* Copy Button - Hidden on mobile */}
               <button
                 onClick={handleCopyContent}
-                className="btn btn-secondary flex items-center gap-2"
+                className="hidden sm:flex btn btn-secondary items-center gap-2"
                 title="Copy markdown to clipboard"
               >
                 {copied ? (
@@ -833,10 +833,10 @@ ${post.bodyMd.split('\n').map(line => {
                 title="Publish to social media"
               >
                 <Send className="w-4 h-4" />
-                Publish
+                <span className="hidden sm:inline">Publish</span>
               </button>
 
-              {/* WordPress Publish Button */}
+              {/* WordPress Publish Button - Always visible */}
               <button
                 onClick={() => setShowWordPressModal(true)}
                 className="btn btn-secondary flex items-center gap-2"
@@ -844,14 +844,14 @@ ${post.bodyMd.split('\n').map(line => {
                 data-testid="wordpress-publish-button"
               >
                 <Globe className="w-4 h-4" />
-                WordPress
+                <span className="hidden sm:inline">WordPress</span>
               </button>
 
-              {/* Regenerate Button - Only show if post has generationConfig */}
+              {/* Regenerate Button - Only show if post has generationConfig, hidden on mobile */}
               {post.generationConfig && (
                 <button
                   onClick={() => setShowRegenerateModal(true)}
-                  className="btn btn-secondary flex items-center gap-2"
+                  className="hidden md:flex btn btn-secondary items-center gap-2"
                   title="Regenerate with modified settings"
                 >
                   <RefreshCw className="w-4 h-4" />
