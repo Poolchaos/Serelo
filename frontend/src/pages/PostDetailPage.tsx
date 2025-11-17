@@ -841,6 +841,7 @@ ${post.bodyMd.split('\n').map(line => {
                 onClick={() => setShowWordPressModal(true)}
                 className="btn btn-secondary flex items-center gap-2"
                 title="Publish to WordPress"
+                data-testid="wordpress-publish-button"
               >
                 <Globe className="w-4 h-4" />
                 WordPress
