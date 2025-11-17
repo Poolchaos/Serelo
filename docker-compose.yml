@@ -1,6 +1,20 @@
 version: '3.8'
 
 services:
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile.dev
+      args:
+        - VITE_API_URL=http://localhost:8000
+        - VITE_PAYSTACK_PUBLIC_KEY=${PAYSTACK_PUBLIC_KEY:-}
+    container_name: serelo_frontend
+    ports:
+      - "3003:80"
+    depends_on:
+      - api
+    restart: unless-stopped
+
   api:
     build:
       context: ./backend
