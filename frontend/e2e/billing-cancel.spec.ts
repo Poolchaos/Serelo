@@ -27,7 +27,7 @@ test.describe('Billing - Subscription Cancellation', () => {
     await authUtils.login('test@example.com', 'password123');
   });
 
-  test('should show cancel button for active paid subscription', async ({ page, apiMockUtils }) => {
+  test('should show cancel button for active paid subscription', async ({ page, authUtils, apiMockUtils }) => {
     // Mock active starter subscription
     await apiMockUtils.mockSubscriptionInfo({
       plan_type: 'starter',
@@ -56,7 +56,7 @@ test.describe('Billing - Subscription Cancellation', () => {
     await expect(cancelButton).toBeVisible();
   });
 
-  test('should not show cancel button for free plan', async ({ page, apiMockUtils }) => {
+  test('should not show cancel button for free plan', async ({ page, authUtils, apiMockUtils }) => {
     // Mock free plan
     await apiMockUtils.mockSubscriptionInfo({
       plan_type: 'free',
@@ -81,7 +81,7 @@ test.describe('Billing - Subscription Cancellation', () => {
     await expect(cancelButton).not.toBeVisible();
   });
 
-  test('should not show cancel button for already cancelled subscription', async ({ page, apiMockUtils }) => {
+  test('should not show cancel button for already cancelled subscription', async ({ page, authUtils, apiMockUtils }) => {
     // Mock cancelled subscription
     await apiMockUtils.mockSubscriptionInfo({
       plan_type: 'starter',
@@ -112,7 +112,7 @@ test.describe('Billing - Subscription Cancellation', () => {
     await expect(page.locator('text=/Access until:/i')).toBeVisible();
   });
 
-  test('should open cancel modal when cancel button clicked', async ({ page, apiMockUtils }) => {
+  test('should open cancel modal when cancel button clicked', async ({ page, authUtils, apiMockUtils }) => {
     // Mock active pro subscription
     await apiMockUtils.mockSubscriptionInfo({
       plan_type: 'pro',
@@ -143,7 +143,7 @@ test.describe('Billing - Subscription Cancellation', () => {
     await expect(page.locator('select#cancel-reason')).toBeVisible();
   });
 
-  test('should close modal when "Keep Subscription" clicked', async ({ page, apiMockUtils }) => {
+  test('should close modal when "Keep Subscription" clicked', async ({ page, authUtils, apiMockUtils }) => {
     // Mock active subscription
     await apiMockUtils.mockSubscriptionInfo({
       plan_type: 'starter',
@@ -178,7 +178,7 @@ test.describe('Billing - Subscription Cancellation', () => {
 
   // SKIPPED: Backdrop click handler works in manual testing, but pointer events are complex in test
   // environment. The "Close modal when X button clicked" test covers the same user need (closing the modal).
-  test.skip('should close modal when backdrop clicked', async ({ page, apiMockUtils }) => {
+  test.skip('should close modal when backdrop clicked', async ({ page, authUtils, apiMockUtils }) => {
     // Mock active subscription
     await apiMockUtils.mockSubscriptionInfo({
       plan_type: 'starter',
@@ -211,7 +211,7 @@ test.describe('Billing - Subscription Cancellation', () => {
     await expect(page.locator('h2:has-text("Cancel Subscription")')).not.toBeVisible();
   });
 
-  test('should close modal when X button clicked', async ({ page, apiMockUtils }) => {
+  test('should close modal when X button clicked', async ({ page, authUtils, apiMockUtils }) => {
     // Mock active subscription
     await apiMockUtils.mockSubscriptionInfo({
       plan_type: 'starter',
@@ -244,7 +244,7 @@ test.describe('Billing - Subscription Cancellation', () => {
     await expect(page.locator('h2:has-text("Cancel Subscription")')).not.toBeVisible();
   });
 
-  test('should allow selecting cancellation reason', async ({ page, apiMockUtils }) => {
+  test('should allow selecting cancellation reason', async ({ page, authUtils, apiMockUtils }) => {
     // Mock active subscription
     await apiMockUtils.mockSubscriptionInfo({
       plan_type: 'pro',
@@ -277,7 +277,7 @@ test.describe('Billing - Subscription Cancellation', () => {
     expect(selectedValue).toBe('too_expensive');
   });
 
-  test('should successfully cancel subscription with reason', async ({ page, apiMockUtils }) => {
+  test('should successfully cancel subscription with reason', async ({ page, authUtils, apiMockUtils }) => {
     // Mock active subscription
     await apiMockUtils.mockSubscriptionInfo({
       plan_type: 'starter',
@@ -337,7 +337,7 @@ test.describe('Billing - Subscription Cancellation', () => {
     await expect(page.locator('p.font-medium:has-text("Subscription Cancelled")')).toBeVisible({ timeout: 5000 });
   });
 
-  test('should successfully cancel subscription without reason', async ({ page, apiMockUtils }) => {
+  test('should successfully cancel subscription without reason', async ({ page, authUtils, apiMockUtils }) => {
     // Mock active subscription
     await apiMockUtils.mockSubscriptionInfo({
       plan_type: 'pro',
@@ -391,7 +391,7 @@ test.describe('Billing - Subscription Cancellation', () => {
     await expect(page.locator('text=/cancelled successfully|success/i').first()).toBeVisible({ timeout: 5000 });
   });
 
-  test('should handle cancellation API error gracefully', async ({ page, apiMockUtils }) => {
+  test('should handle cancellation API error gracefully', async ({ page, authUtils, apiMockUtils }) => {
     // Mock active subscription
     await apiMockUtils.mockSubscriptionInfo({
       plan_type: 'starter',
@@ -435,7 +435,7 @@ test.describe('Billing - Subscription Cancellation', () => {
     await expect(page.locator('h2:has-text("Cancel Subscription")')).toBeVisible();
   });
 
-  test('should display access-until date for cancelled subscription', async ({ page, apiMockUtils }) => {
+  test('should display access-until date for cancelled subscription', async ({ page, authUtils, apiMockUtils }) => {
     const accessUntilDate = new Date(Date.now() + 12 * 24 * 60 * 60 * 1000);
 
     // Mock cancelled subscription
@@ -469,7 +469,7 @@ test.describe('Billing - Subscription Cancellation', () => {
     await expect(page.locator('text=/resubscribe anytime/i')).toBeVisible();
   });
 
-  test('should show yellow theme for cancelled subscription', async ({ page, apiMockUtils }) => {
+  test('should show yellow theme for cancelled subscription', async ({ page, authUtils, apiMockUtils }) => {
     // Mock cancelled subscription
     await apiMockUtils.mockSubscriptionInfo({
       plan_type: 'pro',
@@ -496,7 +496,7 @@ test.describe('Billing - Subscription Cancellation', () => {
     await expect(statusCard).toBeVisible();
   });
 
-  test('should show blue theme for active subscription', async ({ page, apiMockUtils }) => {
+  test('should show blue theme for active subscription', async ({ page, authUtils, apiMockUtils }) => {
     // Mock active subscription
     await apiMockUtils.mockSubscriptionInfo({
       plan_type: 'starter',
@@ -523,7 +523,7 @@ test.describe('Billing - Subscription Cancellation', () => {
     await expect(statusCard).toBeVisible();
   });
 
-  test('should disable cancel button while cancellation is processing', async ({ page, apiMockUtils }) => {
+  test('should disable cancel button while cancellation is processing', async ({ page, authUtils, apiMockUtils }) => {
     // Mock active subscription
     await apiMockUtils.mockSubscriptionInfo({
       plan_type: 'starter',
@@ -573,7 +573,7 @@ test.describe('Billing - Subscription Cancellation (Mobile)', () => {
     await authUtils.login('test@example.com', 'password123');
   });
 
-  test('should show cancel button on mobile for active subscription', async ({ page, apiMockUtils }) => {
+  test('should show cancel button on mobile for active subscription', async ({ page, authUtils, apiMockUtils }) => {
     // Mock active subscription
     await apiMockUtils.mockSubscriptionInfo({
       plan_type: 'starter',
@@ -613,7 +613,7 @@ test.describe('Billing - Subscription Cancellation (Mobile)', () => {
     }
   });
 
-  test('should open modal on mobile when cancel clicked', async ({ page, apiMockUtils }) => {
+  test('should open modal on mobile when cancel clicked', async ({ page, authUtils, apiMockUtils }) => {
     // Mock active subscription
     await apiMockUtils.mockSubscriptionInfo({
       plan_type: 'pro',
@@ -644,7 +644,7 @@ test.describe('Billing - Subscription Cancellation (Mobile)', () => {
     await expect(page.locator('button:has-text("Keep Subscription")')).toBeVisible();
   });
 
-  test('should successfully cancel subscription on mobile', async ({ page, apiMockUtils }) => {
+  test('should successfully cancel subscription on mobile', async ({ page, authUtils, apiMockUtils }) => {
     // Mock active subscription
     await apiMockUtils.mockSubscriptionInfo({
       plan_type: 'starter',

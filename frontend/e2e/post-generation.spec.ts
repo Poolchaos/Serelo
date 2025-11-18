@@ -43,7 +43,7 @@ test.describe('Post Generation - Core Journey', () => {
     });
   });
 
-  test('should navigate to post generation page', async ({ page, projectSetup }) => {
+  test('should navigate to post generation page', async ({ page, authUtils, projectSetup }) => {
     // Use direct navigation instead of clicking through UI
     // (Project card selector is not critical for post generation testing)
     await projectSetup.navigateToGeneratePage();
@@ -56,7 +56,7 @@ test.describe('Post Generation - Core Journey', () => {
     await expect(page.locator('button:has-text("Generate Post")')).toBeVisible();
   });
 
-  test('should show validation errors for empty form', async ({ page, projectSetup }) => {
+  test('should show validation errors for empty form', async ({ page, authUtils, projectSetup }) => {
     // Navigate directly to generation page
     await projectSetup.navigateToGeneratePage();
 
@@ -70,7 +70,7 @@ test.describe('Post Generation - Core Journey', () => {
     await expect(topicInput).toHaveValue('');
   });
 
-  test('should fill and submit generation form successfully', async ({ page, projectSetup }) => {
+  test('should fill and submit generation form successfully', async ({ page, authUtils, projectSetup }) => {
     // Navigate to generation page
     await projectSetup.navigateToGeneratePage();
 
@@ -93,7 +93,7 @@ test.describe('Post Generation - Core Journey', () => {
     await expect(page.locator('text=/generating|in progress/i').first()).toBeVisible({ timeout: 5000 });
   });
 
-  test('should display different options for social media channels', async ({ page, projectSetup }) => {
+  test('should display different options for social media channels', async ({ page, authUtils, projectSetup }) => {
     // Navigate to generation page
     await projectSetup.navigateToGeneratePage();
 
@@ -116,7 +116,7 @@ test.describe('Post Generation - Core Journey', () => {
     await expect(page.locator('#channel')).toHaveValue('blog');
   });
 
-  test('should show voice options', async ({ page, projectSetup }) => {
+  test('should show voice options', async ({ page, authUtils, projectSetup }) => {
     // Navigate to generation page
     await projectSetup.navigateToGeneratePage();
 
@@ -140,7 +140,7 @@ test.describe('Post Generation - Core Journey', () => {
     await expect(voiceSelect).toHaveValue('Technical');
   });
 
-  test('should respect character limits', async ({ page, projectSetup }) => {
+  test('should respect character limits', async ({ page, authUtils, projectSetup }) => {
     // Navigate to generation page
     await projectSetup.navigateToGeneratePage();
 
@@ -172,7 +172,7 @@ test.describe('Post Generation - Source Selection', () => {
     });
   });
 
-  test('should allow selecting sources for generation', async ({ page, projectSetup }) => {
+  test('should allow selecting sources for generation', async ({ page, authUtils, projectSetup }) => {
     // Navigate to generation page
     await projectSetup.navigateToGeneratePage();
 
@@ -191,7 +191,7 @@ test.describe('Post Generation - Source Selection', () => {
     }
   });
 
-  test('should support brief-first workflow without sources', async ({ page, projectSetup }) => {
+  test('should support brief-first workflow without sources', async ({ page, authUtils, projectSetup }) => {
     // Re-initialize project WITHOUT sources
     await projectSetup.initialize({
       sourcesCount: 0,
@@ -225,7 +225,7 @@ test.describe('Post Generation - Mobile Experience', () => {
     });
   });
 
-  test('should render generation form on mobile', async ({ page, projectSetup }) => {
+  test('should render generation form on mobile', async ({ page, authUtils, projectSetup }) => {
     // Navigate to generation page
     await projectSetup.navigateToGeneratePage();
 
@@ -243,7 +243,7 @@ test.describe('Post Generation - Mobile Experience', () => {
     }
   });
 
-  test('should allow filling form on mobile', async ({ page, projectSetup }) => {
+  test('should allow filling form on mobile', async ({ page, authUtils, projectSetup }) => {
     // Navigate to generation page
     await projectSetup.navigateToGeneratePage();
 
@@ -271,7 +271,7 @@ test.describe('Post Generation - Accessibility', () => {
     });
   });
 
-  test('should have proper form labels and ARIA attributes', async ({ page, projectSetup }) => {
+  test('should have proper form labels and ARIA attributes', async ({ page, authUtils, projectSetup }) => {
     // Navigate to generation page
     await projectSetup.navigateToGeneratePage();
 
@@ -290,7 +290,7 @@ test.describe('Post Generation - Accessibility', () => {
     await expect(page.locator('#voice')).toBeVisible();
   });
 
-  test('should support keyboard navigation', async ({ page, projectSetup }) => {
+  test('should support keyboard navigation', async ({ page, authUtils, projectSetup }) => {
     // Navigate to generation page
     await projectSetup.navigateToGeneratePage();
 
@@ -317,7 +317,7 @@ test.describe('Post Generation - Progress Tracking', () => {
     });
   });
 
-  test('should show progress indicator during generation', async ({ page, projectSetup }) => {
+  test('should show progress indicator during generation', async ({ page, authUtils, projectSetup }) => {
     await projectSetup.navigateToGeneratePage();
 
     // Mock job status polling with progress updates
@@ -351,7 +351,7 @@ test.describe('Post Generation - Progress Tracking', () => {
     await expect(page.locator('text=/generating|progress|%/i').first()).toBeVisible({ timeout: 10000 });
   });
 
-  test('should update progress percentage during generation', async ({ page, projectSetup }) => {
+  test('should update progress percentage during generation', async ({ page, authUtils, projectSetup }) => {
     await projectSetup.navigateToGeneratePage();
 
     let progressCallCount = 0;
@@ -386,7 +386,7 @@ test.describe('Post Generation - Progress Tracking', () => {
     await expect(page.locator('text=/generating|progress|processing|%/i').first()).toBeVisible({ timeout: 10000 });
   });
 
-  test('should complete and show success state', async ({ page, projectSetup }) => {
+  test('should complete and show success state', async ({ page, authUtils, projectSetup }) => {
     await projectSetup.navigateToGeneratePage();
 
     await page.route('**/api/v1/jobs/*', async (route) => {
@@ -427,7 +427,7 @@ test.describe('Post Generation - Error Handling', () => {
     });
   });
 
-  test('should handle network errors gracefully', async ({ page, projectSetup }) => {
+  test('should handle network errors gracefully', async ({ page, authUtils, projectSetup }) => {
     await projectSetup.navigateToGeneratePage();
 
     // Mock network failure
@@ -442,7 +442,7 @@ test.describe('Post Generation - Error Handling', () => {
     await expect(page.locator('text=/error|failed|try again/i').first()).toBeVisible({ timeout: 10000 });
   });
 
-  test('should handle API errors with error messages', async ({ page, projectSetup }) => {
+  test('should handle API errors with error messages', async ({ page, authUtils, projectSetup }) => {
     await projectSetup.navigateToGeneratePage();
 
     // Mock API error response
@@ -464,7 +464,7 @@ test.describe('Post Generation - Error Handling', () => {
     await expect(page.locator('text=/error|failed|unavailable/i').first()).toBeVisible({ timeout: 10000 });
   });
 
-  test('should handle job timeout scenario', async ({ page, projectSetup }) => {
+  test('should handle job timeout scenario', async ({ page, authUtils, projectSetup }) => {
     await projectSetup.navigateToGeneratePage();
 
     // Mock job that stays in running state (simulating timeout)
@@ -490,7 +490,7 @@ test.describe('Post Generation - Error Handling', () => {
     await expect(page.locator('text=/processing|generating/i').first()).toBeVisible({ timeout: 5000 });
   });
 
-  test('should handle job failure with error details', async ({ page, projectSetup }) => {
+  test('should handle job failure with error details', async ({ page, authUtils, projectSetup }) => {
     await projectSetup.navigateToGeneratePage();
 
     // Mock failed job status
@@ -518,7 +518,7 @@ test.describe('Post Generation - Error Handling', () => {
     expect(hasErrorOrGenerating).toBeTruthy();
   });
 
-  test('should allow retry after error', async ({ page, projectSetup }) => {
+  test('should allow retry after error', async ({ page, authUtils, projectSetup }) => {
     await projectSetup.navigateToGeneratePage();
 
     let attemptCount = 0;
@@ -571,7 +571,7 @@ test.describe('Post Generation - Validation & Edge Cases', () => {
     });
   });
 
-  test('should handle special characters in topic', async ({ page, projectSetup }) => {
+  test('should handle special characters in topic', async ({ page, authUtils, projectSetup }) => {
     await projectSetup.navigateToGeneratePage();
 
     const specialTopic = 'AI & ML: The Future of Tech (2024+) - Part 1/2';
@@ -584,7 +584,7 @@ test.describe('Post Generation - Validation & Edge Cases', () => {
     expect(await page.inputValue('#topic')).toBe(specialTopic);
   });
 
-  test('should handle very long topics appropriately', async ({ page, projectSetup }) => {
+  test('should handle very long topics appropriately', async ({ page, authUtils, projectSetup }) => {
     await projectSetup.navigateToGeneratePage();
 
     const longTopic = 'A'.repeat(250);
@@ -595,7 +595,7 @@ test.describe('Post Generation - Validation & Edge Cases', () => {
     expect(topicValue.length).toBeLessThanOrEqual(200);
   });
 
-  test('should prevent duplicate submissions', async ({ page, projectSetup }) => {
+  test('should prevent duplicate submissions', async ({ page, authUtils, projectSetup }) => {
     await projectSetup.navigateToGeneratePage();
 
     await page.fill('#topic', 'Duplicate submission test');
@@ -620,7 +620,7 @@ test.describe('Post Generation - Validation & Edge Cases', () => {
     // If button doesn't exist anymore, that's also valid (navigated to result page)
   });
 
-  test('should handle missing required fields', async ({ page, projectSetup }) => {
+  test('should handle missing required fields', async ({ page, authUtils, projectSetup }) => {
     await projectSetup.navigateToGeneratePage();
 
     // Don't fill topic field
@@ -630,7 +630,7 @@ test.describe('Post Generation - Validation & Edge Cases', () => {
     await expect(generateButton).toBeDisabled();
   });
 
-  test('should display quota warnings when approaching limit', async ({ page, projectSetup }) => {
+  test('should display quota warnings when approaching limit', async ({ page, authUtils, projectSetup }) => {
     await projectSetup.navigateToGeneratePage();
 
     // Mock quota status showing near limit

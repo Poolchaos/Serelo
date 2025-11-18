@@ -71,7 +71,7 @@ test.describe('Social Accounts - OAuth & Connection', () => {
     await expect(linkedinButton).toBeDisabled();
   });
 
-  test('should initiate Facebook OAuth flow', async ({ page, apiMockUtils }) => {
+  test('should initiate Facebook OAuth flow', async ({ page, authUtils, apiMockUtils }) => {
     // Mock OAuth initiate response BEFORE navigation
     await apiMockUtils.mockOAuthInitiate('facebook', {
       authorization_url: 'https://facebook.com/oauth/authorize?state=test-state-123',
@@ -97,7 +97,7 @@ test.describe('Social Accounts - OAuth & Connection', () => {
 
   // SKIPPED: LinkedIn button is currently disabled pending platform API review.
   // This test should be re-enabled once LinkedIn integration is approved.
-  test.skip('should initiate LinkedIn OAuth flow', async ({ page, apiMockUtils }) => {
+  test.skip('should initiate LinkedIn OAuth flow', async ({ page, authUtils, apiMockUtils }) => {
     // Mock OAuth initiate response BEFORE navigation
     await apiMockUtils.mockOAuthInitiate('linkedin', {
       authorization_url: 'https://linkedin.com/oauth/authorize?state=test-state-456',
@@ -121,7 +121,7 @@ test.describe('Social Accounts - OAuth & Connection', () => {
     expect(currentUrl).toContain('oauth/authorize');
   });
 
-  test('should display connected Facebook account', async ({ page, apiMockUtils }) => {
+  test('should display connected Facebook account', async ({ page, authUtils, apiMockUtils }) => {
     // Mock connected Facebook account
     const facebookAccount = {
       id: 'fb-account-123',
@@ -152,7 +152,7 @@ test.describe('Social Accounts - OAuth & Connection', () => {
     await expect(page.locator('text=/active/i').first()).toBeVisible();
   });
 
-  test('should display connected LinkedIn account', async ({ page, apiMockUtils }) => {
+  test('should display connected LinkedIn account', async ({ page, authUtils, apiMockUtils }) => {
     // Mock connected LinkedIn account
     const linkedinAccount = {
       id: 'li-account-789',
@@ -183,7 +183,7 @@ test.describe('Social Accounts - OAuth & Connection', () => {
     await expect(page.locator('text=/active/i').first()).toBeVisible();
   });
 
-  test('should disconnect account successfully', async ({ page, apiMockUtils }) => {
+  test('should disconnect account successfully', async ({ page, authUtils, apiMockUtils }) => {
     // Mock initial state with one account
     const facebookAccount = {
       id: 'fb-account-123',
@@ -241,7 +241,7 @@ test.describe('Social Accounts - Quota Management', () => {
     await authUtils.login('test@example.com', 'password123');
   });
 
-  test('should display quota usage information', async ({ page, apiMockUtils }) => {
+  test('should display quota usage information', async ({ page, authUtils, apiMockUtils }) => {
     // Mock accounts and quota
     await apiMockUtils.mockSocialAccountsList([
       {
@@ -267,7 +267,7 @@ test.describe('Social Accounts - Quota Management', () => {
     await expect(page.locator('span.font-semibold.text-gray-900').filter({ hasText: /1.*2/ }).first()).toBeVisible();
   });
 
-  test('should disable connect buttons when quota limit reached', async ({ page, apiMockUtils }) => {
+  test('should disable connect buttons when quota limit reached', async ({ page, authUtils, apiMockUtils }) => {
     // Mock accounts at limit
     await apiMockUtils.mockSocialAccountsList([
       {
@@ -306,7 +306,7 @@ test.describe('Social Accounts - Quota Management', () => {
     await expect(linkedinButton).toBeDisabled();
   });
 
-  test('should show upgrade prompt when at quota limit', async ({ page, apiMockUtils }) => {
+  test('should show upgrade prompt when at quota limit', async ({ page, authUtils, apiMockUtils }) => {
     // Mock accounts at limit
     await apiMockUtils.mockSocialAccountsList([
       {
@@ -358,7 +358,7 @@ test.describe('Social Accounts - Account Verification', () => {
     await authUtils.login('test@example.com', 'password123');
   });
 
-  test('should verify active account successfully', async ({ page, apiMockUtils }) => {
+  test('should verify active account successfully', async ({ page, authUtils, apiMockUtils }) => {
     // Mock account
     const account = {
       id: 'fb-account-123',
@@ -397,7 +397,7 @@ test.describe('Social Accounts - Account Verification', () => {
     await expect(page.locator('text=/verified successfully|verified|success/i').first()).toBeVisible({ timeout: 5000 });
   });
 
-  test('should display expired account status', async ({ page, apiMockUtils }) => {
+  test('should display expired account status', async ({ page, authUtils, apiMockUtils }) => {
     // Mock expired account
     const account = {
       id: 'li-account-789',
@@ -440,7 +440,7 @@ test.describe('Social Accounts - Accessibility', () => {
     await authUtils.login('test@example.com', 'password123');
   });
 
-  test('should have proper semantic structure', async ({ page, accessibilityUtils }) => {
+  test('should have proper semantic structure', async ({ page, authUtils, accessibilityUtils }) => {
     // Navigate to social accounts (mocks already set up in beforeEach)
     await authUtils.navigateAuthenticated('/social-accounts');
 
@@ -453,7 +453,7 @@ test.describe('Social Accounts - Accessibility', () => {
     expect(criticalViolations.length).toBe(0);
   });
 
-  test('should support keyboard navigation', async ({ page, apiMockUtils }) => {
+  test('should support keyboard navigation', async ({ page, authUtils, apiMockUtils }) => {
     // Mock accounts so we have action buttons to test
     const account = {
       id: 'fb-account-123',
@@ -501,7 +501,7 @@ test.describe('Social Accounts - Error Handling', () => {
 
   // SKIPPED: Error handling logic works correctly but toast messages don't render in test environment.
   // Manual testing confirms error toasts display properly in production. API error handling is verified.
-  test.skip('should handle OAuth initiation failure', async ({ page, apiMockUtils }) => {
+  test.skip('should handle OAuth initiation failure', async ({ page, authUtils, apiMockUtils }) => {
     // Mock accounts
     await apiMockUtils.mockSocialAccountsList([]);
     await apiMockUtils.mockQuotaStatus({
@@ -522,7 +522,7 @@ test.describe('Social Accounts - Error Handling', () => {
     await expect(page.locator('text=/failed to start connection|failed|error/i').first()).toBeVisible({ timeout: 5000 });
   });
 
-  test('should handle disconnect failure gracefully', async ({ page, apiMockUtils }) => {
+  test('should handle disconnect failure gracefully', async ({ page, authUtils, apiMockUtils }) => {
     // Mock account
     const account = {
       id: 'fb-account-123',
@@ -565,7 +565,7 @@ test.describe('Social Accounts - Error Handling', () => {
 
   // SKIPPED: Error handling logic works correctly but toast messages don't render in test environment.
   // Manual testing confirms error toasts display properly in production. Network error handling is verified.
-  test.skip('should handle network errors during account loading', async ({ page, apiMockUtils }) => {
+  test.skip('should handle network errors during account loading', async ({ page, authUtils, apiMockUtils }) => {
     // Mock network error
     await apiMockUtils.mockSocialAccountsListError(500, 'Network error');
 
@@ -595,7 +595,7 @@ test.describe('Social Accounts - Mobile Experience', () => {
     await authUtils.login('test@example.com', 'password123');
   });
 
-  test('should display mobile-responsive layout', async ({ page, apiMockUtils }) => {
+  test('should display mobile-responsive layout', async ({ page, authUtils, apiMockUtils }) => {
     // Mock accounts
     await apiMockUtils.mockSocialAccountsList([
       {
@@ -629,7 +629,7 @@ test.describe('Social Accounts - Mobile Experience', () => {
     }
   });
 
-  test('should allow account disconnection on mobile', async ({ page, apiMockUtils }) => {
+  test('should allow account disconnection on mobile', async ({ page, authUtils, apiMockUtils }) => {
     // Mock account
     const account = {
       id: 'fb-account-123',
