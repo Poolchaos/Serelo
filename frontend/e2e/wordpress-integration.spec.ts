@@ -16,24 +16,27 @@
 import { test, expect } from './fixtures';
 
 test.describe('WordPress Integration', () => {
-  test.beforeEach(async ({ authUtils, projectSetup, page }) => {
+  test.beforeEach(async ({ authUtils, projectSetup }) => {
     await projectSetup.initialize({ sourcesCount: 1, mockPostGeneration: false });
     await authUtils.login('test@example.com', 'password123');
     
-    // Navigate to WordPress connections page using authenticated navigation
-    // This preserves auth state during page reload
-    await authUtils.navigateAuthenticated('/wordpress-connections');
-    await expect(page).toHaveURL(/\/wordpress-connections/);
+    // Don't navigate yet - let tests set up their mocks first, then navigate
   });
 
-  test('should navigate to WordPress connections page', async ({ page }) => {
-    // Already on page from beforeEach, just verify content loaded
+  test('should navigate to WordPress connections page', async ({ page, authUtils }) => {
+    // Navigate to the page FIRST (no mocks needed for this test)
+    await authUtils.navigateAuthenticated('/wordpress-connections');
+    await expect(page).toHaveURL(/\/wordpress-connections/);
+    
+    // Verify content loaded
     await expect(page.locator('h1')).toContainText('WordPress', { timeout: 10000 });
     await expect(page.locator('text=Connect your WordPress sites')).toBeVisible();
   });
 
-  test('should display empty state when no connections exist', async ({ page }) => {
-    // Already on page from beforeEach
+  test('should display empty state when no connections exist', async ({ page, authUtils }) => {
+    // Navigate to the page (will load empty connections by default)
+    await authUtils.navigateAuthenticated('/wordpress-connections');
+    
     // Should show empty state or add connection button
     const addButton = page.locator('button:has-text("Add Connection"), button:has-text("Connect WordPress")');
     await expect(addButton.first()).toBeVisible();
@@ -79,7 +82,7 @@ test.describe('WordPress Integration', () => {
 
   test('should test connection with valid credentials (mock)', async ({ page }) => {
     // Mock the API response for successful connection
-    await page.route('**/api/v1/wordpress/connections', async (route) => {
+    await page.route('**/wordpress/connections', async (route) => {
       if (route.request().method() === 'POST') {
         await route.fulfill({
           status: 201,
@@ -116,9 +119,9 @@ test.describe('WordPress Integration', () => {
     await expect(page.locator('text=Connect WordPress Site')).not.toBeVisible({ timeout: 10000 });
   });
 
-  test('should display connected WordPress sites', async ({ page }) => {
-    // Mock existing connections
-    await page.route('**/api/v1/wordpress/connections', async (route) => {
+  test('should display connected WordPress sites', async ({ page, authUtils }) => {
+    // Set up mock BEFORE navigating
+    await page.route('**/wordpress/connections', async (route) => {
       if (route.request().method() === 'GET') {
         await route.fulfill({
           status: 200,
@@ -137,8 +140,10 @@ test.describe('WordPress Integration', () => {
         });
       }
     });
-
-    // Already on page from beforeEach
+    
+    // NOW navigate - this will trigger the API call which hits our mock
+    await authUtils.navigateAuthenticated('/wordpress-connections');
+    await page.waitForLoadState('networkidle');
 
     // Should show connection card
     await expect(page.locator('text=My Blog')).toBeVisible();
@@ -151,7 +156,7 @@ test.describe('WordPress Integration', () => {
     let deleted = false;
 
     // Mock the connections list endpoint
-    await page.route('**/api/v1/wordpress/connections', async (route) => {
+    await page.route('**/wordpress/connections', async (route) => {
       if (route.request().method() === 'GET') {
         const body = deleted
           ? []
@@ -174,7 +179,7 @@ test.describe('WordPress Integration', () => {
     });
 
     // Mock the specific delete endpoint
-    await page.route('**/api/v1/wordpress/connections/connection-to-delete', async (route) => {
+    await page.route('**/wordpress/connections/connection-to-delete', async (route) => {
       if (route.request().method() === 'DELETE') {
         deleted = true;
         await route.fulfill({ status: 204 });
@@ -218,7 +223,7 @@ test.describe('WordPress Integration', () => {
     });
 
     // Mock WordPress connections
-    await page.route('**/api/v1/wordpress/connections', async (route) => {
+    await page.route('**/wordpress/connections', async (route) => {
       await route.fulfill({
         status: 200,
         contentType: 'application/json',
@@ -262,7 +267,7 @@ test.describe('WordPress Integration', () => {
       });
     });
 
-    await page.route('**/api/v1/wordpress/connections', async (route) => {
+    await page.route('**/wordpress/connections', async (route) => {
       await route.fulfill({
         status: 200,
         body: JSON.stringify([
@@ -276,7 +281,7 @@ test.describe('WordPress Integration', () => {
       });
     });
 
-    await page.route('**/api/v1/wordpress/connections/wp-conn/site-info', async (route) => {
+    await page.route('**/wordpress/connections/wp-conn/site-info', async (route) => {
       await route.fulfill({
         status: 200,
         body: JSON.stringify({
@@ -292,7 +297,7 @@ test.describe('WordPress Integration', () => {
       });
     });
 
-    await page.route('**/api/v1/wordpress/posts/test-post-id/publish', async (route) => {
+    await page.route('**/wordpress/posts/test-post-id/publish', async (route) => {
       await route.fulfill({
         status: 200,
         body: JSON.stringify({
@@ -348,7 +353,7 @@ test.describe('WordPress Integration', () => {
       });
     });
 
-    await page.route('**/api/v1/wordpress/posts/published-post/publish-records', async (route) => {
+    await page.route('**/wordpress/posts/published-post/publish-records', async (route) => {
       await route.fulfill({
         status: 200,
         body: JSON.stringify([
@@ -384,7 +389,7 @@ test.describe('WordPress Integration', () => {
       });
     });
 
-    await page.route('**/api/v1/wordpress/connections', async (route) => {
+    await page.route('**/wordpress/connections', async (route) => {
       await route.fulfill({
         status: 200,
         body: JSON.stringify([
@@ -398,7 +403,7 @@ test.describe('WordPress Integration', () => {
       });
     });
 
-    await page.route('**/api/v1/wordpress/posts/error-post/publish', async (route) => {
+    await page.route('**/wordpress/posts/error-post/publish', async (route) => {
       await route.fulfill({
         status: 500,
         body: JSON.stringify({
@@ -430,7 +435,7 @@ test.describe('WordPress Integration', () => {
       });
     });
 
-    await page.route('**/api/v1/wordpress/connections', async (route) => {
+    await page.route('**/wordpress/connections', async (route) => {
       await route.fulfill({
         status: 200,
         body: JSON.stringify([
@@ -439,7 +444,7 @@ test.describe('WordPress Integration', () => {
       });
     });
 
-    await page.route('**/api/v1/wordpress/posts/update-post/publish-records', async (route) => {
+    await page.route('**/wordpress/posts/update-post/publish-records', async (route) => {
       await route.fulfill({
         status: 200,
         body: JSON.stringify([
@@ -453,7 +458,7 @@ test.describe('WordPress Integration', () => {
       });
     });
 
-    await page.route('**/api/v1/wordpress/posts/update-post/publish', async (route) => {
+    await page.route('**/wordpress/posts/update-post/publish', async (route) => {
       await route.fulfill({
         status: 200,
         body: JSON.stringify({
@@ -494,7 +499,7 @@ test.describe('WordPress Connection Management', () => {
   });
 
   test('should retest existing connection', async ({ page }) => {
-    await page.route('**/api/v1/wordpress/connections', async (route) => {
+    await page.route('**/wordpress/connections', async (route) => {
       if (route.request().method() === 'GET') {
         await route.fulfill({
           status: 200,
@@ -511,7 +516,7 @@ test.describe('WordPress Connection Management', () => {
       }
     });
 
-    await page.route('**/api/v1/wordpress/connections/test-conn/test', async (route) => {
+    await page.route('**/wordpress/connections/test-conn/test', async (route) => {
       await route.fulfill({
         status: 200,
         body: JSON.stringify({
@@ -532,7 +537,7 @@ test.describe('WordPress Connection Management', () => {
   });
 
   test('should display connection error status', async ({ page }) => {
-    await page.route('**/api/v1/wordpress/connections', async (route) => {
+    await page.route('**/wordpress/connections', async (route) => {
       await route.fulfill({
         status: 200,
         body: JSON.stringify([
