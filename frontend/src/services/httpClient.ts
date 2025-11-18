@@ -70,8 +70,14 @@ class HttpClient {
   private refreshPromise: Promise<boolean> | null = null;
 
   constructor(options: HttpClientOptions = {}) {
-    // Use base URL without /api/v1 since paths include it
-    const baseUrl = options.baseURL || import.meta.env.VITE_API_URL || 'http://localhost:8000';
+    // Use base URL - strip /api/v1 suffix if present since paths already include it
+    // Handle empty string from .env.development (uses Vite proxy)
+    const envApiUrl = import.meta.env.VITE_API_URL;
+    let baseUrl = options.baseURL || (envApiUrl && envApiUrl.trim()) || 'http://localhost:8000';
+    
+    // Remove /api/v1 suffix if present (authService includes it, httpClient paths include it)
+    baseUrl = baseUrl.replace(/\/api\/v1\/?$/, '');
+    
     // Ensure baseURL ends with a slash for proper URL concatenation
     this.baseURL = baseUrl.endsWith('/') ? baseUrl : `${baseUrl}/`;
     this.timeout = options.timeout || 30000; // 30 seconds
