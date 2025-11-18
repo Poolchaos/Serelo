@@ -51,7 +51,7 @@ test.describe('Account Deletion Flow', () => {
     authUtils = new AuthUtils(page);
   });
 
-  test('should display Account tab in profile settings', async ({ page }) => {
+  test('should display Account tab in profile settings', async ({ page, authUtils }) => {
     // Login and navigate to profile
     await authUtils.login(testEmail, testPassword);
     await authUtils.navigateAuthenticated('/profile');
@@ -68,7 +68,7 @@ test.describe('Account Deletion Flow', () => {
     await expect(trashIcon).toBeVisible();
   });
 
-  test('should display deletion warning when clicking Account tab', async ({ page }) => {
+  test('should display deletion warning when clicking Account tab', async ({ page, authUtils }) => {
     await authUtils.login(testEmail, testPassword);
     await authUtils.navigateAuthenticated('/profile');
 
@@ -85,7 +85,7 @@ test.describe('Account Deletion Flow', () => {
     await expect(warningText).toBeVisible();
   });
 
-  test('should open confirmation modal when clicking Delete Account', async ({ page }) => {
+  test('should open confirmation modal when clicking Delete Account', async ({ page, authUtils }) => {
     await authUtils.login(testEmail, testPassword);
     await authUtils.navigateAuthenticated('/profile');
 
@@ -107,7 +107,7 @@ test.describe('Account Deletion Flow', () => {
     await expect(modalHeading).toBeVisible();
   });
 
-  test('should validate DELETE text input in confirmation modal', async ({ page }) => {
+  test('should validate DELETE text input in confirmation modal', async ({ page, authUtils }) => {
     await authUtils.login(testEmail, testPassword);
     await authUtils.navigateAuthenticated('/profile');
 
@@ -138,7 +138,7 @@ test.describe('Account Deletion Flow', () => {
     await expect(confirmButton).toBeEnabled();
   });
 
-  test('should successfully request account deletion', async ({ page }) => {
+  test('should successfully request account deletion', async ({ page, authUtils }) => {
     await authUtils.login(testEmail, testPassword);
     await authUtils.navigateAuthenticated('/profile');
 
@@ -169,7 +169,7 @@ test.describe('Account Deletion Flow', () => {
     // We'll verify the deletion actually worked by checking status later
   });
 
-  test('should display deletion status after requesting deletion', async ({ page }) => {
+  test('should display deletion status after requesting deletion', async ({ page, authUtils }) => {
     await authUtils.login(testEmail, testPassword);
     await authUtils.navigateAuthenticated('/profile');
 
@@ -210,7 +210,7 @@ test.describe('Account Deletion Flow', () => {
     await expect(scheduledDate).toBeVisible();
   });
 
-  test('should allow canceling pending deletion', async ({ page }) => {
+  test('should allow canceling pending deletion', async ({ page, authUtils }) => {
     await authUtils.login(testEmail, testPassword);
     await authUtils.navigateAuthenticated('/profile');
 
@@ -259,7 +259,7 @@ test.describe('Account Deletion Flow', () => {
     await expect(normalDeleteButton).toBeVisible({ timeout: 5000 });
   });
 
-  test('should display optional deletion reason dropdown', async ({ page }) => {
+  test('should display optional deletion reason dropdown', async ({ page, authUtils }) => {
     await authUtils.login(testEmail, testPassword);
     await authUtils.navigateAuthenticated('/profile');
 
@@ -274,7 +274,7 @@ test.describe('Account Deletion Flow', () => {
     await expect(deleteButton).toBeVisible();
   });
 
-  test('should show 30-day grace period notice in modal', async ({ page }) => {
+  test('should show 30-day grace period notice in modal', async ({ page, authUtils }) => {
     await authUtils.login(testEmail, testPassword);
     await authUtils.navigateAuthenticated('/profile');
 
@@ -294,7 +294,7 @@ test.describe('Account Deletion Flow', () => {
     await expect(gracePeriodNotice).toBeVisible();
   });
 
-  test('should handle deletion request error gracefully', async ({ page }) => {
+  test('should handle deletion request error gracefully', async ({ page, authUtils }) => {
     // This test would require mocking the API to return an error
     // For now, we'll just verify error handling structure exists
 
@@ -310,7 +310,7 @@ test.describe('Account Deletion Flow', () => {
     await expect(accountHeading).toBeVisible();
   });
 
-  test('should require authentication for account deletion', async ({ page }) => {
+  test('should require authentication for account deletion', async ({ page, authUtils }) => {
     // Try to access profile without logging in
     await authUtils.navigateAuthenticated('/profile');
 
@@ -322,7 +322,7 @@ test.describe('Account Deletion Flow', () => {
     await expect(loginForm).toBeVisible({ timeout: 5000 });
   });
 
-  test('should display global deletion warning banner on all pages', async ({ page }) => {
+  test('should display global deletion warning banner on all pages', async ({ page, authUtils }) => {
     await authUtils.login(testEmail, testPassword);
 
     // Request deletion first
@@ -342,19 +342,19 @@ test.describe('Account Deletion Flow', () => {
     await page.waitForLoadState('networkidle', { timeout: 4000 }).catch(() => {});
 
     // Test banner shows on Dashboard
-    await page.goto('/dashboard');
+    await authUtils.navigateAuthenticated('/dashboard');
     await page.waitForSelector('h1:has-text("Welcome back")');
 
     const dashboardBanner = page.locator('.bg-red-600 >> text=/account is scheduled for permanent deletion/i');
     await expect(dashboardBanner).toBeVisible({ timeout: 5000 });
 
     // Test banner shows on Projects page
-    await page.goto('/projects');
+    await authUtils.navigateAuthenticated('/projects');
     const projectsBanner = page.locator('.bg-red-600 >> text=/account is scheduled for permanent deletion/i');
     await expect(projectsBanner).toBeVisible({ timeout: 5000 });
 
     // Test banner shows on Billing page
-    await page.goto('/billing');
+    await authUtils.navigateAuthenticated('/billing');
     const billingBanner = page.locator('.bg-red-600 >> text=/account is scheduled for permanent deletion/i');
     await expect(billingBanner).toBeVisible({ timeout: 5000 });
 
@@ -363,7 +363,7 @@ test.describe('Account Deletion Flow', () => {
     await expect(cancelLink).toBeVisible();
   });
 
-  test('should block billing upgrades when account is pending deletion', async ({ page }) => {
+  test('should block billing upgrades when account is pending deletion', async ({ page, authUtils }) => {
     await authUtils.login(testEmail, testPassword);
 
     // Request deletion first
@@ -383,7 +383,7 @@ test.describe('Account Deletion Flow', () => {
     await page.waitForLoadState('networkidle', { timeout: 4000 }).catch(() => {});
 
     // Navigate to billing page
-    await page.goto('/billing');
+    await authUtils.navigateAuthenticated('/billing');
     await page.waitForSelector('h1:has-text("Billing")');
 
     // Should show red warning box
@@ -407,7 +407,7 @@ test.describe('Account Deletion Flow', () => {
     }
   });
 
-  test('should allow dismissing global banner temporarily', async ({ page }) => {
+  test('should allow dismissing global banner temporarily', async ({ page, authUtils }) => {
     await authUtils.login(testEmail, testPassword);
 
     // Request deletion first
@@ -427,7 +427,7 @@ test.describe('Account Deletion Flow', () => {
     await page.waitForLoadState('networkidle', { timeout: 4000 }).catch(() => {});
 
     // Go to dashboard
-    await page.goto('/dashboard');
+    await authUtils.navigateAuthenticated('/dashboard');
     await page.waitForSelector('h1:has-text("Welcome back")');
 
     // Banner should be visible

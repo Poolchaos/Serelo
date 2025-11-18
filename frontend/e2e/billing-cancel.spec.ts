@@ -48,7 +48,7 @@ test.describe('Billing - Subscription Cancellation', () => {
     });
 
     // Navigate to billing page
-    await page.goto('/billing');
+    await authUtils.navigateAuthenticated('/billing');
     await page.waitForLoadState('networkidle');
 
     // Verify cancel button is visible
@@ -73,7 +73,7 @@ test.describe('Billing - Subscription Cancellation', () => {
     });
 
     // Navigate to billing page
-    await page.goto('/billing');
+    await authUtils.navigateAuthenticated('/billing');
     await page.waitForLoadState('networkidle');
 
     // Verify cancel button is NOT visible
@@ -100,7 +100,7 @@ test.describe('Billing - Subscription Cancellation', () => {
     });
 
     // Navigate to billing page
-    await page.goto('/billing');
+    await authUtils.navigateAuthenticated('/billing');
     await page.waitForLoadState('networkidle');
 
     // Verify cancel button is NOT visible
@@ -131,7 +131,7 @@ test.describe('Billing - Subscription Cancellation', () => {
     });
 
     // Navigate to billing page
-    await page.goto('/billing');
+    await authUtils.navigateAuthenticated('/billing');
     await page.waitForLoadState('networkidle');
 
     // Click cancel button
@@ -162,7 +162,7 @@ test.describe('Billing - Subscription Cancellation', () => {
     });
 
     // Navigate to billing page
-    await page.goto('/billing');
+    await authUtils.navigateAuthenticated('/billing');
     await page.waitForLoadState('networkidle');
 
     // Open modal
@@ -197,7 +197,7 @@ test.describe('Billing - Subscription Cancellation', () => {
     });
 
     // Navigate to billing page
-    await page.goto('/billing');
+    await authUtils.navigateAuthenticated('/billing');
     await page.waitForLoadState('networkidle');
 
     // Open modal
@@ -230,7 +230,7 @@ test.describe('Billing - Subscription Cancellation', () => {
     });
 
     // Navigate to billing page
-    await page.goto('/billing');
+    await authUtils.navigateAuthenticated('/billing');
     await page.waitForLoadState('networkidle');
 
     // Open modal
@@ -263,7 +263,7 @@ test.describe('Billing - Subscription Cancellation', () => {
     });
 
     // Navigate to billing page
-    await page.goto('/billing');
+    await authUtils.navigateAuthenticated('/billing');
     await page.waitForLoadState('networkidle');
 
     // Open modal
@@ -296,7 +296,7 @@ test.describe('Billing - Subscription Cancellation', () => {
     });
 
     // Navigate to billing page and wait for it to load
-    await page.goto('/billing');
+    await authUtils.navigateAuthenticated('/billing');
     await page.waitForLoadState('networkidle');
 
     // Wait for the cancel button to appear
@@ -356,7 +356,7 @@ test.describe('Billing - Subscription Cancellation', () => {
     });
 
     // Navigate to billing page
-    await page.goto('/billing');
+    await authUtils.navigateAuthenticated('/billing');
     await page.waitForLoadState('networkidle');
 
     // Wait for cancel button
@@ -410,7 +410,7 @@ test.describe('Billing - Subscription Cancellation', () => {
     });
 
     // Navigate to billing page
-    await page.goto('/billing');
+    await authUtils.navigateAuthenticated('/billing');
     await page.waitForLoadState('networkidle');
 
     // Wait for cancel button
@@ -456,7 +456,7 @@ test.describe('Billing - Subscription Cancellation', () => {
     });
 
     // Navigate to billing page
-    await page.goto('/billing');
+    await authUtils.navigateAuthenticated('/billing');
     await page.waitForLoadState('networkidle');
 
     // Verify cancelled status is shown
@@ -488,7 +488,7 @@ test.describe('Billing - Subscription Cancellation', () => {
     });
 
     // Navigate to billing page
-    await page.goto('/billing');
+    await authUtils.navigateAuthenticated('/billing');
     await page.waitForLoadState('networkidle');
 
     // Verify yellow theme styling
@@ -515,7 +515,7 @@ test.describe('Billing - Subscription Cancellation', () => {
     });
 
     // Navigate to billing page
-    await page.goto('/billing');
+    await authUtils.navigateAuthenticated('/billing');
     await page.waitForLoadState('networkidle');
 
     // Verify blue theme styling
@@ -549,7 +549,7 @@ test.describe('Billing - Subscription Cancellation', () => {
     }, 2000);
 
     // Navigate to billing page
-    await page.goto('/billing');
+    await authUtils.navigateAuthenticated('/billing');
     await page.waitForLoadState('networkidle');
 
     // Open modal
@@ -592,7 +592,7 @@ test.describe('Billing - Subscription Cancellation (Mobile)', () => {
     });
 
     // Navigate to billing page
-    await page.goto('/billing');
+    await authUtils.navigateAuthenticated('/billing');
     await page.waitForLoadState('networkidle');
 
     // Dismiss cookie banner if present (can interfere with button measurements)
@@ -632,7 +632,7 @@ test.describe('Billing - Subscription Cancellation (Mobile)', () => {
     });
 
     // Navigate to billing page
-    await page.goto('/billing');
+    await authUtils.navigateAuthenticated('/billing');
     await page.waitForLoadState('networkidle');
 
     // Tap cancel button
@@ -663,7 +663,7 @@ test.describe('Billing - Subscription Cancellation (Mobile)', () => {
     });
 
     // Navigate to billing page
-    await page.goto('/billing');
+    await authUtils.navigateAuthenticated('/billing');
     await page.waitForLoadState('networkidle');
 
     // Dismiss cookie banner if it appears (may cover buttons on mobile)

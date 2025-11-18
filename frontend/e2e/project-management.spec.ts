@@ -40,7 +40,7 @@ test.describe('Project Management - Create', () => {
     await authUtils.login('test@example.com', 'password123');
   });
 
-  test('should navigate to projects page', async ({ page }) => {
+  test('should navigate to projects page', async ({ page, authUtils }) => {
     await authUtils.navigateAuthenticated('/projects');
     await page.waitForLoadState('domcontentloaded');
 
@@ -51,7 +51,7 @@ test.describe('Project Management - Create', () => {
     await expect(page.locator('h2:has-text("Projects")')).toBeVisible();
   });
 
-  test('should show create project button', async ({ page }) => {
+  test('should show create project button', async ({ page, authUtils }) => {
     await authUtils.navigateAuthenticated('/projects');
     await page.waitForLoadState('domcontentloaded');
 
@@ -60,7 +60,7 @@ test.describe('Project Management - Create', () => {
     await expect(createButton).toBeVisible();
   });
 
-  test('should open create project modal', async ({ page }) => {
+  test('should open create project modal', async ({ page, authUtils }) => {
     await authUtils.navigateAuthenticated('/projects');
     await page.waitForLoadState('domcontentloaded');
 
@@ -75,7 +75,7 @@ test.describe('Project Management - Create', () => {
     await expect(page.locator('input[name="name"], input#name, input[placeholder*="name" i]')).toBeVisible();
   });
 
-  test('should create project with valid data', async ({ page }) => {
+  test('should create project with valid data', async ({ page, authUtils }) => {
     await authUtils.navigateAuthenticated('/projects');
     await page.waitForLoadState('domcontentloaded');
 
@@ -109,7 +109,7 @@ test.describe('Project Management - Create', () => {
     ).toBeVisible({ timeout: 15000 });
   });
 
-  test('should validate required project name', async ({ page }) => {
+  test('should validate required project name', async ({ page, authUtils }) => {
     await authUtils.navigateAuthenticated('/projects');
     await page.waitForLoadState('domcontentloaded');
 
@@ -136,7 +136,7 @@ test.describe('Project Management - Create', () => {
     }
   });
 
-  test('should cancel project creation', async ({ page }) => {
+  test('should cancel project creation', async ({ page, authUtils }) => {
     await authUtils.navigateAuthenticated('/projects');
     await page.waitForLoadState('domcontentloaded');
 
@@ -161,7 +161,7 @@ test.describe('Project Management - Create', () => {
     await expect(page.locator('text="Cancelled Project"')).not.toBeVisible();
   });
 
-  test('should create project with special characters in name', async ({ page }) => {
+  test('should create project with special characters in name', async ({ page, authUtils }) => {
     await authUtils.navigateAuthenticated('/projects');
     await page.waitForLoadState('domcontentloaded');
 
@@ -229,7 +229,7 @@ test.describe('Project Management - Read/List', () => {
     ]);
   });
 
-  test('should display list of projects', async ({ page }) => {
+  test('should display list of projects', async ({ page, authUtils }) => {
     await authUtils.navigateAuthenticated('/projects');
     await page.waitForLoadState('domcontentloaded');
 
@@ -239,7 +239,7 @@ test.describe('Project Management - Read/List', () => {
     await expect(page.locator('text="Social Media Posts"')).toBeVisible();
   });
 
-  test('should display project metadata', async ({ page }) => {
+  test('should display project metadata', async ({ page, authUtils }) => {
     await authUtils.navigateAuthenticated('/projects');
     await page.waitForLoadState('domcontentloaded');
 
@@ -254,7 +254,7 @@ test.describe('Project Management - Read/List', () => {
     await expect(page.locator(`text=${datePattern}`).first()).toBeVisible();
   });
 
-  test('should show project stats if available', async ({ page }) => {
+  test('should show project stats if available', async ({ page, authUtils }) => {
     await authUtils.navigateAuthenticated('/projects');
     await page.waitForLoadState('domcontentloaded');
 
@@ -267,7 +267,7 @@ test.describe('Project Management - Read/List', () => {
     expect(hasStats).toBeTruthy();
   });
 
-  test('should navigate to project detail on click', async ({ page }) => {
+  test('should navigate to project detail on click', async ({ page, authUtils }) => {
     await authUtils.navigateAuthenticated('/projects');
     await page.waitForLoadState('domcontentloaded');
 
@@ -594,8 +594,8 @@ test.describe('Project Management - Navigation', () => {
     });
   });
 
-  test('should navigate from dashboard to projects', async ({ page }) => {
-    await page.goto('/dashboard');
+  test('should navigate from dashboard to projects', async ({ page, authUtils }) => {
+    await authUtils.navigateAuthenticated('/dashboard');
     await page.waitForLoadState('domcontentloaded');
 
     // Find and click Projects link in navigation
