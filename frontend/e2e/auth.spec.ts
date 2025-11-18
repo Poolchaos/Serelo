@@ -217,7 +217,7 @@ test.describe('Authentication - Password Reset Flow', () => {
     await apiMockUtils.mockPasswordResetRequest();
 
     // Navigate to password reset page
-    await page.goto('/forgot-password');
+    await authUtils.navigateAuthenticated('/forgot-password');
 
     // Fill email and submit
     await page.fill('input[type="email"]', 'test@example.com');
@@ -228,7 +228,7 @@ test.describe('Authentication - Password Reset Flow', () => {
     await expect(page.locator('[role="status"]')).toContainText(/email.*sent|check.*email|sent.*password.*reset/i);
   });
 
-  test('should handle password reset confirmation', async ({ page }) => {
+  test('should handle password reset confirmation', async ({ page, authUtils }) => {
     // Mock the password reset confirmation API BEFORE navigation
     await page.route('**/api/v1/auth/password-reset/confirm', async (route) => {
       await route.fulfill({
@@ -239,7 +239,7 @@ test.describe('Authentication - Password Reset Flow', () => {
     });
 
     // Navigate to password reset confirmation page with token
-    await page.goto('/reset-password?token=mock-reset-token');
+    await authUtils.navigateAuthenticated('/reset-password?token=mock-reset-token');
 
     // Wait for page to load
     await page.waitForLoadState('networkidle');
