@@ -29,7 +29,7 @@ test.describe('Bulk Generation - Core Flows', () => {
   });
 
   test.describe('CSV Template Download', () => {
-    test('should download CSV template file', async ({ page, apiMockUtils, projectSetup }) => {
+    test('should download CSV template file', async ({ page, authUtils, apiMockUtils, projectSetup }) => {
       // Mock active starter plan (has bulk access)
       await apiMockUtils.mockSubscriptionInfo({
         plan_type: 'starter',
@@ -76,7 +76,7 @@ test.describe('Bulk Generation - Core Flows', () => {
       expect(download.suggestedFilename()).toMatch(/bulk.*\.csv/i);
     });
 
-    test('should download Excel template file', async ({ page, apiMockUtils, projectSetup }) => {
+    test('should download Excel template file', async ({ page, authUtils, apiMockUtils, projectSetup }) => {
       // Mock active pro plan
       await apiMockUtils.mockSubscriptionInfo({
         plan_type: 'pro',
@@ -125,7 +125,7 @@ test.describe('Bulk Generation - Core Flows', () => {
   });
 
   test.describe('CSV File Selection', () => {
-    test('should allow selecting a CSV file', async ({ page, apiMockUtils, projectSetup }) => {
+    test('should allow selecting a CSV file', async ({ page, authUtils, apiMockUtils, projectSetup }) => {
       // Mock active starter plan
       await apiMockUtils.mockSubscriptionInfo({
         plan_type: 'starter',
@@ -178,7 +178,7 @@ test.describe('Bulk Generation - Core Flows', () => {
       await expect(page.locator('button:has-text("Remove file")')).toBeVisible();
     });
 
-    test('should allow removing selected file', async ({ page, apiMockUtils, projectSetup }) => {
+    test('should allow removing selected file', async ({ page, authUtils, apiMockUtils, projectSetup }) => {
       // Mock active starter plan
       await apiMockUtils.mockSubscriptionInfo({
         plan_type: 'starter',
@@ -232,7 +232,7 @@ test.describe('Bulk Generation - Core Flows', () => {
       await expect(page.locator('text=Drag and drop your CSV or Excel file here')).toBeVisible();
     });
 
-    test('should validate file type', async ({ page, apiMockUtils, projectSetup }) => {
+    test('should validate file type', async ({ page, authUtils, apiMockUtils, projectSetup }) => {
       // Mock active starter plan
       await apiMockUtils.mockSubscriptionInfo({
         plan_type: 'starter',
@@ -285,7 +285,7 @@ test.describe('Bulk Generation - Core Flows', () => {
   });
 
   test.describe('CSV Upload and Validation', () => {
-    test('should successfully upload valid CSV and start bulk generation', async ({ page, apiMockUtils, projectSetup }) => {
+    test('should successfully upload valid CSV and start bulk generation', async ({ page, authUtils, apiMockUtils, projectSetup }) => {
       // Mock active starter plan
       await apiMockUtils.mockSubscriptionInfo({
         plan_type: 'starter',
@@ -377,7 +377,7 @@ test.describe('Bulk Generation - Core Flows', () => {
       await expect(page.locator('h3:has-text("Generation Progress")')).toBeVisible({ timeout: 10000 });
     });
 
-    test('should handle CSV validation errors', async ({ page, apiMockUtils, projectSetup }) => {
+    test('should handle CSV validation errors', async ({ page, authUtils, apiMockUtils, projectSetup }) => {
       // Mock active starter plan
       await apiMockUtils.mockSubscriptionInfo({
         plan_type: 'starter',
@@ -460,7 +460,7 @@ test.describe('Bulk Generation - Core Flows', () => {
       await expect(page.locator('text=/CSV validation failed|errors/i')).toBeVisible({ timeout: 10000 });
     });
 
-    test('should handle row limit validation', async ({ page, apiMockUtils, projectSetup }) => {
+    test('should handle row limit validation', async ({ page, authUtils, apiMockUtils, projectSetup }) => {
       // Mock starter plan (100 row limit)
       await apiMockUtils.mockSubscriptionInfo({
         plan_type: 'starter',
@@ -527,7 +527,7 @@ test.describe('Bulk Generation - Core Flows', () => {
   });
 
   test.describe('Bulk Progress Tracking', () => {
-    test('should show progress during bulk generation', async ({ page, apiMockUtils, projectSetup }) => {
+    test('should show progress during bulk generation', async ({ page, authUtils, apiMockUtils, projectSetup }) => {
       // Mock active pro plan
       await apiMockUtils.mockSubscriptionInfo({
         plan_type: 'pro',
@@ -656,7 +656,7 @@ test.describe('Bulk Generation - Core Flows', () => {
       await expect(page.locator('button:has-text("Start New Batch")')).toBeVisible();
     });
 
-    test('should update progress counts in real-time', async ({ page, apiMockUtils, projectSetup }) => {
+    test('should update progress counts in real-time', async ({ page, authUtils, apiMockUtils, projectSetup }) => {
       // Mock active pro plan
       await apiMockUtils.mockSubscriptionInfo({
         plan_type: 'pro',
@@ -777,7 +777,7 @@ test.describe('Bulk Generation - Core Flows', () => {
       await expect(page.locator('h3:has-text("Generation Progress")')).toBeVisible({ timeout: 10000 });
     });
 
-    test('should show completion state when all posts finish', async ({ page, apiMockUtils, projectSetup }) => {
+    test('should show completion state when all posts finish', async ({ page, authUtils, apiMockUtils, projectSetup }) => {
       // Mock active pro plan
       await apiMockUtils.mockSubscriptionInfo({
         plan_type: 'pro',
@@ -869,7 +869,7 @@ test.describe('Bulk Generation - Core Flows', () => {
   });
 
   test.describe('Bulk Error Handling', () => {
-    test('should handle individual post failures in batch', async ({ page, apiMockUtils, projectSetup }) => {
+    test('should handle individual post failures in batch', async ({ page, authUtils, apiMockUtils, projectSetup }) => {
       // Mock active pro plan
       await apiMockUtils.mockSubscriptionInfo({
         plan_type: 'pro',
@@ -958,7 +958,7 @@ test.describe('Bulk Generation - Core Flows', () => {
       await expect(page.locator('h3:has-text("Generation Progress")')).toBeVisible({ timeout: 10000 });
     });
 
-    test('should offer retry for failed posts', async ({ page, apiMockUtils, projectSetup }) => {
+    test('should offer retry for failed posts', async ({ page, authUtils, apiMockUtils, projectSetup }) => {
       // Mock active pro plan
       await apiMockUtils.mockSubscriptionInfo({
         plan_type: 'pro',
@@ -1058,7 +1058,7 @@ test.describe('Bulk Generation - Core Flows', () => {
       await expect(page.locator('h3:has-text("Generation Progress")')).toBeVisible({ timeout: 10000 });
     });
 
-    test('should handle bulk job cancellation', async ({ page, apiMockUtils, projectSetup }) => {
+    test('should handle bulk job cancellation', async ({ page, authUtils, apiMockUtils, projectSetup }) => {
       // Mock active pro plan
       await apiMockUtils.mockSubscriptionInfo({
         plan_type: 'pro',
@@ -1153,7 +1153,7 @@ test.describe('Bulk Generation - Core Flows', () => {
       await expect(cancelButton).toBeVisible({ timeout: 5000 });
     });
 
-    test('should handle network errors during upload', async ({ page, apiMockUtils, projectSetup }) => {
+    test('should handle network errors during upload', async ({ page, authUtils, apiMockUtils, projectSetup }) => {
       // Mock active starter plan
       await apiMockUtils.mockSubscriptionInfo({
         plan_type: 'starter',

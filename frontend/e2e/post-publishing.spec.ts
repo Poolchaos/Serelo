@@ -180,7 +180,7 @@ test.describe('Post Publishing - Publisher Modal', () => {
     await expect(page.locator('text=/Publishing to selected accounts/i').first()).toBeVisible({ timeout: 5000 });
   });
 
-  test('should handle quota limit enforcement', async ({ page, apiMockUtils }) => {
+  test('should handle quota limit enforcement', async ({ page, authUtils, apiMockUtils }) => {
     // Override quota to be at limit
     await apiMockUtils.mockQuotaStatus({
       plan: 'free',
