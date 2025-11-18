@@ -13,10 +13,10 @@ test.describe('WordPress Auth Navigation Test', () => {
   test('should navigate to WordPress connections without redirect to login', async ({ authUtils, page }) => {
     // This is the core issue: navigating to protected route after login
     await authUtils.navigateAuthenticated('/wordpress-connections');
-    
+
     // Should stay on wordpress-connections, NOT redirect to /login
     await expect(page).toHaveURL(/\/wordpress-connections/);
-    
+
     // Verify we actually see the WordPress page content
     await expect(page.locator('h1')).toContainText('WordPress', { timeout: 10000 });
   });
