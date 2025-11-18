@@ -115,7 +115,7 @@ test.describe('Post Scheduling - Calendar View', () => {
     });
 
     // Navigate to calendar
-    await page.goto('/calendar');
+    await authUtils.navigateAuthenticated('/calendar');
 
     // Wait for calendar to load - check URL instead of nav link (nav is hidden on mobile)
     await expect(page).toHaveURL(/\/calendar/);
@@ -133,7 +133,7 @@ test.describe('Post Scheduling - Calendar View', () => {
       await route.fulfill({ json: [] });
     });
 
-    await page.goto('/calendar');
+    await authUtils.navigateAuthenticated('/calendar');
 
     // Wait for calendar to load - check URL and wait for page to be ready
     await expect(page).toHaveURL(/\/calendar/);
@@ -171,7 +171,7 @@ test.describe('Post Scheduling - Calendar View', () => {
       await route.fulfill({ json: [] });
     });
 
-    await page.goto('/calendar');
+    await authUtils.navigateAuthenticated('/calendar');
 
     // Wait for calendar to load - check URL and wait for page to be ready
     await expect(page).toHaveURL(/\/calendar/);
@@ -251,7 +251,7 @@ test.describe('Post Scheduling - Edit & Cancel', () => {
       await route.fulfill({ json: [scheduledPost] });
     });
 
-    await page.goto('/calendar');
+    await authUtils.navigateAuthenticated('/calendar');
 
     // Wait for calendar and post to load
     await expect(page).toHaveURL(/\/calendar/);
@@ -278,7 +278,7 @@ test.describe('Post Scheduling - Mobile Experience', () => {
       await route.fulfill({ json: [] });
     });
 
-    await page.goto('/calendar');
+    await authUtils.navigateAuthenticated('/calendar');
 
     // Wait for page to load (on mobile the heading might be different or in navigation)
     await page.waitForLoadState('networkidle');
@@ -292,3 +292,4 @@ test.describe('Post Scheduling - Mobile Experience', () => {
     expect(await calendar.count()).toBeGreaterThanOrEqual(0);
   });
 });
+
