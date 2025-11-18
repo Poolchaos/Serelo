@@ -25,7 +25,7 @@ test.describe('Bulk Generation - Cancellation Enforcement', () => {
   });
 
   test.describe('Free Plan Users', () => {
-    test('should show upgrade prompt for free plan users', async ({ page, apiMockUtils, projectSetup }) => {
+    test('should show upgrade prompt for free plan users', async ({ page, authUtils, apiMockUtils, projectSetup }) => {
       // Mock free plan subscription
       await apiMockUtils.mockSubscriptionInfo({
         plan_type: 'free',
@@ -72,7 +72,7 @@ test.describe('Bulk Generation - Cancellation Enforcement', () => {
   });
 
   test.describe('Active Paid Plan Users', () => {
-    test('should allow bulk generation for active Starter plan', async ({ page, apiMockUtils, projectSetup }) => {
+    test('should allow bulk generation for active Starter plan', async ({ page, authUtils, apiMockUtils, projectSetup }) => {
       // Mock active starter plan
       await apiMockUtils.mockSubscriptionInfo({
         plan_type: 'starter',
@@ -109,7 +109,7 @@ test.describe('Bulk Generation - Cancellation Enforcement', () => {
       await expect(page.locator('h2:has-text("Bulk Generation - Pro Feature")')).not.toBeVisible();
     });
 
-    test('should allow bulk generation for active Pro plan', async ({ page, apiMockUtils, projectSetup }) => {
+    test('should allow bulk generation for active Pro plan', async ({ page, authUtils, apiMockUtils, projectSetup }) => {
       // Mock active pro plan
       await apiMockUtils.mockSubscriptionInfo({
         plan_type: 'pro',
@@ -147,7 +147,7 @@ test.describe('Bulk Generation - Cancellation Enforcement', () => {
   });
 
   test.describe('Cancelled Subscription - Warning Display', () => {
-    test('should show cancellation warning for cancelled Starter plan with 10 days remaining', async ({ page, apiMockUtils, projectSetup }) => {
+    test('should show cancellation warning for cancelled Starter plan with 10 days remaining', async ({ page, authUtils, apiMockUtils, projectSetup }) => {
       const downgradeDate = new Date(Date.now() + 10 * 24 * 60 * 60 * 1000);
 
       // Mock cancelled starter plan
@@ -209,7 +209,7 @@ test.describe('Bulk Generation - Cancellation Enforcement', () => {
       await expect(page.locator('h2:has-text("Bulk Post Generation")')).not.toBeVisible();
     });
 
-    test('should show cancellation warning for cancelled Pro plan with 3 days remaining', async ({ page, apiMockUtils, projectSetup }) => {
+    test('should show cancellation warning for cancelled Pro plan with 3 days remaining', async ({ page, authUtils, apiMockUtils, projectSetup }) => {
       const downgradeDate = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000);
 
       // Mock cancelled pro plan
@@ -250,7 +250,7 @@ test.describe('Bulk Generation - Cancellation Enforcement', () => {
       await expect(page.locator('text=Unlimited bulk generation batches')).toBeVisible();
     });
 
-    test('should show cancellation warning for cancelled plan on last day', async ({ page, apiMockUtils, projectSetup }) => {
+    test('should show cancellation warning for cancelled plan on last day', async ({ page, authUtils, apiMockUtils, projectSetup }) => {
       const downgradeDate = new Date(Date.now() + 1 * 60 * 60 * 1000); // 1 hour from now
 
       // Mock cancelled starter plan ending today
@@ -289,7 +289,7 @@ test.describe('Bulk Generation - Cancellation Enforcement', () => {
   });
 
   test.describe('Reactivation Flow', () => {
-    test('should redirect to billing when "Reactivate Subscription" clicked', async ({ page, apiMockUtils, projectSetup }) => {
+    test('should redirect to billing when "Reactivate Subscription" clicked', async ({ page, authUtils, apiMockUtils, projectSetup }) => {
       const downgradeDate = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
 
       // Mock cancelled starter plan
@@ -329,7 +329,7 @@ test.describe('Bulk Generation - Cancellation Enforcement', () => {
       await expect(page).toHaveURL('/billing');
     });
 
-    test('should redirect to billing when "View Plans & Upgrade" clicked from free plan', async ({ page, apiMockUtils, projectSetup }) => {
+    test('should redirect to billing when "View Plans & Upgrade" clicked from free plan', async ({ page, authUtils, apiMockUtils, projectSetup }) => {
       // Mock free plan
       await apiMockUtils.mockSubscriptionInfo({
         plan_type: 'free',
@@ -368,7 +368,7 @@ test.describe('Bulk Generation - Cancellation Enforcement', () => {
   });
 
   test.describe('UI Elements & Copy', () => {
-    test('should display appropriate warning icons and colors', async ({ page, apiMockUtils, projectSetup }) => {
+    test('should display appropriate warning icons and colors', async ({ page, authUtils, apiMockUtils, projectSetup }) => {
       const downgradeDate = new Date(Date.now() + 5 * 24 * 60 * 60 * 1000);
 
       // Mock cancelled starter plan
@@ -413,7 +413,7 @@ test.describe('Bulk Generation - Cancellation Enforcement', () => {
       await expect(page.locator('svg').first()).toBeVisible(); // AlertTriangle icon
     });
 
-    test('should show benefits of reactivation in bullet points', async ({ page, apiMockUtils, projectSetup }) => {
+    test('should show benefits of reactivation in bullet points', async ({ page, authUtils, apiMockUtils, projectSetup }) => {
       const downgradeDate = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000);
 
       // Mock cancelled pro plan
@@ -457,7 +457,7 @@ test.describe('Bulk Generation - Cancellation Enforcement', () => {
   test.describe('Mobile Responsiveness', () => {
     test.use({ viewport: { width: 375, height: 667 } }); // iPhone SE
 
-    test('should display cancellation warning properly on mobile', async ({ page, apiMockUtils, projectSetup }) => {
+    test('should display cancellation warning properly on mobile', async ({ page, authUtils, apiMockUtils, projectSetup }) => {
       const downgradeDate = new Date(Date.now() + 8 * 24 * 60 * 60 * 1000);
 
       // Mock cancelled starter plan
