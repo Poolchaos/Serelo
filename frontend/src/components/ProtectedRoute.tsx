@@ -15,11 +15,12 @@ interface ProtectedRouteProps {
 }
 
 export function ProtectedRoute({ children }: ProtectedRouteProps) {
-  const { isAuthenticated, isLoading } = useAuth();
+  const { isAuthenticated, isLoading, token } = useAuth();
 
   // Show loading indicator while checking auth status
   // This prevents the catch-all route from triggering during auth check
-  if (isLoading) {
+  // ALSO show loading if we have a token but user hasn't loaded yet (during rehydration)
+  if (isLoading || (token && !isAuthenticated)) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-gray-50">
         <div className="w-full max-w-md mx-auto px-4">

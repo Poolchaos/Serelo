@@ -176,6 +176,8 @@ export function AuthProvider({ children }: AuthProviderProps) {
           const response = await httpClient.get<User>('/api/v1/users/me');
           setUser(response.data);
           log.info('User profile fetched successfully during initialization');
+          // Only set loading to false after successful user fetch
+          setIsLoading(false);
         } catch (error) {
           log.error('Failed to fetch user during initialization', { error });
           if (error instanceof HttpError && error.status === 401) {
@@ -190,14 +192,24 @@ export function AuthProvider({ children }: AuthProviderProps) {
                 const userResponse = await httpClient.get<User>('/api/v1/users/me');
                 setUser(userResponse.data);
                 log.info('User profile fetched after refresh');
+                setIsLoading(false);
               } else {
                 log.warn('Token refresh returned false');
+                setToken(null);
+                setUser(null);
+                setIsLoading(false);
               }
             } catch (refreshError) {
               log.info('Refresh token failed, user needs to login', { error: refreshError });
               setToken(null);
               setUser(null);
+              setIsLoading(false);
             }
+          } else {
+            // Non-401 error, still set loading false
+            setToken(null);
+            setUser(null);
+            setIsLoading(false);
           }
         }
       } else {
@@ -210,12 +222,15 @@ export function AuthProvider({ children }: AuthProviderProps) {
             setToken(newToken);
             const userResponse = await httpClient.get<User>('/api/v1/users/me');
             setUser(userResponse.data);
+            setIsLoading(false);
+          } else {
+            setIsLoading(false);
           }
         } catch (error) {
           log.info('No valid refresh token found');
+          setIsLoading(false);
         }
       }
-      setIsLoading(false);
     };
 
     initializeAuth();
