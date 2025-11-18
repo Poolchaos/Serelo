@@ -15,6 +15,7 @@
  */
 
 import { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Layout } from '../components/layout/Layout';
 import { TemplateCard, TemplateEditorModal } from '../components/templates';
 import { Skeleton } from '../components/common/Skeleton';
@@ -30,7 +31,8 @@ import { logger } from '../utils/logger';
 const log = logger.child({ component: 'TemplatesPage' });
 
 export function TemplatesPage() {
-  const { subscription } = useUserPlan();
+  const navigate = useNavigate();
+  const { subscription, isLoading: subscriptionLoading } = useUserPlan();
   const [templates, setTemplates] = useState<Template[]>([]);
   const [filteredTemplates, setFilteredTemplates] = useState<Template[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -181,7 +183,7 @@ export function TemplatesPage() {
             </AccessibleButton>
           ) : (
             <AccessibleButton
-              onClick={() => window.location.href = '/billing'}
+              onClick={() => navigate('/billing')}
               variant="primary"
               size="md"
               className="bg-gradient-to-r from-primary-500 to-purple-600 hover:from-primary-600 hover:to-purple-700"
@@ -252,7 +254,7 @@ export function TemplatesPage() {
         )}
 
         {/* Loading State */}
-        {isLoading ? (
+        {(isLoading || subscriptionLoading) ? (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {Array.from({ length: 6 }).map((_, i) => (
               <div key={i} className="bg-white rounded-lg border border-gray-200 shadow-sm p-6">
@@ -359,15 +361,15 @@ export function TemplatesPage() {
                     Access all system templates
                   </li>
                 </ul>
-                <a
-                  href="/billing"
+                <button
+                  onClick={() => navigate('/billing')}
                   className="inline-flex items-center px-4 py-2 text-sm font-medium text-white bg-gradient-to-r from-blue-500 to-purple-600 border border-transparent rounded-md hover:from-blue-600 hover:to-purple-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-purple-500"
                 >
                   View Plans & Pricing
                   <svg className="ml-2 w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
                   </svg>
-                </a>
+                </button>
               </div>
             </div>
           </div>

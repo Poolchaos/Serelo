@@ -108,6 +108,12 @@ test.describe('Templates Page', () => {
       // Login as STARTER user
       await authUtils.login('starter@example.com', 'password123');
       await authUtils.navigateAuthenticated('/templates');
+      
+      // Wait for page to finish loading (templates fetched)
+      await page.waitForResponse(
+        (response) => response.url().includes('/api/v1/templates') && response.status() === 200,
+        { timeout: 10000 }
+      );
     });
 
     test('should show create template button for STARTER+ users', async ({ page }) => {
