@@ -74,10 +74,10 @@ class HttpClient {
     // Handle empty string from .env.development (uses Vite proxy)
     const envApiUrl = import.meta.env.VITE_API_URL;
     let baseUrl = options.baseURL || (envApiUrl && envApiUrl.trim()) || 'http://localhost:8000';
-    
+
     // Remove /api/v1 suffix if present (authService includes it, httpClient paths include it)
     baseUrl = baseUrl.replace(/\/api\/v1\/?$/, '');
-    
+
     // Ensure baseURL ends with a slash for proper URL concatenation
     this.baseURL = baseUrl.endsWith('/') ? baseUrl : `${baseUrl}/`;
     this.timeout = options.timeout || 30000; // 30 seconds
@@ -302,10 +302,10 @@ class HttpClient {
     // Handle different content types
     const contentType = response.headers.get('content-type');
 
-    log.debug('Response received', { 
-      contentType, 
+    log.debug('Response received', {
+      contentType,
       url: response.url,
-      status: response.status 
+      status: response.status
     });
 
     if (contentType?.includes('application/json')) {
@@ -314,9 +314,9 @@ class HttpClient {
       } catch (error) {
         log.error('Failed to parse JSON response', { error });
         const text = await response.text();
-        log.error('Response text preview', { 
+        log.error('Response text preview', {
           text: text.substring(0, 200),
-          url: response.url 
+          url: response.url
         });
         throw new HttpError(
           `Invalid JSON response: ${error instanceof Error ? error.message : 'Unknown error'}`,
