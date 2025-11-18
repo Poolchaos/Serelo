@@ -282,7 +282,7 @@ test.describe('Project Management - Read/List', () => {
     await expect(page).toHaveURL(/\/projects\/project-1/);
   });
 
-  test('should show empty state when no projects exist', async ({ page, apiMockUtils }) => {
+  test('should show empty state when no projects exist', async ({ page, authUtils, apiMockUtils }) => {
     // Override with empty projects list
     await apiMockUtils.mockProjectsList([]);
 
@@ -308,7 +308,7 @@ test.describe('Project Management - Update', () => {
     });
   });
 
-  test('should show edit button for project', async ({ page, projectSetup }) => {
+  test('should show edit button for project', async ({ page, authUtils, projectSetup }) => {
     await authUtils.navigateAuthenticated('/projects');
     await page.waitForLoadState('domcontentloaded');
 
@@ -322,7 +322,7 @@ test.describe('Project Management - Update', () => {
     expect(await editButton.count()).toBeGreaterThan(0);
   });
 
-  test('should open edit modal with pre-filled data', async ({ page, projectSetup }) => {
+  test('should open edit modal with pre-filled data', async ({ page, authUtils, projectSetup }) => {
     await authUtils.navigateAuthenticated('/projects');
     await page.waitForLoadState('domcontentloaded');
 
@@ -344,7 +344,7 @@ test.describe('Project Management - Update', () => {
     }
   });
 
-  test('should update project name successfully', async ({ page, projectSetup }) => {
+  test('should update project name successfully', async ({ page, authUtils, projectSetup }) => {
     // Mock the update endpoint to return success
     await page.route(`**/api/v1/projects/${projectSetup.project.id}`, async (route, request) => {
       if (request.method() === 'PUT' || request.method() === 'PATCH') {
@@ -386,7 +386,7 @@ test.describe('Project Management - Update', () => {
     }
   });
 
-  test('should update project description successfully', async ({ page, projectSetup }) => {
+  test('should update project description successfully', async ({ page, authUtils, projectSetup }) => {
     // Mock the update endpoint to return success
     await page.route(`**/api/v1/projects/${projectSetup.project.id}`, async (route, request) => {
       if (request.method() === 'PUT' || request.method() === 'PATCH') {
@@ -428,7 +428,7 @@ test.describe('Project Management - Update', () => {
     }
   });
 
-  test('should cancel project update', async ({ page, projectSetup }) => {
+  test('should cancel project update', async ({ page, authUtils, projectSetup }) => {
     await authUtils.navigateAuthenticated('/projects');
     await page.waitForLoadState('domcontentloaded');
 
@@ -465,7 +465,7 @@ test.describe('Project Management - Delete', () => {
     });
   });
 
-  test('should show delete button for project', async ({ page, projectSetup }) => {
+  test('should show delete button for project', async ({ page, authUtils, projectSetup }) => {
     await authUtils.navigateAuthenticated('/projects');
     await page.waitForLoadState('domcontentloaded');
 
@@ -477,7 +477,7 @@ test.describe('Project Management - Delete', () => {
     expect(await deleteButton.count()).toBeGreaterThan(0);
   });
 
-  test('should show confirmation dialog before deletion', async ({ page, projectSetup }) => {
+  test('should show confirmation dialog before deletion', async ({ page, authUtils, projectSetup }) => {
     await authUtils.navigateAuthenticated('/projects');
     await page.waitForLoadState('domcontentloaded');
 
@@ -493,7 +493,7 @@ test.describe('Project Management - Delete', () => {
     }
   });
 
-  test('should cancel project deletion', async ({ page, projectSetup }) => {
+  test('should cancel project deletion', async ({ page, authUtils, projectSetup }) => {
     await authUtils.navigateAuthenticated('/projects');
     await page.waitForLoadState('domcontentloaded');
 
@@ -517,7 +517,7 @@ test.describe('Project Management - Delete', () => {
     }
   });
 
-  test('should delete project when confirmed', async ({ page, projectSetup }) => {
+  test('should delete project when confirmed', async ({ page, authUtils, projectSetup }) => {
     await authUtils.navigateAuthenticated('/projects');
     await page.waitForLoadState('domcontentloaded');
 
@@ -547,7 +547,7 @@ test.describe('Project Management - Delete', () => {
     }
   });
 
-  test('should handle deletion error gracefully', async ({ page, projectSetup }) => {
+  test('should handle deletion error gracefully', async ({ page, authUtils, projectSetup }) => {
     await authUtils.navigateAuthenticated('/projects');
     await page.waitForLoadState('domcontentloaded');
 
@@ -606,7 +606,7 @@ test.describe('Project Management - Navigation', () => {
     await expect(page).toHaveURL(/\/projects$/);
   });
 
-  test('should navigate from project list to project detail', async ({ page, projectSetup }) => {
+  test('should navigate from project list to project detail', async ({ page, authUtils, projectSetup }) => {
     await authUtils.navigateAuthenticated('/projects');
     await page.waitForLoadState('domcontentloaded');
 
@@ -619,7 +619,7 @@ test.describe('Project Management - Navigation', () => {
     await expect(page).toHaveURL(new RegExp(`/projects/${projectSetup.project.id}`));
   });
 
-  test('should navigate back from project detail to list', async ({ page, projectSetup }) => {
+  test('should navigate back from project detail to list', async ({ page, authUtils, projectSetup }) => {
     await page.goto(`/projects/${projectSetup.project.id}`);
     await page.waitForLoadState('domcontentloaded');
 
@@ -634,7 +634,7 @@ test.describe('Project Management - Navigation', () => {
     }
   });
 
-  test('should navigate between project tabs', async ({ page, projectSetup }) => {
+  test('should navigate between project tabs', async ({ page, authUtils, projectSetup }) => {
     await page.goto(`/projects/${projectSetup.project.id}`);
     await page.waitForLoadState('domcontentloaded');
 
