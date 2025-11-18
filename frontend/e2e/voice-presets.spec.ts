@@ -175,7 +175,7 @@ test.describe.skip('Voice Presets - Free Plan User E2E', () => {
 
   test('Free plan user sees only 4 free voices', async ({ page }) => {
     // Navigate to generation page
-    await page.goto('/projects/new/generate');
+    await authUtils.navigateAuthenticated('/projects/new/generate');
 
     // Find voice dropdown
     const voiceSelect = page.locator('select#voice');
@@ -221,7 +221,7 @@ test.describe.skip('Voice Presets - Free Plan User E2E', () => {
   });
 
   test('Free plan user sees upgrade prompt for locked voices', async ({ page }) => {
-    await page.goto('/projects/new/generate');
+    await authUtils.navigateAuthenticated('/projects/new/generate');
 
     const voiceSelect = page.locator('select#voice');
     await expect(voiceSelect).toBeVisible();
@@ -237,7 +237,7 @@ test.describe.skip('Voice Presets - Free Plan User E2E', () => {
   });
 
   test('Voice selection updates correctly', async ({ page }) => {
-    await page.goto('/projects/new/generate');
+    await authUtils.navigateAuthenticated('/projects/new/generate');
 
     const voiceSelect = page.locator('select#voice');
 
@@ -259,7 +259,7 @@ test.describe.skip('Voice Presets - Free Plan User E2E', () => {
   });
 
   test('Voice icons are displayed correctly', async ({ page }) => {
-    await page.goto('/projects/new/generate');
+    await authUtils.navigateAuthenticated('/projects/new/generate');
 
     const voiceSelect = page.locator('select#voice');
     const options = await voiceSelect.locator('option').all();
@@ -367,7 +367,7 @@ test.describe.skip('Voice Presets - Starter Plan User', () => {
   });
 
   test('Starter plan user sees all 11 voices enabled', async ({ page }) => {
-    await page.goto('/projects/new/generate');
+    await authUtils.navigateAuthenticated('/projects/new/generate');
 
     const voiceSelect = page.locator('select#voice');
     await expect(voiceSelect).toBeVisible();
@@ -386,7 +386,7 @@ test.describe.skip('Voice Presets - Starter Plan User', () => {
   });
 
   test('Starter plan user does not see lock icons', async ({ page }) => {
-    await page.goto('/projects/new/generate');
+    await authUtils.navigateAuthenticated('/projects/new/generate');
 
     const voiceSelect = page.locator('select#voice');
     const options = await voiceSelect.locator('option').all();
@@ -399,7 +399,7 @@ test.describe.skip('Voice Presets - Starter Plan User', () => {
   });
 
   test('Starter plan user does not see upgrade prompt', async ({ page }) => {
-    await page.goto('/projects/new/generate');
+    await authUtils.navigateAuthenticated('/projects/new/generate');
 
     // Upgrade message should not be visible
     const upgradeMessage = page.locator('text=Some voices require Starter plan');
@@ -407,7 +407,7 @@ test.describe.skip('Voice Presets - Starter Plan User', () => {
   });
 
   test('Starter plan user can select all voices', async ({ page }) => {
-    await page.goto('/projects/new/generate');
+    await authUtils.navigateAuthenticated('/projects/new/generate');
 
     const voiceSelect = page.locator('select#voice');
 
@@ -455,7 +455,7 @@ test.describe.skip('Voice Presets - Integration Tests', () => {
   });
 
   test('Voice metadata is descriptive', async ({ page }) => {
-    await page.goto('/projects/new/generate');
+    await authUtils.navigateAuthenticated('/projects/new/generate');
 
     const voiceSelect = page.locator('select#voice');
     const options = await voiceSelect.locator('option').all();
@@ -471,7 +471,7 @@ test.describe.skip('Voice Presets - Integration Tests', () => {
   });
 
   test('Voice dropdown has proper accessibility', async ({ page }) => {
-    await page.goto('/projects/new/generate');
+    await authUtils.navigateAuthenticated('/projects/new/generate');
 
     const voiceSelect = page.locator('select#voice');
     const label = page.locator('label[for="voice"]');
@@ -496,7 +496,7 @@ test.describe.skip('Voice Presets - Error Handling', () => {
   });
 
   test('Shows error toast when trying to use locked voice via API', async ({ page }) => {
-    await page.goto('/projects/new/generate');
+    await authUtils.navigateAuthenticated('/projects/new/generate');
 
     // Fill in topic
     await page.fill('input#topic', 'Test topic for voice gating');
@@ -523,3 +523,4 @@ test.describe.skip('Voice Presets - Error Handling', () => {
     await expect(errorToast).toBeVisible({ timeout: 10000 });
   });
 });
+
