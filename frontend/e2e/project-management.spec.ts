@@ -41,7 +41,7 @@ test.describe('Project Management - Create', () => {
   });
 
   test('should navigate to projects page', async ({ page }) => {
-    await page.goto('/projects');
+    await authUtils.navigateAuthenticated('/projects');
     await page.waitForLoadState('domcontentloaded');
 
     // Verify we're on the projects page
@@ -52,7 +52,7 @@ test.describe('Project Management - Create', () => {
   });
 
   test('should show create project button', async ({ page }) => {
-    await page.goto('/projects');
+    await authUtils.navigateAuthenticated('/projects');
     await page.waitForLoadState('domcontentloaded');
 
     // Look for "New Project" or "Create Project" button
@@ -61,7 +61,7 @@ test.describe('Project Management - Create', () => {
   });
 
   test('should open create project modal', async ({ page }) => {
-    await page.goto('/projects');
+    await authUtils.navigateAuthenticated('/projects');
     await page.waitForLoadState('domcontentloaded');
 
     // Click create button
@@ -76,7 +76,7 @@ test.describe('Project Management - Create', () => {
   });
 
   test('should create project with valid data', async ({ page }) => {
-    await page.goto('/projects');
+    await authUtils.navigateAuthenticated('/projects');
     await page.waitForLoadState('domcontentloaded');
 
     // Open create modal
@@ -110,7 +110,7 @@ test.describe('Project Management - Create', () => {
   });
 
   test('should validate required project name', async ({ page }) => {
-    await page.goto('/projects');
+    await authUtils.navigateAuthenticated('/projects');
     await page.waitForLoadState('domcontentloaded');
 
     // Open create modal
@@ -137,7 +137,7 @@ test.describe('Project Management - Create', () => {
   });
 
   test('should cancel project creation', async ({ page }) => {
-    await page.goto('/projects');
+    await authUtils.navigateAuthenticated('/projects');
     await page.waitForLoadState('domcontentloaded');
 
     // Open create modal
@@ -162,7 +162,7 @@ test.describe('Project Management - Create', () => {
   });
 
   test('should create project with special characters in name', async ({ page }) => {
-    await page.goto('/projects');
+    await authUtils.navigateAuthenticated('/projects');
     await page.waitForLoadState('domcontentloaded');
 
     const createButton = page.locator('button:has-text("New Project"), button:has-text("Create Project")').first();
@@ -230,7 +230,7 @@ test.describe('Project Management - Read/List', () => {
   });
 
   test('should display list of projects', async ({ page }) => {
-    await page.goto('/projects');
+    await authUtils.navigateAuthenticated('/projects');
     await page.waitForLoadState('domcontentloaded');
 
     // Should show all 3 projects
@@ -240,7 +240,7 @@ test.describe('Project Management - Read/List', () => {
   });
 
   test('should display project metadata', async ({ page }) => {
-    await page.goto('/projects');
+    await authUtils.navigateAuthenticated('/projects');
     await page.waitForLoadState('domcontentloaded');
 
     // Wait for projects to load
@@ -255,7 +255,7 @@ test.describe('Project Management - Read/List', () => {
   });
 
   test('should show project stats if available', async ({ page }) => {
-    await page.goto('/projects');
+    await authUtils.navigateAuthenticated('/projects');
     await page.waitForLoadState('domcontentloaded');
 
     await expect(page.locator('text="Marketing Blog"')).toBeVisible({ timeout: 10000 });
@@ -268,7 +268,7 @@ test.describe('Project Management - Read/List', () => {
   });
 
   test('should navigate to project detail on click', async ({ page }) => {
-    await page.goto('/projects');
+    await authUtils.navigateAuthenticated('/projects');
     await page.waitForLoadState('domcontentloaded');
 
     // Wait for project to be visible
@@ -286,7 +286,7 @@ test.describe('Project Management - Read/List', () => {
     // Override with empty projects list
     await apiMockUtils.mockProjectsList([]);
 
-    await page.goto('/projects');
+    await authUtils.navigateAuthenticated('/projects');
     await page.waitForLoadState('domcontentloaded');
 
     // Should show empty state message
@@ -309,7 +309,7 @@ test.describe('Project Management - Update', () => {
   });
 
   test('should show edit button for project', async ({ page, projectSetup }) => {
-    await page.goto('/projects');
+    await authUtils.navigateAuthenticated('/projects');
     await page.waitForLoadState('domcontentloaded');
 
     // Wait for project to appear
@@ -323,7 +323,7 @@ test.describe('Project Management - Update', () => {
   });
 
   test('should open edit modal with pre-filled data', async ({ page, projectSetup }) => {
-    await page.goto('/projects');
+    await authUtils.navigateAuthenticated('/projects');
     await page.waitForLoadState('domcontentloaded');
 
     await expect(page.locator(`text="${projectSetup.project.name}"`)).toBeVisible({ timeout: 10000 });
@@ -362,7 +362,7 @@ test.describe('Project Management - Update', () => {
       }
     });
 
-    await page.goto('/projects');
+    await authUtils.navigateAuthenticated('/projects');
     await page.waitForLoadState('domcontentloaded');
 
     await expect(page.locator(`text="${projectSetup.project.name}"`)).toBeVisible({ timeout: 10000 });
@@ -404,7 +404,7 @@ test.describe('Project Management - Update', () => {
       }
     });
 
-    await page.goto('/projects');
+    await authUtils.navigateAuthenticated('/projects');
     await page.waitForLoadState('domcontentloaded');
 
     await expect(page.locator(`text="${projectSetup.project.name}"`)).toBeVisible({ timeout: 10000 });
@@ -429,7 +429,7 @@ test.describe('Project Management - Update', () => {
   });
 
   test('should cancel project update', async ({ page, projectSetup }) => {
-    await page.goto('/projects');
+    await authUtils.navigateAuthenticated('/projects');
     await page.waitForLoadState('domcontentloaded');
 
     const originalName = projectSetup.project.name;
@@ -466,7 +466,7 @@ test.describe('Project Management - Delete', () => {
   });
 
   test('should show delete button for project', async ({ page, projectSetup }) => {
-    await page.goto('/projects');
+    await authUtils.navigateAuthenticated('/projects');
     await page.waitForLoadState('domcontentloaded');
 
     await expect(page.locator(`text="${projectSetup.project.name}"`)).toBeVisible({ timeout: 10000 });
@@ -478,7 +478,7 @@ test.describe('Project Management - Delete', () => {
   });
 
   test('should show confirmation dialog before deletion', async ({ page, projectSetup }) => {
-    await page.goto('/projects');
+    await authUtils.navigateAuthenticated('/projects');
     await page.waitForLoadState('domcontentloaded');
 
     await expect(page.locator(`text="${projectSetup.project.name}"`)).toBeVisible({ timeout: 10000 });
@@ -494,7 +494,7 @@ test.describe('Project Management - Delete', () => {
   });
 
   test('should cancel project deletion', async ({ page, projectSetup }) => {
-    await page.goto('/projects');
+    await authUtils.navigateAuthenticated('/projects');
     await page.waitForLoadState('domcontentloaded');
 
     const projectName = projectSetup.project.name;
@@ -518,7 +518,7 @@ test.describe('Project Management - Delete', () => {
   });
 
   test('should delete project when confirmed', async ({ page, projectSetup }) => {
-    await page.goto('/projects');
+    await authUtils.navigateAuthenticated('/projects');
     await page.waitForLoadState('domcontentloaded');
 
     const projectName = projectSetup.project.name;
@@ -548,7 +548,7 @@ test.describe('Project Management - Delete', () => {
   });
 
   test('should handle deletion error gracefully', async ({ page, projectSetup }) => {
-    await page.goto('/projects');
+    await authUtils.navigateAuthenticated('/projects');
     await page.waitForLoadState('domcontentloaded');
 
     // Intercept delete request and force failure
@@ -607,7 +607,7 @@ test.describe('Project Management - Navigation', () => {
   });
 
   test('should navigate from project list to project detail', async ({ page, projectSetup }) => {
-    await page.goto('/projects');
+    await authUtils.navigateAuthenticated('/projects');
     await page.waitForLoadState('domcontentloaded');
 
     await expect(page.locator(`text="${projectSetup.project.name}"`)).toBeVisible({ timeout: 10000 });
@@ -649,3 +649,4 @@ test.describe('Project Management - Navigation', () => {
     }
   });
 });
+
