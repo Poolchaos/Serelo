@@ -112,7 +112,7 @@ test.describe('Magic Edit Toolbar', () => {
     await page.waitForSelector('[data-testid="post-content"]');
   });
 
-  test('should expand selected text', async ({ page }) => {
+  test('should expand selected text', async ({ page, authUtils }) => {
     // Select text using robust selection
     const success = await selectTextRobustly(page);
     expect(success).toBeTruthy();
@@ -215,7 +215,7 @@ test.describe('Version History', () => {
   });
 
   // Version history panel test - uses data-testid for better cross-browser support
-  test('should open version history panel', async ({ page }) => {
+  test('should open version history panel', async ({ page, authUtils }) => {
     // Click Versions button using data-testid
     await page.getByTestId('versions-button').click();
 
@@ -242,7 +242,7 @@ test.describe('Version History', () => {
     await expect(applyButton).toBeDisabled();
   });
 
-  test('should handle API errors gracefully', async ({ page }) => {
+  test('should handle API errors gracefully', async ({ page, authUtils }) => {
     // Intercept API and force error
     await page.route('**/api/v1/posts/*/edit-selection', route => {
       route.fulfill({ status: 500, body: 'Internal Server Error' });

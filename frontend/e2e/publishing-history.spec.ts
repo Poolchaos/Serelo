@@ -75,7 +75,7 @@ test.describe('Publishing History - View & Filter', () => {
     ]);
   });
 
-  test('should display list of published posts', async ({ page }) => {
+  test('should display list of published posts', async ({ page, authUtils }) => {
     // Mock published posts history
     await page.route('**/api/v1/social/schedule**', async (route) => {
       await route.fulfill({
@@ -122,14 +122,14 @@ test.describe('Publishing History - View & Filter', () => {
       });
     });
 
-    await page.goto('/calendar');
+    await authUtils.navigateAuthenticated('/calendar');
     await page.waitForLoadState('domcontentloaded');
 
     // Should show published posts
     await expect(page.locator('text=/Successfully published|published/i').first()).toBeVisible({ timeout: 10000 });
   });
 
-  test('should filter posts by status', async ({ page }) => {
+  test('should filter posts by status', async ({ page, authUtils }) => {
     // Mock all statuses
     await page.route('**/api/v1/social/schedule**', async (route) => {
       const url = route.request().url();
@@ -215,7 +215,7 @@ test.describe('Publishing History - View & Filter', () => {
       });
     });
 
-    await page.goto('/calendar');
+    await authUtils.navigateAuthenticated('/calendar');
     await page.waitForLoadState('domcontentloaded');
 
     // Look for filter dropdown or tabs
@@ -233,7 +233,7 @@ test.describe('Publishing History - View & Filter', () => {
     }
   });
 
-  test('should filter posts by platform', async ({ page }) => {
+  test('should filter posts by platform', async ({ page, authUtils }) => {
     // Mock platform filtering
     await page.route('**/api/v1/social/schedule**', async (route) => {
       const url = route.request().url();
@@ -299,7 +299,7 @@ test.describe('Publishing History - View & Filter', () => {
       });
     });
 
-    await page.goto('/calendar');
+    await authUtils.navigateAuthenticated('/calendar');
     await page.waitForLoadState('domcontentloaded');
 
     // Look for platform filter
@@ -317,7 +317,7 @@ test.describe('Publishing History - View & Filter', () => {
     }
   });
 
-  test('should display publish results details', async ({ page }) => {
+  test('should display publish results details', async ({ page, authUtils }) => {
     // Mock post with detailed publish results
     await page.route('**/api/v1/social/schedule/detailed-post-123', async (route) => {
       await route.fulfill({
@@ -388,7 +388,7 @@ test.describe('Publishing History - View & Filter', () => {
       }
     });
 
-    await page.goto('/calendar');
+    await authUtils.navigateAuthenticated('/calendar');
     await page.waitForLoadState('domcontentloaded');
 
     // Click on a published post to view details
@@ -446,7 +446,7 @@ test.describe('Publishing History - Failed Posts & Retry', () => {
     ]);
   });
 
-  test('should display failed posts with error details', async ({ page }) => {
+  test('should display failed posts with error details', async ({ page, authUtils }) => {
     // Mock failed post
     await page.route('**/api/v1/social/schedule**', async (route) => {
       await route.fulfill({
@@ -476,7 +476,7 @@ test.describe('Publishing History - Failed Posts & Retry', () => {
       });
     });
 
-    await page.goto('/calendar');
+    await authUtils.navigateAuthenticated('/calendar');
     await page.waitForLoadState('domcontentloaded');
 
     // Should show failed post indicator
@@ -492,7 +492,7 @@ test.describe('Publishing History - Failed Posts & Retry', () => {
     }
   });
 
-  test('should allow retrying failed post', async ({ page }) => {
+  test('should allow retrying failed post', async ({ page, authUtils }) => {
     // Mock failed post
     await page.route('**/api/v1/social/schedule/failed-retry-1', async (route) => {
       await route.fulfill({
@@ -567,7 +567,7 @@ test.describe('Publishing History - Failed Posts & Retry', () => {
       });
     });
 
-    await page.goto('/calendar');
+    await authUtils.navigateAuthenticated('/calendar');
     await page.waitForLoadState('domcontentloaded');
 
     // Click failed post
@@ -627,7 +627,7 @@ test.describe('Publishing History - Failed Posts & Retry', () => {
       });
     });
 
-    await page.goto('/calendar');
+    await authUtils.navigateAuthenticated('/calendar');
     await page.waitForLoadState('domcontentloaded');
 
     // Click partial post
@@ -641,7 +641,7 @@ test.describe('Publishing History - Failed Posts & Retry', () => {
     }
   });
 
-  test('should allow retrying only failed accounts in partial publish', async ({ page }) => {
+  test('should allow retrying only failed accounts in partial publish', async ({ page, authUtils }) => {
     // Mock partial failure post
     await page.route('**/api/v1/social/schedule/partial-retry-1', async (route) => {
       await route.fulfill({
@@ -728,7 +728,7 @@ test.describe('Publishing History - Failed Posts & Retry', () => {
       }
     });
 
-    await page.goto('/calendar');
+    await authUtils.navigateAuthenticated('/calendar');
     await page.waitForLoadState('domcontentloaded');
 
     const partialPost = page.locator('text=/Retry only LinkedIn/i').first();
@@ -779,7 +779,7 @@ test.describe('Publishing History - Reschedule & Bulk Operations', () => {
     ]);
   });
 
-  test('should reschedule a scheduled post', async ({ page }) => {
+  test('should reschedule a scheduled post', async ({ page, authUtils }) => {
     // Mock scheduled post
     await page.route('**/api/v1/social/schedule/reschedule-1', async (route) => {
       if (route.request().method() === 'GET') {
@@ -846,7 +846,7 @@ test.describe('Publishing History - Reschedule & Bulk Operations', () => {
       }
     });
 
-    await page.goto('/calendar');
+    await authUtils.navigateAuthenticated('/calendar');
     await page.waitForLoadState('domcontentloaded');
 
     // Click scheduled post
@@ -877,7 +877,7 @@ test.describe('Publishing History - Reschedule & Bulk Operations', () => {
     }
   });
 
-  test('should cancel a scheduled post', async ({ page }) => {
+  test('should cancel a scheduled post', async ({ page, authUtils }) => {
     // Mock scheduled post
     await page.route('**/api/v1/social/schedule/cancel-1', async (route) => {
       if (route.request().method() === 'GET') {
@@ -936,7 +936,7 @@ test.describe('Publishing History - Reschedule & Bulk Operations', () => {
       }
     });
 
-    await page.goto('/calendar');
+    await authUtils.navigateAuthenticated('/calendar');
     await page.waitForLoadState('domcontentloaded');
 
     const scheduledPost = page.locator('text=/Post to cancel/i').first();
@@ -960,7 +960,7 @@ test.describe('Publishing History - Reschedule & Bulk Operations', () => {
     }
   });
 
-  test('should prevent rescheduling already published posts', async ({ page }) => {
+  test('should prevent rescheduling already published posts', async ({ page, authUtils }) => {
     // Mock published post (cannot be rescheduled)
     await page.route('**/api/v1/social/schedule/already-published-1', async (route) => {
       if (route.request().method() === 'GET') {
@@ -1020,7 +1020,7 @@ test.describe('Publishing History - Reschedule & Bulk Operations', () => {
       }
     });
 
-    await page.goto('/calendar');
+    await authUtils.navigateAuthenticated('/calendar');
     await page.waitForLoadState('domcontentloaded');
 
     const publishedPost = page.locator('text=/Already published post/i').first();
@@ -1074,7 +1074,7 @@ test.describe('Publishing History - Mobile Experience', () => {
     ]);
   });
 
-  test('should display publish history on mobile', async ({ page }) => {
+  test('should display publish history on mobile', async ({ page, authUtils }) => {
     // Mock published posts
     await page.route('**/api/v1/social/schedule**', async (route) => {
       await route.fulfill({
@@ -1097,7 +1097,7 @@ test.describe('Publishing History - Mobile Experience', () => {
       });
     });
 
-    await page.goto('/calendar');
+    await authUtils.navigateAuthenticated('/calendar');
     await page.waitForLoadState('domcontentloaded');
 
     // Should show published posts in mobile view
@@ -1108,7 +1108,7 @@ test.describe('Publishing History - Mobile Experience', () => {
     expect(viewport?.width).toBe(375);
   });
 
-  test('should handle touch interactions for post details', async ({ page }) => {
+  test('should handle touch interactions for post details', async ({ page, authUtils }) => {
     // Mock post for mobile interaction
     await page.route('**/api/v1/social/schedule**', async (route) => {
       await route.fulfill({
@@ -1131,7 +1131,7 @@ test.describe('Publishing History - Mobile Experience', () => {
       });
     });
 
-    await page.goto('/calendar');
+    await authUtils.navigateAuthenticated('/calendar');
     await page.waitForLoadState('domcontentloaded');
 
     // Tap post to view details

@@ -48,7 +48,7 @@ test.describe('Social Accounts - OAuth & Connection', () => {
 
     // Authenticate before each test
     await authUtils.login('test@example.com', 'password123');
-  });  test('should navigate to social accounts page', async ({ page }) => {
+  });  test('should navigate to social accounts page', async ({ page, authUtils }) => {
     // Navigate to social accounts
     await authUtils.navigateAuthenticated('/social-accounts');
 
@@ -56,7 +56,7 @@ test.describe('Social Accounts - OAuth & Connection', () => {
     await expect(page.locator('h1').filter({ hasText: /social media accounts/i })).toBeVisible();
   });
 
-  test('should display connect buttons for Facebook and LinkedIn', async ({ page }) => {
+  test('should display connect buttons for Facebook and LinkedIn', async ({ page, authUtils }) => {
     // Navigate to social accounts (mocks already set up in beforeEach)
     await authUtils.navigateAuthenticated('/social-accounts');
 
