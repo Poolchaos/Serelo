@@ -50,7 +50,7 @@ test.describe('Social Accounts - OAuth & Connection', () => {
     await authUtils.login('test@example.com', 'password123');
   });  test('should navigate to social accounts page', async ({ page }) => {
     // Navigate to social accounts
-    await page.goto('/social-accounts');
+    await authUtils.navigateAuthenticated('/social-accounts');
 
     // Verify page loaded (heading is "Social Media Accounts")
     await expect(page.locator('h1').filter({ hasText: /social media accounts/i })).toBeVisible();
@@ -58,7 +58,7 @@ test.describe('Social Accounts - OAuth & Connection', () => {
 
   test('should display connect buttons for Facebook and LinkedIn', async ({ page }) => {
     // Navigate to social accounts (mocks already set up in beforeEach)
-    await page.goto('/social-accounts');
+    await authUtils.navigateAuthenticated('/social-accounts');
 
     // Verify Facebook connect button exists and is enabled
     const facebookButton = page.getByRole('button', { name: 'Connect Facebook Page' });
@@ -78,7 +78,7 @@ test.describe('Social Accounts - OAuth & Connection', () => {
     });
 
     // Navigate to social accounts
-    await page.goto('/social-accounts');
+    await authUtils.navigateAuthenticated('/social-accounts');
 
     // Set up navigation listener BEFORE clicking (page does full redirect, not popup)
     const navigationPromise = page.waitForURL(/facebook\.com/);
@@ -104,7 +104,7 @@ test.describe('Social Accounts - OAuth & Connection', () => {
     });
 
     // Navigate to social accounts
-    await page.goto('/social-accounts');
+    await authUtils.navigateAuthenticated('/social-accounts');
 
     // Set up navigation listener BEFORE clicking (page does full redirect, not popup)
     const navigationPromise = page.waitForURL(/linkedin\.com/);
@@ -144,7 +144,7 @@ test.describe('Social Accounts - OAuth & Connection', () => {
     });
 
     // Navigate to social accounts
-    await page.goto('/social-accounts');
+    await authUtils.navigateAuthenticated('/social-accounts');
 
     // Verify account card is displayed
     await expect(page.locator('h3:has-text("Test Business Page")')).toBeVisible();
@@ -175,7 +175,7 @@ test.describe('Social Accounts - OAuth & Connection', () => {
     });
 
     // Navigate to social accounts
-    await page.goto('/social-accounts');
+    await authUtils.navigateAuthenticated('/social-accounts');
 
     // Verify account card is displayed
     await expect(page.locator('h3:has-text("John Doe")')).toBeVisible();
@@ -209,7 +209,7 @@ test.describe('Social Accounts - OAuth & Connection', () => {
     await apiMockUtils.mockDisconnectAccount('fb-account-123', { success: true, message: 'Account disconnected' });
 
     // Navigate to social accounts
-    await page.goto('/social-accounts');
+    await authUtils.navigateAuthenticated('/social-accounts');
 
     // Wait for account to be visible before trying to disconnect
     await expect(page.locator('h3:has-text("Test Business Page")')).toBeVisible();
@@ -261,7 +261,7 @@ test.describe('Social Accounts - Quota Management', () => {
     });
 
     // Navigate to social accounts
-    await page.goto('/social-accounts');
+    await authUtils.navigateAuthenticated('/social-accounts');
 
     // Verify quota display using more specific selector (span with semibold class for quota numbers)
     await expect(page.locator('span.font-semibold.text-gray-900').filter({ hasText: /1.*2/ }).first()).toBeVisible();
@@ -296,7 +296,7 @@ test.describe('Social Accounts - Quota Management', () => {
     });
 
     // Navigate to social accounts
-    await page.goto('/social-accounts');
+    await authUtils.navigateAuthenticated('/social-accounts');
 
     // Verify connect buttons are disabled
     const facebookButton = page.locator('button:has-text("Connect Facebook")');
@@ -335,7 +335,7 @@ test.describe('Social Accounts - Quota Management', () => {
     });
 
     // Navigate to social accounts
-    await page.goto('/social-accounts');
+    await authUtils.navigateAuthenticated('/social-accounts');
 
     // Look for upgrade prompt or limit message
     await expect(page.locator('text=/upgrade|limit reached|maximum/i').first()).toBeVisible();
@@ -388,7 +388,7 @@ test.describe('Social Accounts - Account Verification', () => {
     });
 
     // Navigate to social accounts
-    await page.goto('/social-accounts');
+    await authUtils.navigateAuthenticated('/social-accounts');
 
     // Click verify button (RefreshCw icon button with title "Verify connection")
     await page.click('button[title="Verify connection"]');
@@ -417,7 +417,7 @@ test.describe('Social Accounts - Account Verification', () => {
     });
 
     // Navigate to social accounts
-    await page.goto('/social-accounts');
+    await authUtils.navigateAuthenticated('/social-accounts');
 
     // Verify expired status is shown
     await expect(page.locator('text=/expired|reconnect/i').first()).toBeVisible();
@@ -442,7 +442,7 @@ test.describe('Social Accounts - Accessibility', () => {
 
   test('should have proper semantic structure', async ({ page, accessibilityUtils }) => {
     // Navigate to social accounts (mocks already set up in beforeEach)
-    await page.goto('/social-accounts');
+    await authUtils.navigateAuthenticated('/social-accounts');
 
     // Run accessibility scan
     const accessibilityResults = await accessibilityUtils.scanForAccessibilityViolations();
@@ -471,7 +471,7 @@ test.describe('Social Accounts - Accessibility', () => {
     await apiMockUtils.mockSocialAccountsList([account]);
 
     // Navigate to social accounts
-    await page.goto('/social-accounts');
+    await authUtils.navigateAuthenticated('/social-accounts');
 
     // Focus on verify button and navigate with keyboard
     await page.focus('button[title="Verify connection"]');
@@ -513,7 +513,7 @@ test.describe('Social Accounts - Error Handling', () => {
     await apiMockUtils.mockOAuthInitiateError('facebook', 500, 'Service unavailable');
 
     // Navigate to social accounts
-    await page.goto('/social-accounts');
+    await authUtils.navigateAuthenticated('/social-accounts');
 
     // Click connect button
     await page.click('button:has-text("Connect Facebook")');
@@ -548,7 +548,7 @@ test.describe('Social Accounts - Error Handling', () => {
     await apiMockUtils.mockDisconnectAccountError('fb-account-123', 500, 'Internal server error');
 
     // Navigate to social accounts
-    await page.goto('/social-accounts');
+    await authUtils.navigateAuthenticated('/social-accounts');
 
     // Wait for account to load
     await expect(page.locator('h3:has-text("Test Page")')).toBeVisible();
@@ -570,7 +570,7 @@ test.describe('Social Accounts - Error Handling', () => {
     await apiMockUtils.mockSocialAccountsListError(500, 'Network error');
 
     // Navigate to social accounts
-    await page.goto('/social-accounts');
+    await authUtils.navigateAuthenticated('/social-accounts');
 
     // Verify error toast is displayed
     await expect(page.locator('text=/failed to load|failed|error/i').first()).toBeVisible({ timeout: 5000 });
@@ -615,7 +615,7 @@ test.describe('Social Accounts - Mobile Experience', () => {
     });
 
     // Navigate to social accounts
-    await page.goto('/social-accounts');
+    await authUtils.navigateAuthenticated('/social-accounts');
 
     // Verify page elements are visible on mobile
     await expect(page.locator('button:has-text("Connect Facebook")')).toBeVisible();
@@ -655,7 +655,7 @@ test.describe('Social Accounts - Mobile Experience', () => {
     await apiMockUtils.mockDisconnectAccount('fb-account-123', { success: true, message: 'Account disconnected' });
 
     // Navigate to social accounts
-    await page.goto('/social-accounts');
+    await authUtils.navigateAuthenticated('/social-accounts');
 
     // Dismiss cookie banner if it appears (may cover buttons on mobile)
     const banner = page.getByTestId('cookie-banner');
@@ -677,6 +677,7 @@ test.describe('Social Accounts - Mobile Experience', () => {
     await expect(page.locator('text=/disconnected|removed|success/i').first()).toBeVisible({ timeout: 5000 });
   });
 });
+
 
 
 
