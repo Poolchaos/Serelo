@@ -107,7 +107,7 @@ test.describe('Templates Page', () => {
     test.beforeEach(async ({ page, authUtils }) => {
       // Login as STARTER user
       await authUtils.login('starter@example.com', 'password123');
-      
+
       // Monitor ALL API calls
       page.on('response', async (response) => {
         const url = response.url();
@@ -132,7 +132,7 @@ test.describe('Templates Page', () => {
       });
 
       await authUtils.navigateAuthenticated('/templates');
-      
+
       // Just wait for network to settle
       await page.waitForLoadState('networkidle', { timeout: 10000 });
     });
