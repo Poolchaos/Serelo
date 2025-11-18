@@ -16,31 +16,31 @@
 import { test, expect } from './fixtures';
 
 test.describe('WordPress Integration', () => {
-  test.beforeEach(async ({ authUtils, projectSetup }) => {
+  test.beforeEach(async ({ authUtils, projectSetup, page }) => {
     await projectSetup.initialize({ sourcesCount: 1, mockPostGeneration: false });
     await authUtils.login('test@example.com', 'password123');
+    
+    // Navigate to WordPress connections page using authenticated navigation
+    // This preserves auth state during page reload
+    await authUtils.navigateAuthenticated('/wordpress-connections');
+    await expect(page).toHaveURL(/\/wordpress-connections/);
   });
 
   test('should navigate to WordPress connections page', async ({ page }) => {
-    // Navigate to WordPress connections
-    await page.goto('/wordpress-connections');
-
-    // Verify page loaded
-    await expect(page.locator('h1')).toContainText('WordPress');
+    // Already on page from beforeEach, just verify content loaded
+    await expect(page.locator('h1')).toContainText('WordPress', { timeout: 10000 });
     await expect(page.locator('text=Connect your WordPress sites')).toBeVisible();
   });
 
   test('should display empty state when no connections exist', async ({ page }) => {
-    await page.goto('/wordpress-connections');
-
+    // Already on page from beforeEach
     // Should show empty state or add connection button
     const addButton = page.locator('button:has-text("Add Connection"), button:has-text("Connect WordPress")');
     await expect(addButton.first()).toBeVisible();
   });
 
   test('should open connection modal when clicking add connection', async ({ page }) => {
-    await page.goto('/wordpress-connections');
-
+    // Already on page from beforeEach
     // Click add connection button
     await page.click('button:has-text("Add Connection"), button:has-text("Connect WordPress")');
 
@@ -52,7 +52,7 @@ test.describe('WordPress Integration', () => {
   });
 
   test('should validate required fields in connection form', async ({ page }) => {
-    await page.goto('/wordpress-connections');
+    // Already on page from beforeEach
     await page.click('button:has-text("Add Connection"), button:has-text("Connect WordPress")');
 
     // Try to submit empty form
@@ -63,7 +63,7 @@ test.describe('WordPress Integration', () => {
   });
 
   test('should show error for invalid site URL', async ({ page }) => {
-    await page.goto('/wordpress-connections');
+    // Already on page from beforeEach
     await page.click('button:has-text("Add Connection"), button:has-text("Connect WordPress")');
 
     // Fill with invalid URL
@@ -101,7 +101,7 @@ test.describe('WordPress Integration', () => {
       }
     });
 
-    await page.goto('/wordpress-connections');
+    // Already on page from beforeEach
     await page.click('button:has-text("Add Connection"), button:has-text("Connect WordPress")');
 
     // Fill form with valid data
@@ -138,7 +138,7 @@ test.describe('WordPress Integration', () => {
       }
     });
 
-    await page.goto('/wordpress-connections');
+    // Already on page from beforeEach
 
     // Should show connection card
     await expect(page.locator('text=My Blog')).toBeVisible();
@@ -181,7 +181,7 @@ test.describe('WordPress Integration', () => {
       }
     });
 
-    await page.goto('/wordpress-connections');
+    // Already on page from beforeEach
 
     // Click delete button
     await page.click('[data-testid="wordpress-connection-delete-connection-to-delete"]');
@@ -197,7 +197,7 @@ test.describe('WordPress Integration', () => {
     await expect(page.locator('[data-testid="wordpress-connection-card-connection-to-delete"]')).not.toBeVisible({ timeout: 5000 });
   });
 
-  test('should publish post to WordPress from post detail page', async ({ page }) => {
+  test('should publish post to WordPress from post detail page', async ({ page, authUtils }) => {
     // Mock post data
     await page.route('**/api/v1/posts/*', async (route) => {
       if (route.request().method() === 'GET') {
@@ -233,7 +233,7 @@ test.describe('WordPress Integration', () => {
       });
     });
 
-    await page.goto('/posts/test-post-id');
+    await authUtils.navigateAuthenticated('/posts/test-post-id');
 
     // Wait for post to load
     await expect(page.locator('h1:has-text("Test Post for WordPress")')).toBeVisible();
@@ -246,7 +246,7 @@ test.describe('WordPress Integration', () => {
   await expect(page.locator('[data-testid="wordpress-publish-site-select"]')).toBeVisible();
   });
 
-  test('should complete WordPress publish flow with categories and tags', async ({ page }) => {
+  test('should complete WordPress publish flow with categories and tags', async ({ page, authUtils }) => {
     // Mock all required endpoints
     await page.route('**/api/v1/posts/test-post-id', async (route) => {
       await route.fulfill({
@@ -306,7 +306,7 @@ test.describe('WordPress Integration', () => {
       });
     });
 
-    await page.goto('/posts/test-post-id');
+    await authUtils.navigateAuthenticated('/posts/test-post-id');
 
     // Open WordPress modal
   await page.click('[data-testid="wordpress-publish-button"]');
@@ -335,7 +335,7 @@ test.describe('WordPress Integration', () => {
     await expect(page.locator('[data-testid="wordpress-publish-success"]')).toBeVisible({ timeout: 10000 });
   });
 
-  test('should show publish records for previously published posts', async ({ page }) => {
+  test('should show publish records for previously published posts', async ({ page, authUtils }) => {
     await page.route('**/api/v1/posts/published-post', async (route) => {
       await route.fulfill({
         status: 200,
@@ -364,14 +364,14 @@ test.describe('WordPress Integration', () => {
       });
     });
 
-    await page.goto('/posts/published-post');
+    await authUtils.navigateAuthenticated('/posts/published-post');
 
     // Should show WordPress indicator or publish records
     // Implementation depends on UI design
     await expect(page.locator('[data-testid="wordpress-publish-button"]')).toBeVisible();
   });
 
-  test('should handle WordPress publish errors gracefully', async ({ page }) => {
+  test('should handle WordPress publish errors gracefully', async ({ page, authUtils }) => {
     await page.route('**/api/v1/posts/error-post', async (route) => {
       await route.fulfill({
         status: 200,
@@ -407,7 +407,7 @@ test.describe('WordPress Integration', () => {
       });
     });
 
-    await page.goto('/posts/error-post');
+    await authUtils.navigateAuthenticated('/posts/error-post');
     await page.click('[data-testid="wordpress-publish-button"]');
     await page.selectOption('[data-testid="wordpress-publish-site-select"]', 'error-conn');
     await page.click('[data-testid="wordpress-publish-submit"]');
@@ -417,7 +417,7 @@ test.describe('WordPress Integration', () => {
     await expect(page.locator('[data-testid="wordpress-publish-error"]')).toContainText('timeout');
   });
 
-  test('should allow updating existing WordPress posts', async ({ page }) => {
+  test('should allow updating existing WordPress posts', async ({ page, authUtils }) => {
     await page.route('**/api/v1/posts/update-post', async (route) => {
       await route.fulfill({
         status: 200,
@@ -465,7 +465,7 @@ test.describe('WordPress Integration', () => {
       });
     });
 
-    await page.goto('/posts/update-post');
+    await authUtils.navigateAuthenticated('/posts/update-post');
     await page.click('[data-testid="wordpress-publish-button"]');
 
     // Should show update option
@@ -483,9 +483,14 @@ test.describe('WordPress Integration', () => {
 });
 
 test.describe('WordPress Connection Management', () => {
-  test.beforeEach(async ({ authUtils, projectSetup }) => {
+  test.beforeEach(async ({ authUtils, projectSetup, page }) => {
     await projectSetup.initialize({ sourcesCount: 1, mockPostGeneration: false });
     await authUtils.login('test@example.com', 'password123');
+    
+    // Navigate to WordPress connections page using authenticated navigation
+    // This preserves auth state during page reload
+    await authUtils.navigateAuthenticated('/wordpress-connections');
+    await expect(page).toHaveURL(/\/wordpress-connections/);
   });
 
   test('should retest existing connection', async ({ page }) => {
@@ -513,10 +518,10 @@ test.describe('WordPress Connection Management', () => {
           status: 'connected',
           message: 'Connection test successful'
         })
-      });
+      })
     });
 
-    await page.goto('/wordpress-connections');
+    // Already on page from beforeEach
 
     // Click retest button if available
     const retestButton = page.locator('button:has-text("Test"), button:has-text("Retest")');
@@ -542,7 +547,7 @@ test.describe('WordPress Connection Management', () => {
       });
     });
 
-    await page.goto('/wordpress-connections');
+    // Already on page from beforeEach
 
     // Should show error status badge and message
     const errorCard = page.locator('[data-testid="wordpress-connection-card-error-conn"]');

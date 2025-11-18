@@ -218,6 +218,29 @@ export class AuthUtils {
   }
 
   /**
+   * Navigate to a protected route while preserving authentication
+   * Uses client-side navigation instead of full page reload to avoid auth state loss
+   */
+  async navigateAuthenticated(path: string) {
+    console.log(`[AUTH] Navigating to ${path} using client-side routing`);
+    
+    // Use React Router's client-side navigation instead of page.goto()
+    // This avoids full page reload and auth state loss
+    await this.page.evaluate((targetPath) => {
+      window.history.pushState({}, '', targetPath);
+      // Trigger React Router to handle the route change
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    }, path);
+    
+    // Wait for React to process the route change
+    await this.page.waitForLoadState('networkidle');
+    await this.page.waitForTimeout(500);
+    
+    const finalUrl = this.page.url();
+    console.log(`[AUTH] Navigation complete. Final URL: ${finalUrl}`);
+  }
+
+  /**
    * Perform registration with given credentials
    */
   async register(email: string, password: string, confirmPassword?: string) {
