@@ -20,7 +20,7 @@ test.describe('Templates Page', () => {
     test.beforeEach(async ({ page, authUtils }) => {
       // Login as FREE user
       await authUtils.login('free@example.com', 'password123');
-      await page.goto('/templates');
+      await authUtils.navigateAuthenticated('/templates');
     });
 
     test('should display templates page with system templates', async ({ page }) => {
@@ -107,7 +107,7 @@ test.describe('Templates Page', () => {
     test.beforeEach(async ({ page, authUtils }) => {
       // Login as STARTER user
       await authUtils.login('starter@example.com', 'password123');
-      await page.goto('/templates');
+      await authUtils.navigateAuthenticated('/templates');
     });
 
     test('should show create template button for STARTER+ users', async ({ page }) => {
@@ -337,7 +337,7 @@ test.describe('Templates Page', () => {
     test('should handle 403 error when FREE user tries to create via API', async ({ page, authUtils }) => {
       // This tests backend protection even if frontend is bypassed
       await authUtils.login('free@example.com', 'password123');
-      await page.goto('/templates');
+      await authUtils.navigateAuthenticated('/templates');
 
       // Wait for page to load and ensure auth is stored
       await page.waitForLoadState('networkidle');
@@ -379,7 +379,7 @@ test.describe('Templates Page', () => {
   test.describe('Accessibility', () => {
     test('should be keyboard navigable', async ({ page, authUtils }) => {
       await authUtils.login('starter@example.com', 'password123');
-      await page.goto('/templates');
+      await authUtils.navigateAuthenticated('/templates');
 
       // Tab to create button
       await page.keyboard.press('Tab');
@@ -396,7 +396,7 @@ test.describe('Templates Page', () => {
 
     test('should have proper ARIA labels', async ({ page, authUtils }) => {
       await authUtils.login('starter@example.com', 'password123');
-      await page.goto('/templates');
+      await authUtils.navigateAuthenticated('/templates');
 
       // Check for accessible form labels
       await page.getByRole('button', { name: 'Create Template', exact: true }).click();
@@ -407,3 +407,4 @@ test.describe('Templates Page', () => {
     });
   });
 });
+
