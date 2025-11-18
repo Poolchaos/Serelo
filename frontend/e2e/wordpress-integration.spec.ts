@@ -19,7 +19,7 @@ test.describe('WordPress Integration', () => {
   test.beforeEach(async ({ authUtils, projectSetup }) => {
     await projectSetup.initialize({ sourcesCount: 1, mockPostGeneration: false });
     await authUtils.login('test@example.com', 'password123');
-    
+
     // Don't navigate yet - let tests set up their mocks first, then navigate
   });
 
@@ -27,7 +27,7 @@ test.describe('WordPress Integration', () => {
     // Navigate to the page FIRST (no mocks needed for this test)
     await authUtils.navigateAuthenticated('/wordpress-connections');
     await expect(page).toHaveURL(/\/wordpress-connections/);
-    
+
     // Verify content loaded
     await expect(page.locator('h1')).toContainText('WordPress', { timeout: 10000 });
     await expect(page.locator('text=Connect your WordPress sites')).toBeVisible();
@@ -36,7 +36,7 @@ test.describe('WordPress Integration', () => {
   test('should display empty state when no connections exist', async ({ page, authUtils }) => {
     // Navigate to the page (will load empty connections by default)
     await authUtils.navigateAuthenticated('/wordpress-connections');
-    
+
     // Should show empty state or add connection button
     const addButton = page.locator('button:has-text("Add Connection"), button:has-text("Connect WordPress")');
     await expect(addButton.first()).toBeVisible();
@@ -45,7 +45,7 @@ test.describe('WordPress Integration', () => {
   test('should open connection modal when clicking add connection', async ({ page, authUtils }) => {
     // Navigate to the page first
     await authUtils.navigateAuthenticated('/wordpress-connections');
-    
+
     // Click add connection button
     await page.click('button:has-text("Add Connection"), button:has-text("Connect WordPress")');
 
@@ -59,7 +59,7 @@ test.describe('WordPress Integration', () => {
   test('should validate required fields in connection form', async ({ page, authUtils }) => {
     // Navigate to the page first
     await authUtils.navigateAuthenticated('/wordpress-connections');
-    
+
     await page.click('button:has-text("Add Connection"), button:has-text("Connect WordPress")');
 
     // Try to submit empty form
@@ -72,7 +72,7 @@ test.describe('WordPress Integration', () => {
   test('should show error for invalid site URL', async ({ page, authUtils }) => {
     // Navigate to the page first
     await authUtils.navigateAuthenticated('/wordpress-connections');
-    
+
     await page.click('button:has-text("Add Connection"), button:has-text("Connect WordPress")');
 
     // Fill with invalid URL
@@ -112,7 +112,7 @@ test.describe('WordPress Integration', () => {
 
     // Navigate AFTER setting up mocks
     await authUtils.navigateAuthenticated('/wordpress-connections');
-    
+
     await page.click('button:has-text("Add Connection"), button:has-text("Connect WordPress")');
 
     // Fill form with valid data
@@ -148,7 +148,7 @@ test.describe('WordPress Integration', () => {
         });
       }
     });
-    
+
     // NOW navigate - this will trigger the API call which hits our mock
     await authUtils.navigateAuthenticated('/wordpress-connections');
     await page.waitForLoadState('networkidle');
@@ -497,14 +497,9 @@ test.describe('WordPress Integration', () => {
 });
 
 test.describe('WordPress Connection Management', () => {
-  test.beforeEach(async ({ authUtils, projectSetup, page }) => {
+  test.beforeEach(async ({ authUtils, projectSetup }) => {
     await projectSetup.initialize({ sourcesCount: 1, mockPostGeneration: false });
     await authUtils.login('test@example.com', 'password123');
-    
-    // Navigate to WordPress connections page using authenticated navigation
-    // This preserves auth state during page reload
-    await authUtils.navigateAuthenticated('/wordpress-connections');
-    await expect(page).toHaveURL(/\/wordpress-connections/);
   });
 
   test('should retest existing connection', async ({ page, authUtils }) => {
@@ -538,12 +533,14 @@ test.describe('WordPress Connection Management', () => {
     // Navigate AFTER setting up mocks
     await authUtils.navigateAuthenticated('/wordpress-connections');
 
-    // Click retest button if available
-    const retestButton = page.locator('button:has-text("Test"), button:has-text("Retest")');
-    if (await retestButton.count() > 0) {
-      await retestButton.first().click();
-      await expect(page.locator('text=test successful, text=connection verified')).toBeVisible({ timeout: 5000 });
-    }
+    // Wait for connection card to be visible
+    await expect(page.locator('[data-testid="wordpress-connection-card-test-conn"]')).toBeVisible();
+
+    // Click test button
+    await page.locator('[data-testid="wordpress-connection-test-test-conn"]').click();
+
+    // Should show success toast message
+    await expect(page.locator('text=Connection successful! WordPress is working correctly.')).toBeVisible({ timeout: 5000 });
   });
 
   test('should display connection error status', async ({ page, authUtils }) => {
@@ -568,6 +565,7 @@ test.describe('WordPress Connection Management', () => {
     // Should show error status badge and message
     const errorCard = page.locator('[data-testid="wordpress-connection-card-error-conn"]');
     await expect(errorCard).toBeVisible();
+
     // Check the actual error message displayed in the UI
     await expect(errorCard.locator('text=Connection error. Please test or reconnect.')).toBeVisible();
   });
