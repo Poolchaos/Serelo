@@ -54,7 +54,7 @@ test.describe('Account Deletion Flow', () => {
   test('should display Account tab in profile settings', async ({ page }) => {
     // Login and navigate to profile
     await authUtils.login(testEmail, testPassword);
-    await page.goto('/profile');
+    await authUtils.navigateAuthenticated('/profile');
 
     // Wait for page to load
     await page.waitForSelector('h1:has-text("Profile Settings")', { timeout: 10000 });
@@ -70,7 +70,7 @@ test.describe('Account Deletion Flow', () => {
 
   test('should display deletion warning when clicking Account tab', async ({ page }) => {
     await authUtils.login(testEmail, testPassword);
-    await page.goto('/profile');
+    await authUtils.navigateAuthenticated('/profile');
 
     await page.waitForSelector('h1:has-text("Profile Settings")');
 
@@ -87,7 +87,7 @@ test.describe('Account Deletion Flow', () => {
 
   test('should open confirmation modal when clicking Delete Account', async ({ page }) => {
     await authUtils.login(testEmail, testPassword);
-    await page.goto('/profile');
+    await authUtils.navigateAuthenticated('/profile');
 
     await page.waitForSelector('h1:has-text("Profile Settings")');
     await page.click('button:has-text("Account")');
@@ -109,7 +109,7 @@ test.describe('Account Deletion Flow', () => {
 
   test('should validate DELETE text input in confirmation modal', async ({ page }) => {
     await authUtils.login(testEmail, testPassword);
-    await page.goto('/profile');
+    await authUtils.navigateAuthenticated('/profile');
 
     await page.waitForSelector('h1:has-text("Profile Settings")');
     await page.click('button:has-text("Account")');
@@ -140,7 +140,7 @@ test.describe('Account Deletion Flow', () => {
 
   test('should successfully request account deletion', async ({ page }) => {
     await authUtils.login(testEmail, testPassword);
-    await page.goto('/profile');
+    await authUtils.navigateAuthenticated('/profile');
 
     await page.waitForSelector('h1:has-text("Profile Settings")');
     await page.click('button:has-text("Account")');
@@ -171,7 +171,7 @@ test.describe('Account Deletion Flow', () => {
 
   test('should display deletion status after requesting deletion', async ({ page }) => {
     await authUtils.login(testEmail, testPassword);
-    await page.goto('/profile');
+    await authUtils.navigateAuthenticated('/profile');
 
     await page.waitForSelector('h1:has-text("Profile Settings")');
     await page.click('button:has-text("Account")');
@@ -212,7 +212,7 @@ test.describe('Account Deletion Flow', () => {
 
   test('should allow canceling pending deletion', async ({ page }) => {
     await authUtils.login(testEmail, testPassword);
-    await page.goto('/profile');
+    await authUtils.navigateAuthenticated('/profile');
 
     await page.waitForSelector('h1:has-text("Profile Settings")');
     await page.click('button:has-text("Account")');
@@ -261,7 +261,7 @@ test.describe('Account Deletion Flow', () => {
 
   test('should display optional deletion reason dropdown', async ({ page }) => {
     await authUtils.login(testEmail, testPassword);
-    await page.goto('/profile');
+    await authUtils.navigateAuthenticated('/profile');
 
     await page.waitForSelector('h1:has-text("Profile Settings")');
     await page.click('button:has-text("Account")');
@@ -276,7 +276,7 @@ test.describe('Account Deletion Flow', () => {
 
   test('should show 30-day grace period notice in modal', async ({ page }) => {
     await authUtils.login(testEmail, testPassword);
-    await page.goto('/profile');
+    await authUtils.navigateAuthenticated('/profile');
 
     await page.waitForSelector('h1:has-text("Profile Settings")');
     await page.click('button:has-text("Account")');
@@ -299,7 +299,7 @@ test.describe('Account Deletion Flow', () => {
     // For now, we'll just verify error handling structure exists
 
     await authUtils.login(testEmail, testPassword);
-    await page.goto('/profile');
+    await authUtils.navigateAuthenticated('/profile');
 
     await page.waitForSelector('h1:has-text("Profile Settings")');
     await page.click('button:has-text("Account")');
@@ -312,7 +312,7 @@ test.describe('Account Deletion Flow', () => {
 
   test('should require authentication for account deletion', async ({ page }) => {
     // Try to access profile without logging in
-    await page.goto('/profile');
+    await authUtils.navigateAuthenticated('/profile');
 
     // Should redirect to login
     await page.waitForURL(/\/(login|auth)/);
@@ -326,7 +326,7 @@ test.describe('Account Deletion Flow', () => {
     await authUtils.login(testEmail, testPassword);
 
     // Request deletion first
-    await page.goto('/profile');
+    await authUtils.navigateAuthenticated('/profile');
     await page.waitForSelector('h1:has-text("Profile Settings")');
     await page.click('button:has-text("Account")');
 
@@ -367,7 +367,7 @@ test.describe('Account Deletion Flow', () => {
     await authUtils.login(testEmail, testPassword);
 
     // Request deletion first
-    await page.goto('/profile');
+    await authUtils.navigateAuthenticated('/profile');
     await page.waitForSelector('h1:has-text("Profile Settings")');
     await page.click('button:has-text("Account")');
 
@@ -411,7 +411,7 @@ test.describe('Account Deletion Flow', () => {
     await authUtils.login(testEmail, testPassword);
 
     // Request deletion first
-    await page.goto('/profile');
+    await authUtils.navigateAuthenticated('/profile');
     await page.waitForSelector('h1:has-text("Profile Settings")');
     await page.click('button:has-text("Account")');
 
@@ -447,3 +447,4 @@ test.describe('Account Deletion Flow', () => {
     await expect(banner).toBeVisible({ timeout: 5000 });
   });
 });
+
