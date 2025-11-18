@@ -6,7 +6,7 @@
  * ARTEMIS INNOVATIONS (PTY) LTD.
  */
 
-import { test, expect } from '@playwright/test';
+import { test, expect } from './fixtures';
 
 // Type declaration for window API
 interface ConsentState {
