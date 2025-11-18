@@ -6,7 +6,7 @@
  * ARTEMIS INNOVATIONS (PTY) LTD.
  */
 
-import { test, expect } from '@playwright/test';
+import { test, expect } from './fixtures';
 
 /**
  * E2E Tests for Advanced Voice Presets Feature

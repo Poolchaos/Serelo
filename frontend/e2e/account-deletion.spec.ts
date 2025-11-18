@@ -21,7 +21,7 @@
  * - Error handling
  */
 
-import { test, expect } from '@playwright/test';
+import { test, expect } from './fixtures';
 import { AuthUtils } from './utils/auth';
 
 test.describe('Account Deletion Flow', () => {
