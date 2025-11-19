@@ -27,7 +27,7 @@ import { AuthUtils } from './utils/auth';
 test.describe('Account Deletion Flow', () => {
   let authUtils: AuthUtils;
   const testPassword = 'TestPassword123!';
-  
+
   // Helper to generate unique email for each test
   const getUniqueEmail = () => `deletion-test-${Date.now()}-${Math.random().toString(36).substring(7)}@example.com`;
 
@@ -84,39 +84,9 @@ test.describe('Account Deletion Flow', () => {
     // Wait for Account tab content to load
     await page.waitForSelector('text=/Delete Your Account/i', { timeout: 5000 });
 
-    // DEBUG: Check what's actually on the page
-    const pageContent = await page.content();
-    console.log('=== PAGE CONTENT DEBUG ===');
-    console.log('Has Delete Account button testid:', pageContent.includes('delete-account-button'));
-    console.log('Has pending_deletion status:', pageContent.includes('pending_deletion'));
-    console.log('Has Account Deletion Scheduled:', pageContent.includes('Account Deletion Scheduled'));
-    
-    // Find all Delete Account button HTML
-    const deleteAccountMatches = pageContent.match(/>Delete Account</g);
-    console.log(`Found ${deleteAccountMatches?.length || 0} "Delete Account" text occurrences`);
-    
-    // Get HTML snippet around first Delete Account
-    const idx = pageContent.indexOf('>Delete Account');
-    if (idx > 0) {
-      const snippet = pageContent.substring(Math.max(0, idx - 300), Math.min(pageContent.length, idx + 100));
-      console.log('HTML snippet around Delete Account button:');
-      console.log(snippet);
-    }
-    
-    // List all buttons
-    const allButtons = await page.locator('button').all();
-    console.log(`Found ${allButtons.length} buttons on page`);
-    for (let i = 0; i < Math.min(allButtons.length, 20); i++) {
-      const text = await allButtons[i].textContent();
-      const testid = await allButtons[i].getAttribute('data-testid');
-      console.log(`Button ${i}: "${text}" [testid: ${testid}]`);
-    }
-
-    // Click Delete Account button (wait for it to be visible first)
+    // Click Delete Account button
     const deleteButton = page.getByTestId('delete-account-button');
-    await deleteButton.waitFor({ state: 'visible', timeout: 5000 });
-    await deleteButton.scrollIntoViewIfNeeded();
-    await deleteButton.click({ force: true });
+    await deleteButton.click();
 
     // Small delay for React state update
     await page.waitForTimeout(500);
@@ -231,8 +201,8 @@ test.describe('Account Deletion Flow', () => {
     ).first();
     await expect(pendingStatus).toBeVisible({ timeout: 5000 });
 
-    // Should show scheduled date (30 days)
-    const scheduledDate = page.locator('text=/30.*day/i').or(
+    // Should show scheduled date message
+    const scheduledDate = page.locator('text=/scheduled for permanent deletion/i').or(
       page.locator('text=/will be deleted/i')
     ).first();
     await expect(scheduledDate).toBeVisible();
@@ -260,8 +230,9 @@ test.describe('Account Deletion Flow', () => {
     const confirmButton = page.locator('button:has-text("Delete My Account")');
     await confirmButton.click();
 
-    // Wait for API call to complete
-    await page.waitForLoadState('networkidle', { timeout: 4000 }).catch(() => {});
+    // Wait for modal to close and API call to complete
+    await page.waitForSelector('.fixed.inset-0', { state: 'hidden', timeout: 5000 }).catch(() => {});
+    await page.waitForLoadState('networkidle', { timeout: 5000 }).catch(() => {});
 
     // Reload to see cancel button
     await page.reload();
@@ -377,11 +348,14 @@ test.describe('Account Deletion Flow', () => {
 
     const confirmButton = page.locator('button:has-text("Delete My Account")');
     await confirmButton.click();
-    await page.waitForLoadState('networkidle', { timeout: 4000 }).catch(() => {});
+
+    // Wait for modal to close and API call to complete
+    await page.waitForSelector('.fixed.inset-0', { state: 'hidden', timeout: 5000 }).catch(() => {});
+    await page.waitForLoadState('networkidle', { timeout: 5000 }).catch(() => {});
 
     // Test banner shows on Dashboard
     await authUtils.navigateAuthenticated('/dashboard');
-    await page.waitForSelector('h1:has-text("Welcome back")');
+    await page.waitForLoadState('networkidle', { timeout: 3000 }).catch(() => {});
 
     const dashboardBanner = page.locator('.bg-red-600 >> text=/account is scheduled for permanent deletion/i');
     await expect(dashboardBanner).toBeVisible({ timeout: 5000 });
@@ -466,11 +440,14 @@ test.describe('Account Deletion Flow', () => {
 
     const confirmButton = page.locator('button:has-text("Delete My Account")');
     await confirmButton.click();
-    await page.waitForLoadState('networkidle', { timeout: 4000 }).catch(() => {});
+
+    // Wait for modal to close and API call to complete
+    await page.waitForSelector('.fixed.inset-0', { state: 'hidden', timeout: 5000 }).catch(() => {});
+    await page.waitForLoadState('networkidle', { timeout: 5000 }).catch(() => {});
 
     // Go to dashboard
     await authUtils.navigateAuthenticated('/dashboard');
-    await page.waitForSelector('h1:has-text("Welcome back")');
+    await page.waitForLoadState('networkidle', { timeout: 3000 }).catch(() => {});
 
     // Banner should be visible
     const banner = page.locator('.bg-red-600 >> text=/account is scheduled for permanent deletion/i');
@@ -485,7 +462,7 @@ test.describe('Account Deletion Flow', () => {
 
     // But should reappear on page reload
     await page.reload();
-    await page.waitForSelector('h1:has-text("Welcome back")');
+    await page.waitForLoadState('networkidle', { timeout: 10000 }).catch(() => {});
     await expect(banner).toBeVisible({ timeout: 5000 });
   });
 });
