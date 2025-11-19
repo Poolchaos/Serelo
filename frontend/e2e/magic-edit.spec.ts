@@ -96,7 +96,7 @@ test.describe('Magic Edit Toolbar', () => {
 
     // SKIP: /posts routes not implemented yet
     test.skip();
-    
+
     // Create a test post if needed
     if (!testPostId) {
       await page.goto(`${BASE_URL}/posts/new`);
