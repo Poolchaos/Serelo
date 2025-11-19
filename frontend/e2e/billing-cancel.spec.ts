@@ -491,9 +491,9 @@ test.describe('Billing - Subscription Cancellation', () => {
     await authUtils.navigateAuthenticated('/billing');
     await page.waitForLoadState('networkidle');
 
-    // Verify yellow theme styling
-    const statusCard = page.locator('.bg-yellow-50').first();
-    await expect(statusCard).toBeVisible();
+    // Verify warning theme styling (text-warning classes instead of bg-yellow)
+    const statusText = page.locator('.text-warning-900, .text-warning-700').first();
+    await expect(statusText).toBeVisible();
   });
 
   test('should show blue theme for active subscription', async ({ page, authUtils, apiMockUtils }) => {
@@ -518,9 +518,9 @@ test.describe('Billing - Subscription Cancellation', () => {
     await authUtils.navigateAuthenticated('/billing');
     await page.waitForLoadState('networkidle');
 
-    // Verify blue theme styling
-    const statusCard = page.locator('.bg-blue-50').first();
-    await expect(statusCard).toBeVisible();
+    // Verify primary theme styling (text-primary classes instead of bg-blue)
+    const statusText = page.locator('.text-primary-900, .text-primary-700').first();
+    await expect(statusText).toBeVisible();
   });
 
   test('should disable cancel button while cancellation is processing', async ({ page, authUtils, apiMockUtils }) => {
