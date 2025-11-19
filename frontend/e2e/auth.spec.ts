@@ -63,7 +63,7 @@ test.describe('Authentication - Login Flow', () => {
   test('should handle failed login with invalid credentials', async ({ page, authUtils }) => {
     // Navigate to login and manually fill form (don't use authUtils.login() which throws on error)
     await authUtils.navigateToLogin();
-    
+
     // Fill in invalid credentials
     await page.fill('input[type="email"]', 'invalid@example.com');
     await page.fill('input[type="password"]', 'wrongpassword');
@@ -92,7 +92,7 @@ test.describe('Authentication - Login Flow', () => {
 
     // Navigate to login and manually fill form (don't use authUtils.login() which throws on error)
     await authUtils.navigateToLogin();
-    
+
     // Fill in credentials
     await page.fill('input[type="email"]', 'test@example.com');
     await page.fill('input[type="password"]', 'password123');
