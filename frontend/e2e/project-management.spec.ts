@@ -86,9 +86,10 @@ test.describe('Project Management - Create', () => {
     // Wait for modal
     await page.waitForSelector('input[name="name"], input#name, input[placeholder*="name" i]', { timeout: 5000 });
 
-    // Fill form
+    // Fill form with unique name
+    const uniqueName = `E2E Test ${Date.now()}`;
     const nameInput = page.locator('input[name="name"], input#name, input[placeholder*="name" i]').first();
-    await nameInput.fill('E2E Test Project');
+    await nameInput.fill(uniqueName);
 
     const descInput = page.locator('textarea[name="description"], textarea#description, textarea[placeholder*="description" i]').first();
     if (await descInput.count() > 0) {
@@ -105,7 +106,7 @@ test.describe('Project Management - Create', () => {
 
     // Should see success indication (new project in list or success message)
     await expect(
-      page.locator('text="E2E Test Project"')
+      page.locator(`text="${uniqueName}"`)
     ).toBeVisible({ timeout: 15000 });
   });
 
@@ -170,8 +171,8 @@ test.describe('Project Management - Create', () => {
 
     await page.waitForSelector('input[name="name"], input#name', { timeout: 5000 });
 
-    // Use name with special characters
-    const specialName = 'Project #1 - Test & Demo (2024)';
+    // Use name with special characters and unique timestamp
+    const specialName = `Project #1 - Test & Demo ${Date.now()}`;
     const nameInput = page.locator('input[name="name"], input#name').first();
     await nameInput.fill(specialName);
 
