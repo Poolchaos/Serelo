@@ -90,13 +90,9 @@ async function selectTextRobustly(page: Page, containerSelector = '[data-testid=
 }
 
 test.describe('Magic Edit Toolbar', () => {
-  test.beforeEach(async ({ page }) => {
-    // Login
-    await page.goto(`${BASE_URL}/login`);
-    await page.fill('input[type="email"]', TEST_EMAIL);
-    await page.fill('input[type="password"]', TEST_PASSWORD);
-    await page.click('button[type="submit"]');
-    await page.waitForURL('**/dashboard');
+  test.beforeEach(async ({ page, authUtils }) => {
+    // Login using authUtils
+    await authUtils.login(TEST_EMAIL, TEST_PASSWORD);
 
     // Create a test post if needed
     if (!testPostId) {
@@ -202,13 +198,9 @@ test.describe('Magic Edit Toolbar', () => {
 });
 
 test.describe('Version History', () => {
-  test.beforeEach(async ({ page }) => {
-    // Login and navigate
-    await page.goto(`${BASE_URL}/login`);
-    await page.fill('input[type="email"]', TEST_EMAIL);
-    await page.fill('input[type="password"]', TEST_PASSWORD);
-    await page.click('button[type="submit"]');
-    await page.waitForURL('**/dashboard');
+  test.beforeEach(async ({ page, authUtils }) => {
+    // Login using authUtils
+    await authUtils.login(TEST_EMAIL, TEST_PASSWORD);
 
     await page.goto(`${BASE_URL}/posts/${testPostId}`);
     await page.waitForSelector('[data-testid="post-content"]');
