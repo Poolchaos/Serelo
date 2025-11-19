@@ -95,9 +95,14 @@ test.describe('Account Deletion Flow', () => {
     // Wait for Account tab content to load
     await page.waitForSelector('text=/Delete Your Account/i', { timeout: 5000 });
 
-    // Click Delete Account button (get the specific one in the danger zone)
-    const deleteButton = page.locator('button.bg-red-600:has-text("Delete Account")').first();
-    await deleteButton.click();
+    // Click Delete Account button (wait for it to be visible first)
+    const deleteButton = page.getByTestId('delete-account-button');
+    await deleteButton.waitFor({ state: 'visible', timeout: 5000 });
+    await deleteButton.scrollIntoViewIfNeeded();
+    await deleteButton.click({ force: true });
+
+    // Small delay for React state update
+    await page.waitForTimeout(500);
 
     // Verify modal appears (wait a bit longer for modal animation)
     await page.waitForSelector('.fixed.inset-0', { timeout: 5000 });
@@ -116,7 +121,7 @@ test.describe('Account Deletion Flow', () => {
     await page.waitForSelector('text=/delete.*account/i');
 
     // Open modal
-    const deleteButton = page.locator('button.bg-red-600:has-text("Delete Account")').first();
+    const deleteButton = page.getByTestId('delete-account-button');
     await deleteButton.click();
 
     // Wait for modal (check for the fixed overlay and heading)
@@ -147,7 +152,7 @@ test.describe('Account Deletion Flow', () => {
     await page.waitForSelector('text=/delete.*account/i');
 
     // Open modal
-    const deleteButton = page.locator('button.bg-red-600:has-text("Delete Account")').first();
+    const deleteButton = page.getByTestId('delete-account-button');
     await deleteButton.click();
 
     // Wait for modal
@@ -178,7 +183,7 @@ test.describe('Account Deletion Flow', () => {
     await page.waitForSelector('text=/delete.*account/i');
 
     // Request deletion
-    const deleteButton = page.locator('button.bg-red-600:has-text("Delete Account")').first();
+    const deleteButton = page.getByTestId('delete-account-button');
     await deleteButton.click();
 
     await page.waitForSelector('.fixed.inset-0', { timeout: 5000 });
@@ -219,7 +224,7 @@ test.describe('Account Deletion Flow', () => {
     await page.waitForSelector('text=/delete.*account/i');
 
     // Request deletion first
-    const deleteButton = page.locator('button.bg-red-600:has-text("Delete Account")').first();
+    const deleteButton = page.getByTestId('delete-account-button');
     await deleteButton.click();
 
     await page.waitForSelector('.fixed.inset-0', { timeout: 5000 });
@@ -283,7 +288,7 @@ test.describe('Account Deletion Flow', () => {
     await page.waitForSelector('text=/delete.*account/i');
 
     // Open modal
-    const deleteButton = page.locator('button.bg-red-600:has-text("Delete Account")').first();
+    const deleteButton = page.getByTestId('delete-account-button');
     await deleteButton.click();
 
     // Wait for modal
@@ -330,7 +335,7 @@ test.describe('Account Deletion Flow', () => {
     await page.waitForSelector('h1:has-text("Profile Settings")');
     await page.click('button:has-text("Account")');
 
-    const deleteButton = page.locator('button.bg-red-600:has-text("Delete Account")').first();
+    const deleteButton = page.getByTestId('delete-account-button');
     await deleteButton.click();
     await page.waitForSelector('.fixed.inset-0', { timeout: 5000 });
 
@@ -371,7 +376,7 @@ test.describe('Account Deletion Flow', () => {
     await page.waitForSelector('h1:has-text("Profile Settings")');
     await page.click('button:has-text("Account")');
 
-    const deleteButton = page.locator('button.bg-red-600:has-text("Delete Account")').first();
+    const deleteButton = page.getByTestId('delete-account-button');
     await deleteButton.click();
     await page.waitForSelector('.fixed.inset-0', { timeout: 5000 });
 
@@ -415,7 +420,7 @@ test.describe('Account Deletion Flow', () => {
     await page.waitForSelector('h1:has-text("Profile Settings")');
     await page.click('button:has-text("Account")');
 
-    const deleteButton = page.locator('button.bg-red-600:has-text("Delete Account")').first();
+    const deleteButton = page.getByTestId('delete-account-button');
     await deleteButton.click();
     await page.waitForSelector('.fixed.inset-0', { timeout: 5000 });
 
@@ -447,4 +452,5 @@ test.describe('Account Deletion Flow', () => {
     await expect(banner).toBeVisible({ timeout: 5000 });
   });
 });
+
 

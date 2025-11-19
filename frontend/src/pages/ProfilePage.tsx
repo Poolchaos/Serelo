@@ -670,6 +670,7 @@ export function ProfilePage() {
                           <button
                             onClick={() => setShowDeleteModal(true)}
                             className="btn bg-error-600 hover:bg-error-700 dark:bg-error-700 dark:hover:bg-error-600 text-white"
+                            data-testid="delete-account-button"
                           >
                             <Trash2 className="h-4 w-4 mr-2" />
                             Delete Account

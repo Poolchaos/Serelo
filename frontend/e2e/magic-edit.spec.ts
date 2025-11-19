@@ -8,7 +8,7 @@
  * and version history functionality.
  */
 
-import { test, expect, Page } from '@playwright/test';
+import { test, expect, Page } from './fixtures';
 
 // Test configuration
 const BASE_URL = 'http://localhost:3000';
