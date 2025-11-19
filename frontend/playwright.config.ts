@@ -15,6 +15,7 @@ import { defineConfig, devices } from '@playwright/test';
  */
 export default defineConfig({
   testDir: './e2e',
+  testMatch: '**/*.spec.ts',  // Only match .spec.ts files, not .test.tsx
 
   /* Maximum time one test can run for */
   timeout: 60 * 1000,  // Increased from 45s for cross-browser reliability
