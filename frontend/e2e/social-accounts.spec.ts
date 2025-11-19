@@ -443,7 +443,7 @@ test.describe('Social Accounts - Accessibility', () => {
   test('should have proper semantic structure', async ({ page, authUtils, accessibilityUtils }) => {
     // SKIP: Known color-contrast issue in UI components - needs frontend CSS fix
     test.skip();
-    
+
     // Navigate to social accounts (mocks already set up in beforeEach)
     await authUtils.navigateAuthenticated('/social-accounts');
 
@@ -453,7 +453,7 @@ test.describe('Social Accounts - Accessibility', () => {
 
     // Should have no critical violations
     const criticalViolations = violations.filter(v => v.impact === 'critical' || v.impact === 'serious');
-    
+
     // Log violations for debugging
     if (criticalViolations.length > 0) {
       console.log('Accessibility violations found:');
@@ -463,7 +463,7 @@ test.describe('Social Accounts - Accessibility', () => {
         console.log(`  Nodes: ${v.nodes.length}`);
       });
     }
-    
+
     expect(criticalViolations.length).toBe(0);
   });
 
