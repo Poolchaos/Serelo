@@ -61,10 +61,13 @@ test.describe('Authentication - Login Flow', () => {
   });
 
   test('should handle failed login with invalid credentials', async ({ page, authUtils }) => {
-    // Use real backend - no mocking needed
-
-    // Attempt login with invalid credentials
-    await authUtils.login('invalid@example.com', 'wrongpassword');
+    // Navigate to login and manually fill form (don't use authUtils.login() which throws on error)
+    await authUtils.navigateToLogin();
+    
+    // Fill in invalid credentials
+    await page.fill('input[type="email"]', 'invalid@example.com');
+    await page.fill('input[type="password"]', 'wrongpassword');
+    await page.click('button[type="submit"]');
 
     // Wait for error banner to appear (Banner component uses role="alert" for errors)
     await page.locator('[role="alert"]').first().waitFor({
@@ -87,8 +90,13 @@ test.describe('Authentication - Login Flow', () => {
     // Mock network error
     await apiMockUtils.mockNetworkError('**/api/v1/auth/login', 'server_error');
 
-    // Attempt login
-    await authUtils.login('test@example.com', 'password123');
+    // Navigate to login and manually fill form (don't use authUtils.login() which throws on error)
+    await authUtils.navigateToLogin();
+    
+    // Fill in credentials
+    await page.fill('input[type="email"]', 'test@example.com');
+    await page.fill('input[type="password"]', 'password123');
+    await page.click('button[type="submit"]');
 
     // Wait for error message to appear (deterministic wait)
     await page.locator('[role="alert"]').first().waitFor({
@@ -212,12 +220,12 @@ test.describe('Authentication - Registration Flow', () => {
 });
 
 test.describe('Authentication - Password Reset Flow', () => {
-  test('should handle password reset request', async ({ page, apiMockUtils }) => {
+  test('should handle password reset request', async ({ page, authUtils, apiMockUtils }) => {
     // Mock password reset request
     await apiMockUtils.mockPasswordResetRequest();
 
-    // Navigate to password reset page
-    await authUtils.navigateAuthenticated('/forgot-password');
+    // Navigate to password reset page (unauthenticated)
+    await page.goto('/forgot-password');
 
     // Fill email and submit
     await page.fill('input[type="email"]', 'test@example.com');
@@ -228,7 +236,7 @@ test.describe('Authentication - Password Reset Flow', () => {
     await expect(page.locator('[role="status"]')).toContainText(/email.*sent|check.*email|sent.*password.*reset/i);
   });
 
-  test('should handle password reset confirmation', async ({ page, authUtils }) => {
+  test('should handle password reset confirmation', async ({ page }) => {
     // Mock the password reset confirmation API BEFORE navigation
     await page.route('**/api/v1/auth/password-reset/confirm', async (route) => {
       await route.fulfill({
@@ -238,8 +246,8 @@ test.describe('Authentication - Password Reset Flow', () => {
       });
     });
 
-    // Navigate to password reset confirmation page with token
-    await authUtils.navigateAuthenticated('/reset-password?token=mock-reset-token');
+    // Navigate to password reset confirmation page with token (unauthenticated)
+    await page.goto('/reset-password?token=mock-reset-token');
 
     // Wait for page to load
     await page.waitForLoadState('networkidle');
