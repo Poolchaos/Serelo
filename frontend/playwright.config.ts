@@ -40,9 +40,9 @@ export default defineConfig({
 
   /* Reporter to use. See https://playwright.dev/docs/test-reporters */
   reporter: [
-    ['html'],
-    ['json', { outputFile: 'test-results/results.json' }],
-    ['junit', { outputFile: 'test-results/results.xml' }]
+    ['html', { outputFolder: 'test-output/playwright-report' }],
+    ['json', { outputFile: 'test-output/results.json' }],
+    ['junit', { outputFile: 'test-output/results.xml' }]
   ],
 
   /* Shared settings for all the projects below. See https://playwright.dev/docs/api/class-testoptions. */
@@ -107,5 +107,5 @@ export default defineConfig({
   // },
 
   /* Output directory */
-  outputDir: 'test-results/',
+  outputDir: 'test-output/test-results/',
 });
