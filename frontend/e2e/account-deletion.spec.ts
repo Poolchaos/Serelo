@@ -26,34 +26,19 @@ import { AuthUtils } from './utils/auth';
 
 test.describe('Account Deletion Flow', () => {
   let authUtils: AuthUtils;
-  // Use unique email for each test run to avoid conflicts
-  const timestamp = Date.now();
-  const testEmail = `deletion-test-${timestamp}@example.com`;
   const testPassword = 'TestPassword123!';
-
-  test.beforeAll(async ({ browser }) => {
-    // Register test user once before all tests
-    const context = await browser.newContext();
-    const page = await context.newPage();
-    const auth = new AuthUtils(page);
-
-    try {
-      await auth.register(testEmail, testPassword);
-      console.log(`✅ Test user created: ${testEmail}`);
-    } catch (error) {
-      console.log(`⚠️  User registration skipped (may already exist): ${error}`);
-    } finally {
-      await context.close();
-    }
-  });
+  
+  // Helper to generate unique email for each test
+  const getUniqueEmail = () => `deletion-test-${Date.now()}-${Math.random().toString(36).substring(7)}@example.com`;
 
   test.beforeEach(async ({ page }) => {
     authUtils = new AuthUtils(page);
   });
 
   test('should display Account tab in profile settings', async ({ page, authUtils }) => {
-    // Login and navigate to profile
-    await authUtils.login(testEmail, testPassword);
+    const uniqueEmail = getUniqueEmail();
+    await authUtils.register(uniqueEmail, testPassword);
+    await authUtils.login(uniqueEmail, testPassword);
     await authUtils.navigateAuthenticated('/profile');
 
     // Wait for page to load
@@ -69,7 +54,9 @@ test.describe('Account Deletion Flow', () => {
   });
 
   test('should display deletion warning when clicking Account tab', async ({ page, authUtils }) => {
-    await authUtils.login(testEmail, testPassword);
+    const uniqueEmail = getUniqueEmail();
+    await authUtils.register(uniqueEmail, testPassword);
+    await authUtils.login(uniqueEmail, testPassword);
     await authUtils.navigateAuthenticated('/profile');
 
     await page.waitForSelector('h1:has-text("Profile Settings")');
@@ -86,7 +73,9 @@ test.describe('Account Deletion Flow', () => {
   });
 
   test('should open confirmation modal when clicking Delete Account', async ({ page, authUtils }) => {
-    await authUtils.login(testEmail, testPassword);
+    const uniqueEmail = getUniqueEmail();
+    await authUtils.register(uniqueEmail, testPassword);
+    await authUtils.login(uniqueEmail, testPassword);
     await authUtils.navigateAuthenticated('/profile');
 
     await page.waitForSelector('h1:has-text("Profile Settings")');
@@ -94,6 +83,34 @@ test.describe('Account Deletion Flow', () => {
 
     // Wait for Account tab content to load
     await page.waitForSelector('text=/Delete Your Account/i', { timeout: 5000 });
+
+    // DEBUG: Check what's actually on the page
+    const pageContent = await page.content();
+    console.log('=== PAGE CONTENT DEBUG ===');
+    console.log('Has Delete Account button testid:', pageContent.includes('delete-account-button'));
+    console.log('Has pending_deletion status:', pageContent.includes('pending_deletion'));
+    console.log('Has Account Deletion Scheduled:', pageContent.includes('Account Deletion Scheduled'));
+    
+    // Find all Delete Account button HTML
+    const deleteAccountMatches = pageContent.match(/>Delete Account</g);
+    console.log(`Found ${deleteAccountMatches?.length || 0} "Delete Account" text occurrences`);
+    
+    // Get HTML snippet around first Delete Account
+    const idx = pageContent.indexOf('>Delete Account');
+    if (idx > 0) {
+      const snippet = pageContent.substring(Math.max(0, idx - 300), Math.min(pageContent.length, idx + 100));
+      console.log('HTML snippet around Delete Account button:');
+      console.log(snippet);
+    }
+    
+    // List all buttons
+    const allButtons = await page.locator('button').all();
+    console.log(`Found ${allButtons.length} buttons on page`);
+    for (let i = 0; i < Math.min(allButtons.length, 20); i++) {
+      const text = await allButtons[i].textContent();
+      const testid = await allButtons[i].getAttribute('data-testid');
+      console.log(`Button ${i}: "${text}" [testid: ${testid}]`);
+    }
 
     // Click Delete Account button (wait for it to be visible first)
     const deleteButton = page.getByTestId('delete-account-button');
@@ -113,7 +130,9 @@ test.describe('Account Deletion Flow', () => {
   });
 
   test('should validate DELETE text input in confirmation modal', async ({ page, authUtils }) => {
-    await authUtils.login(testEmail, testPassword);
+    const uniqueEmail = getUniqueEmail();
+    await authUtils.register(uniqueEmail, testPassword);
+    await authUtils.login(uniqueEmail, testPassword);
     await authUtils.navigateAuthenticated('/profile');
 
     await page.waitForSelector('h1:has-text("Profile Settings")');
@@ -144,7 +163,9 @@ test.describe('Account Deletion Flow', () => {
   });
 
   test('should successfully request account deletion', async ({ page, authUtils }) => {
-    await authUtils.login(testEmail, testPassword);
+    const uniqueEmail = getUniqueEmail();
+    await authUtils.register(uniqueEmail, testPassword);
+    await authUtils.login(uniqueEmail, testPassword);
     await authUtils.navigateAuthenticated('/profile');
 
     await page.waitForSelector('h1:has-text("Profile Settings")');
@@ -175,7 +196,9 @@ test.describe('Account Deletion Flow', () => {
   });
 
   test('should display deletion status after requesting deletion', async ({ page, authUtils }) => {
-    await authUtils.login(testEmail, testPassword);
+    const uniqueEmail = getUniqueEmail();
+    await authUtils.register(uniqueEmail, testPassword);
+    await authUtils.login(uniqueEmail, testPassword);
     await authUtils.navigateAuthenticated('/profile');
 
     await page.waitForSelector('h1:has-text("Profile Settings")');
@@ -216,7 +239,9 @@ test.describe('Account Deletion Flow', () => {
   });
 
   test('should allow canceling pending deletion', async ({ page, authUtils }) => {
-    await authUtils.login(testEmail, testPassword);
+    const uniqueEmail = getUniqueEmail();
+    await authUtils.register(uniqueEmail, testPassword);
+    await authUtils.login(uniqueEmail, testPassword);
     await authUtils.navigateAuthenticated('/profile');
 
     await page.waitForSelector('h1:has-text("Profile Settings")');
@@ -265,7 +290,9 @@ test.describe('Account Deletion Flow', () => {
   });
 
   test('should display optional deletion reason dropdown', async ({ page, authUtils }) => {
-    await authUtils.login(testEmail, testPassword);
+    const uniqueEmail = getUniqueEmail();
+    await authUtils.register(uniqueEmail, testPassword);
+    await authUtils.login(uniqueEmail, testPassword);
     await authUtils.navigateAuthenticated('/profile');
 
     await page.waitForSelector('h1:has-text("Profile Settings")');
@@ -280,7 +307,9 @@ test.describe('Account Deletion Flow', () => {
   });
 
   test('should show 30-day grace period notice in modal', async ({ page, authUtils }) => {
-    await authUtils.login(testEmail, testPassword);
+    const uniqueEmail = getUniqueEmail();
+    await authUtils.register(uniqueEmail, testPassword);
+    await authUtils.login(uniqueEmail, testPassword);
     await authUtils.navigateAuthenticated('/profile');
 
     await page.waitForSelector('h1:has-text("Profile Settings")');
@@ -303,7 +332,9 @@ test.describe('Account Deletion Flow', () => {
     // This test would require mocking the API to return an error
     // For now, we'll just verify error handling structure exists
 
-    await authUtils.login(testEmail, testPassword);
+    const uniqueEmail = getUniqueEmail();
+    await authUtils.register(uniqueEmail, testPassword);
+    await authUtils.login(uniqueEmail, testPassword);
     await authUtils.navigateAuthenticated('/profile');
 
     await page.waitForSelector('h1:has-text("Profile Settings")');
@@ -317,7 +348,7 @@ test.describe('Account Deletion Flow', () => {
 
   test('should require authentication for account deletion', async ({ page, authUtils }) => {
     // Try to access profile without logging in
-    await authUtils.navigateAuthenticated('/profile');
+    await page.goto('/profile');
 
     // Should redirect to login
     await page.waitForURL(/\/(login|auth)/);
@@ -328,7 +359,9 @@ test.describe('Account Deletion Flow', () => {
   });
 
   test('should display global deletion warning banner on all pages', async ({ page, authUtils }) => {
-    await authUtils.login(testEmail, testPassword);
+    const uniqueEmail = getUniqueEmail();
+    await authUtils.register(uniqueEmail, testPassword);
+    await authUtils.login(uniqueEmail, testPassword);
 
     // Request deletion first
     await authUtils.navigateAuthenticated('/profile');
@@ -369,7 +402,9 @@ test.describe('Account Deletion Flow', () => {
   });
 
   test('should block billing upgrades when account is pending deletion', async ({ page, authUtils }) => {
-    await authUtils.login(testEmail, testPassword);
+    const uniqueEmail = getUniqueEmail();
+    await authUtils.register(uniqueEmail, testPassword);
+    await authUtils.login(uniqueEmail, testPassword);
 
     // Request deletion first
     await authUtils.navigateAuthenticated('/profile');
@@ -413,7 +448,9 @@ test.describe('Account Deletion Flow', () => {
   });
 
   test('should allow dismissing global banner temporarily', async ({ page, authUtils }) => {
-    await authUtils.login(testEmail, testPassword);
+    const uniqueEmail = getUniqueEmail();
+    await authUtils.register(uniqueEmail, testPassword);
+    await authUtils.login(uniqueEmail, testPassword);
 
     // Request deletion first
     await authUtils.navigateAuthenticated('/profile');
