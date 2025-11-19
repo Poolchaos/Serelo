@@ -450,6 +450,17 @@ test.describe('Social Accounts - Accessibility', () => {
 
     // Should have no critical violations
     const criticalViolations = violations.filter(v => v.impact === 'critical' || v.impact === 'serious');
+    
+    // Log violations for debugging
+    if (criticalViolations.length > 0) {
+      console.log('Accessibility violations found:');
+      criticalViolations.forEach(v => {
+        console.log(`- ${v.id}: ${v.description}`);
+        console.log(`  Help: ${v.helpUrl}`);
+        console.log(`  Nodes: ${v.nodes.length}`);
+      });
+    }
+    
     expect(criticalViolations.length).toBe(0);
   });
 
