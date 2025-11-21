@@ -248,6 +248,20 @@ class OrganizationResponse(BaseModel):
     # Member count (computed)
     member_count: Optional[int] = None
 
+    @classmethod
+    def from_organization(cls, org: "Organization", member_count: Optional[int] = None) -> "OrganizationResponse":
+        """Create OrganizationResponse from Organization model."""
+        return cls(
+            id=str(org.id),
+            name=org.name,
+            slug=org.slug,
+            plan=org.plan,
+            default_role=org.default_role,
+            created_at=org.created_at.isoformat() if isinstance(org.created_at, datetime) else org.created_at,
+            updated_at=org.updated_at.isoformat() if isinstance(org.updated_at, datetime) else org.updated_at,
+            member_count=member_count,
+        )
+
     class Config:
         json_schema_extra = {
             "example": {

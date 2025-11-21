@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import apiClient from '../services/apiClient';
+import { useAuth } from '../hooks/useAuth';
 
 interface Organization {
   id: string;
@@ -34,24 +35,30 @@ interface OrganizationContextType {
 const OrganizationContext = createContext<OrganizationContextType | undefined>(undefined);
 
 export const OrganizationProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
+  const { isAuthenticated, isLoading: authLoading } = useAuth();
   const [currentOrganization, setCurrentOrganization] = useState<Organization | null>(null);
   const [organizations, setOrganizations] = useState<Organization[]>([]);
   const [currentMembership, setCurrentMembership] = useState<OrganizationMember | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const fetchOrganizations = async () => {
+  const fetchOrganizations = async (selectOrgId?: string) => {
     try {
+      console.log('[OrganizationContext] Fetching organizations...');
       setIsLoading(true);
       setError(null);
 
       const response = await apiClient.get('/organizations');
-      const orgs = response.data.organizations || [];
+      console.log('[OrganizationContext] API response:', response.data);
+      const orgs = Array.isArray(response.data) ? response.data : (response.data.organizations || []);
+      console.log('[OrganizationContext] Organizations:', orgs);
       setOrganizations(orgs);
 
-      // Get stored organization ID or use first one
+      // Get stored organization ID or use first one, or use provided ID
       const storedOrgId = localStorage.getItem('currentOrganizationId');
-      const selectedOrg = storedOrgId
+      const selectedOrg = selectOrgId
+        ? orgs.find((org: Organization) => org.id === selectOrgId)
+        : storedOrgId
         ? orgs.find((org: Organization) => org.id === storedOrgId)
         : orgs[0];
 
@@ -59,14 +66,19 @@ export const OrganizationProvider: React.FC<{ children: ReactNode }> = ({ childr
         setCurrentOrganization(selectedOrg);
         localStorage.setItem('currentOrganizationId', selectedOrg.id);
 
-        // Fetch current user's membership for this org
-        const membershipResponse = await apiClient.get(
-          `/organizations/${selectedOrg.id}/members/me`
-        );
-        setCurrentMembership(membershipResponse.data);
+        // Fetch current user's membership for this org (non-blocking)
+        try {
+          const membershipResponse = await apiClient.get(
+            `/organizations/${selectedOrg.id}/members/me`
+          );
+          setCurrentMembership(membershipResponse.data);
+        } catch (membershipErr) {
+          console.error('[OrganizationContext] Failed to fetch membership:', membershipErr);
+          // Don't fail the entire organization load if membership fetch fails
+        }
       }
     } catch (err) {
-      console.error('Failed to fetch organizations:', err);
+      console.error('[OrganizationContext] Failed to fetch organizations:', err);
       const error = err as any;
       setError(error.response?.data?.detail?.message || 'Failed to load organizations');
     } finally {
@@ -93,8 +105,19 @@ export const OrganizationProvider: React.FC<{ children: ReactNode }> = ({ childr
   };
 
   useEffect(() => {
-    fetchOrganizations();
-  }, []);
+    // Only fetch organizations when authentication is complete and user is authenticated
+    if (!authLoading && isAuthenticated) {
+      console.log('[OrganizationContext] Authentication complete, fetching organizations');
+      fetchOrganizations();
+    } else if (!authLoading && !isAuthenticated) {
+      // Auth complete but not authenticated - reset state
+      console.log('[OrganizationContext] Not authenticated, resetting state');
+      setOrganizations([]);
+      setCurrentOrganization(null);
+      setCurrentMembership(null);
+      setIsLoading(false);
+    }
+  }, [authLoading, isAuthenticated]);
 
   return (
     <OrganizationContext.Provider

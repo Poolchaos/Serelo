@@ -377,6 +377,20 @@ function App() {
                 }
               />
 
+              {/* Explicit routes for OAuth callbacks to ensure matching */}
+              <Route
+                path="/auth/google/callback"
+                element={<OAuthCallbackPage />}
+              />
+              <Route
+                path="/auth/github/callback"
+                element={<OAuthCallbackPage />}
+              />
+              <Route
+                path="/auth/microsoft/callback"
+                element={<OAuthCallbackPage />}
+              />
+              {/* Fallback for other platforms (e.g. facebook, linkedin) */}
               <Route
                 path="/auth/:platform/callback"
                 element={<OAuthCallbackPage />}
