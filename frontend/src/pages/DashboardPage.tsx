@@ -38,7 +38,7 @@ const log = logger.child({ component: 'DashboardPage' });
 export function DashboardPage() {
   const { user } = useAuth();
   const { usage, subscription } = useUserPlan(); // Use live billing data
-  const { currentOrganization, organizations, isLoading: orgLoading, refreshOrganizations } = useOrganization();
+  const { currentOrganization, organizations, isLoading: orgLoading, refreshOrganizations, switchOrganization } = useOrganization();
   const [projects, setProjects] = useState<Project[]>([]);
   const [recentActivity, setRecentActivity] = useState<UserActivity[]>([]);
   const [stats, setStats] = useState<UserStats | null>(null);
@@ -230,8 +230,8 @@ export function DashboardPage() {
     return (
       <Layout showBreadcrumbs={false}>
         <EmptyOrganizationState
-          onOrganizationCreated={async (_organization) => {
-            await refreshOrganizations();
+          onOrganizationCreated={async (organization) => {
+            await refreshOrganizations(organization.id);
           }}
         />
       </Layout>

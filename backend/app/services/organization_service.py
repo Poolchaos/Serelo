@@ -270,6 +270,41 @@ class OrganizationService:
 
         return [OrganizationMember(**doc) for doc in docs]
 
+    async def enrich_member_with_user_details(self, member: OrganizationMember) -> dict:
+        """Enrich member data with user email and name for API responses.
+
+        Args:
+            member: OrganizationMember to enrich
+
+        Returns:
+            Dict with member data plus user_email and user_name fields
+        """
+        # Fetch user details
+        user = await self.db.users.find_one({"_id": member.user_id})
+
+        user_email = "unknown"
+        user_name = "Unknown User"
+
+        if user:
+            user_email = user.get("email", "unknown")
+            first_name = user.get("first_name", "")
+            last_name = user.get("last_name", "")
+            user_name = f"{first_name} {last_name}".strip() or user_email
+
+        # Convert member to dict and add user details
+        member_dict = {
+            "id": str(member.id),
+            "organization_id": str(member.organization_id),
+            "user_id": str(member.user_id),
+            "user_email": user_email,
+            "user_name": user_name,
+            "role": member.role,
+            "assigned_project_ids": [str(pid) for pid in member.assigned_project_ids],
+            "joined_at": member.joined_at.isoformat() if isinstance(member.joined_at, datetime) else member.joined_at,
+        }
+
+        return member_dict
+
     async def update_member_role(
         self,
         org_id: ObjectId,

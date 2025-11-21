@@ -40,7 +40,7 @@ class UsageService:
         Raises:
             HTTPException: If user has exceeded their plan limits
         """
-        db = await get_database()
+        db = get_database()
         subscriptions_collection = db.subscriptions
 
         # Check organization subscription first if organization_id provided
@@ -146,7 +146,7 @@ class UsageService:
         Returns:
             True if usage recorded successfully
         """
-        db = await get_database()
+        db = get_database()
         subscriptions_collection = db.subscriptions
         usage_collection = db.usage_records
 
@@ -222,7 +222,7 @@ class UsageService:
         Returns:
             Number of words used this month
         """
-        db = await get_database()
+        db = get_database()
         subscriptions_collection = db.subscriptions
         usage_collection = db.usage_records
 
@@ -271,7 +271,7 @@ class UsageService:
         Returns:
             True if reset successful
         """
-        db = await get_database()
+        db = get_database()
         subscriptions_collection = db.subscriptions
 
         await subscriptions_collection.update_one(
@@ -298,7 +298,7 @@ class UsageService:
         Returns:
             Usage percentage (0-100)
         """
-        db = await get_database()
+        db = get_database()
         subscriptions_collection = db.subscriptions
 
         subscription_doc = await subscriptions_collection.find_one({

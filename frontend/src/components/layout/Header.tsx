@@ -320,7 +320,7 @@ export function Header({ className = '' }: HeaderProps) {
 
         {/* Mobile Navigation Menu */}
         {showMobileMenu && (
-          <div className="md:hidden border-t border-gray-200">
+          <div className="md:hidden border-t border-gray-200 relative z-[60]">
             {/* Organization Switcher - Mobile */}
             <div className="px-4 py-3 border-b border-gray-200">
               <OrganizationSwitcher />
@@ -399,7 +399,7 @@ export function Header({ className = '' }: HeaderProps) {
       {/* Click Outside Handler */}
       {(showUserMenu || showMobileMenu) && (
         <div
-          className="fixed inset-0 z-40"
+          className="fixed inset-0 z-[30]"
           onClick={() => {
             setShowUserMenu(false);
             setShowMobileMenu(false);
