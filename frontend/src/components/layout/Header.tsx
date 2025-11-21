@@ -98,11 +98,11 @@ export function Header({ className = '' }: HeaderProps) {
             </div>
 
             {/* Organization Switcher */}
-            <div className="hidden lg:block ml-6 xl:ml-8">
+            <div className="hidden lg:block ml-4 xl:ml-8">
               <OrganizationSwitcher />
             </div>
 
-            {/* Desktop Navigation - Only primary items */}
+            {/* Desktop Navigation - Only visible on large screens */}
             <nav className="hidden lg:ml-8 lg:flex lg:space-x-6">
               {primaryNavItems.map((item) => (
                 <Link
@@ -159,8 +159,8 @@ export function Header({ className = '' }: HeaderProps) {
               )}
             </nav>
 
-            {/* Mobile menu button */}
-            <div className="lg:hidden ml-2">
+            {/* Mobile/Tablet menu button - visible below lg */}
+            <div className="lg:hidden ml-auto">
               <button
                 onClick={() => setShowMobileMenu(!showMobileMenu)}
                 className="p-2 text-gray-600 hover:text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500 rounded-md"
@@ -318,11 +318,11 @@ export function Header({ className = '' }: HeaderProps) {
           </div>
         </div>
 
-        {/* Mobile Navigation Menu */}
+        {/* Mobile/Tablet Navigation Menu */}
         {showMobileMenu && (
-          <div className="md:hidden border-t border-gray-200 relative z-[60]">
-            {/* Organization Switcher - Mobile */}
-            <div className="px-4 py-3 border-b border-gray-200">
+          <div className="lg:hidden border-t border-gray-200 relative z-[60]">
+            {/* Organization Switcher - Mobile/Tablet */}
+            <div className="px-4 py-3 border-b border-gray-200 lg:hidden">
               <OrganizationSwitcher />
             </div>
 

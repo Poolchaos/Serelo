@@ -773,21 +773,22 @@ ${post.bodyMd.split('\n').map(line => {
     <div className="min-h-screen bg-neutral-50 dark:bg-neutral-900">
       {/* Navigation Bar */}
       <nav className="bg-white dark:bg-neutral-800 shadow-sm border-b border-neutral-200 dark:border-neutral-700">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between h-16">
-            <div className="flex items-center">
-              <Link to={`/projects/${post.projectId}`} className="text-primary-600 hover:text-primary-700 dark:text-primary-400 dark:hover:text-primary-300 mr-4 flex items-center gap-2">
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
+          <div className="flex justify-between h-14 sm:h-16">
+            <div className="flex items-center min-w-0">
+              <Link to={`/projects/${post.projectId}`} className="text-primary-600 hover:text-primary-700 dark:text-primary-400 dark:hover:text-primary-300 mr-2 sm:mr-4 flex items-center gap-1 sm:gap-2 flex-shrink-0">
                 <ArrowLeft className="w-4 h-4" />
-                Back to Project
+                <span className="hidden sm:inline">Back to Project</span>
+                <span className="sm:hidden text-sm">Back</span>
               </Link>
-              <h1 className="text-xl font-bold text-neutral-900 dark:text-white">Post Details</h1>
+              <h1 className="text-base sm:text-xl font-bold text-neutral-900 dark:text-white truncate">Post Details</h1>
             </div>
-            <div className="flex items-center gap-3">
-              {/* View Mode Toggle - Hidden on mobile */}
-              <div className="hidden md:flex rounded-lg border border-neutral-300 dark:border-neutral-600 overflow-hidden">
+            <div className="flex items-center gap-1 sm:gap-2 md:gap-3">
+              {/* View Mode Toggle - Hidden on mobile and tablet */}
+              <div className="hidden lg:flex rounded-lg border border-neutral-300 dark:border-neutral-600 overflow-hidden">
                 <button
                   onClick={() => setViewMode('rendered')}
-                  className={`px-4 py-2 text-sm font-medium transition-colors ${
+                  className={`px-3 py-1.5 text-sm font-medium transition-colors ${
                     viewMode === 'rendered'
                       ? 'bg-primary-600 text-white dark:bg-primary-500'
                       : 'bg-white dark:bg-neutral-700 text-neutral-700 dark:text-neutral-200 hover:bg-neutral-50 dark:hover:bg-neutral-600'
@@ -797,7 +798,7 @@ ${post.bodyMd.split('\n').map(line => {
                 </button>
                 <button
                   onClick={() => setViewMode('markdown')}
-                  className={`px-4 py-2 text-sm font-medium transition-colors ${
+                  className={`px-3 py-1.5 text-sm font-medium transition-colors ${
                     viewMode === 'markdown'
                       ? 'bg-primary-600 text-white dark:bg-primary-500'
                       : 'bg-white dark:bg-neutral-700 text-neutral-700 dark:text-neutral-200 hover:bg-neutral-50 dark:hover:bg-neutral-600'
@@ -807,51 +808,32 @@ ${post.bodyMd.split('\n').map(line => {
                 </button>
               </div>
 
-              {/* Copy Button - Hidden on mobile */}
-              <button
-                onClick={handleCopyContent}
-                className="hidden sm:flex btn btn-secondary items-center gap-2"
-                title="Copy markdown to clipboard"
-              >
-                {copied ? (
-                  <>
-                    <Check className="w-4 h-4" />
-                    Copied!
-                  </>
-                ) : (
-                  <>
-                    <Copy className="w-4 h-4" />
-                    Copy
-                  </>
-                )}
-              </button>
-
               {/* Publish Button */}
               <button
                 onClick={() => setShowPublisherModal(true)}
-                className="btn btn-primary flex items-center gap-2"
+                className="btn btn-primary flex items-center gap-1.5 text-sm px-2.5 py-1.5 sm:px-3 sm:py-2"
                 title="Publish to social media"
               >
                 <Send className="w-4 h-4" />
-                <span className="hidden sm:inline">Publish</span>
+                <span className="hidden md:inline">Publish</span>
               </button>
 
-              {/* WordPress Publish Button - Always visible */}
+              {/* WordPress Publish Button */}
               <button
                 onClick={() => setShowWordPressModal(true)}
-                className="btn btn-secondary flex items-center gap-2"
+                className="btn btn-secondary flex items-center gap-1.5 text-sm px-2.5 py-1.5 sm:px-3 sm:py-2"
                 title="Publish to WordPress"
                 data-testid="wordpress-publish-button"
               >
                 <Globe className="w-4 h-4" />
-                <span className="hidden sm:inline">WordPress</span>
+                <span className="hidden md:inline">WordPress</span>
               </button>
 
-              {/* Regenerate Button - Only show if post has generationConfig, hidden on mobile */}
+              {/* Regenerate Button - Only show on desktop */}
               {post.generationConfig && (
                 <button
                   onClick={() => setShowRegenerateModal(true)}
-                  className="hidden md:flex btn btn-secondary items-center gap-2"
+                  className="hidden lg:flex btn btn-secondary items-center gap-1.5 text-sm px-3 py-2"
                   title="Regenerate with modified settings"
                 >
                   <RefreshCw className="w-4 h-4" />
@@ -859,24 +841,24 @@ ${post.bodyMd.split('\n').map(line => {
                 </button>
               )}
 
-              {/* Version History Button */}
+              {/* Version History Button - Hidden on mobile */}
               <button
                 data-testid="versions-button"
                 onClick={() => setShowVersionHistory(true)}
-                className="btn btn-secondary flex items-center gap-2"
+                className="hidden sm:flex btn btn-secondary items-center gap-1.5 text-sm px-2.5 py-1.5 sm:px-3 sm:py-2"
                 title="View version history"
                 aria-label="View version history"
               >
                 <History className="w-4 h-4" />
-                Versions
+                <span className="hidden md:inline">Versions</span>
               </button>
 
               {/* Export Dropdown */}
               <div className="relative group">
-                <button className="btn btn-primary flex items-center gap-2">
+                <button className="btn btn-primary flex items-center gap-1.5 text-sm px-2.5 py-1.5 sm:px-3 sm:py-2">
                   <Download className="w-4 h-4" />
-                  Export
-                  <ChevronDown className="w-4 h-4" />
+                  <span className="hidden sm:inline">Export</span>
+                  <ChevronDown className="w-3 h-3 sm:w-4 sm:h-4" />
                 </button>
 
                 {/* Dropdown Menu */}
@@ -1046,8 +1028,27 @@ ${post.bodyMd.split('\n').map(line => {
           <div
             ref={contentRef}
             data-testid="post-content"
-            className="bg-white dark:bg-neutral-800 shadow-sm rounded-lg border border-neutral-200 dark:border-neutral-700 p-8 md:p-12"
+            className="bg-white dark:bg-neutral-800 shadow-sm rounded-lg border border-neutral-200 dark:border-neutral-700 p-8 md:p-12 relative"
           >
+            {/* Copy Button - Top Right Corner */}
+            <button
+              onClick={handleCopyContent}
+              className="absolute top-4 right-4 flex items-center gap-2 px-3 py-2 bg-white dark:bg-neutral-700 border border-neutral-300 dark:border-neutral-600 rounded-md hover:bg-neutral-50 dark:hover:bg-neutral-600 transition-colors shadow-sm"
+              title="Copy content as markdown"
+            >
+              {copied ? (
+                <>
+                  <Check className="w-4 h-4 text-green-600 dark:text-green-400" />
+                  <span className="text-sm font-medium text-green-600 dark:text-green-400">Copied!</span>
+                </>
+              ) : (
+                <>
+                  <Copy className="w-4 h-4 text-neutral-600 dark:text-neutral-400" />
+                  <span className="text-sm font-medium text-neutral-700 dark:text-neutral-300">Copy</span>
+                </>
+              )}
+            </button>
+
             {viewMode === 'rendered' ? (
               <div className="prose prose-slate dark:prose-invert max-w-none">
                 <ReactMarkdown

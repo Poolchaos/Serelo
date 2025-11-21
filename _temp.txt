@@ -1,0 +1,277 @@
+index-DJLUXALX.js:628 Sentry DSN not configured, error tracking disabled
+index-DJLUXALX.js:631 PostHog API key not configured, analytics disabled
+index-DJLUXALX.js:749 [OrganizationContext] Fetching organizations...
+index-DJLUXALX.js:623 {"timestamp":"2025-11-20T20:37:23.819Z","level":"WARN","message":"No token expiration time found in localStorage","context":{"component":"AuthService"},"component":"AuthService"}
+output @ index-DJLUXALX.js:623
+warn @ index-DJLUXALX.js:623
+r.warn @ index-DJLUXALX.js:623
+isTokenExpired @ index-DJLUXALX.js:625
+logTokenStatus @ index-DJLUXALX.js:625
+(anonymous) @ index-DJLUXALX.js:631
+(anonymous) @ index-DJLUXALX.js:631
+Y5 @ index-DJLUXALX.js:40
+rm @ index-DJLUXALX.js:40
+(anonymous) @ index-DJLUXALX.js:40
+j @ index-DJLUXALX.js:25
+E @ index-DJLUXALX.js:25
+index-DJLUXALX.js:623 {"timestamp":"2025-11-20T20:37:23.819Z","level":"WARN","message":"No token expiration time found in localStorage","context":{"component":"AuthService"},"component":"AuthService"}
+output @ index-DJLUXALX.js:623
+warn @ index-DJLUXALX.js:623
+r.warn @ index-DJLUXALX.js:623
+isTokenExpired @ index-DJLUXALX.js:625
+logTokenStatus @ index-DJLUXALX.js:625
+(anonymous) @ index-DJLUXALX.js:631
+(anonymous) @ index-DJLUXALX.js:631
+Y5 @ index-DJLUXALX.js:40
+rm @ index-DJLUXALX.js:40
+(anonymous) @ index-DJLUXALX.js:40
+j @ index-DJLUXALX.js:25
+E @ index-DJLUXALX.js:25
+index-DJLUXALX.js:623 {"timestamp":"2025-11-20T20:37:23.819Z","level":"WARN","message":"No token expiration time found in localStorage","context":{"component":"AuthService"},"component":"AuthService"}
+output @ index-DJLUXALX.js:623
+warn @ index-DJLUXALX.js:623
+r.warn @ index-DJLUXALX.js:623
+isTokenExpired @ index-DJLUXALX.js:625
+(anonymous) @ index-DJLUXALX.js:631
+(anonymous) @ index-DJLUXALX.js:631
+Y5 @ index-DJLUXALX.js:40
+rm @ index-DJLUXALX.js:40
+(anonymous) @ index-DJLUXALX.js:40
+j @ index-DJLUXALX.js:25
+E @ index-DJLUXALX.js:25
+index-DJLUXALX.js:623 {"timestamp":"2025-11-20T20:37:23.821Z","level":"ERROR","message":"Application should be served over HTTPS in production","context":{"component":"SecurityService"},"component":"SecurityService"}
+output @ index-DJLUXALX.js:623
+error @ index-DJLUXALX.js:623
+r.error @ index-DJLUXALX.js:623
+validateSecureContext @ index-DJLUXALX.js:1069
+(anonymous) @ index-DJLUXALX.js:1103
+Y5 @ index-DJLUXALX.js:40
+rm @ index-DJLUXALX.js:40
+(anonymous) @ index-DJLUXALX.js:40
+j @ index-DJLUXALX.js:25
+E @ index-DJLUXALX.js:25
+Fetch finished loading: GET "<URL>".
+Fetch finished loading: GET "<URL>".
+Fetch finished loading: GET "<URL>".
+Fetch finished loading: GET "<URL>".
+Fetch finished loading: GET "<URL>".
+Fetch finished loading: GET "<URL>".
+Fetch finished loading: GET "<URL>".
+Fetch finished loading: GET "<URL>".
+Fetch finished loading: GET "<URL>".
+index-DJLUXALX.js:749 [OrganizationContext] API response: (2) [{…}, {…}]
+index-DJLUXALX.js:749 [OrganizationContext] Organizations: (2) [{…}, {…}]
+XHR finished loading: GET "<URL>".
+XHR finished loading: GET "<URL>".
+XHR finished loading: GET "<URL>".
+XHR finished loading: GET "<URL>".
+XHR finished loading: GET "<URL>".
+dashboard:1 Access to XMLHttpRequest at 'http://localhost:8000/api/v1/organizations/691f70ce9254f4eecae3995c/members/me' from origin 'http://localhost:3003' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.
+index-DJLUXALX.js:746  GET http://localhost:8000/api/v1/organizations/691f70ce9254f4eecae3995c/members/me net::ERR_FAILED 500 (Internal Server Error)
+(anonymous) @ index-DJLUXALX.js:746
+xhr @ index-DJLUXALX.js:746
+gR @ index-DJLUXALX.js:748
+Promise.then
+_request @ index-DJLUXALX.js:749
+request @ index-DJLUXALX.js:748
+nh.<computed> @ index-DJLUXALX.js:749
+(anonymous) @ index-DJLUXALX.js:744
+f @ index-DJLUXALX.js:749
+await in f
+(anonymous) @ index-DJLUXALX.js:749
+Y5 @ index-DJLUXALX.js:40
+rm @ index-DJLUXALX.js:40
+(anonymous) @ index-DJLUXALX.js:40
+j @ index-DJLUXALX.js:25
+E @ index-DJLUXALX.js:25
+index-DJLUXALX.js:746 XHR failed loading: GET "http://localhost:8000/api/v1/organizations/691f70ce9254f4eecae3995c/members/me".
+(anonymous) @ index-DJLUXALX.js:746
+xhr @ index-DJLUXALX.js:746
+gR @ index-DJLUXALX.js:748
+Promise.then
+_request @ index-DJLUXALX.js:749
+request @ index-DJLUXALX.js:748
+nh.<computed> @ index-DJLUXALX.js:749
+(anonymous) @ index-DJLUXALX.js:744
+f @ index-DJLUXALX.js:749
+await in f
+(anonymous) @ index-DJLUXALX.js:749
+Y5 @ index-DJLUXALX.js:40
+rm @ index-DJLUXALX.js:40
+(anonymous) @ index-DJLUXALX.js:40
+j @ index-DJLUXALX.js:25
+E @ index-DJLUXALX.js:25
+dashboard:1 Access to XMLHttpRequest at 'http://localhost:8000/api/v1/organizations/691f70ce9254f4eecae3995c/members/me' from origin 'http://localhost:3003' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.
+index-DJLUXALX.js:746  GET http://localhost:8000/api/v1/organizations/691f70ce9254f4eecae3995c/members/me net::ERR_FAILED 500 (Internal Server Error)
+(anonymous) @ index-DJLUXALX.js:746
+xhr @ index-DJLUXALX.js:746
+gR @ index-DJLUXALX.js:748
+Promise.then
+_request @ index-DJLUXALX.js:749
+request @ index-DJLUXALX.js:748
+(anonymous) @ index-DJLUXALX.js:744
+(anonymous) @ index-DJLUXALX.js:749
+Promise.then
+_request @ index-DJLUXALX.js:749
+request @ index-DJLUXALX.js:748
+nh.<computed> @ index-DJLUXALX.js:749
+(anonymous) @ index-DJLUXALX.js:744
+f @ index-DJLUXALX.js:749
+await in f
+(anonymous) @ index-DJLUXALX.js:749
+Y5 @ index-DJLUXALX.js:40
+rm @ index-DJLUXALX.js:40
+(anonymous) @ index-DJLUXALX.js:40
+j @ index-DJLUXALX.js:25
+E @ index-DJLUXALX.js:25
+index-DJLUXALX.js:746 XHR failed loading: GET "http://localhost:8000/api/v1/organizations/691f70ce9254f4eecae3995c/members/me".
+(anonymous) @ index-DJLUXALX.js:746
+xhr @ index-DJLUXALX.js:746
+gR @ index-DJLUXALX.js:748
+Promise.then
+_request @ index-DJLUXALX.js:749
+request @ index-DJLUXALX.js:748
+(anonymous) @ index-DJLUXALX.js:744
+(anonymous) @ index-DJLUXALX.js:749
+Promise.then
+_request @ index-DJLUXALX.js:749
+request @ index-DJLUXALX.js:748
+nh.<computed> @ index-DJLUXALX.js:749
+(anonymous) @ index-DJLUXALX.js:744
+f @ index-DJLUXALX.js:749
+await in f
+(anonymous) @ index-DJLUXALX.js:749
+Y5 @ index-DJLUXALX.js:40
+rm @ index-DJLUXALX.js:40
+(anonymous) @ index-DJLUXALX.js:40
+j @ index-DJLUXALX.js:25
+E @ index-DJLUXALX.js:25
+dashboard:1 Access to XMLHttpRequest at 'http://localhost:8000/api/v1/organizations/691f70ce9254f4eecae3995c/members/me' from origin 'http://localhost:3003' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.
+index-DJLUXALX.js:746  GET http://localhost:8000/api/v1/organizations/691f70ce9254f4eecae3995c/members/me net::ERR_FAILED 500 (Internal Server Error)
+(anonymous) @ index-DJLUXALX.js:746
+xhr @ index-DJLUXALX.js:746
+gR @ index-DJLUXALX.js:748
+Promise.then
+_request @ index-DJLUXALX.js:749
+request @ index-DJLUXALX.js:748
+(anonymous) @ index-DJLUXALX.js:744
+(anonymous) @ index-DJLUXALX.js:749
+Promise.then
+_request @ index-DJLUXALX.js:749
+request @ index-DJLUXALX.js:748
+(anonymous) @ index-DJLUXALX.js:744
+(anonymous) @ index-DJLUXALX.js:749
+Promise.then
+_request @ index-DJLUXALX.js:749
+request @ index-DJLUXALX.js:748
+nh.<computed> @ index-DJLUXALX.js:749
+(anonymous) @ index-DJLUXALX.js:744
+f @ index-DJLUXALX.js:749
+await in f
+(anonymous) @ index-DJLUXALX.js:749
+Y5 @ index-DJLUXALX.js:40
+rm @ index-DJLUXALX.js:40
+(anonymous) @ index-DJLUXALX.js:40
+j @ index-DJLUXALX.js:25
+E @ index-DJLUXALX.js:25
+index-DJLUXALX.js:746 XHR failed loading: GET "http://localhost:8000/api/v1/organizations/691f70ce9254f4eecae3995c/members/me".
+(anonymous) @ index-DJLUXALX.js:746
+xhr @ index-DJLUXALX.js:746
+gR @ index-DJLUXALX.js:748
+Promise.then
+_request @ index-DJLUXALX.js:749
+request @ index-DJLUXALX.js:748
+(anonymous) @ index-DJLUXALX.js:744
+(anonymous) @ index-DJLUXALX.js:749
+Promise.then
+_request @ index-DJLUXALX.js:749
+request @ index-DJLUXALX.js:748
+(anonymous) @ index-DJLUXALX.js:744
+(anonymous) @ index-DJLUXALX.js:749
+Promise.then
+_request @ index-DJLUXALX.js:749
+request @ index-DJLUXALX.js:748
+nh.<computed> @ index-DJLUXALX.js:749
+(anonymous) @ index-DJLUXALX.js:744
+f @ index-DJLUXALX.js:749
+await in f
+(anonymous) @ index-DJLUXALX.js:749
+Y5 @ index-DJLUXALX.js:40
+rm @ index-DJLUXALX.js:40
+(anonymous) @ index-DJLUXALX.js:40
+j @ index-DJLUXALX.js:25
+E @ index-DJLUXALX.js:25
+dashboard:1 Access to XMLHttpRequest at 'http://localhost:8000/api/v1/organizations/691f70ce9254f4eecae3995c/members/me' from origin 'http://localhost:3003' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.
+index-DJLUXALX.js:749 [OrganizationContext] Failed to fetch membership: Vt {message: 'Network Error', name: 'AxiosError', code: 'ERR_NETWORK', config: {…}, request: XMLHttpRequest, …}
+f @ index-DJLUXALX.js:749
+await in f
+(anonymous) @ index-DJLUXALX.js:749
+Y5 @ index-DJLUXALX.js:40
+rm @ index-DJLUXALX.js:40
+(anonymous) @ index-DJLUXALX.js:40
+j @ index-DJLUXALX.js:25
+E @ index-DJLUXALX.js:25
+index-DJLUXALX.js:746  GET http://localhost:8000/api/v1/organizations/691f70ce9254f4eecae3995c/members/me net::ERR_FAILED 500 (Internal Server Error)
+(anonymous) @ index-DJLUXALX.js:746
+xhr @ index-DJLUXALX.js:746
+gR @ index-DJLUXALX.js:748
+Promise.then
+_request @ index-DJLUXALX.js:749
+request @ index-DJLUXALX.js:748
+(anonymous) @ index-DJLUXALX.js:744
+(anonymous) @ index-DJLUXALX.js:749
+Promise.then
+_request @ index-DJLUXALX.js:749
+request @ index-DJLUXALX.js:748
+(anonymous) @ index-DJLUXALX.js:744
+(anonymous) @ index-DJLUXALX.js:749
+Promise.then
+_request @ index-DJLUXALX.js:749
+request @ index-DJLUXALX.js:748
+(anonymous) @ index-DJLUXALX.js:744
+(anonymous) @ index-DJLUXALX.js:749
+Promise.then
+_request @ index-DJLUXALX.js:749
+request @ index-DJLUXALX.js:748
+nh.<computed> @ index-DJLUXALX.js:749
+(anonymous) @ index-DJLUXALX.js:744
+f @ index-DJLUXALX.js:749
+await in f
+(anonymous) @ index-DJLUXALX.js:749
+Y5 @ index-DJLUXALX.js:40
+rm @ index-DJLUXALX.js:40
+(anonymous) @ index-DJLUXALX.js:40
+j @ index-DJLUXALX.js:25
+E @ index-DJLUXALX.js:25
+index-DJLUXALX.js:746 XHR failed loading: GET "http://localhost:8000/api/v1/organizations/691f70ce9254f4eecae3995c/members/me".
+(anonymous) @ index-DJLUXALX.js:746
+xhr @ index-DJLUXALX.js:746
+gR @ index-DJLUXALX.js:748
+Promise.then
+_request @ index-DJLUXALX.js:749
+request @ index-DJLUXALX.js:748
+(anonymous) @ index-DJLUXALX.js:744
+(anonymous) @ index-DJLUXALX.js:749
+Promise.then
+_request @ index-DJLUXALX.js:749
+request @ index-DJLUXALX.js:748
+(anonymous) @ index-DJLUXALX.js:744
+(anonymous) @ index-DJLUXALX.js:749
+Promise.then
+_request @ index-DJLUXALX.js:749
+request @ index-DJLUXALX.js:748
+(anonymous) @ index-DJLUXALX.js:744
+(anonymous) @ index-DJLUXALX.js:749
+Promise.then
+_request @ index-DJLUXALX.js:749
+request @ index-DJLUXALX.js:748
+nh.<computed> @ index-DJLUXALX.js:749
+(anonymous) @ index-DJLUXALX.js:744
+f @ index-DJLUXALX.js:749
+await in f
+(anonymous) @ index-DJLUXALX.js:749
+Y5 @ index-DJLUXALX.js:40
+rm @ index-DJLUXALX.js:40
+(anonymous) @ index-DJLUXALX.js:40
+j @ index-DJLUXALX.js:25
+E @ index-DJLUXALX.js:25
