@@ -96,11 +96,8 @@ class AnalyticsService {
     // Send to PostHog
     posthogTrackEvent(event.event, event.properties);
 
-    // Also send to our backend for custom analytics if needed
-    if (navigator.sendBeacon) {
-      const blob = new Blob([JSON.stringify(event)], { type: 'application/json' });
-      navigator.sendBeacon('/api/v1/analytics/events', blob);
-    }
+    // Note: Backend analytics endpoint not needed since PostHog handles all tracking
+    // If custom backend analytics needed in future, add endpoint first
   }
 
   /**
