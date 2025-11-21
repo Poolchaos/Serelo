@@ -275,8 +275,15 @@ These elements are REQUIRED for this section. Include them naturally in your con
     custom_section = ""
     if custom_instructions:
         custom_section = f"""
-**USER INSTRUCTIONS** (HIGHEST PRIORITY):
+**ADDITIONAL INSTRUCTIONS FROM USER** (HIGHEST PRIORITY):
 {custom_instructions}
+
+IMPORTANT CONSTRAINTS FOR CUSTOM INSTRUCTIONS:
+- Use ONLY the information and context explicitly provided in the user's instructions and source materials
+- DO NOT add details, examples, or technologies (APIs, systems, integrations) that are NOT mentioned
+- DO NOT hallucinate specific implementations (e.g., "Salesforce API", "EHR patient records") unless explicitly stated by the user
+- If the user mentions a specific project/story, stick EXACTLY to that story - do not add unrelated use cases or examples
+- Keep content focused ONLY on what the user specified - do not expand beyond their scope
 
 Follow these instructions precisely while maintaining the structure and requirements above.
 """

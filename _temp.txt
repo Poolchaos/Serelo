@@ -1,277 +1,78 @@
-index-DJLUXALX.js:628 Sentry DSN not configured, error tracking disabled
-index-DJLUXALX.js:631 PostHog API key not configured, analytics disabled
-index-DJLUXALX.js:749 [OrganizationContext] Fetching organizations...
-index-DJLUXALX.js:623 {"timestamp":"2025-11-20T20:37:23.819Z","level":"WARN","message":"No token expiration time found in localStorage","context":{"component":"AuthService"},"component":"AuthService"}
-output @ index-DJLUXALX.js:623
-warn @ index-DJLUXALX.js:623
-r.warn @ index-DJLUXALX.js:623
-isTokenExpired @ index-DJLUXALX.js:625
-logTokenStatus @ index-DJLUXALX.js:625
-(anonymous) @ index-DJLUXALX.js:631
-(anonymous) @ index-DJLUXALX.js:631
-Y5 @ index-DJLUXALX.js:40
-rm @ index-DJLUXALX.js:40
-(anonymous) @ index-DJLUXALX.js:40
-j @ index-DJLUXALX.js:25
-E @ index-DJLUXALX.js:25
-index-DJLUXALX.js:623 {"timestamp":"2025-11-20T20:37:23.819Z","level":"WARN","message":"No token expiration time found in localStorage","context":{"component":"AuthService"},"component":"AuthService"}
-output @ index-DJLUXALX.js:623
-warn @ index-DJLUXALX.js:623
-r.warn @ index-DJLUXALX.js:623
-isTokenExpired @ index-DJLUXALX.js:625
-logTokenStatus @ index-DJLUXALX.js:625
-(anonymous) @ index-DJLUXALX.js:631
-(anonymous) @ index-DJLUXALX.js:631
-Y5 @ index-DJLUXALX.js:40
-rm @ index-DJLUXALX.js:40
-(anonymous) @ index-DJLUXALX.js:40
-j @ index-DJLUXALX.js:25
-E @ index-DJLUXALX.js:25
-index-DJLUXALX.js:623 {"timestamp":"2025-11-20T20:37:23.819Z","level":"WARN","message":"No token expiration time found in localStorage","context":{"component":"AuthService"},"component":"AuthService"}
-output @ index-DJLUXALX.js:623
-warn @ index-DJLUXALX.js:623
-r.warn @ index-DJLUXALX.js:623
-isTokenExpired @ index-DJLUXALX.js:625
-(anonymous) @ index-DJLUXALX.js:631
-(anonymous) @ index-DJLUXALX.js:631
-Y5 @ index-DJLUXALX.js:40
-rm @ index-DJLUXALX.js:40
-(anonymous) @ index-DJLUXALX.js:40
-j @ index-DJLUXALX.js:25
-E @ index-DJLUXALX.js:25
-index-DJLUXALX.js:623 {"timestamp":"2025-11-20T20:37:23.821Z","level":"ERROR","message":"Application should be served over HTTPS in production","context":{"component":"SecurityService"},"component":"SecurityService"}
-output @ index-DJLUXALX.js:623
-error @ index-DJLUXALX.js:623
-r.error @ index-DJLUXALX.js:623
-validateSecureContext @ index-DJLUXALX.js:1069
-(anonymous) @ index-DJLUXALX.js:1103
-Y5 @ index-DJLUXALX.js:40
-rm @ index-DJLUXALX.js:40
-(anonymous) @ index-DJLUXALX.js:40
-j @ index-DJLUXALX.js:25
-E @ index-DJLUXALX.js:25
-Fetch finished loading: GET "<URL>".
-Fetch finished loading: GET "<URL>".
-Fetch finished loading: GET "<URL>".
-Fetch finished loading: GET "<URL>".
-Fetch finished loading: GET "<URL>".
-Fetch finished loading: GET "<URL>".
-Fetch finished loading: GET "<URL>".
-Fetch finished loading: GET "<URL>".
-Fetch finished loading: GET "<URL>".
-index-DJLUXALX.js:749 [OrganizationContext] API response: (2) [{…}, {…}]
-index-DJLUXALX.js:749 [OrganizationContext] Organizations: (2) [{…}, {…}]
-XHR finished loading: GET "<URL>".
-XHR finished loading: GET "<URL>".
-XHR finished loading: GET "<URL>".
-XHR finished loading: GET "<URL>".
-XHR finished loading: GET "<URL>".
-dashboard:1 Access to XMLHttpRequest at 'http://localhost:8000/api/v1/organizations/691f70ce9254f4eecae3995c/members/me' from origin 'http://localhost:3003' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.
-index-DJLUXALX.js:746  GET http://localhost:8000/api/v1/organizations/691f70ce9254f4eecae3995c/members/me net::ERR_FAILED 500 (Internal Server Error)
-(anonymous) @ index-DJLUXALX.js:746
-xhr @ index-DJLUXALX.js:746
-gR @ index-DJLUXALX.js:748
+POST http://localhost:8000/api/v1/posts/69201255b6794658a7fe4f4a/regenerate 403 (Forbidden)
+(anonymous) @ index-CWV38lRx.js:746
+xhr @ index-CWV38lRx.js:746
+gR @ index-CWV38lRx.js:748
 Promise.then
-_request @ index-DJLUXALX.js:749
-request @ index-DJLUXALX.js:748
-nh.<computed> @ index-DJLUXALX.js:749
-(anonymous) @ index-DJLUXALX.js:744
-f @ index-DJLUXALX.js:749
-await in f
-(anonymous) @ index-DJLUXALX.js:749
-Y5 @ index-DJLUXALX.js:40
-rm @ index-DJLUXALX.js:40
-(anonymous) @ index-DJLUXALX.js:40
-j @ index-DJLUXALX.js:25
-E @ index-DJLUXALX.js:25
-index-DJLUXALX.js:746 XHR failed loading: GET "http://localhost:8000/api/v1/organizations/691f70ce9254f4eecae3995c/members/me".
-(anonymous) @ index-DJLUXALX.js:746
-xhr @ index-DJLUXALX.js:746
-gR @ index-DJLUXALX.js:748
+_request @ index-CWV38lRx.js:749
+request @ index-CWV38lRx.js:748
+(anonymous) @ index-CWV38lRx.js:749
+(anonymous) @ index-CWV38lRx.js:744
+regeneratePost @ index-CWV38lRx.js:991
+I @ index-CWV38lRx.js:1048
+j @ index-CWV38lRx.js:994
+lse @ index-CWV38lRx.js:37
+use @ index-CWV38lRx.js:37
+dse @ index-CWV38lRx.js:37
+YL @ index-CWV38lRx.js:37
+lq @ index-CWV38lRx.js:37
+(anonymous) @ index-CWV38lRx.js:37
+HC @ index-CWV38lRx.js:40
+OW @ index-CWV38lRx.js:37
+qN @ index-CWV38lRx.js:37
+yC @ index-CWV38lRx.js:37
+Ese @ index-CWV38lRx.js:37Understand this error
+index-CWV38lRx.js:623 {"timestamp":"2025-11-21T07:26:04.991Z","level":"ERROR","message":"Error regenerating post","context":{"component":"PostDetailPage","error":{"message":"Request failed with status code 403","name":"AxiosError","stack":"AxiosError: Request failed with status code 403\n    at EG (http://localhost:3003/assets/index-CWV38lRx.js:746:1089)\n    at XMLHttpRequest.v (http://localhost:3003/assets/index-CWV38lRx.js:746:5746)\n    at nh.request (http://localhost:3003/assets/index-CWV38lRx.js:748:2073)\n    at async WDe.regeneratePost (http://localhost:3003/assets/index-CWV38lRx.js:991:9600)\n    at async I (http://localhost:3003/assets/index-CWV38lRx.js:1048:2590)\n    at async j (http://localhost:3003/assets/index-CWV38lRx.js:994:49994)","config":{"transitional":{"silentJSONParsing":true,"forcedJSONParsing":true,"clarifyTimeoutError":false},"adapter":["xhr","http","fetch"],"transformRequest":[null],"transformResponse":[null],"timeout":30000,"xsrfCookieName":"XSRF-TOKEN","xsrfHeaderName":"X-XSRF-TOKEN","maxContentLength":-1,"maxBodyLength":-1,"env":{},"headers":{"Accept":"application/json, text/plain, */*","Content-Type":"application/json","Authorization":"Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI2OTE2YzU4NmU2NGNjZDUxOTNlNmZjZDciLCJleHAiOjE3NjM3MTA1NzksInR5cGUiOiJhY2Nlc3MiLCJqdGkiOiI3MmZlZTY3MC04ZDIwLTRkYjctODA1Ny01ZDNhMzdkNzE1OGYifQ.a1PCYF0CJkQ0tDaKH7Lp3-Wf_YZr6mSrAb3pMQyk-7w","X-CSRF-Token":"eea23e7495c5275c0864a1cb254b047e6478e6cd"},"baseURL":"http://localhost:8000/api/v1","withCredentials":true,"method":"post","url":"/posts/69201255b6794658a7fe4f4a/regenerate","data":"{\"topic\":\"How I built a production document intelligence platform in one weekend - and learned production engineering the hard way\",\"channel\":\"blog\",\"customInstructions\":\"Write as a personal technical story from my weekend. Structure chronologically:\\n\\nSaturday AM: The problem - needed semantic search across PDF documents. Tech choices: FastAPI (fast dev), React + TypeScript (type safety), MongoDB (flexible schema), Redis + Celery (async jobs), OpenAI API (summarization). \\n\\nSaturday PM: First crisis - pdfplumber processing 15MB PDFs in 10+ minutes. Solution: switched to PyMuPDF (fitz library), got 10-50x speedup. Built React frontend with Zustand state management, real-time job polling.\\n\\nSaturday night: Implemented Celery workers for background processing, chunking documents for embeddings, OpenAI integration with retry logic.\\n\\nSunday AM: Production disaster - job stuck 38 hours. Investigation showed API workers OOM-killed in death loop from frontend polling storm (every 2 seconds). Server load hit 181.88. Fix: Added rate limiting with slowapi (30/min for job status), frontend circuit breaker (stops after 3 errors), exponential backoff (2s→30s max), reduced gunicorn workers 4→2.\\n\\nSunday PM: Added Celery Beat for auto-cleanup, Prometheus + Grafana + cAdvisor monitoring, Jenkins CI/CD with health checks and rollback, fail2ban security. Final config: 2 workers, 1GB memory limit, 300s timeout, worker recycling at 1000 requests.\\n\\nMonday: Live with real users, ~3000 lines backend code, 28 passing tests. Lesson: Weekend pressure forces production-grade thinking - you learn error handling, monitoring, and resilience faster than months of tutorials.\\n\\nKeep it technical but readable. No healthcare/Salesforce references - this is a document search platform. Be honest about failures and fixes.\",\"includeImagePlaceholder\":false}","allowAbsoluteUrls":true,"_retryCount":0},"code":"ERR_BAD_REQUEST","status":403}},"component":"PostDetailPage"}
+output @ index-CWV38lRx.js:623
+error @ index-CWV38lRx.js:623
+r.error @ index-CWV38lRx.js:623
+I @ index-CWV38lRx.js:1048
+await in I
+j @ index-CWV38lRx.js:994
+lse @ index-CWV38lRx.js:37
+use @ index-CWV38lRx.js:37
+dse @ index-CWV38lRx.js:37
+YL @ index-CWV38lRx.js:37
+lq @ index-CWV38lRx.js:37
+(anonymous) @ index-CWV38lRx.js:37
+HC @ index-CWV38lRx.js:40
+OW @ index-CWV38lRx.js:37
+qN @ index-CWV38lRx.js:37
+yC @ index-CWV38lRx.js:37
+Ese @ index-CWV38lRx.js:37Understand this error
+index-CWV38lRx.js:994 Regeneration failed: Vt {message: 'Request failed with status code 403', name: 'AxiosError', code: 'ERR_BAD_REQUEST', config: {…}, request: XMLHttpRequest, …}
+j @ index-CWV38lRx.js:994
+await in j
+lse @ index-CWV38lRx.js:37
+use @ index-CWV38lRx.js:37
+dse @ index-CWV38lRx.js:37
+YL @ index-CWV38lRx.js:37
+lq @ index-CWV38lRx.js:37
+(anonymous) @ index-CWV38lRx.js:37
+HC @ index-CWV38lRx.js:40
+OW @ index-CWV38lRx.js:37
+qN @ index-CWV38lRx.js:37
+yC @ index-CWV38lRx.js:37
+Ese @ index-CWV38lRx.js:37Understand this error
+index-CWV38lRx.js:746 XHR failed loading: POST "http://localhost:8000/api/v1/posts/69201255b6794658a7fe4f4a/regenerate".
+(anonymous) @ index-CWV38lRx.js:746
+xhr @ index-CWV38lRx.js:746
+gR @ index-CWV38lRx.js:748
 Promise.then
-_request @ index-DJLUXALX.js:749
-request @ index-DJLUXALX.js:748
-nh.<computed> @ index-DJLUXALX.js:749
-(anonymous) @ index-DJLUXALX.js:744
-f @ index-DJLUXALX.js:749
-await in f
-(anonymous) @ index-DJLUXALX.js:749
-Y5 @ index-DJLUXALX.js:40
-rm @ index-DJLUXALX.js:40
-(anonymous) @ index-DJLUXALX.js:40
-j @ index-DJLUXALX.js:25
-E @ index-DJLUXALX.js:25
-dashboard:1 Access to XMLHttpRequest at 'http://localhost:8000/api/v1/organizations/691f70ce9254f4eecae3995c/members/me' from origin 'http://localhost:3003' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.
-index-DJLUXALX.js:746  GET http://localhost:8000/api/v1/organizations/691f70ce9254f4eecae3995c/members/me net::ERR_FAILED 500 (Internal Server Error)
-(anonymous) @ index-DJLUXALX.js:746
-xhr @ index-DJLUXALX.js:746
-gR @ index-DJLUXALX.js:748
-Promise.then
-_request @ index-DJLUXALX.js:749
-request @ index-DJLUXALX.js:748
-(anonymous) @ index-DJLUXALX.js:744
-(anonymous) @ index-DJLUXALX.js:749
-Promise.then
-_request @ index-DJLUXALX.js:749
-request @ index-DJLUXALX.js:748
-nh.<computed> @ index-DJLUXALX.js:749
-(anonymous) @ index-DJLUXALX.js:744
-f @ index-DJLUXALX.js:749
-await in f
-(anonymous) @ index-DJLUXALX.js:749
-Y5 @ index-DJLUXALX.js:40
-rm @ index-DJLUXALX.js:40
-(anonymous) @ index-DJLUXALX.js:40
-j @ index-DJLUXALX.js:25
-E @ index-DJLUXALX.js:25
-index-DJLUXALX.js:746 XHR failed loading: GET "http://localhost:8000/api/v1/organizations/691f70ce9254f4eecae3995c/members/me".
-(anonymous) @ index-DJLUXALX.js:746
-xhr @ index-DJLUXALX.js:746
-gR @ index-DJLUXALX.js:748
-Promise.then
-_request @ index-DJLUXALX.js:749
-request @ index-DJLUXALX.js:748
-(anonymous) @ index-DJLUXALX.js:744
-(anonymous) @ index-DJLUXALX.js:749
-Promise.then
-_request @ index-DJLUXALX.js:749
-request @ index-DJLUXALX.js:748
-nh.<computed> @ index-DJLUXALX.js:749
-(anonymous) @ index-DJLUXALX.js:744
-f @ index-DJLUXALX.js:749
-await in f
-(anonymous) @ index-DJLUXALX.js:749
-Y5 @ index-DJLUXALX.js:40
-rm @ index-DJLUXALX.js:40
-(anonymous) @ index-DJLUXALX.js:40
-j @ index-DJLUXALX.js:25
-E @ index-DJLUXALX.js:25
-dashboard:1 Access to XMLHttpRequest at 'http://localhost:8000/api/v1/organizations/691f70ce9254f4eecae3995c/members/me' from origin 'http://localhost:3003' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.
-index-DJLUXALX.js:746  GET http://localhost:8000/api/v1/organizations/691f70ce9254f4eecae3995c/members/me net::ERR_FAILED 500 (Internal Server Error)
-(anonymous) @ index-DJLUXALX.js:746
-xhr @ index-DJLUXALX.js:746
-gR @ index-DJLUXALX.js:748
-Promise.then
-_request @ index-DJLUXALX.js:749
-request @ index-DJLUXALX.js:748
-(anonymous) @ index-DJLUXALX.js:744
-(anonymous) @ index-DJLUXALX.js:749
-Promise.then
-_request @ index-DJLUXALX.js:749
-request @ index-DJLUXALX.js:748
-(anonymous) @ index-DJLUXALX.js:744
-(anonymous) @ index-DJLUXALX.js:749
-Promise.then
-_request @ index-DJLUXALX.js:749
-request @ index-DJLUXALX.js:748
-nh.<computed> @ index-DJLUXALX.js:749
-(anonymous) @ index-DJLUXALX.js:744
-f @ index-DJLUXALX.js:749
-await in f
-(anonymous) @ index-DJLUXALX.js:749
-Y5 @ index-DJLUXALX.js:40
-rm @ index-DJLUXALX.js:40
-(anonymous) @ index-DJLUXALX.js:40
-j @ index-DJLUXALX.js:25
-E @ index-DJLUXALX.js:25
-index-DJLUXALX.js:746 XHR failed loading: GET "http://localhost:8000/api/v1/organizations/691f70ce9254f4eecae3995c/members/me".
-(anonymous) @ index-DJLUXALX.js:746
-xhr @ index-DJLUXALX.js:746
-gR @ index-DJLUXALX.js:748
-Promise.then
-_request @ index-DJLUXALX.js:749
-request @ index-DJLUXALX.js:748
-(anonymous) @ index-DJLUXALX.js:744
-(anonymous) @ index-DJLUXALX.js:749
-Promise.then
-_request @ index-DJLUXALX.js:749
-request @ index-DJLUXALX.js:748
-(anonymous) @ index-DJLUXALX.js:744
-(anonymous) @ index-DJLUXALX.js:749
-Promise.then
-_request @ index-DJLUXALX.js:749
-request @ index-DJLUXALX.js:748
-nh.<computed> @ index-DJLUXALX.js:749
-(anonymous) @ index-DJLUXALX.js:744
-f @ index-DJLUXALX.js:749
-await in f
-(anonymous) @ index-DJLUXALX.js:749
-Y5 @ index-DJLUXALX.js:40
-rm @ index-DJLUXALX.js:40
-(anonymous) @ index-DJLUXALX.js:40
-j @ index-DJLUXALX.js:25
-E @ index-DJLUXALX.js:25
-dashboard:1 Access to XMLHttpRequest at 'http://localhost:8000/api/v1/organizations/691f70ce9254f4eecae3995c/members/me' from origin 'http://localhost:3003' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.
-index-DJLUXALX.js:749 [OrganizationContext] Failed to fetch membership: Vt {message: 'Network Error', name: 'AxiosError', code: 'ERR_NETWORK', config: {…}, request: XMLHttpRequest, …}
-f @ index-DJLUXALX.js:749
-await in f
-(anonymous) @ index-DJLUXALX.js:749
-Y5 @ index-DJLUXALX.js:40
-rm @ index-DJLUXALX.js:40
-(anonymous) @ index-DJLUXALX.js:40
-j @ index-DJLUXALX.js:25
-E @ index-DJLUXALX.js:25
-index-DJLUXALX.js:746  GET http://localhost:8000/api/v1/organizations/691f70ce9254f4eecae3995c/members/me net::ERR_FAILED 500 (Internal Server Error)
-(anonymous) @ index-DJLUXALX.js:746
-xhr @ index-DJLUXALX.js:746
-gR @ index-DJLUXALX.js:748
-Promise.then
-_request @ index-DJLUXALX.js:749
-request @ index-DJLUXALX.js:748
-(anonymous) @ index-DJLUXALX.js:744
-(anonymous) @ index-DJLUXALX.js:749
-Promise.then
-_request @ index-DJLUXALX.js:749
-request @ index-DJLUXALX.js:748
-(anonymous) @ index-DJLUXALX.js:744
-(anonymous) @ index-DJLUXALX.js:749
-Promise.then
-_request @ index-DJLUXALX.js:749
-request @ index-DJLUXALX.js:748
-(anonymous) @ index-DJLUXALX.js:744
-(anonymous) @ index-DJLUXALX.js:749
-Promise.then
-_request @ index-DJLUXALX.js:749
-request @ index-DJLUXALX.js:748
-nh.<computed> @ index-DJLUXALX.js:749
-(anonymous) @ index-DJLUXALX.js:744
-f @ index-DJLUXALX.js:749
-await in f
-(anonymous) @ index-DJLUXALX.js:749
-Y5 @ index-DJLUXALX.js:40
-rm @ index-DJLUXALX.js:40
-(anonymous) @ index-DJLUXALX.js:40
-j @ index-DJLUXALX.js:25
-E @ index-DJLUXALX.js:25
-index-DJLUXALX.js:746 XHR failed loading: GET "http://localhost:8000/api/v1/organizations/691f70ce9254f4eecae3995c/members/me".
-(anonymous) @ index-DJLUXALX.js:746
-xhr @ index-DJLUXALX.js:746
-gR @ index-DJLUXALX.js:748
-Promise.then
-_request @ index-DJLUXALX.js:749
-request @ index-DJLUXALX.js:748
-(anonymous) @ index-DJLUXALX.js:744
-(anonymous) @ index-DJLUXALX.js:749
-Promise.then
-_request @ index-DJLUXALX.js:749
-request @ index-DJLUXALX.js:748
-(anonymous) @ index-DJLUXALX.js:744
-(anonymous) @ index-DJLUXALX.js:749
-Promise.then
-_request @ index-DJLUXALX.js:749
-request @ index-DJLUXALX.js:748
-(anonymous) @ index-DJLUXALX.js:744
-(anonymous) @ index-DJLUXALX.js:749
-Promise.then
-_request @ index-DJLUXALX.js:749
-request @ index-DJLUXALX.js:748
-nh.<computed> @ index-DJLUXALX.js:749
-(anonymous) @ index-DJLUXALX.js:744
-f @ index-DJLUXALX.js:749
-await in f
-(anonymous) @ index-DJLUXALX.js:749
-Y5 @ index-DJLUXALX.js:40
-rm @ index-DJLUXALX.js:40
-(anonymous) @ index-DJLUXALX.js:40
-j @ index-DJLUXALX.js:25
-E @ index-DJLUXALX.js:25
+_request @ index-CWV38lRx.js:749
+request @ index-CWV38lRx.js:748
+(anonymous) @ index-CWV38lRx.js:749
+(anonymous) @ index-CWV38lRx.js:744
+regeneratePost @ index-CWV38lRx.js:991
+I @ index-CWV38lRx.js:1048
+j @ index-CWV38lRx.js:994
+lse @ index-CWV38lRx.js:37
+use @ index-CWV38lRx.js:37
+dse @ index-CWV38lRx.js:37
+YL @ index-CWV38lRx.js:37
+lq @ index-CWV38lRx.js:37
+(anonymous) @ index-CWV38lRx.js:37
+HC @ index-CWV38lRx.js:40
+OW @ index-CWV38lRx.js:37
+qN @ index-CWV38lRx.js:37
+yC @ index-CWV38lRx.js:37
+Ese @ index-CWV38lRx.js:37
