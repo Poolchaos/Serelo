@@ -71,6 +71,21 @@ class AuditEventType(str, Enum):
     # Abuse Reporting
     ABUSE_REPORT_SUBMITTED = "abuse_report_submitted"
     ABUSE_REPORT_REVIEWED = "abuse_report_reviewed"
+    
+    # Content Generation (Phase 4: Enhanced Audit Logging)
+    CONTENT_GENERATED = "content_generated"
+    CONTENT_EXPORTED = "content_exported"
+    CONTENT_PUBLISHED = "content_published"
+    
+    # GDPR Compliance (Phase 4)
+    DATA_EXPORT_REQUESTED = "data_export_requested"
+    DATA_DELETION_REQUESTED = "data_deletion_requested"
+    DATA_DELETION_COMPLETED = "data_deletion_completed"
+    
+    # Fair Use Policy (Phase 4)
+    FAIR_USE_WARNING_SENT = "fair_use_warning_sent"
+    FAIR_USE_THROTTLED = "fair_use_throttled"
+    FAIR_USE_SPIKE_DETECTED = "fair_use_spike_detected"
 
 
 class AuditAction(str, Enum):
@@ -415,6 +430,261 @@ class AuditLogService:
         except Exception as e:
             logger.error(f"Failed to query IP events: {e}")
             return []
+
+    async def log_content_generation(
+        self,
+        user_id: str,
+        organization_id: Optional[str],
+        source_documents: List[str],
+        llm_provider: str,
+        output_hash: str,
+        token_count: int,
+        cost_usd: float,
+        post_id: Optional[str] = None,
+        metadata: Optional[Dict[str, Any]] = None
+    ) -> Optional[str]:
+        """
+        Log content generation event with comprehensive details.
+        
+        Required for compliance and audit trail.
+        
+        Args:
+            user_id: User who generated content
+            organization_id: Organization context (if applicable)
+            source_documents: List of source document IDs/names used
+            llm_provider: LLM provider used (openai, anthropic, google)
+            output_hash: SHA256 hash of generated content
+            token_count: Total tokens used
+            cost_usd: Cost in USD
+            post_id: Generated post ID (if saved)
+            metadata: Additional metadata (prompt template, etc.)
+            
+        Returns:
+            Audit log entry ID
+        """
+        audit_metadata = {
+            "organization_id": organization_id,
+            "source_documents": source_documents,
+            "llm_provider": llm_provider,
+            "output_hash": output_hash,
+            "token_count": token_count,
+            "cost_usd": cost_usd,
+            "post_id": post_id,
+            **(metadata or {})
+        }
+        
+        return await self.log_event(
+            event_type=AuditEventType.CONTENT_GENERATED,
+            action=AuditAction.ALLOW,
+            user_id=user_id,
+            metadata=audit_metadata
+        )
+
+    async def log_gdpr_event(
+        self,
+        user_id: str,
+        event_type: AuditEventType,
+        action: AuditAction,
+        metadata: Optional[Dict[str, Any]] = None,
+        ip_address: Optional[str] = None
+    ) -> Optional[str]:
+        """
+        Log GDPR-related events (data export, deletion requests).
+        
+        Args:
+            user_id: User making the request
+            event_type: GDPR event type
+            action: Action taken
+            metadata: Additional details
+            ip_address: IP address of request
+            
+        Returns:
+            Audit log entry ID
+        """
+        if event_type not in [
+            AuditEventType.DATA_EXPORT_REQUESTED,
+            AuditEventType.DATA_DELETION_REQUESTED,
+            AuditEventType.DATA_DELETION_COMPLETED
+        ]:
+            logger.warning(f"Invalid GDPR event type: {event_type}")
+            return None
+        
+        return await self.log_event(
+            event_type=event_type,
+            action=action,
+            user_id=user_id,
+            ip_address=ip_address,
+            metadata=metadata
+        )
+
+    async def log_fair_use_event(
+        self,
+        user_id: str,
+        organization_id: Optional[str],
+        event_type: AuditEventType,
+        posts_generated: int,
+        median_for_tier: float,
+        multiplier: float,
+        metadata: Optional[Dict[str, Any]] = None
+    ) -> Optional[str]:
+        """
+        Log fair use policy events (warnings, throttling, spikes).
+        
+        Args:
+            user_id: User affected
+            organization_id: Organization context
+            event_type: Fair use event type
+            posts_generated: Current usage
+            median_for_tier: Median usage for tier
+            multiplier: Usage multiplier vs median
+            metadata: Additional details
+            
+        Returns:
+            Audit log entry ID
+        """
+        audit_metadata = {
+            "organization_id": organization_id,
+            "posts_generated": posts_generated,
+            "median_for_tier": median_for_tier,
+            "multiplier": multiplier,
+            **(metadata or {})
+        }
+        
+        action = AuditAction.MONITOR
+        if event_type == AuditEventType.FAIR_USE_THROTTLED:
+            action = AuditAction.BLOCK
+        elif event_type == AuditEventType.FAIR_USE_WARNING_SENT:
+            action = AuditAction.FLAG
+        
+        return await self.log_event(
+            event_type=event_type,
+            action=action,
+            user_id=user_id,
+            metadata=audit_metadata
+        )
+
+    async def export_user_data(
+        self,
+        user_id: str,
+        days: int = 90
+    ) -> Dict[str, Any]:
+        """
+        Export all audit log data for a user (GDPR compliance).
+        
+        Args:
+            user_id: User ID to export data for
+            days: Number of days of history to export (default: 90)
+            
+        Returns:
+            Dict with all user audit events
+        """
+        since = datetime.utcnow() - timedelta(days=days)
+        
+        query = {
+            "user_id": user_id,
+            "timestamp": {"$gte": since}
+        }
+        
+        try:
+            cursor = self.collection.find(query).sort("timestamp", -1)
+            events = await cursor.to_list(length=None)
+            
+            # Convert ObjectId to string
+            for event in events:
+                event["_id"] = str(event["_id"])
+            
+            # Log the export request
+            await self.log_gdpr_event(
+                user_id=user_id,
+                event_type=AuditEventType.DATA_EXPORT_REQUESTED,
+                action=AuditAction.ALLOW,
+                metadata={"days": days, "event_count": len(events)}
+            )
+            
+            return {
+                "user_id": user_id,
+                "export_date": datetime.utcnow().isoformat(),
+                "days": days,
+                "event_count": len(events),
+                "events": events
+            }
+            
+        except Exception as e:
+            logger.error(f"Failed to export user data: {e}")
+            return {
+                "user_id": user_id,
+                "error": str(e),
+                "event_count": 0,
+                "events": []
+            }
+
+    async def delete_user_data(
+        self,
+        user_id: str,
+        retain_compliance_events: bool = True
+    ) -> Dict[str, Any]:
+        """
+        Delete all audit log data for a user (GDPR right to be forgotten).
+        
+        Args:
+            user_id: User ID to delete data for
+            retain_compliance_events: Keep compliance-related events (default: True)
+            
+        Returns:
+            Dict with deletion results
+        """
+        try:
+            # Log deletion request first
+            await self.log_gdpr_event(
+                user_id=user_id,
+                event_type=AuditEventType.DATA_DELETION_REQUESTED,
+                action=AuditAction.ALLOW,
+                metadata={"retain_compliance_events": retain_compliance_events}
+            )
+            
+            if retain_compliance_events:
+                # Delete non-compliance events
+                result = await self.collection.delete_many({
+                    "user_id": user_id,
+                    "event_type": {
+                        "$nin": [
+                            AuditEventType.DATA_EXPORT_REQUESTED.value,
+                            AuditEventType.DATA_DELETION_REQUESTED.value,
+                            AuditEventType.DATA_DELETION_COMPLETED.value,
+                            AuditEventType.REGISTER.value,
+                            AuditEventType.ACCOUNT_SUSPEND.value,
+                            AuditEventType.ACCOUNT_REINSTATE.value
+                        ]
+                    }
+                })
+            else:
+                # Delete all events
+                result = await self.collection.delete_many({"user_id": user_id})
+            
+            # Log completion
+            await self.log_gdpr_event(
+                user_id=user_id,
+                event_type=AuditEventType.DATA_DELETION_COMPLETED,
+                action=AuditAction.ALLOW,
+                metadata={
+                    "deleted_count": result.deleted_count,
+                    "retained_compliance_events": retain_compliance_events
+                }
+            )
+            
+            return {
+                "user_id": user_id,
+                "deleted_count": result.deleted_count,
+                "retained_compliance_events": retain_compliance_events
+            }
+            
+        except Exception as e:
+            logger.error(f"Failed to delete user data: {e}")
+            return {
+                "user_id": user_id,
+                "error": str(e),
+                "deleted_count": 0
+            }
 
 
 # Singleton instance
