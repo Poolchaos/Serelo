@@ -40,6 +40,10 @@ import { NeedsInputList } from '../components/posts/NeedsInputList';
 import { GenerationConfigDisplay } from '../components/posts/GenerationConfigDisplay';
 import { RegeneratePostModal } from '../components/posts/RegeneratePostModal';
 import { useTextSelection } from '../hooks/useTextSelection';
+import { useFeatureAccess, Feature } from '../hooks/useFeatureAccess';
+import { useUserPlan } from '../hooks/useUserPlan';
+import { UpgradePrompt } from '../components/common/UpgradePrompt';
+import { GenerationLoader } from '../components/common/GenerationLoader';
 import toast from 'react-hot-toast';
 import { logger } from '../utils/logger';
 
@@ -48,6 +52,8 @@ const log = logger.child({ component: 'PostDetailPage' });
 export function PostDetailPage() {
   const { postId } = useParams<{ postId: string }>();
   const navigate = useNavigate();
+  const canRegenerate = useFeatureAccess(Feature.POST_REGENERATION);
+  const { subscription } = useUserPlan();
   const [post, setPost] = useState<Post | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -58,6 +64,12 @@ export function PostDetailPage() {
   const [showVersionHistory, setShowVersionHistory] = useState(false);
   const [showRegenerateModal, setShowRegenerateModal] = useState(false);
   const [currentVersionNum, setCurrentVersionNum] = useState<number | undefined>();
+
+  // Regeneration state
+  const [regenerating, setRegenerating] = useState(false);
+  const [regenerationProgress, setRegenerationProgress] = useState(0);
+  const [regenerationMessage, setRegenerationMessage] = useState('');
+  const [regenerationStartTime, setRegenerationStartTime] = useState<Date | null>(null);
 
   // Magic Edit integration
   const contentRef = useRef<HTMLDivElement>(null);
@@ -730,19 +742,57 @@ ${post.bodyMd.split('\n').map(line => {
     if (!postId) return;
 
     try {
-      const { jobId, postId: newPostId } = await postService.regeneratePost(postId, modifiedConfig);
-      toast.success('Regeneration started! Redirecting to new post...');
+      setRegenerating(true);
+      setRegenerationStartTime(new Date());
+      setRegenerationProgress(0);
+      setRegenerationMessage('Starting regeneration...');
 
-      // Poll for completion
-      await postService.pollJobStatus(jobId);
+      const { jobId, postId: newPostId } = await postService.regeneratePost(postId, modifiedConfig);
+
+      setRegenerationMessage('Regenerating post with new settings...');
+
+      // Poll for completion with progress updates (5 minute timeout)
+      await postService.pollJobStatus(
+        jobId,
+        (progress) => {
+          const percentage = progress * 100;
+          setRegenerationProgress(percentage);
+
+          // Generate message based on progress
+          if (percentage < 20) {
+            setRegenerationMessage('Analyzing content...');
+          } else if (percentage < 50) {
+            setRegenerationMessage('Generating new version...');
+          } else if (percentage < 80) {
+            setRegenerationMessage('Refining output...');
+          } else {
+            setRegenerationMessage('Finalizing post...');
+          }
+        },
+        150, // maxAttempts: 150 attempts × 2s = 5 minutes
+        2000 // intervalMs: 2 seconds
+      );
+
+      setRegenerationMessage('Regeneration complete! Redirecting...');
+      setRegenerationProgress(100);
+      toast.success('Post regenerated successfully!');
 
       // Navigate to the new post
       setTimeout(() => {
         navigate(`/posts/${newPostId}`);
+        // Reset state
+        setRegenerating(false);
+        setRegenerationProgress(0);
+        setRegenerationMessage('');
+        setRegenerationStartTime(null);
       }, 1000);
     } catch (error) {
       log.error('Error regenerating post', { error });
       toast.error('Failed to regenerate post');
+      setRegenerating(false);
+      setRegenerationProgress(0);
+      setRegenerationMessage('');
+      setRegenerationStartTime(null);
       throw error;
     }
   };
@@ -829,7 +879,7 @@ ${post.bodyMd.split('\n').map(line => {
                 <span className="hidden md:inline">WordPress</span>
               </button>
 
-              {/* Regenerate Button - Only show on desktop */}
+              {/* Regenerate Button - Shows upgrade prompt for FREE users */}
               {post.generationConfig && (
                 <button
                   onClick={() => setShowRegenerateModal(true)}
@@ -841,7 +891,7 @@ ${post.bodyMd.split('\n').map(line => {
                 </button>
               )}
 
-              {/* Version History Button - Hidden on mobile */}
+              {/* Version History Button - Shows upgrade prompt for FREE users */}
               <button
                 data-testid="versions-button"
                 onClick={() => setShowVersionHistory(true)}
@@ -1202,26 +1252,105 @@ ${post.bodyMd.split('\n').map(line => {
         />
       )}
 
-      {/* Version History Panel */}
+      {/* Version History Panel/Upgrade Prompt */}
       {postId && (
-        <VersionHistoryPanel
-          postId={postId}
-          currentVersion={currentVersionNum}
-          onRestore={handleVersionRestore}
-          isOpen={showVersionHistory}
-          onClose={() => setShowVersionHistory(false)}
-        />
+        canRegenerate ? (
+          <VersionHistoryPanel
+            postId={postId}
+            currentVersion={currentVersionNum}
+            onRestore={handleVersionRestore}
+            isOpen={showVersionHistory}
+            onClose={() => setShowVersionHistory(false)}
+          />
+        ) : (
+          showVersionHistory && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onClick={() => setShowVersionHistory(false)}>
+              <div className="relative max-w-4xl w-full" onClick={(e) => e.stopPropagation()}>
+                <button
+                  onClick={() => setShowVersionHistory(false)}
+                  className="absolute -top-2 -right-2 z-10 p-2 rounded-full bg-white dark:bg-gray-800 hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-300 shadow-lg transition-colors"
+                  aria-label="Close"
+                >
+                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                  </svg>
+                </button>
+                <UpgradePrompt
+                  featureName="Version History"
+                  description="Track all changes to your posts and restore previous versions with full version control."
+                  features={[
+                    'View complete version history',
+                    'See all edits and modifications',
+                    'Restore previous versions',
+                    'Compare different versions',
+                    'Track content evolution',
+                  ]}
+                  requiredPlan="Starter"
+                  currentPlan={subscription?.plan_type || 'free'}
+                />
+              </div>
+            </div>
+          )
+        )
       )}
 
-      {/* Regenerate Post Modal */}
+      {/* Regenerate Post Modal/Upgrade Prompt */}
       {post.generationConfig && (
-        <RegeneratePostModal
-          isOpen={showRegenerateModal}
-          onClose={() => setShowRegenerateModal(false)}
-          onRegenerate={handleRegenerate}
-          originalConfig={post.generationConfig}
-        />
+        canRegenerate ? (
+          <RegeneratePostModal
+            isOpen={showRegenerateModal}
+            onClose={() => setShowRegenerateModal(false)}
+            onRegenerate={handleRegenerate}
+            originalConfig={post.generationConfig}
+          />
+        ) : (
+          showRegenerateModal && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onClick={() => setShowRegenerateModal(false)}>
+              <div className="relative max-w-4xl w-full" onClick={(e) => e.stopPropagation()}>
+                <button
+                  onClick={() => setShowRegenerateModal(false)}
+                  className="absolute -top-2 -right-2 z-10 p-2 rounded-full bg-white dark:bg-gray-800 hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-300 shadow-lg transition-colors"
+                  aria-label="Close"
+                >
+                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                  </svg>
+                </button>
+                <UpgradePrompt
+                  featureName="Post Regeneration"
+                  description="Regenerate posts with modified settings to create variations and improve your content."
+                  features={[
+                    'Regenerate posts with different topics',
+                    'Adjust voice, tone, and style',
+                    'Modify word count and channel',
+                    'Update custom instructions',
+                    'Create multiple variations',
+                  ]}
+                  requiredPlan="Starter"
+                  currentPlan={subscription?.plan_type || 'free'}
+                />
+              </div>
+            </div>
+          )
+        )
       )}
+
+      {/* Regeneration Loader */}
+      <GenerationLoader
+        isOpen={regenerating}
+        progress={regenerationProgress}
+        message={regenerationMessage}
+        startTime={regenerationStartTime}
+        onCancel={() => {
+          setRegenerating(false);
+          setRegenerationProgress(0);
+          setRegenerationMessage('');
+          setRegenerationStartTime(null);
+          toast('Regeneration cancelled', { icon: 'ℹ️' });
+        }}
+        title="Regenerating Post"
+        subtitle="Creating a new version with your updated settings"
+      />
     </div>
   );
 }

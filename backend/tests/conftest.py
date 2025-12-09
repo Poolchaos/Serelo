@@ -11,6 +11,7 @@ import os
 # This must be at the top so rate limiter and other modules see TESTING=1 at import time
 os.environ["TESTING"] = "1"  # Disable rate limiting in tests
 os.environ["JWT_SECRET_KEY"] = "test_secret_key_for_testing_only"
+os.environ["SMTP_DISABLED"] = "true"  # Disable real SMTP connections in tests
 
 # Generate valid Fernet key for WordPress password encryption tests (avoid hardcoding keys in repo)
 from cryptography.fernet import Fernet
@@ -31,6 +32,8 @@ os.environ["HCAPTCHA_SECRET_KEY"] = "0x0000000000000000000000000000000000000000"
 # Disable CAPTCHA verification in tests
 os.environ["TANDS_CAPTCHA_ENABLED"] = "false"
 
+# Mock email service to prevent real email sending during tests
+# This must be done BEFORE importing any app modules
 import sys
 from pathlib import Path
 
@@ -38,6 +41,11 @@ from pathlib import Path
 backend_dir = Path(__file__).parent.parent
 if str(backend_dir) not in sys.path:
     sys.path.insert(0, str(backend_dir))
+
+# Replace real email service with mock BEFORE importing app
+from tests.mocks.email_service import mock_email_service
+import app.services.email_service as email_service_module
+email_service_module.email_service = mock_email_service
 
 import asyncio
 from typing import AsyncGenerator, Generator
@@ -50,6 +58,11 @@ from motor.motor_asyncio import AsyncIOMotorClient
 from app.main import app
 from app.core.config import settings
 from app.db.mongodb import connect_to_mongo, close_mongo_connection, get_database
+
+# CRITICAL: Patch email service in all modules that import it
+# This must happen AFTER app import so the modules are loaded
+import app.services.account_deletion_service as account_deletion_module
+account_deletion_module.email_service = mock_email_service
 
 
 @pytest.fixture(scope="session", autouse=True)
@@ -66,18 +79,58 @@ async def close_db_at_session_end():
     except RuntimeError:
         # Database was never initialized (no tests used it)
         pass
-@pytest_asyncio.fixture(scope="function", autouse=True)
-async def cleanup_between_tests():
-    """Ensure proper async cleanup between tests to prevent event loop issues."""
+@pytest.fixture(scope="function", autouse=True)
+def cleanup_between_tests():
+    """Ensure proper cleanup between tests to prevent event loop issues."""
     yield
-    # Increased delay to ensure all async resources (Motor, Redis, etc.) are fully cleaned up
-    await asyncio.sleep(0.2)  # 200ms delay for complete cleanup
+    # Brief delay to allow async resources to clean up
+    import time
+    time.sleep(0.1)  # 100ms delay for cleanup
+
+
+@pytest.fixture(scope="function", autouse=True)
+def reset_singletons():
+    """Reset singleton instances between tests to prevent event loop issues."""
+    # Reset email mock
+    mock_email_service.reset()
+
+    # Re-patch email service in all modules to ensure fresh mock
+    import app.services.email_service as email_service_module
+    import app.services.account_deletion_service as account_deletion_module
+    email_service_module.email_service = mock_email_service
+    account_deletion_module.email_service = mock_email_service
+
+    # Reset AuditLogService
+    from app.services import audit_log_service
+    audit_log_service._audit_log_service = None
+
+    # Reset AccountLockoutService
+    from app.services import account_lockout_service
+    account_lockout_service._lockout_service = None
+
+    # Reset SessionManager
+    from app.services import session_manager
+    session_manager._session_manager = None
+
+    yield
+
+    # Post-test cleanup: Force garbage collection to clean up any lingering async resources
+    import gc
+    gc.collect()
 
 
 @pytest_asyncio.fixture(scope="function")
 async def test_db():
-    """Set up test database and clean up after each test."""
-    # Connect to test database
+    """Set up test database with fresh connection for each test.
+
+    Forces MongoDB reconnection to bind to current event loop.
+    """
+    # Force close any existing connection
+    await close_mongo_connection()
+    import asyncio
+    await asyncio.sleep(0.05)
+
+    # Connect to test database with fresh client bound to current event loop
     await connect_to_mongo()
 
     # Get and yield the database
@@ -103,8 +156,11 @@ async def test_db():
     await db.organization_invitations.delete_many({})
     await db.audit_logs.delete_many({})  # Clear org audit logs too
 
-    # Note: We don't close the connection here because other fixtures
-    # may still need it. Connection will be closed at session end.
+    # Close connection after cleanup to ensure fresh connection next test
+    await close_mongo_connection()
+
+    # Small delay to ensure connection fully closes
+    await asyncio.sleep(0.05)
 
 
 @pytest_asyncio.fixture
@@ -129,17 +185,40 @@ async def async_client(test_db) -> AsyncGenerator:
 
 @pytest_asyncio.fixture
 async def redis() -> AsyncGenerator:
-    """Create Redis client for testing.
+    """Create Redis client for testing with fresh connection.
 
-    Note: Uses actual Redis instance from docker-compose.
-    Tests should use test-specific key prefixes to avoid conflicts.
+    Forces Redis reconnection to bind to current event loop.
     """
     from app.db.redis_client import get_redis_client
+    from app.db.redis import connect_to_redis, close_redis_connection
 
+    # Force close any existing connection
+    await close_redis_connection()
+    import asyncio
+    await asyncio.sleep(0.05)
+
+    # Initialize the client used by app.db.redis_client
     client = await get_redis_client()
+
+    # Initialize the client used by app.db.redis (used by middleware/auth)
+    try:
+        await connect_to_redis()
+    except Exception as e:
+        print(f"Warning: Failed to initialize app.db.redis: {e}")
+
     yield client
-    # No cleanup needed - Redis keys will naturally expire
-    # or can be cleaned by individual tests as needed
+
+    # Cleanup - close both redis connections
+    await close_redis_connection()
+    if hasattr(client, 'aclose'):
+        await client.aclose()
+    elif hasattr(client, 'close'):
+        await client.close()
+
+    # Small delay to ensure cleanup completes
+    await asyncio.sleep(0.05)
+    # No cleanup needed for get_redis_client as it manages its own connection
+
 
 
 @pytest.fixture
@@ -164,7 +243,7 @@ async def test_user(client: AsyncClient, test_user_data: dict):
 
 
 @pytest_asyncio.fixture(scope="function")
-async def authenticated_client(test_db) -> AsyncGenerator:
+async def authenticated_client(test_db, redis) -> AsyncGenerator:
     """Create an authenticated HTTP client for testing.
 
     Uses a unique email per test to avoid conflicts and ensures
@@ -174,8 +253,12 @@ async def authenticated_client(test_db) -> AsyncGenerator:
 
     unique_email = f"test-{uuid.uuid4().hex[:8]}@example.com"
 
-    # Use async context manager properly
-    async with AsyncClient(app=app, base_url="http://test") as ac:
+    print(f"\n[DEBUG] Creating authenticated_client with email: {unique_email}")
+
+    # Create AsyncClient WITHOUT context manager to control lifecycle explicitly
+    ac = AsyncClient(app=app, base_url="http://test")
+
+    try:
         # Register user
         register_response = await ac.post(
             "/api/v1/auth/register",
@@ -209,7 +292,11 @@ async def authenticated_client(test_db) -> AsyncGenerator:
         ac.headers.update({"Authorization": f"Bearer {token}"})
 
         yield ac
-        # Context manager handles cleanup automatically
+
+    finally:
+        # Explicit cleanup
+        await ac.aclose()
+        print(f"[DEBUG] Cleaned up authenticated_client for {unique_email}")
 
 
 @pytest_asyncio.fixture

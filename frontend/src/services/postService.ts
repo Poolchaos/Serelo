@@ -162,7 +162,8 @@ class PostService {
         try {
           const status = await this.getJobStatus(jobId);
 
-          if (onProgress && status.progress) {
+          if (onProgress && status.progress !== undefined) {
+            console.log(`Job ${jobId} progress:`, status.progress, 'status:', status.status);
             onProgress(status.progress);
           }
 

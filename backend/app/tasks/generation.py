@@ -33,7 +33,7 @@ from pymongo import MongoClient
 from app.core.celery_app import celery_app
 from app.core.config import settings
 from app.core.concurrency import release_job_slot_sync
-from app.core.llm import get_llm_provider, LLMMessage, LLMInsufficientDataError
+from app.core.llm import get_llm_provider, get_llm_with_fallback, LLMMessage, LLMInsufficientDataError
 from app.core.llm.exceptions import LLMProviderError, LLMRateLimitError
 from app.core.redis_events import publish_job_event
 from app.core.linking import process_link_opportunities
@@ -70,67 +70,7 @@ from app.models.post import PostStatus
 logger = logging.getLogger(__name__)
 
 
-async def _generate_with_retry(provider, messages, temperature=0.7, max_tokens=None):
-    """
-    Make OpenAI API call with exponential backoff retry logic.
-
-    Retries only on transient errors:
-    - Network errors (ConnectionError, TimeoutError)
-    - 5xx server errors (APIError)
-    - Rate limits (RateLimitError)
-
-    Does NOT retry on:
-    - Authentication errors (invalid API key)
-    - Validation errors (bad request)
-
-    Args:
-        provider: LLM provider instance
-        messages: List of LLMMessage objects
-        temperature: Generation temperature
-        max_tokens: Optional max token limit
-
-    Returns:
-        LLMResponse on success
-
-    Raises:
-        LLMProviderError: On permanent failure after retries
-    """
-    max_retries = 2
-    retry_delays = [2, 4]  # Seconds: exponential backoff
-
-    last_error = None
-
-    for attempt in range(max_retries + 1):
-        try:
-            response = await provider.generate(
-                messages,
-                temperature=temperature,
-                max_tokens=max_tokens
-            )
-            return response  # Success!
-
-        except (LLMRateLimitError, LLMProviderError) as e:
-            last_error = e
-
-            # Check if error is retryable
-            if not e.retryable:
-                logger.error(f"Non-retryable error: {e}")
-                raise
-
-            # Check if we have retries left
-            if attempt < max_retries:
-                delay = retry_delays[attempt]
-                logger.warning(
-                    f"API call failed (attempt {attempt + 1}/{max_retries + 1}), "
-                    f"retrying in {delay}s: {e}"
-                )
-                time.sleep(delay)
-            else:
-                logger.error(f"All retries exhausted: {e}")
-                raise
-
-    # Should never reach here, but raise last error just in case
-    raise last_error
+# NOTE: _generate_with_retry removed - LLMFallbackService handles retries and failover internally
 
 
 def _publish_event_sync(user_id: str, job_id: str, event_type: str, **kwargs):
@@ -303,7 +243,7 @@ def _format_for_social_media(
     if include_image_placeholder:
         # Generate AI-powered contextual image description
         try:
-            provider = get_llm_provider()
+            fallback_service = get_llm_with_fallback()
 
             # Create a concise prompt for image description
             image_prompt = [
@@ -317,8 +257,8 @@ def _format_for_social_media(
                 )
             ]
 
-            # Generate description with low temperature for consistency
-            response = asyncio.run(provider.generate(
+            # Generate description with low temperature for consistency (with automatic failover)
+            response = asyncio.run(fallback_service.generate_with_fallback(
                 messages=image_prompt,
                 temperature=0.3,
                 max_tokens=100
@@ -655,12 +595,12 @@ def _generate_outline(
 
     logger.info("Stage 1: Generating outline...")
 
-    # Run async LLM call in sync Celery task
+    # Run async LLM call in sync Celery task (with automatic failover)
     loop = asyncio.new_event_loop()
     asyncio.set_event_loop(loop)
     try:
         response = loop.run_until_complete(
-            provider.generate(
+            fallback_service.generate_with_fallback(
                 messages,
                 temperature=0.5,  # APPROVED: balanced creativity for structure
             )
@@ -872,7 +812,7 @@ def _generate_sections(
     asyncio.set_event_loop(loop)
     try:
         response = loop.run_until_complete(
-            provider.generate(
+            fallback_service.generate_with_fallback(
                 messages,
                 temperature=0.5,  # APPROVED: balanced creativity for drafting
             )
@@ -971,7 +911,7 @@ def _generate_sections(
             asyncio.set_event_loop(loop)
             try:
                 response = loop.run_until_complete(
-                    provider.generate(
+                    fallback_service.generate_with_fallback(
                         messages,
                         temperature=0.5,
                     )
@@ -1142,7 +1082,7 @@ Fix all issues above and regenerate the section.
             asyncio.set_event_loop(loop)
             try:
                 response = loop.run_until_complete(
-                    provider.generate(
+                    fallback_service.generate_with_fallback(
                         messages,
                         temperature=0.5,  # APPROVED
                     )
@@ -1230,7 +1170,7 @@ def _generate_metadata(provider, full_draft: str) -> Dict:
     asyncio.set_event_loop(loop)
     try:
         response = loop.run_until_complete(
-            provider.generate(
+            fallback_service.generate_with_fallback(
                 messages,
                 temperature=0.2,  # APPROVED: deterministic for SEO consistency
             )
@@ -1517,9 +1457,10 @@ def generate_post(
         finally:
             loop.close()
 
-        # Initialize LLM provider
-        _add_job_log(job_id, "Initializing AI provider...")
-        provider = get_llm_provider()
+        # Initialize LLM fallback service (multi-provider with automatic failover)
+        _add_job_log(job_id, "Initializing AI provider with fallback...")
+        fallback_service = get_llm_with_fallback()
+        logger.info(f"Fallback service initialized for job {job_id} with chain: {fallback_service.fallback_chain}")
 
         # ========== INPUT MODERATION: Check before LLM call ==========
         from app.services.moderation_service import get_moderation_service
@@ -2029,8 +1970,8 @@ def generate_post(
                 "urlSlug": metadata_result["url_slug"],
             },
             "aiProviderDetails": {
-                "provider": "openai",
-                "model": provider.default_model,
+                "provider": response.provider,  # Dynamic based on which provider succeeded
+                "model": response.model,  # Model used by successful provider
                 "promptVersion": get_active_version(),
                 "totalTokens": total_tokens,
                 "promptTokens": total_prompt_tokens,
