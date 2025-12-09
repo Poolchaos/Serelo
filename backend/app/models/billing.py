@@ -201,28 +201,51 @@ PLAN_DEFINITIONS = {
         "paystack_plan_code": "PLN_0204dphkwgu6umd",
     },
     PlanType.BUSINESS: {
-        "name": "Agency",  # Renamed from Business to Agency
-        "price": Decimal("7999.00"),  # R7,999/month (~$399 USD)
+        "name": "Business",
+        "price": Decimal("2999.00"),  # R2,999/month (~$149 USD)
         "currency": "ZAR",
-        "price_usd": Decimal("399.00"),
-        "post_limit": -1,  # Unlimited (fair-use: ~2,000 posts/month)
+        "price_usd": Decimal("149.00"),
+        "post_limit": -1,  # Unlimited (fair-use: ~500 posts/month)
+        "max_words_per_post": 5000,
+        "max_users": 10,
+        "max_wordpress_sites": 10,
+        "features": [
+            "Unlimited articles (fair-use)",
+            "Up to 5,000 words per article",
+            "10 team members",
+            "10 WordPress sites",
+            "Advanced analytics",
+            "Social media scheduling",
+            "Priority support",
+            "API access",
+            "Bulk generation"
+        ],
+        "paystack_plan_code": "PLN_business_001",
+    },
+    PlanType.AGENCY: {
+        "name": "Agency",  # White-label tier (Phase 5)
+        "price": Decimal("4499.00"),  # R4,499/month (~$224 USD) - 50% markup over BUSINESS
+        "currency": "ZAR",
+        "price_usd": Decimal("224.00"),
+        "post_limit": -1,  # Unlimited (fair-use: ~1,000 posts/month)
         "max_words_per_post": 10000,
         "max_users": 20,
         "max_wordpress_sites": -1,  # Unlimited WordPress sites
+        "white_label_enabled": True,  # Enable white-label features
         "features": [
-            "Unlimited articles (fair-use)",
-            "Up to 10,000 words per article",
-            "20 team members",
-            "Unlimited WordPress sites",
+            "Everything in Business, plus:",
             "White-label branding",
+            "Custom logo & colors",
+            "Custom domain",
             "Client management dashboard",
+            "Isolated client workspaces",
+            "Client quota management",
             "Advanced approval workflows",
             "Dedicated account manager",
             "Full API access",
-            "Priority phone + email support",
-            "Custom integrations"
+            "Priority phone + email support"
         ],
-        "paystack_plan_code": "PLN_a5tis9hr0bio7ck",
+        "paystack_plan_code": "PLN_agency_001",
     },
     PlanType.ENTERPRISE: {
         "name": "Enterprise",

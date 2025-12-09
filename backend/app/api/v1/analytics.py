@@ -94,53 +94,53 @@ async def get_usage_analytics(
 ) -> UsageAnalytics:
     """
     Get comprehensive usage analytics for the current user or organization.
-    
+
     Provides:
     - Current billing period usage and limits
     - Historical daily usage (last 30 days)
     - Projections for end of billing cycle
     - Fair use policy status and tier comparisons
-    
+
     Args:
         current_user: Authenticated user (injected)
         organization_id: Optional organization ID to get org analytics
-        
+
     Returns:
         UsageAnalytics with comprehensive usage data
     """
     db = get_database()
     user_id = str(current_user["_id"])
-    
+
     # Get subscription
     query = {"user_id": ObjectId(user_id)}
     if organization_id:
         query["organization_id"] = ObjectId(organization_id)
-    
+
     subscription = await db.subscriptions.find_one(query)
-    
+
     if not subscription:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="No subscription found"
         )
-    
+
     # Current period usage
     posts_generated = subscription.get("posts_generated", 0)
     posts_limit = subscription.get("posts_limit", 0)
     words_generated = subscription.get("words_used", 0)  # Deprecated field
     cycle_start = subscription.get("billing_cycle_start")
     cycle_end = subscription.get("billing_cycle_end")
-    
+
     days_remaining = None
     daily_average = 0
-    
+
     if cycle_start:
         days_in_cycle = (datetime.utcnow() - cycle_start).days or 1
         daily_average = posts_generated / days_in_cycle
-        
+
         if cycle_end:
             days_remaining = (cycle_end - datetime.utcnow()).days
-    
+
     current_period = CurrentPeriodUsage(
         posts_generated=posts_generated,
         posts_limit=posts_limit,
@@ -150,7 +150,7 @@ async def get_usage_analytics(
         days_remaining=max(0, days_remaining) if days_remaining is not None else None,
         daily_average=round(daily_average, 1)
     )
-    
+
     # Historical usage (last 30 days)
     cutoff_date = datetime.utcnow() - timedelta(days=30)
     usage_pipeline = [
@@ -176,12 +176,12 @@ async def get_usage_analytics(
             "$sort": {"_id": 1}
         }
     ]
-    
+
     if organization_id:
         usage_pipeline[0]["$match"]["organization_id"] = ObjectId(organization_id)
-    
+
     usage_records = await db.usage_records.aggregate(usage_pipeline).to_list(None)
-    
+
     historical = [
         UsageDataPoint(
             date=record["_id"],
@@ -190,36 +190,36 @@ async def get_usage_analytics(
         )
         for record in usage_records
     ]
-    
+
     # Projections
     projected_posts = 0
     projected_cost = None
     on_track_for_limit = None
-    
+
     if cycle_end and daily_average > 0:
         total_days = (cycle_end - cycle_start).days if cycle_start else 30
         projected_posts = int(daily_average * total_days)
-        
+
         if posts_limit > 0:  # Not unlimited
             on_track_for_limit = projected_posts <= posts_limit
-    
+
     projections = UsageProjections(
         projected_posts_end_of_cycle=projected_posts,
         projected_cost=projected_cost,
         on_track_for_limit=on_track_for_limit
     )
-    
+
     # Fair use status
     fair_use_status, fair_use_details = await fair_use_service.check_fair_use_status(
         user_id,
         organization_id
     )
-    
+
     is_throttled, throttle_reason = await fair_use_service.should_throttle(
         user_id,
         organization_id
     )
-    
+
     # Generate status message
     status_messages = {
         FairUseStatus.NORMAL: "Your usage is within normal ranges for your tier.",
@@ -227,7 +227,7 @@ async def get_usage_analytics(
         FairUseStatus.WARNING: f"Your usage is {fair_use_details.get('multiplier', 0):.1f}x the median for your tier. Please review your usage patterns.",
         FairUseStatus.RESTRICTED: throttle_reason or "Your account has been restricted due to excessive usage."
     }
-    
+
     fair_use_info = FairUseInfo(
         status=fair_use_status,
         posts_generated=fair_use_details.get("posts_generated", posts_generated),
@@ -237,7 +237,7 @@ async def get_usage_analytics(
         is_throttled=is_throttled,
         message=status_messages.get(fair_use_status)
     )
-    
+
     return UsageAnalytics(
         current_period=current_period,
         historical=historical,
@@ -260,20 +260,20 @@ async def get_tier_statistics(
 ) -> TierStatistics:
     """
     Get aggregated usage statistics for a plan tier.
-    
+
     Shows median, mean, and percentile usage across all users on that tier.
     Useful for understanding how your usage compares to others.
-    
+
     Args:
         current_user: Authenticated user (injected)
         plan_type: Plan type to analyze (defaults to user's current plan)
-        
+
     Returns:
         TierStatistics with aggregated usage data
     """
     db = get_database()
     user_id = ObjectId(current_user["_id"])
-    
+
     # Get user's plan if not specified
     if not plan_type:
         subscription = await db.subscriptions.find_one({"user_id": user_id})
@@ -283,10 +283,10 @@ async def get_tier_statistics(
                 detail="No subscription found"
             )
         plan_type = subscription.get("plan_type")
-    
+
     # Get statistics
     stats = await fair_use_service.get_usage_statistics(plan_type)
-    
+
     return TierStatistics(
         plan_type=plan_type,
         median=stats["median"],
@@ -313,25 +313,25 @@ async def check_usage_spike(
 ) -> dict:
     """
     Check for unusual usage spikes that might indicate issues.
-    
+
     Compares recent usage to historical averages to detect anomalies.
-    
+
     Args:
         current_user: Authenticated user (injected)
         organization_id: Optional organization ID
         hours: Time window to check (default: 24 hours)
-        
+
     Returns:
         Dict with spike detection results
     """
     user_id = str(current_user["_id"])
-    
+
     is_spike, details = await fair_use_service.detect_usage_spike(
         user_id,
         organization_id,
         hours
     )
-    
+
     return {
         "is_spike": is_spike,
         "message": (

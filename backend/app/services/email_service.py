@@ -1775,7 +1775,7 @@ class EmailService:
         percentile: int
     ) -> bool:
         """Send fair use warning email when usage is elevated.
-        
+
         Args:
             to_email: Recipient email address
             user_name: User's name
@@ -1784,14 +1784,14 @@ class EmailService:
             multiplier: Usage multiplier vs median
             plan_type: User's plan type
             percentile: Usage percentile (0-100)
-            
+
         Returns:
             True if email sent successfully, False otherwise
         """
         subject = "Your Serelo Usage is Higher Than Average"
-        
+
         greeting = f"Hi {user_name}," if user_name else "Hi there,"
-        
+
         # Determine severity message
         if multiplier >= 3.0:
             severity = "significantly higher"
@@ -1805,7 +1805,7 @@ class EmailService:
             severity = "higher"
             action_message = "This is just a friendly heads-up. You're within acceptable ranges, but wanted to help you track your usage."
             action_link = f'<a href="{self.frontend_url}/analytics" style="background-color: #2563eb; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; display: inline-block; margin-top: 20px;">View Analytics</a>'
-        
+
         html_body = f"""
         <!DOCTYPE html>
         <html>
@@ -1816,10 +1816,10 @@ class EmailService:
         <body style="font-family: Arial, sans-serif; line-height: 1.6; color: #333;">
             <div style="max-width: 600px; margin: 0 auto; padding: 20px;">
                 <h1 style="color: #2563eb;">Usage Notice</h1>
-                
+
                 <p>{greeting}</p>
                 <p>We noticed your usage on the <strong>{plan_type}</strong> plan is {severity} than typical for your tier this billing cycle.</p>
-                
+
                 <div style="background-color: #f3f4f6; padding: 20px; border-radius: 8px; margin: 20px 0;">
                     <h3 style="margin-top: 0; color: #1f2937;">Your Usage Statistics</h3>
                     <table style="width: 100%; border-collapse: collapse;">
@@ -1841,18 +1841,18 @@ class EmailService:
                         </tr>
                     </table>
                 </div>
-                
+
                 <p>{action_message}</p>
-                
+
                 <div style="text-align: center; margin: 30px 0;">
                     {action_link}
                 </div>
-                
+
                 <h3 style="color: #1f2937;">Fair Use Policy</h3>
                 <p>Our unlimited plans are designed for typical business usage. We monitor usage to ensure fair access for all users. If you have legitimate high-volume needs, we're happy to discuss custom solutions.</p>
-                
+
                 <hr style="margin: 30px 0; border: none; border-top: 1px solid #eee;">
-                
+
                 <p style="font-size: 12px; color: #999;">
                     Questions? Contact us at support@artemisinnovations.co.za or visit our <a href="{self.frontend_url}/help">Help Center</a>.
                 </p>
@@ -1860,31 +1860,31 @@ class EmailService:
         </body>
         </html>
         """
-        
+
         text_body = f"""
         Usage Notice
-        
+
         {greeting}
-        
+
         We noticed your usage on the {plan_type} plan is {severity} than typical for your tier this billing cycle.
-        
+
         Your Usage Statistics:
         - Posts Generated: {posts_generated:,}
         - Median for Tier: {median_for_tier:,.0f}
         - Your Multiplier: {multiplier:.1f}x
         - Usage Percentile: {percentile}th
-        
+
         {action_message}
-        
+
         Fair Use Policy:
         Our unlimited plans are designed for typical business usage. We monitor usage to ensure fair access for all users. If you have legitimate high-volume needs, we're happy to discuss custom solutions.
-        
+
         Questions? Contact us at support@artemisinnovations.co.za
-        
+
         Best regards,
         The Serelo Team
         """
-        
+
         return await self._send_email(to_email, subject, text_body, html_body)
 
     async def send_fair_use_throttle_email(
@@ -1897,7 +1897,7 @@ class EmailService:
         plan_type: str
     ) -> bool:
         """Send email notification when account is throttled due to excessive usage.
-        
+
         Args:
             to_email: Recipient email address
             user_name: User's name
@@ -1905,14 +1905,14 @@ class EmailService:
             median_for_tier: Median usage for tier
             multiplier: Usage multiplier
             plan_type: User's plan type
-            
+
         Returns:
             True if email sent successfully
         """
         subject = "Serelo Account Temporarily Restricted - Action Required"
-        
+
         greeting = f"Hi {user_name}," if user_name else "Hi there,"
-        
+
         html_body = f"""
         <!DOCTYPE html>
         <html>
@@ -1925,10 +1925,10 @@ class EmailService:
                 <div style="background-color: #fef2f2; border-left: 4px solid #dc2626; padding: 16px; margin-bottom: 20px;">
                     <h1 style="color: #dc2626; margin-top: 0;">Account Temporarily Restricted</h1>
                 </div>
-                
+
                 <p>{greeting}</p>
                 <p>Your Serelo account has been temporarily restricted due to usage that significantly exceeds our fair use policy.</p>
-                
+
                 <div style="background-color: #f3f4f6; padding: 20px; border-radius: 8px; margin: 20px 0;">
                     <h3 style="margin-top: 0; color: #1f2937;">Usage Details</h3>
                     <table style="width: 100%; border-collapse: collapse;">
@@ -1946,26 +1946,26 @@ class EmailService:
                         </tr>
                     </table>
                 </div>
-                
+
                 <h3 style="color: #1f2937;">What This Means</h3>
                 <p>Your account is currently operating at reduced capacity to ensure fair access for all users. You may experience slower content generation speeds.</p>
-                
+
                 <h3 style="color: #1f2937;">What You Can Do</h3>
                 <ul>
                     <li><strong>Contact Support:</strong> If you have legitimate high-volume needs, we can discuss custom solutions or enterprise plans.</li>
                     <li><strong>Wait for Next Cycle:</strong> Your limits will reset at the start of your next billing cycle.</li>
                     <li><strong>Review Usage:</strong> Check your analytics to understand your usage patterns.</li>
                 </ul>
-                
+
                 <div style="text-align: center; margin: 30px 0;">
                     <a href="{self.frontend_url}/contact"
                        style="background-color: #dc2626; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; display: inline-block;">
                         Contact Support
                     </a>
                 </div>
-                
+
                 <hr style="margin: 30px 0; border: none; border-top: 1px solid #eee;">
-                
+
                 <p style="font-size: 12px; color: #999;">
                     We're here to help find the right solution for your needs. Email us at support@artemisinnovations.co.za
                 </p>
@@ -1973,33 +1973,33 @@ class EmailService:
         </body>
         </html>
         """
-        
+
         text_body = f"""
         Account Temporarily Restricted
-        
+
         {greeting}
-        
+
         Your Serelo account has been temporarily restricted due to usage that significantly exceeds our fair use policy.
-        
+
         Usage Details:
         - Your Usage: {posts_generated:,} posts
         - Median for {plan_type}: {median_for_tier:,.0f} posts
         - Your Multiplier: {multiplier:.1f}x
-        
+
         What This Means:
         Your account is currently operating at reduced capacity to ensure fair access for all users. You may experience slower content generation speeds.
-        
+
         What You Can Do:
         1. Contact Support: If you have legitimate high-volume needs, we can discuss custom solutions or enterprise plans.
         2. Wait for Next Cycle: Your limits will reset at the start of your next billing cycle.
         3. Review Usage: Check your analytics to understand your usage patterns.
-        
+
         Contact us at support@artemisinnovations.co.za - we're here to help!
-        
+
         Best regards,
         The Serelo Team
         """
-        
+
         return await self._send_email(to_email, subject, text_body, html_body)
 
 
