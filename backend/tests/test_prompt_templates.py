@@ -15,82 +15,109 @@ from app.main import app
 
 
 @pytest_asyncio.fixture
-async def authenticated_client(test_db, test_user_data: dict) -> AsyncGenerator[tuple[AsyncClient, dict], None]:
-    """Create an authenticated client for testing."""
-    client = AsyncClient(app=app, base_url="http://test")
+async def auth_client_with_user_data(test_db, redis) -> AsyncGenerator[tuple[AsyncClient, dict], None]:
+    """Create an authenticated client with user data.
 
-    # Register and login
-    register_response = await client.post(
-        "/api/v1/auth/register",
-        json={
-            "email": test_user_data["email"],
-            "password": test_user_data["password"],
-            "first_name": test_user_data.get("first_name", "Test"),
-            "last_name": test_user_data.get("last_name", "User"),
-            "accepted_terms": True,
-        },
-    )
-    assert register_response.status_code == 201
+    This uses the same CSRF-aware approach as the global authenticated_client fixture.
 
-    login_response = await client.post(
-        "/api/v1/auth/login",
-        json={
-            "email": test_user_data["email"],
-            "password": test_user_data["password"],
-        },
-    )
-    assert login_response.status_code == 200
-    token_data = login_response.json()
+    Args:
+        test_db: Test database fixture
+        redis: Redis fixture
 
-    client.headers["Authorization"] = f"Bearer {token_data['access_token']}"
-    me_response = await client.get("/api/v1/users/me")
-    assert me_response.status_code == 200
-    user_info = me_response.json()
+    Yields:
+        Tuple of (authenticated client, user_data with user info)
+    """
+    import uuid
 
-    user_data = {**token_data, "user": user_info}
+    unique_email = f"test-{uuid.uuid4().hex[:8]}@example.com"
 
-    yield client, user_data
+    # Create AsyncClient
+    ac = AsyncClient(app=app, base_url="http://test")
 
-    await client.aclose()
+    try:
+        # Register and login
+        register_response = await ac.post(
+            "/api/v1/auth/register",
+            json={
+                "email": unique_email,
+                "password": "SecurePass123!",
+                "first_name": "Test",
+                "last_name": "User",
+                "accepted_terms": True,
+            },
+        )
+        assert register_response.status_code == 201, f"Registration failed: {register_response.text}"
+
+        login_response = await ac.post(
+            "/api/v1/auth/login",
+            json={
+                "email": unique_email,
+                "password": "SecurePass123!",
+            },
+        )
+        assert login_response.status_code == 200, f"Login failed: {login_response.text}"
+
+        token_data = login_response.json()
+        ac.headers["Authorization"] = f"Bearer {token_data['access_token']}"
+
+        me_response = await ac.get("/api/v1/users/me")
+        assert me_response.status_code == 200
+        user_info = me_response.json()
+
+        user_data = {"user": user_info}
+
+        yield ac, user_data
+
+    finally:
+        await ac.aclose()
+
+
+# Alias the new fixture to the old name for backward compatibility
+authenticated_client = auth_client_with_user_data
 
 
 @pytest_asyncio.fixture
-async def second_user_client(test_db) -> AsyncGenerator[tuple[AsyncClient, dict], None]:
+async def second_user_client(test_db, redis) -> AsyncGenerator[tuple[AsyncClient, dict], None]:
     """Create a second authenticated user for ownership tests."""
+    import uuid
+    unique_email = f"test-second-{uuid.uuid4().hex[:8]}@example.com"
+
     client = AsyncClient(app=app, base_url="http://test")
 
-    register_response = await client.post(
-        "/api/v1/auth/register",
-        json={
-            "email": "second.user@example.com",
-            "password": "SecurePass456!",
-            "first_name": "Second",
-            "last_name": "User",
-            "accepted_terms": True,
-        },
-    )
-    assert register_response.status_code == 201
+    try:
+        register_response = await client.post(
+            "/api/v1/auth/register",
+            json={
+                "email": unique_email,
+                "password": "SecurePass456!",
+                "first_name": "Second",
+                "last_name": "User",
+                "accepted_terms": True,
+            },
+        )
+        assert register_response.status_code == 201, f"Registration failed: {register_response.text}"
 
-    login_response = await client.post(
-        "/api/v1/auth/login",
-        json={
-            "email": "second.user@example.com",
-            "password": "SecurePass456!",
-        },
-    )
-    assert login_response.status_code == 200
-    token_data = login_response.json()
+        login_response = await client.post(
+            "/api/v1/auth/login",
+            json={
+                "email": unique_email,
+                "password": "SecurePass456!",
+            },
+        )
+        assert login_response.status_code == 200, f"Login failed: {login_response.text}"
+        token_data = login_response.json()
 
-    client.headers["Authorization"] = f"Bearer {token_data['access_token']}"
-    me_response = await client.get("/api/v1/users/me")
-    assert me_response.status_code == 200
-    user_info = me_response.json()
+        client.headers["Authorization"] = f"Bearer {token_data['access_token']}"
+        me_response = await client.get("/api/v1/users/me")
+        assert me_response.status_code == 200
+        user_info = me_response.json()
 
-    user_data = {**token_data, "user": user_info}
+        user_data = {"user": user_info}
 
-    yield client, user_data
+        yield client, user_data
 
-    await client.aclose()
+    finally:
+        await client.aclose()
 
 
 # Create Template Tests

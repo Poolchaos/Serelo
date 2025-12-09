@@ -48,6 +48,8 @@ export {
 
 // Existing Common Components
 export { Modal, type ModalSize } from './Modal';
+export { GenerationLoader } from './GenerationLoader';
+export { UpgradePrompt } from './UpgradePrompt';
 export { default as ConfirmDialog } from './ConfirmDialog';
 export { ScrollToTop } from './ScrollToTop';
 export { BackToTopButton } from './BackToTopButton';

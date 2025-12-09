@@ -479,7 +479,9 @@ async def verify_payment(
 
     try:
         # Verify with Paystack
+        logger.info(f"Verifying payment for reference: {reference}, user: {current_user.get('email')}")
         paystack_data = await paystack_service.verify_transaction(reference)
+        logger.info(f"Paystack verification response: {paystack_data}")
 
         if paystack_data["status"] != "success":
             raise HTTPException(
@@ -551,24 +553,25 @@ async def verify_payment(
                 "effective_date": existing_subscription.get("billing_cycle_end"),
                 "subscription": {
                     "plan_type": existing_subscription.get("plan_type"),
-                    "posts_limit": existing_subscription.get("posts_limit"),
+                    "words_limit": existing_subscription.get("words_limit"),
                     "billing_cycle_end": existing_subscription.get("billing_cycle_end"),
                     "downgrade_to": transaction.plan_type
                 }
             }
 
         # Handle UPGRADE or NEW subscription: Immediate activation
-        # Calculate posts to carry over, excluding the free plan's 10 posts
+        # Calculate words to carry over from existing subscription
         if existing_subscription:
-            current_posts_used = existing_subscription.get("posts_used", 0)
+            current_words_used = existing_subscription.get("words_used", 0)
             existing_plan_type = existing_subscription.get("plan_type")
 
-            # If upgrading from free plan, subtract the 10 free posts
+            # If upgrading from free plan, subtract the free plan's word limit
+            # This prevents users from carrying over all their free usage
             if existing_plan_type == PlanType.FREE:
-                free_plan_limit = PLAN_DEFINITIONS[PlanType.FREE]["post_limit"]
-                current_posts_used = max(0, current_posts_used - free_plan_limit)
+                free_word_limit = PLAN_DEFINITIONS[PlanType.FREE]["word_limit"]
+                current_words_used = max(0, current_words_used - free_word_limit)
         else:
-            current_posts_used = 0
+            current_words_used = 0
 
         # Cancel any existing active subscriptions (for upgrades)
         await subscriptions_collection.update_many(
@@ -586,13 +589,13 @@ async def verify_payment(
             }
         )
 
-        # Create new subscription with transferred posts_used count
+        # Create new subscription with transferred words_used count
         subscription = Subscription(
             user_id=PyObjectId(current_user["_id"]),
             plan_type=transaction.plan_type,
             status=SubscriptionStatus.ACTIVE,
-            posts_used=current_posts_used,
-            posts_limit=plan_info["post_limit"],
+            words_used=current_words_used,
+            words_limit=plan_info["word_limit"],
             billing_cycle_start=billing_cycle_start,
             billing_cycle_end=billing_cycle_end,
             amount=float(plan_info["price"]),
@@ -648,12 +651,13 @@ async def verify_payment(
             "status": "success",
             "subscription": {
                 "plan_type": subscription.plan_type,
-                "posts_limit": subscription.posts_limit,
+                "words_limit": subscription.words_limit,
                 "billing_cycle_end": subscription.billing_cycle_end
             }
         }
 
     except Exception as e:
+        logger.error(f"Payment verification failed for reference {reference}: {str(e)}", exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Payment verification failed: {str(e)}"

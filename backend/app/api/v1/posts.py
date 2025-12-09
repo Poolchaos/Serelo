@@ -895,9 +895,13 @@ async def regenerate_post(
     """
     user_id = current_user["_id"]
 
-    # Check if subscription is cancelled FIRST (strict enforcement - takes priority over plan check)
-    subscription = await db.subscriptions.find_one({"user_id": user_id})
-    if subscription and subscription.get("status") == "cancelled":
+    # Check if user has an active subscription that is cancelled (cancel_at_period_end)
+    # This allows graceful degradation for users who cancelled but still have time left
+    subscription = await db.subscriptions.find_one({
+        "user_id": user_id,
+        "status": "active"
+    })
+    if subscription and subscription.get("cancel_at_period_end"):
         next_billing_date = subscription.get("next_billing_date")
         if next_billing_date:
             end_date = next_billing_date.strftime("%B %d, %Y") if isinstance(next_billing_date, datetime) else str(next_billing_date)
@@ -1018,11 +1022,13 @@ async def regenerate_post(
     job_result = await db.jobs.insert_one(job_doc)
     job_id = str(job_result.inserted_id)
 
-    # Prepare linking config for Celery task
+    # Prepare linking config for Celery task (must be JSON serializable)
     linking_config_for_task = None
     if merged_config.get("linkingConfig"):
         from app.schemas.linking import LinkingConfiguration
-        linking_config_for_task = LinkingConfiguration(**merged_config["linkingConfig"])
+        linking_obj = LinkingConfiguration(**merged_config["linkingConfig"])
+        # Convert Pydantic model to dict for Celery serialization
+        linking_config_for_task = linking_obj.dict()
 
     # Enqueue Celery task with merged config
     task = generate_post.apply_async(
@@ -1034,7 +1040,7 @@ async def regenerate_post(
             merged_config["topic"],  # String
             merged_config["voice"],  # String
             merged_config.get("targetLength", "medium"),  # Default to medium if not specified
-            linking_config_for_task,  # LinkingConfiguration or None
+            linking_config_for_task,  # Dict or None (JSON serializable)
         ],
         queue="generation",
     )
@@ -2712,7 +2718,7 @@ async def edit_post_selection(
 
     Creates version snapshot before modification (rolling 10-version limit).
     """
-    from openai import AsyncOpenAI
+    from app.core.llm import get_llm_with_fallback, LLMMessage
     from app.security.prompt_injection import PromptInjectionFilter, validate_llm_output
     import os
 
@@ -2822,35 +2828,31 @@ async def edit_post_selection(
         "createdBy": str(user_id)
     }
 
-    # SSE streaming generator
+    # SSE streaming generator with fallback support
     async def generate():
         try:
-            openai_api_key = settings.OPENAI_API_KEY
-            if not openai_api_key:
-                raise ValueError("OPENAI_API_KEY not configured")
-
-            client = AsyncOpenAI(api_key=openai_api_key)
-            accumulated_text = ""
+            # Initialize fallback service (multi-provider with automatic failover)
+            fallback_service = get_llm_with_fallback()
 
             # Send initial event
             yield f"data: {json.dumps({'type': 'start', 'action': action})}\n\n"
 
-            # Stream from OpenAI
-            stream = await client.chat.completions.create(
-                model="gpt-4o-mini",
-                messages=[
-                    {"role": "system", "content": "You are a professional content editor. Respond ONLY with the edited text, no explanations or metadata."},
-                    {"role": "user", "content": prompt}
-                ],
+            # Generate with fallback (non-streaming for now - multi-provider streaming is complex)
+            # TODO: Add provider-specific streaming in future iteration
+            messages = [
+                LLMMessage(role="system", content="You are a professional content editor. Respond ONLY with the edited text, no explanations or metadata."),
+                LLMMessage(role="user", content=prompt)
+            ]
+
+            response = await fallback_service.generate_with_fallback(
+                messages=messages,
                 temperature=0.7,
-                stream=True
             )
 
-            async for chunk in stream:
-                if chunk.choices[0].delta.content:
-                    content = chunk.choices[0].delta.content
-                    accumulated_text += content
-                    yield f"data: {json.dumps({'type': 'chunk', 'content': content})}\n\n"
+            accumulated_text = response.content
+
+            # Send content as single chunk (simulates streaming for backward compatibility)
+            yield f"data: {json.dumps({'type': 'chunk', 'content': accumulated_text})}\n\n"
 
             # Security: Validate generated output
             is_valid_output, output_error = validate_llm_output(accumulated_text)
@@ -2863,10 +2865,10 @@ async def edit_post_selection(
             # Just return the generated text for preview
 
             # Send completion event with generated text only
-            yield f"data: {json.dumps({'type': 'done', 'newText': accumulated_text})}\n\n"
+            yield f"data: {json.dumps({'type': 'done', 'newText': accumulated_text, 'provider': response.provider})}\n\n"
 
         except Exception as e:
-            logger.error(f"Magic Edit streaming error: {str(e)}")
+            logger.error(f"Magic Edit error (with fallback): {str(e)}")
             yield f"data: {json.dumps({'type': 'error', 'message': str(e)})}\n\n"
 
     return StreamingResponse(generate(), media_type="text/event-stream")
