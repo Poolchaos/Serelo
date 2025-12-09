@@ -35,15 +35,16 @@ async def test_user_with_quota(db):
     """Create a test user with active subscription and quota."""
     user_id = ObjectId()
 
-    # Create active subscription with quota
+    # Create active subscription with quota (new post-based model)
     subscription_data = {
         "_id": ObjectId(),
         "userId": user_id,  # Use camelCase to match quota service
         "plan": "PRO",
         "status": "active",
-        "posts_remaining": 50,
-        "words_used": 15000,
-        "refund_history": [],
+        "postsGenerated": 10,  # Already generated 10 posts
+        "postsLimit": 60,  # Limit is 60, so 50 remaining
+        "words_used": 15000,  # DEPRECATED: Keep for backward compatibility
+        "refundHistory": [],
         "createdAt": datetime.utcnow(),
         "updatedAt": datetime.utcnow()
     }
@@ -66,9 +67,10 @@ async def test_user_no_quota(db):
         "userId": user_id,  # Use camelCase to match quota service
         "plan": "FREE",
         "status": "active",
-        "posts_remaining": 0,
-        "words_used": 7500,
-        "refund_history": [],
+        "postsGenerated": 10,  # Already used all 10 posts
+        "postsLimit": 10,  # Free plan limit
+        "words_used": 7500,  # DEPRECATED: Keep for backward compatibility
+        "refundHistory": [],
         "createdAt": datetime.utcnow(),
         "updatedAt": datetime.utcnow()
     }
@@ -96,7 +98,7 @@ class TestQuotaService:
 
     @pytest.mark.asyncio
     async def test_refund_quota_success(self, db, test_user_with_quota):
-        """Test successful quota refund increments posts_remaining."""
+        """Test successful quota refund decrements postsGenerated."""
         user_id, subscription_id = test_user_with_quota
 
         # Refund 1 post
@@ -106,9 +108,9 @@ class TestQuotaService:
 
         assert result is True
 
-        # Verify posts_remaining increased
+        # Verify postsGenerated decreased
         subscription = await db.subscriptions.find_one({"_id": subscription_id})
-        assert subscription["posts_remaining"] == 51  # Was 50, now 51
+        assert subscription["postsGenerated"] == 9  # Was 10, now 9 (1 refunded)
 
     @pytest.mark.asyncio
     async def test_refund_quota_audit_trail(self, db, test_user_with_quota):
@@ -119,9 +121,9 @@ class TestQuotaService:
         reason = "Retriable error: 429 rate limit"
         await refund_quota_for_failed_post(db, str(user_id), 1, reason)
 
-        # Verify refund_history entry
+        # Verify refundHistory entry
         subscription = await db.subscriptions.find_one({"_id": subscription_id})
-        refund_history = subscription.get("refund_history", [])
+        refund_history = subscription.get("refundHistory", [])
 
         assert len(refund_history) == 1
         assert refund_history[0]["amount"] == 1
@@ -140,10 +142,10 @@ class TestQuotaService:
 
         # Verify total refunded
         subscription = await db.subscriptions.find_one({"_id": subscription_id})
-        assert subscription["posts_remaining"] == 54  # 50 + 1 + 2 + 1
+        assert subscription["postsGenerated"] == 6  # 10 - 1 - 2 - 1 = 6
 
         # Verify all refund entries
-        refund_history = subscription.get("refund_history", [])
+        refund_history = subscription.get("refundHistory", [])
         assert len(refund_history) == 3
 
     @pytest.mark.asyncio
@@ -169,9 +171,9 @@ class TestQuotaService:
         # Should still succeed
         assert result is True
 
-        # Verify posts_remaining unchanged
+        # Verify postsGenerated unchanged
         subscription = await db.subscriptions.find_one({"_id": subscription_id})
-        assert subscription["posts_remaining"] == 50
+        assert subscription["postsGenerated"] == 10  # Unchanged
 
     # ========== CHECK QUOTA TESTS ==========
 
@@ -250,9 +252,9 @@ class TestQuotaService:
 
         assert result is False
 
-        # Verify posts_remaining unchanged
+        # Verify postsGenerated unchanged (already at limit)
         subscription = await db.subscriptions.find_one({"_id": subscription_id})
-        assert subscription["posts_remaining"] == 0
+        assert subscription["postsGenerated"] == 10  # At limit, unchanged
 
     @pytest.mark.asyncio
     async def test_deduct_quota_exact_amount(self, db, test_user_with_quota):
@@ -263,9 +265,9 @@ class TestQuotaService:
 
         assert result is True
 
-        # Verify posts_remaining is now 0
+        # Verify postsGenerated is now at limit
         subscription = await db.subscriptions.find_one({"_id": subscription_id})
-        assert subscription["posts_remaining"] == 0
+        assert subscription["postsGenerated"] == 60  # 10 + 50 = 60 (at limit)
 
     @pytest.mark.asyncio
     async def test_deduct_quota_no_subscription(self, db, test_user_no_subscription):
@@ -286,7 +288,7 @@ class TestQuotaService:
         assert result is True
 
         subscription = await db.subscriptions.find_one({"_id": subscription_id})
-        assert subscription["posts_remaining"] == 49
+        assert subscription["postsGenerated"] == 11  # 10 + 1 = 11
 
     # ========== COMBINED WORKFLOW TESTS ==========
 
@@ -295,15 +297,15 @@ class TestQuotaService:
         """Test realistic workflow: deduct quota, then refund on failure."""
         user_id, subscription_id = test_user_with_quota
 
-        # Initial: 50 remaining
+        # Initial: 10 generated, 50 remaining
 
         # Deduct for retry attempt
         deduct_result = await deduct_quota(db, str(user_id), 3)
         assert deduct_result is True
 
-        # Now: 47 remaining
+        # Now: 13 generated, 47 remaining
         subscription = await db.subscriptions.find_one({"_id": subscription_id})
-        assert subscription["posts_remaining"] == 47
+        assert subscription["postsGenerated"] == 13
 
         # Simulate retriable failure - refund
         refund_result = await refund_quota_for_failed_post(
@@ -311,12 +313,12 @@ class TestQuotaService:
         )
         assert refund_result is True
 
-        # Back to: 50 remaining
+        # Back to: 10 generated, 50 remaining
         subscription = await db.subscriptions.find_one({"_id": subscription_id})
-        assert subscription["posts_remaining"] == 50
+        assert subscription["postsGenerated"] == 10
 
         # Verify refund audit trail
-        refund_history = subscription.get("refund_history", [])
+        refund_history = subscription.get("refundHistory", [])
         assert len(refund_history) == 1
         assert refund_history[0]["amount"] == 3
 
@@ -330,13 +332,76 @@ class TestQuotaService:
         await deduct_quota(db, str(user_id), 10)
         await deduct_quota(db, str(user_id), 10)
 
-        # Now: 20 remaining (50 - 30)
+        # Now: 40 generated (10 + 30), 20 remaining
         subscription = await db.subscriptions.find_one({"_id": subscription_id})
-        assert subscription["posts_remaining"] == 20
+        assert subscription["postsGenerated"] == 40
 
         # Refund 5 for retriable failures
         await refund_quota_for_failed_post(db, str(user_id), 5, "Rate limit")
 
-        # Now: 25 remaining
+        # Now: 35 generated, 25 remaining
         subscription = await db.subscriptions.find_one({"_id": subscription_id})
-        assert subscription["posts_remaining"] == 25
+        assert subscription["postsGenerated"] == 35
+
+    # ========== UNLIMITED PLAN TESTS ==========
+
+    @pytest.mark.asyncio
+    async def test_check_quota_unlimited_plan(self, db):
+        """Test check returns unlimited for plans with postsLimit = -1."""
+        user_id = ObjectId()
+
+        # Create unlimited plan subscription (Starter, Pro, Agency, Enterprise)
+        subscription_data = {
+            "_id": ObjectId(),
+            "userId": user_id,
+            "plan": "STARTER",
+            "status": "active",
+            "postsGenerated": 500,  # Already generated 500 posts
+            "postsLimit": -1,  # Unlimited (fair-use applies)
+            "refundHistory": [],
+            "createdAt": datetime.utcnow(),
+            "updatedAt": datetime.utcnow()
+        }
+
+        await db.subscriptions.insert_one(subscription_data)
+
+        # Check quota - should always have quota
+        has_quota, remaining = await check_user_quota(db, str(user_id), 100)
+
+        assert has_quota is True
+        assert remaining == -1  # -1 indicates unlimited
+
+        # Cleanup
+        await db.subscriptions.delete_one({"userId": user_id})
+
+    @pytest.mark.asyncio
+    async def test_deduct_quota_unlimited_plan(self, db):
+        """Test deduct still tracks usage for unlimited plans."""
+        user_id = ObjectId()
+
+        subscription_data = {
+            "_id": ObjectId(),
+            "userId": user_id,
+            "plan": "PRO",
+            "status": "active",
+            "postsGenerated": 100,
+            "postsLimit": -1,  # Unlimited
+            "refundHistory": [],
+            "createdAt": datetime.utcnow(),
+            "updatedAt": datetime.utcnow()
+        }
+
+        subscription_id = subscription_data["_id"]
+        await db.subscriptions.insert_one(subscription_data)
+
+        # Deduct from unlimited plan
+        result = await deduct_quota(db, str(user_id), 50)
+
+        assert result is True
+
+        # Verify usage is tracked (for fair-use monitoring)
+        subscription = await db.subscriptions.find_one({"_id": subscription_id})
+        assert subscription["postsGenerated"] == 150  # 100 + 50
+
+        # Cleanup
+        await db.subscriptions.delete_one({"userId": user_id})
