@@ -19,6 +19,7 @@ class PlanType(str, Enum):
     STARTER = "starter"
     PRO = "pro"
     BUSINESS = "business"
+    AGENCY = "agency"  # White-label tier (Phase 5)
     ENTERPRISE = "enterprise"
 
 

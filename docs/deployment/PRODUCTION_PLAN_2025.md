@@ -9,8 +9,8 @@ This document outlines the production deployment strategy and associated costs f
 ## Completed Work (Q4 2024 - Q1 2025)
 
 ### ✅ Phase 1: Multi-LLM Fallback Architecture
-**Status**: COMPLETE (December 2024)  
-**Investment**: Internal development (1 FTE, 1 week)  
+**Status**: COMPLETE (December 2024)
+**Investment**: Internal development (1 FTE, 1 week)
 **Value**: Eliminated OpenAI single-point-of-failure
 
 **Components**:
@@ -25,8 +25,8 @@ This document outlines the production deployment strategy and associated costs f
 - 🔄 **Action**: Enable monitoring in Sentry for fallback events
 
 ### ✅ Phase 2: Tiered Unlimited Pricing
-**Status**: COMPLETE (December 2024)  
-**Investment**: Internal development (1 FTE, 1 week)  
+**Status**: COMPLETE (December 2024)
+**Investment**: Internal development (1 FTE, 1 week)
 **Value**: Enables flexible pricing model
 
 **Components**:
@@ -40,8 +40,8 @@ This document outlines the production deployment strategy and associated costs f
 - 🔄 **Action**: A/B test with 50 pilot users
 
 ### ✅ Phase 3: Post-Based Tracking Migration
-**Status**: COMPLETE (December 2024)  
-**Investment**: Internal development (1 FTE, 2 days)  
+**Status**: COMPLETE (December 2024)
+**Investment**: Internal development (1 FTE, 2 days)
 **Value**: Consistent billing across all endpoints
 
 **Components**:
@@ -56,8 +56,8 @@ This document outlines the production deployment strategy and associated costs f
 - 🔄 **Action**: Monitor for any billing errors
 
 ### ✅ Phase 4: Fair Use Monitoring & Analytics
-**Status**: COMPLETE (December 2024)  
-**Investment**: Internal development (1 FTE, 1 week)  
+**Status**: COMPLETE (December 2024)
+**Investment**: Internal development (1 FTE, 1 week)
 **Value**: Prevents abuse, improves transparency
 
 **Components**:
@@ -84,19 +84,19 @@ Based on strategic feedback, here's the realistic investment plan:
 ## Q1-Q2 2025: Foundation Phase ($150k-$250k)
 
 ### 1. Multi-LLM Architecture Enhancement
-**Status**: Base implementation complete, needs expansion  
-**Timeline**: 3 months  
+**Status**: Base implementation complete, needs expansion
+**Timeline**: 3 months
 **Team**: 2 FTEs (Senior Backend Engineer, MLOps Engineer)
 
 #### Current State
-✅ OpenAI → Anthropic → Google fallback chain  
-✅ Provider-agnostic adapter pattern  
+✅ OpenAI → Anthropic → Google fallback chain
+✅ Provider-agnostic adapter pattern
 ✅ Cost tracking per provider
 
 #### Gaps to Address
-❌ Fine-tuned open-source models (Llama, Mistral)  
-❌ Advanced routing (cost/quality optimization)  
-❌ Model performance benchmarking  
+❌ Fine-tuned open-source models (Llama, Mistral)
+❌ Advanced routing (cost/quality optimization)
+❌ Model performance benchmarking
 ❌ A/B testing framework for models
 
 #### Production Requirements
@@ -120,19 +120,19 @@ Based on strategic feedback, here's the realistic investment plan:
 ---
 
 ### 2. Advanced RAG Infrastructure
-**Status**: Basic RAG implemented, needs dedicated vector DB  
-**Timeline**: 2 months  
+**Status**: Basic RAG implemented, needs dedicated vector DB
+**Timeline**: 2 months
 **Team**: 1 FTE (Senior Backend Engineer)
 
 #### Current State
-✅ MongoDB document storage  
-✅ Basic semantic search  
+✅ MongoDB document storage
+✅ Basic semantic search
 ✅ Source attribution
 
 #### Gaps to Address
-❌ Dedicated vector database (Pinecone/Weaviate)  
-❌ Knowledge graph integration  
-❌ Advanced retrieval strategies  
+❌ Dedicated vector database (Pinecone/Weaviate)
+❌ Knowledge graph integration
+❌ Advanced retrieval strategies
 ❌ Reduce `[NEEDS_INPUT]` friction
 
 #### Production Requirements
@@ -156,8 +156,8 @@ Based on strategic feedback, here's the realistic investment plan:
 ---
 
 ### 3. SOC2 Type 2 Compliance
-**Status**: Not started  
-**Timeline**: 6-12 months  
+**Status**: Not started
+**Timeline**: 6-12 months
 **Team**: Compliance consultant + 0.5 FTE internal
 
 #### Requirements
@@ -190,13 +190,13 @@ Based on strategic feedback, here's the realistic investment plan:
 ---
 
 ### 4. GDPR/EU AI Act Compliance
-**Status**: Partially implemented (audit logging)  
-**Timeline**: 2-3 months  
+**Status**: Partially implemented (audit logging)
+**Timeline**: 2-3 months
 **Team**: Legal counsel + 0.5 FTE internal
 
 #### Current State (Phase 4)
-✅ Audit logging with 90-day retention  
-✅ Data export functionality  
+✅ Audit logging with 90-day retention
+✅ Data export functionality
 ✅ Data deletion functionality
 
 #### Additional Requirements
@@ -229,8 +229,8 @@ Based on strategic feedback, here's the realistic investment plan:
 ## Q2-Q3 2025: Growth Phase ($50k-$100k)
 
 ### 5. White-Label Agency Features
-**Status**: Not started (Phase 5)  
-**Timeline**: 2 months  
+**Status**: Not started (Phase 5)
+**Timeline**: 2 months
 **Team**: 1 FTE (Full-stack Engineer)
 
 #### Requirements
@@ -261,17 +261,17 @@ Based on strategic feedback, here's the realistic investment plan:
 ---
 
 ### 6. Citation Tracking & Source Attribution
-**Status**: Partially implemented  
-**Timeline**: 1 month  
+**Status**: Partially implemented
+**Timeline**: 1 month
 **Team**: 1 FTE (Backend Engineer)
 
 #### Current State
-✅ `[NEEDS_INPUT]` markers  
+✅ `[NEEDS_INPUT]` markers
 ✅ Source document tracking
 
 #### Gaps to Address
-❌ Inline citations with page numbers  
-❌ Footnote references  
+❌ Inline citations with page numbers
+❌ Footnote references
 ❌ Confidence scores per citation
 
 #### Production Requirements
@@ -293,8 +293,8 @@ Based on strategic feedback, here's the realistic investment plan:
 ---
 
 ### 7. API Access & Developer Platform
-**Status**: REST API exists, needs documentation  
-**Timeline**: 1 month  
+**Status**: REST API exists, needs documentation
+**Timeline**: 1 month
 **Team**: 1 FTE (Technical Writer + Backend Engineer)
 
 #### Requirements
@@ -327,7 +327,7 @@ Based on strategic feedback, here's the realistic investment plan:
 ## Q4 2025 - Q2 2026: Vertical Specialization ($100k-$200k)
 
 ### 8. Legal Tech Compliance
-**Timeline**: 3-4 months  
+**Timeline**: 3-4 months
 **Team**: 1 FTE + Legal consultant
 
 #### Requirements
@@ -354,7 +354,7 @@ Based on strategic feedback, here's the realistic investment plan:
 ---
 
 ### 9. Medical Content Compliance (HIPAA)
-**Timeline**: 4-6 months  
+**Timeline**: 4-6 months
 **Team**: 1.5 FTE + HIPAA consultant
 
 #### Requirements
@@ -388,7 +388,7 @@ Based on strategic feedback, here's the realistic investment plan:
 - [ ] **Enable background task** in `main.py` lifespan:
   ```python
   from app.tasks.fair_use_monitoring import fair_use_monitoring_task
-  
+
   @asynccontextmanager
   async def lifespan(app: FastAPI):
       fair_use_monitoring_task.start(interval_hours=6)
@@ -507,7 +507,7 @@ Based on strategic feedback, here's the realistic investment plan:
    ```bash
    # Check logs
    tail -f /var/log/serelo/app.log
-   
+
    # Test endpoints
    curl https://api.serelo.com/health
    curl -H "Authorization: Bearer $TOKEN" https://api.serelo.com/api/v1/analytics/usage
@@ -523,13 +523,13 @@ Based on strategic feedback, here's the realistic investment plan:
 - [ ] **Review fair use statistics**:
   ```javascript
   db.audit_logs.aggregate([
-    { $match: { 
+    { $match: {
         event_type: { $in: ["fair_use_warning_sent", "fair_use_throttled"] },
         timestamp: { $gte: ISODate("2025-01-01") }
     }},
-    { $group: { 
-        _id: "$event_type", 
-        count: { $sum: 1 } 
+    { $group: {
+        _id: "$event_type",
+        count: { $sum: 1 }
     }}
   ])
   ```
@@ -663,7 +663,7 @@ Based on strategic feedback, here's the realistic investment plan:
 #### With Vertical Specialization ($710k-$1.15M total investment)
 - **Monthly Burn**: $59k-$96k (including vertical costs)
 - **Break-Even Revenue**: $710k-$1.15M ARR
-- **Customers Needed**: 
+- **Customers Needed**:
   - 60-100 enterprise customers at $999/month, OR
   - 400 SMB + 30 enterprise customers
 - **Timeline**: Q2-Q3 2027 (24-30 months)
@@ -728,7 +728,7 @@ Based on strategic feedback, here's the realistic investment plan:
 ## Recommendation: Phased Rollout
 
 ### Immediate Priority (Q1 2025): Foundation
-**Budget**: $295k-$395k  
+**Budget**: $295k-$395k
 **Focus**: Must-have for enterprise sales
 
 1. ✅ **Deploy Phase 4** (Fair Use Monitoring) - **Complete**
@@ -739,7 +739,7 @@ Based on strategic feedback, here's the realistic investment plan:
 **Milestone**: SOC2 certification + LLM cost reduction
 
 ### High Priority (Q2 2025): Differentiation
-**Budget**: $75k-$105k  
+**Budget**: $75k-$105k
 **Focus**: Agency market + developer ecosystem
 
 5. **White-Label Features** ($40k-$60k) - Q2 2025
@@ -749,7 +749,7 @@ Based on strategic feedback, here's the realistic investment plan:
 **Milestone**: 50+ white-label agencies, 20+ API customers
 
 ### Medium Priority (Q2-Q3 2025): Advanced Capabilities
-**Budget**: $40k-$60k  
+**Budget**: $40k-$60k
 **Focus**: Product quality
 
 8. **Advanced RAG** ($40k-$60k) - Q2-Q3 2025
@@ -757,7 +757,7 @@ Based on strategic feedback, here's the realistic investment plan:
 **Milestone**: 40-60% reduction in manual inputs
 
 ### Long-Term (Q4 2025 - Q2 2026): Vertical Specialization
-**Budget**: $250k-$430k  
+**Budget**: $250k-$430k
 **Focus**: Premium pricing + moat building
 
 9. **Legal Tech** ($120k-$210k) - Q4 2025 - Q1 2026
@@ -780,7 +780,7 @@ Based on strategic feedback, here's the realistic investment plan:
 #### Product Metrics
 - **Posts Generated/Day**: Track growth trend
 - **LLM Cost per Post**: Target <$0.10 (with optimization)
-- **Fair Use Status Distribution**: 
+- **Fair Use Status Distribution**:
   - Normal: >80%
   - Elevated: 10-15%
   - Warning: 3-5%
@@ -789,7 +789,7 @@ Based on strategic feedback, here's the realistic investment plan:
 
 #### Technical Health
 - **API Uptime**: Target 99.9%
-- **LLM Provider Distribution**: 
+- **LLM Provider Distribution**:
   - OpenAI: 40-50%
   - Anthropic: 30-40%
   - Google: 10-20%

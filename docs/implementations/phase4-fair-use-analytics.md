@@ -208,9 +208,9 @@ async def lifespan(app: FastAPI):
     # Startup
     await connect_to_mongo()
     fair_use_monitoring_task.start(interval_hours=6)  # Start monitoring
-    
+
     yield
-    
+
     # Shutdown
     await fair_use_monitoring_task.stop()  # Stop monitoring
     await close_mongo_connection()
@@ -226,15 +226,15 @@ async def lifespan(app: FastAPI):
   organization_id: ObjectId?,  // Optional
   plan_type: "BUSINESS" | "AGENCY",
   status: "active",
-  
+
   // Post-based tracking
   posts_generated: 45,  // Current usage
   posts_limit: -1,      // -1 = unlimited
-  
+
   // Billing cycle
   billing_cycle_start: ISODate("2025-12-01T00:00:00Z"),
   billing_cycle_end: ISODate("2025-12-31T23:59:59Z"),
-  
+
   // Deprecated (keep for migration)
   words_used: 67500,
   words_limit: 0
@@ -247,11 +247,11 @@ async def lifespan(app: FastAPI):
   _id: ObjectId,
   user_id: ObjectId,
   organization_id: ObjectId?,
-  
+
   // Usage metrics
   posts_count: 1,
   words_count: 1500,
-  
+
   // Metadata
   created_at: ISODate("2025-12-09T10:30:00Z")
 }
@@ -263,14 +263,14 @@ async def lifespan(app: FastAPI):
   _id: ObjectId,
   event_type: "content_generated" | "fair_use_warning_sent" | ...,
   action: "allow" | "block" | "monitor" | "flag",
-  
+
   user_id: "user_123",
   organization_id: "org_456",
-  
+
   // Request context
   ip_address: "192.168.1.1",
   user_agent: "Mozilla/5.0...",
-  
+
   // Event-specific data
   metadata: {
     llm_provider: "anthropic",
@@ -281,7 +281,7 @@ async def lifespan(app: FastAPI):
     median_for_tier: 30.0,
     multiplier: 1.5
   },
-  
+
   // Timestamps
   timestamp: ISODate("2025-12-09T10:30:00Z"),
   ttl_expire_at: ISODate("2026-03-09T10:30:00Z")  // 90 day TTL
@@ -464,11 +464,11 @@ await email_service.send_fair_use_throttle_email(
    ```javascript
    // Run in MongoDB shell
    use serelo
-   
+
    // Usage records by user/org
    db.usage_records.createIndex({ user_id: 1, created_at: -1 })
    db.usage_records.createIndex({ organization_id: 1, created_at: -1 })
-   
+
    // Subscriptions by plan type
    db.subscriptions.createIndex({ plan_type: 1, posts_limit: 1 })
    ```

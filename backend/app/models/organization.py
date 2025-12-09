@@ -63,6 +63,71 @@ class AuditAction(str, Enum):
     SUBSCRIPTION_CANCELLED = "subscription.cancelled"
 
 
+class OrganizationBranding(BaseModel):
+    """White-label branding configuration for an organization."""
+    logo_url: Optional[str] = Field(None, description="Custom logo URL")
+    primary_color: Optional[str] = Field(None, description="Primary brand color (hex)", pattern=r"^#[0-9A-Fa-f]{6}$")
+    secondary_color: Optional[str] = Field(None, description="Secondary brand color (hex)", pattern=r"^#[0-9A-Fa-f]{6}$")
+    custom_css: Optional[str] = Field(None, description="Custom CSS for advanced branding", max_length=10000)
+    favicon_url: Optional[str] = Field(None, description="Custom favicon URL")
+    
+    class Config:
+        json_schema_extra = {
+            "example": {
+                "logo_url": "https://cdn.example.com/logo.png",
+                "primary_color": "#2563eb",
+                "secondary_color": "#1e40af",
+                "custom_css": ".button { border-radius: 4px; }",
+                "favicon_url": "https://cdn.example.com/favicon.ico"
+            }
+        }
+
+
+class Client(BaseModel):
+    """
+    Client sub-account under an agency organization.
+    
+    Agencies can manage multiple clients with isolated workspaces,
+    separate WordPress connections, and sub-allocated quotas.
+    """
+    id: Optional[PyObjectId] = Field(default=None, alias="_id")
+    organization_id: PyObjectId = Field(..., alias="organizationId", description="Parent organization (agency)")
+    name: str = Field(..., min_length=1, max_length=100, description="Client name")
+    slug: str = Field(..., min_length=3, max_length=50, description="URL-friendly identifier")
+    
+    # Isolation settings
+    isolated_workspace: bool = Field(default=True, description="Whether client has isolated content workspace")
+    
+    # Quota management (sub-allocation from organization quota)
+    posts_quota: Optional[int] = Field(None, description="Allocated posts quota for this client (None = share org quota)")
+    posts_used: int = Field(default=0, description="Posts used by this client this period")
+    
+    # WordPress connections (client-specific)
+    wordpress_sites: list[str] = Field(default_factory=list, description="WordPress site IDs for this client")
+    
+    # Metadata
+    created_by: PyObjectId = Field(..., alias="createdBy", description="User who created this client")
+    created_at: datetime = Field(default_factory=datetime.utcnow, alias="createdAt")
+    updated_at: datetime = Field(default_factory=datetime.utcnow, alias="updatedAt")
+    archived: bool = Field(default=False, description="Whether client is archived")
+    
+    class Config:
+        populate_by_name = True
+        arbitrary_types_allowed = True
+        json_encoders = {ObjectId: str}
+        json_schema_extra = {
+            "example": {
+                "organization_id": "507f1f77bcf86cd799439011",
+                "name": "Acme Corp",
+                "slug": "acme-corp",
+                "isolated_workspace": True,
+                "posts_quota": 50,
+                "posts_used": 12,
+                "created_by": "507f1f77bcf86cd799439012"
+            }
+        }
+
+
 class Organization(BaseModel):
     """Organization model for team collaboration."""
 
@@ -73,6 +138,11 @@ class Organization(BaseModel):
     # Billing
     plan: str = "free"  # "free" | "starter" | "pro" (organization-level subscription)
     stripe_customer_id: Optional[str] = Field(default=None, alias="stripeCustomerId")  # Stripe customer ID for organization billing
+
+    # White-label settings (Phase 5)
+    branding: Optional[OrganizationBranding] = Field(None, description="Custom branding configuration")
+    custom_domain: Optional[str] = Field(None, description="Custom domain for white-label (e.g., content.agency.com)")
+    white_label_enabled: bool = Field(default=False, description="Whether white-label features are enabled")
 
     # Settings
     default_role: OrganizationMemberRole = Field(default=OrganizationMemberRole.WRITER, alias="defaultRole")  # Default role for new members

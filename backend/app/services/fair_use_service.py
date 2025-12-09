@@ -38,7 +38,7 @@ class FairUseThresholds:
 class FairUseService:
     """
     Service for monitoring and enforcing fair use policies on unlimited plans.
-    
+
     Features:
     - Track usage patterns per plan tier
     - Calculate usage percentiles and medians
@@ -61,16 +61,16 @@ class FairUseService:
     ) -> Dict[str, float]:
         """
         Get usage statistics for a plan tier over a period.
-        
+
         Args:
             plan_type: Plan type to analyze (e.g., BUSINESS, AGENCY)
             period_days: Number of days to analyze (default: 30)
-            
+
         Returns:
             Dict with median, mean, p75, p90, p95 usage values
         """
         cutoff_date = datetime.utcnow() - timedelta(days=period_days)
-        
+
         # Get all active subscriptions for this plan with unlimited posts
         pipeline = [
             {
@@ -89,9 +89,9 @@ class FairUseService:
                 }
             }
         ]
-        
+
         result = await self.subscriptions_collection.aggregate(pipeline).to_list(1)
-        
+
         if not result or not result[0].get("usage_values"):
             return {
                 "median": 0,
@@ -101,10 +101,10 @@ class FairUseService:
                 "p95": 0,
                 "count": 0
             }
-        
+
         usage_values = sorted(result[0]["usage_values"])
         count = len(usage_values)
-        
+
         def percentile(data: List[int], p: float) -> float:
             """Calculate percentile from sorted data."""
             if not data:
@@ -113,7 +113,7 @@ class FairUseService:
             f = int(k)
             c = f + 1 if c < len(data) else f
             return data[f] + (k - f) * (data[c] - data[f])
-        
+
         return {
             "median": percentile(usage_values, 0.5),
             "mean": sum(usage_values) / count if count > 0 else 0,
@@ -130,11 +130,11 @@ class FairUseService:
     ) -> Tuple[FairUseStatus, Dict[str, any]]:
         """
         Check fair use status for a user or organization.
-        
+
         Args:
             user_id: User ID to check
             organization_id: Optional organization ID
-            
+
         Returns:
             Tuple of (FairUseStatus, details dict)
         """
@@ -142,9 +142,9 @@ class FairUseService:
         query = {"user_id": PyObjectId(user_id)}
         if organization_id:
             query["organization_id"] = PyObjectId(organization_id)
-        
+
         subscription = await self.subscriptions_collection.find_one(query)
-        
+
         if not subscription:
             return FairUseStatus.NORMAL, {
                 "reason": "No subscription found",
@@ -152,7 +152,7 @@ class FairUseService:
                 "median_for_tier": 0,
                 "percentile": 0
             }
-        
+
         # Only check unlimited plans
         if subscription.get("posts_limit", 0) != -1:
             return FairUseStatus.NORMAL, {
@@ -160,14 +160,14 @@ class FairUseService:
                 "posts_generated": subscription.get("posts_generated", 0),
                 "posts_limit": subscription.get("posts_limit", 0)
             }
-        
+
         plan_type = subscription["plan_type"]
         posts_generated = subscription.get("posts_generated", 0)
-        
+
         # Get tier statistics
         stats = await self.get_usage_statistics(plan_type)
         median = stats["median"]
-        
+
         if median == 0:
             # Not enough data yet
             return FairUseStatus.NORMAL, {
@@ -176,10 +176,10 @@ class FairUseService:
                 "median_for_tier": 0,
                 "percentile": 0
             }
-        
+
         # Calculate multiplier
         multiplier = posts_generated / median if median > 0 else 0
-        
+
         # Determine status
         if multiplier < FairUseThresholds.ELEVATED_MULTIPLIER:
             status = FairUseStatus.NORMAL
@@ -189,7 +189,7 @@ class FairUseService:
             status = FairUseStatus.WARNING
         else:
             status = FairUseStatus.RESTRICTED
-        
+
         # Calculate percentile (approximate)
         percentile = 0
         for i, value in enumerate(sorted([s for s in [posts_generated, stats["median"], stats["p75"], stats["p90"], stats["p95"]]])):
@@ -205,7 +205,7 @@ class FairUseService:
                 else:
                     percentile = 95
                 break
-        
+
         details = {
             "posts_generated": posts_generated,
             "median_for_tier": median,
@@ -217,12 +217,12 @@ class FairUseService:
             "percentile": percentile,
             "tier_sample_size": stats["count"]
         }
-        
+
         logger.info(
             f"Fair use check: user={user_id}, org={organization_id}, "
             f"status={status}, multiplier={multiplier:.2f}x"
         )
-        
+
         return status, details
 
     async def should_throttle(
@@ -232,16 +232,16 @@ class FairUseService:
     ) -> Tuple[bool, Optional[str]]:
         """
         Check if a user should be throttled due to excessive usage.
-        
+
         Args:
             user_id: User ID to check
             organization_id: Optional organization ID
-            
+
         Returns:
             Tuple of (should_throttle: bool, reason: Optional[str])
         """
         status, details = await self.check_fair_use_status(user_id, organization_id)
-        
+
         if status == FairUseStatus.RESTRICTED:
             return True, (
                 f"Usage exceeds fair use policy. "
@@ -249,7 +249,7 @@ class FairUseService:
                 f"(median for your tier: {details['median_for_tier']:.0f}). "
                 f"Please contact support to discuss your needs."
             )
-        
+
         return False, None
 
     async def detect_usage_spike(
@@ -260,17 +260,17 @@ class FairUseService:
     ) -> Tuple[bool, Dict[str, any]]:
         """
         Detect unusual usage spikes that might indicate abuse.
-        
+
         Args:
             user_id: User ID to check
             organization_id: Optional organization ID
             hours: Time window to check (default: 24 hours)
-            
+
         Returns:
             Tuple of (is_spike: bool, details: dict)
         """
         cutoff = datetime.utcnow() - timedelta(hours=hours)
-        
+
         # Get usage in the last N hours
         pipeline = [
             {
@@ -287,42 +287,42 @@ class FairUseService:
                 }
             }
         ]
-        
+
         if organization_id:
             pipeline[0]["$match"]["organization_id"] = PyObjectId(organization_id)
-        
+
         result = await self.usage_records_collection.aggregate(pipeline).to_list(1)
-        
+
         if not result:
             return False, {"posts_in_window": 0, "hours": hours}
-        
+
         posts_in_window = result[0].get("total_posts", 0)
-        
+
         # Get subscription to check average daily usage
         query = {"user_id": PyObjectId(user_id)}
         if organization_id:
             query["organization_id"] = PyObjectId(organization_id)
-        
+
         subscription = await self.subscriptions_collection.find_one(query)
-        
+
         if not subscription:
             return False, {"posts_in_window": posts_in_window, "hours": hours}
-        
+
         # Calculate expected daily rate
         cycle_start = subscription.get("billing_cycle_start")
         if not cycle_start:
             return False, {"posts_in_window": posts_in_window, "hours": hours}
-        
+
         days_in_cycle = (datetime.utcnow() - cycle_start).days or 1
         total_posts = subscription.get("posts_generated", 0)
         daily_average = total_posts / days_in_cycle
-        
+
         # Expected posts in this time window
         expected_posts = daily_average * (hours / 24)
-        
+
         # Check if spike is > 5x expected
         is_spike = posts_in_window > (expected_posts * FairUseThresholds.DAILY_SPIKE_MULTIPLIER)
-        
+
         details = {
             "posts_in_window": posts_in_window,
             "hours": hours,
@@ -330,13 +330,13 @@ class FairUseService:
             "expected_in_window": round(expected_posts, 1),
             "multiplier": round(posts_in_window / expected_posts, 2) if expected_posts > 0 else 0
         }
-        
+
         if is_spike:
             logger.warning(
                 f"Usage spike detected: user={user_id}, org={organization_id}, "
                 f"posts_in_{hours}h={posts_in_window}, expected={expected_posts:.1f}"
             )
-        
+
         return is_spike, details
 
     async def get_users_exceeding_threshold(
@@ -346,20 +346,20 @@ class FairUseService:
     ) -> List[Dict[str, any]]:
         """
         Get all users exceeding a usage threshold for their tier.
-        
+
         Args:
             plan_type: Plan type to check
             threshold_multiplier: Multiplier of median (e.g., 2.0 = 2x median)
-            
+
         Returns:
             List of user dicts with subscription and usage details
         """
         stats = await self.get_usage_statistics(plan_type)
         threshold = stats["median"] * threshold_multiplier
-        
+
         if threshold == 0:
             return []
-        
+
         # Find users exceeding threshold
         pipeline = [
             {
@@ -385,14 +385,14 @@ class FairUseService:
                 "$sort": {"multiplier": -1}
             }
         ]
-        
+
         results = await self.subscriptions_collection.aggregate(pipeline).to_list(None)
-        
+
         logger.info(
             f"Found {len(results)} users exceeding {threshold_multiplier}x threshold "
             f"for {plan_type} (threshold: {threshold:.0f} posts)"
         )
-        
+
         return results
 
 
