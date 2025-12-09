@@ -154,8 +154,8 @@ async def get_me(
 
     if subscription:
         subscription_tier = subscription.get("plan_type")
-        posts_used = subscription.get("posts_used", 0)
-        posts_limit = subscription.get("posts_limit")
+        posts_used = subscription.get("postsGenerated", 0)  # Updated field name
+        posts_limit = subscription.get("postsLimit")
 
     return UserProfileResponse(
         id=str(current_user["_id"]),
