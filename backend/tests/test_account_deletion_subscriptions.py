@@ -239,6 +239,11 @@ class TestAccountDeletionEmails:
 
     async def test_deletion_scheduled_email_sent(self, deletion_service, mock_db):
         """Should send deletion scheduled email when deletion is requested."""
+        from app.services.email_service import email_service
+
+        # Reset email service (it's MockEmailService from conftest)
+        email_service.reset()
+
         user_id = str(ObjectId())
         user_oid = ObjectId(user_id)
 
@@ -252,20 +257,23 @@ class TestAccountDeletionEmails:
         mock_db.subscriptions.find_one.return_value = None
         mock_db.users.update_one.return_value = AsyncMock()
 
-        with patch('app.services.email_service.email_service') as mock_email:
-            mock_email.send_account_deletion_scheduled_email = AsyncMock(return_value=True)
+        await deletion_service.request_deletion(user_id)
 
-            await deletion_service.request_deletion(user_id)
-
-            # Verify email was sent
-            mock_email.send_account_deletion_scheduled_email.assert_called_once()
-            call_args = mock_email.send_account_deletion_scheduled_email.call_args
-            assert call_args[1]["to_email"] == "test@example.com"
-            assert call_args[1]["user_name"] == "Test User"
-            assert call_args[1]["grace_period_days"] == 30
+        # Verify email was sent (MockEmailService tracks calls in sent_emails)
+        assert len(email_service.sent_emails) == 1
+        sent_email = email_service.sent_emails[0]
+        assert sent_email["type"] == "deletion_scheduled"
+        assert sent_email["to"] == "test@example.com"
+        assert sent_email["user_name"] == "Test User"
+        assert sent_email["grace_period_days"] == 30
 
     async def test_deletion_confirmed_email_sent_on_hard_delete(self, deletion_service, mock_db):
         """Should send deletion confirmed email when account is permanently deleted."""
+        from app.services.email_service import email_service
+
+        # Reset email service (it's MockEmailService from conftest)
+        email_service.reset()
+
         user_id = str(ObjectId())
         user_oid = ObjectId(user_id)
 
@@ -295,16 +303,14 @@ class TestAccountDeletionEmails:
         mock_db.audit_logs.update_many = AsyncMock(return_value=AsyncMock(modified_count=0))
         mock_db.users.delete_one = AsyncMock(return_value=AsyncMock(deleted_count=1))
 
-        with patch('app.services.email_service.email_service') as mock_email:
-            mock_email.send_account_deletion_confirmed_email = AsyncMock(return_value=True)
+        await deletion_service.execute_hard_delete(user_id)
 
-            await deletion_service.execute_hard_delete(user_id)
-
-            # Verify confirmation email was sent BEFORE user deletion
-            mock_email.send_account_deletion_confirmed_email.assert_called_once()
-            call_args = mock_email.send_account_deletion_confirmed_email.call_args
-            assert call_args[1]["to_email"] == "test@example.com"
-            assert call_args[1]["user_name"] == "Test User"
+        # Verify confirmation email was sent BEFORE user deletion
+        assert len(email_service.sent_emails) == 1
+        sent_email = email_service.sent_emails[0]
+        assert sent_email["type"] == "deletion_confirmed"
+        assert sent_email["to"] == "test@example.com"
+        assert sent_email["user_name"] == "Test User"
 
 
 @pytest.mark.asyncio

@@ -82,7 +82,7 @@ export function Modal({
   return createPortal(
     <div className="fixed inset-0 bg-black bg-opacity-50 dark:bg-opacity-70 flex items-center justify-center z-50 p-4">
       <div
-        className={`bg-white dark:bg-neutral-800 rounded-lg shadow-xl ${sizeClasses[size]} w-full flex flex-col max-h-[90vh]`}
+        className={`bg-white dark:bg-neutral-800 rounded-lg shadow-xl ${sizeClasses[size]} w-full flex flex-col max-h-[90vh] overflow-hidden`}
         onClick={(e) => e.stopPropagation()} // Prevent backdrop click from bubbling
       >
         {/* Static Header */}

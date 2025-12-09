@@ -29,6 +29,7 @@ from motor.motor_asyncio import AsyncIOMotorDatabase
 
 from app.models.user import UserStatus
 from app.core.pii_redaction import redact_user_id, redact_email
+from app.services.email_service import email_service
 
 logger = logging.getLogger(__name__)
 
@@ -106,7 +107,14 @@ class AccountDeletionService:
 
         scheduled_at = now if immediate else now + timedelta(days=self.SOFT_DELETE_DAYS)
 
-        # Mark account for deletion
+        # For immediate deletion, execute the hard delete right away (skip pending status)
+        if immediate:
+            logger.info(f"Immediate deletion requested for user: {redact_user_id(user_id)}")
+            deletion_result = await self.execute_hard_delete(user_id)
+            logger.info(f"Immediate deletion completed for user: {redact_user_id(user_id)}")
+            return deletion_result
+
+        # For scheduled deletion, mark account for deletion
         await self.db.users.update_one(
             {"_id": user_oid},
             {
@@ -122,7 +130,7 @@ class AccountDeletionService:
 
         logger.info(
             f"Account deletion requested for user: {redact_user_id(user_id)}, "
-            f"scheduled for: {scheduled_at}, immediate: {immediate}"
+            f"scheduled for: {scheduled_at}"
         )
 
         # Send deletion scheduled email
@@ -130,24 +138,21 @@ class AccountDeletionService:
         user_name = user.get("name", "User")
         if user_email:
             try:
-                from app.services.email_service import email_service
                 await email_service.send_account_deletion_scheduled_email(
                     to_email=user_email,
                     user_name=user_name,
                     deletion_date=scheduled_at.strftime("%B %d, %Y"),
-                    grace_period_days=0 if immediate else self.SOFT_DELETE_DAYS
+                    grace_period_days=self.SOFT_DELETE_DAYS
                 )
                 logger.info(f"Sent deletion scheduled email to {redact_email(user_email)}")
             except Exception as e:
                 logger.error(f"Failed to send deletion scheduled email: {e}")
 
-        message = "Account deletion will be processed immediately" if immediate else f"scheduled for {scheduled_at.strftime('%Y-%m-%d')}"
-
         return {
             "status": "pending",
             "scheduled_at": scheduled_at,
-            "grace_period_days": 0 if immediate else self.SOFT_DELETE_DAYS,
-            "message": f"Account deletion {message}"
+            "grace_period_days": self.SOFT_DELETE_DAYS,
+            "message": f"Account deletion scheduled for {scheduled_at.strftime('%Y-%m-%d')}"
         }
 
     async def cancel_deletion(self, user_id: str) -> dict:
@@ -342,7 +347,6 @@ class AccountDeletionService:
             user_name = user.get("name", "User")
             if user_email:
                 try:
-                    from app.services.email_service import email_service
                     await email_service.send_account_deletion_confirmed_email(
                         to_email=user_email,
                         user_name=user_name

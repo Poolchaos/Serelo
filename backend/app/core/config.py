@@ -34,10 +34,15 @@ class Settings(BaseSettings):
     ENVIRONMENT: str = "development"
     LOG_LEVEL: str = "INFO"
 
-    # OpenAI Configuration (Release 0.5)
-    OPENAI_API_KEY: str = ""  # Required for generation
+    # LLM Provider Configuration (Multi-provider support)
+    OPENAI_API_KEY: str = ""  # Primary provider (required)
     OPENAI_DEFAULT_MODEL: str = "gpt-4o-2024-05-13"
-    LLM_PROVIDER: str = "openai"
+    ANTHROPIC_API_KEY: str = ""  # Fallback provider (optional but recommended)
+    ANTHROPIC_DEFAULT_MODEL: str = "claude-3-5-sonnet-20241022"
+    GOOGLE_API_KEY: str = ""  # Secondary fallback (optional)
+    GOOGLE_DEFAULT_MODEL: str = "gemini-1.5-pro"
+    LLM_PROVIDER: str = "openai"  # Primary provider
+    LLM_PROVIDER_FALLBACK_CHAIN: str = "openai,anthropic,google"  # Comma-separated fallback order
 
     # System Safeguards (Release 0.5)
     MAX_PENDING_JOBS: int = 2000  # Maximum pending jobs across all users

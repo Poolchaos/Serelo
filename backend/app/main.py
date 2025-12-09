@@ -67,10 +67,29 @@ async def lifespan(app: FastAPI):
             validation_errors.append("JWT_SECRET_KEY contains placeholder value")
 
         # OpenAI API Key validation
-        if not settings.OPENAI_API_KEY:
-            validation_errors.append("OPENAI_API_KEY is required for content generation")
-        elif not settings.OPENAI_API_KEY.startswith("sk-"):
+        # Check if at least one LLM provider is configured
+        has_openai = bool(settings.OPENAI_API_KEY)
+        has_anthropic = bool(settings.ANTHROPIC_API_KEY)
+        has_google = bool(settings.GOOGLE_API_KEY)
+
+        if not (has_openai or has_anthropic or has_google):
+            validation_errors.append("At least one LLM provider API key is required (OPENAI_API_KEY, ANTHROPIC_API_KEY, or GOOGLE_API_KEY)")
+
+        # Validate OpenAI key format if provided
+        if has_openai and not settings.OPENAI_API_KEY.startswith("sk-"):
             validation_errors.append("OPENAI_API_KEY format is invalid (must start with 'sk-')")
+
+        # Log which providers are available
+        available_providers = []
+        if has_openai:
+            available_providers.append("OpenAI")
+        if has_anthropic:
+            available_providers.append("Anthropic")
+        if has_google:
+            available_providers.append("Google")
+
+        if available_providers:
+            logger.info(f"LLM providers configured: {', '.join(available_providers)}")
 
         # Paystack validation (required for billing)
         if not settings.PAYSTACK_SECRET_KEY:
