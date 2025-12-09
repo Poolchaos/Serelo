@@ -1419,15 +1419,19 @@ async def oauth_callback(
             )
 
         # Initialize subscription for new user
-        from app.models.billing import Subscription, SubscriptionStatus, PLAN_DEFINITIONS
+        from app.models.billing import Subscription, SubscriptionStatus, PLAN_DEFINITIONS, get_post_limit_for_plan
         from app.schemas.billing import PlanType
+
+        post_limit = get_post_limit_for_plan(PlanType.FREE)
 
         subscription = Subscription(
             user_id=new_user.id,
             plan_type=PlanType.FREE,
             status=SubscriptionStatus.ACTIVE,
+            posts_generated=0,
+            posts_limit=post_limit,
             words_used=0,
-            words_limit=PLAN_DEFINITIONS[PlanType.FREE]["word_limit"]
+            words_limit=PLAN_DEFINITIONS[PlanType.FREE].get("word_limit", 0)  # Deprecated
         )
         await db.subscriptions.insert_one(subscription.model_dump(by_alias=True, exclude={"id"}))
 

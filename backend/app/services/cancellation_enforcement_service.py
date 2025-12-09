@@ -637,7 +637,7 @@ class CancellationEnforcementService:
                 user_id=ObjectId(user_id),
                 plan_type=new_plan_type,
                 status=SubscriptionStatus.ACTIVE,
-                posts_used=0,  # Reset usage for new billing cycle
+                posts_generated=0,  # Reset usage for new billing cycle
                 posts_limit=new_plan_info["post_limit"],
                 billing_cycle_start=datetime.utcnow(),
                 billing_cycle_end=datetime.utcnow() + timedelta(days=30),
