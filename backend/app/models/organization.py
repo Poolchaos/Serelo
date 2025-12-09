@@ -70,7 +70,7 @@ class OrganizationBranding(BaseModel):
     secondary_color: Optional[str] = Field(None, description="Secondary brand color (hex)", pattern=r"^#[0-9A-Fa-f]{6}$")
     custom_css: Optional[str] = Field(None, description="Custom CSS for advanced branding", max_length=10000)
     favicon_url: Optional[str] = Field(None, description="Custom favicon URL")
-    
+
     class Config:
         json_schema_extra = {
             "example": {
@@ -86,7 +86,7 @@ class OrganizationBranding(BaseModel):
 class Client(BaseModel):
     """
     Client sub-account under an agency organization.
-    
+
     Agencies can manage multiple clients with isolated workspaces,
     separate WordPress connections, and sub-allocated quotas.
     """
@@ -94,23 +94,23 @@ class Client(BaseModel):
     organization_id: PyObjectId = Field(..., alias="organizationId", description="Parent organization (agency)")
     name: str = Field(..., min_length=1, max_length=100, description="Client name")
     slug: str = Field(..., min_length=3, max_length=50, description="URL-friendly identifier")
-    
+
     # Isolation settings
     isolated_workspace: bool = Field(default=True, description="Whether client has isolated content workspace")
-    
+
     # Quota management (sub-allocation from organization quota)
     posts_quota: Optional[int] = Field(None, description="Allocated posts quota for this client (None = share org quota)")
     posts_used: int = Field(default=0, description="Posts used by this client this period")
-    
+
     # WordPress connections (client-specific)
     wordpress_sites: list[str] = Field(default_factory=list, description="WordPress site IDs for this client")
-    
+
     # Metadata
     created_by: PyObjectId = Field(..., alias="createdBy", description="User who created this client")
     created_at: datetime = Field(default_factory=datetime.utcnow, alias="createdAt")
     updated_at: datetime = Field(default_factory=datetime.utcnow, alias="updatedAt")
     archived: bool = Field(default=False, description="Whether client is archived")
-    
+
     class Config:
         populate_by_name = True
         arbitrary_types_allowed = True

@@ -49,17 +49,17 @@ class Client(BaseModel):
     organization_id: ObjectId  # Parent agency
     name: str
     slug: str  # URL-friendly identifier
-    
+
     # Isolation
     isolated_workspace: bool = True
-    
+
     # Quota management
     posts_quota: Optional[int]  # None = share org quota
     posts_used: int = 0
-    
+
     # WordPress sites (client-specific)
     wordpress_sites: List[str]
-    
+
     # Metadata
     created_by: ObjectId
     created_at: datetime
@@ -226,7 +226,7 @@ Delete client (and all associated content).
   _id: ObjectId,
   name: "Acme Marketing Agency",
   slug: "acme-marketing",
-  
+
   // White-label settings
   branding: {
     logo_url: "https://cdn.agency.com/logo.png",
@@ -237,7 +237,7 @@ Delete client (and all associated content).
   },
   custom_domain: "content.agency.com",
   white_label_enabled: true,
-  
+
   // Other fields...
   created_by: ObjectId,
   created_at: ISODate,
@@ -252,17 +252,17 @@ Delete client (and all associated content).
   organization_id: ObjectId,  // Parent agency
   name: "Acme Corp",
   slug: "acme-corp",
-  
+
   // Workspace isolation
   isolated_workspace: true,
-  
+
   // Quota management
   posts_quota: 50,  // Allocated from org quota
   posts_used: 12,   // Current usage
-  
+
   // WordPress integration
   wordpress_sites: [ObjectId("site_123")],
-  
+
   // Metadata
   created_by: ObjectId,
   created_at: ISODate,
@@ -351,18 +351,18 @@ const { data: branding } = await fetch(
 if (branding.white_label_enabled) {
   // Logo
   document.querySelector('.logo').src = branding.logo_url;
-  
+
   // Colors
   document.documentElement.style.setProperty('--primary-color', branding.primary_color);
   document.documentElement.style.setProperty('--secondary-color', branding.secondary_color);
-  
+
   // Custom CSS
   if (branding.custom_css) {
     const style = document.createElement('style');
     style.textContent = branding.custom_css;
     document.head.appendChild(style);
   }
-  
+
   // Favicon
   const favicon = document.querySelector('link[rel="icon"]');
   favicon.href = branding.favicon_url;
@@ -431,7 +431,7 @@ if old_plan == PlanType.AGENCY and new_plan != PlanType.AGENCY:
             }
         }
     )
-    
+
     # Send notification email
     await email_service.send_white_label_disabled_email(...)
 ```
@@ -447,14 +447,14 @@ async def test_create_client_without_agency_tier():
     """Test that client creation requires AGENCY tier"""
     # Setup: Organization on BUSINESS tier
     org = await create_test_organization(plan="BUSINESS")
-    
+
     # Attempt to create client
     response = await client.post(
         f"/api/v1/white-label/organizations/{org.id}/clients",
         json={"name": "Test Client"},
         headers={"Authorization": f"Bearer {token}"}
     )
-    
+
     assert response.status_code == 403
     assert response.json()["detail"]["code"] == "WHITE_LABEL_NOT_ENABLED"
 
@@ -463,21 +463,21 @@ async def test_custom_domain_uniqueness():
     # Setup: Two organizations
     org1 = await create_test_organization()
     org2 = await create_test_organization()
-    
+
     # Org1 sets domain
     await client.put(
         f"/api/v1/white-label/organizations/{org1.id}/custom-domain",
         json={"domain": "content.agency1.com"},
         headers={"Authorization": f"Bearer {token1}"}
     )
-    
+
     # Org2 tries to use same domain
     response = await client.put(
         f"/api/v1/white-label/organizations/{org2.id}/custom-domain",
         json={"domain": "content.agency1.com"},
         headers={"Authorization": f"Bearer {token2}"}
     )
-    
+
     assert response.status_code == 409
     assert "already in use" in response.json()["detail"]
 
@@ -485,11 +485,11 @@ async def test_client_quota_enforcement():
     """Test that client quota is enforced"""
     # Setup: Client with 10 post quota
     client = await create_test_client(posts_quota=10, posts_used=9)
-    
+
     # Generate 1 more post (should succeed)
     response = await generate_post(client_id=client.id)
     assert response.status_code == 201
-    
+
     # Try to generate another post (should fail)
     response = await generate_post(client_id=client.id)
     assert response.status_code == 429
@@ -629,6 +629,6 @@ Phase 5 provides a complete white-label solution that enables agencies to:
 
 This positions Serelo as a B2B2C platform, unlocking the agency market with higher ARPU (+50%) and lower churn rates (agencies are stickier than individual users).
 
-**Investment**: R690k-R1.08M  
-**Payback**: 4-6 months  
+**Investment**: R690k-R1.08M
+**Payback**: 4-6 months
 **Year 1 Revenue Potential**: R2.7M (~$135k USD)

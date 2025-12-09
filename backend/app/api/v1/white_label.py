@@ -93,13 +93,13 @@ def generate_slug(name: str) -> str:
 async def require_owner(current_user: dict, organization_id: str) -> dict:
     """Require user to be organization owner."""
     role, org = await get_user_organization_role(str(current_user["_id"]), organization_id)
-    
+
     if role != OrganizationMemberRole.OWNER:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Only organization owners can manage white-label settings"
         )
-    
+
     return org
 
 
@@ -107,13 +107,13 @@ async def require_white_label_enabled(organization_id: str) -> dict:
     """Check if white-label is enabled for organization."""
     db = get_database()
     org = await db.organizations.find_one({"_id": ObjectId(organization_id)})
-    
+
     if not org:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Organization not found"
         )
-    
+
     if not org.get("white_label_enabled", False):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
@@ -122,7 +122,7 @@ async def require_white_label_enabled(organization_id: str) -> dict:
                 "message": "White-label features are not enabled for this organization. Please upgrade to Agency tier."
             }
         )
-    
+
     return org
 
 
@@ -139,19 +139,19 @@ async def get_branding(
 ) -> BrandingResponse:
     """
     Get white-label branding configuration for an organization.
-    
+
     Available to all organization members.
     """
     role, org = await get_user_organization_role(str(current_user["_id"]), organization_id)
-    
+
     if not role:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Organization not found or you don't have access"
         )
-    
+
     branding = org.get("branding", {})
-    
+
     return BrandingResponse(
         logo_url=branding.get("logo_url"),
         primary_color=branding.get("primary_color"),
@@ -175,16 +175,16 @@ async def update_branding(
 ) -> BrandingResponse:
     """
     Update white-label branding configuration.
-    
+
     Requires:
     - Organization OWNER role
     - White-label enabled (Agency tier)
     """
     await require_owner(current_user, organization_id)
     org = await require_white_label_enabled(organization_id)
-    
+
     db = get_database()
-    
+
     # Build branding update
     branding_data = {}
     if branding.logo_url is not None:
@@ -197,7 +197,7 @@ async def update_branding(
         branding_data["custom_css"] = branding.custom_css
     if branding.favicon_url is not None:
         branding_data["favicon_url"] = str(branding.favicon_url)
-    
+
     # Update organization
     result = await db.organizations.update_one(
         {"_id": ObjectId(organization_id)},
@@ -208,15 +208,15 @@ async def update_branding(
             }
         }
     )
-    
+
     if result.matched_count == 0:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Organization not found"
         )
-    
+
     logger.info(f"Updated branding for organization {organization_id}")
-    
+
     return BrandingResponse(
         logo_url=branding_data.get("logo_url"),
         primary_color=branding_data.get("primary_color"),
@@ -240,32 +240,32 @@ async def set_custom_domain(
 ) -> BrandingResponse:
     """
     Set custom domain for white-label organization.
-    
+
     Requires:
     - Organization OWNER role
     - White-label enabled (Agency tier)
-    
+
     Note: DNS configuration must be completed separately:
     1. Add CNAME record: {domain} → app.serelo.com
     2. DNS propagation may take 24-48 hours
     """
     await require_owner(current_user, organization_id)
     org = await require_white_label_enabled(organization_id)
-    
+
     db = get_database()
-    
+
     # Check if domain is already used
     existing = await db.organizations.find_one({
         "custom_domain": request.domain,
         "_id": {"$ne": ObjectId(organization_id)}
     })
-    
+
     if existing:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail="This domain is already in use by another organization"
         )
-    
+
     # Update organization
     await db.organizations.update_one(
         {"_id": ObjectId(organization_id)},
@@ -276,11 +276,11 @@ async def set_custom_domain(
             }
         }
     )
-    
+
     logger.info(f"Set custom domain {request.domain} for organization {organization_id}")
-    
+
     branding = org.get("branding", {})
-    
+
     return BrandingResponse(
         logo_url=branding.get("logo_url"),
         primary_color=branding.get("primary_color"),
@@ -306,25 +306,25 @@ async def list_clients(
 ) -> List[ClientResponse]:
     """
     List all client sub-accounts for an organization.
-    
+
     Requires organization membership.
     """
     role, org = await get_user_organization_role(str(current_user["_id"]), organization_id)
-    
+
     if not role:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Organization not found or you don't have access"
         )
-    
+
     db = get_database()
-    
+
     query = {"organization_id": ObjectId(organization_id)}
     if not include_archived:
         query["archived"] = {"$ne": True}
-    
+
     clients = await db.clients.find(query).sort("name", 1).to_list(None)
-    
+
     return [
         ClientResponse(
             id=str(client["_id"]),
@@ -356,38 +356,38 @@ async def create_client(
 ) -> ClientResponse:
     """
     Create a new client sub-account under the organization.
-    
+
     Requires:
     - Organization OWNER or EDITOR role
     - White-label enabled (Agency tier)
     """
     role, org = await get_user_organization_role(str(current_user["_id"]), organization_id)
-    
+
     if role not in [OrganizationMemberRole.OWNER, OrganizationMemberRole.EDITOR]:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Only owners and editors can create clients"
         )
-    
+
     await require_white_label_enabled(organization_id)
-    
+
     db = get_database()
-    
+
     # Generate slug if not provided
     slug = request.slug or generate_slug(request.name)
-    
+
     # Check slug uniqueness within organization
     existing = await db.clients.find_one({
         "organization_id": ObjectId(organization_id),
         "slug": slug
     })
-    
+
     if existing:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail=f"Client with slug '{slug}' already exists in this organization"
         )
-    
+
     # Create client
     from datetime import datetime
     client_doc = {
@@ -403,11 +403,11 @@ async def create_client(
         "updated_at": datetime.utcnow(),
         "archived": False
     }
-    
+
     result = await db.clients.insert_one(client_doc)
-    
+
     logger.info(f"Created client {slug} for organization {organization_id}")
-    
+
     return ClientResponse(
         id=str(result.inserted_id),
         organization_id=organization_id,
@@ -435,25 +435,25 @@ async def get_client(
 ) -> ClientResponse:
     """Get details for a specific client."""
     role, org = await get_user_organization_role(str(current_user["_id"]), organization_id)
-    
+
     if not role:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Organization not found or you don't have access"
         )
-    
+
     db = get_database()
     client = await db.clients.find_one({
         "_id": ObjectId(client_id),
         "organization_id": ObjectId(organization_id)
     })
-    
+
     if not client:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Client not found"
         )
-    
+
     return ClientResponse(
         id=str(client["_id"]),
         organization_id=str(client["organization_id"]),
@@ -482,30 +482,30 @@ async def update_client(
 ) -> ClientResponse:
     """
     Update client details.
-    
+
     Requires OWNER or EDITOR role.
     """
     role, org = await get_user_organization_role(str(current_user["_id"]), organization_id)
-    
+
     if role not in [OrganizationMemberRole.OWNER, OrganizationMemberRole.EDITOR]:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Only owners and editors can update clients"
         )
-    
+
     db = get_database()
-    
+
     # Build update
     from datetime import datetime
     update_data = {"updated_at": datetime.utcnow()}
-    
+
     if request.name is not None:
         update_data["name"] = request.name
     if request.posts_quota is not None:
         update_data["posts_quota"] = request.posts_quota
     if request.archived is not None:
         update_data["archived"] = request.archived
-    
+
     result = await db.clients.update_one(
         {
             "_id": ObjectId(client_id),
@@ -513,18 +513,18 @@ async def update_client(
         },
         {"$set": update_data}
     )
-    
+
     if result.matched_count == 0:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Client not found"
         )
-    
+
     # Fetch updated client
     client = await db.clients.find_one({"_id": ObjectId(client_id)})
-    
+
     logger.info(f"Updated client {client_id}")
-    
+
     return ClientResponse(
         id=str(client["_id"]),
         organization_id=str(client["organization_id"]),
@@ -552,27 +552,27 @@ async def delete_client(
 ):
     """
     Delete a client sub-account.
-    
+
     Requires OWNER role.
     Note: This will also delete all associated projects, posts, and sources.
     """
     await require_owner(current_user, organization_id)
-    
+
     db = get_database()
-    
+
     # Delete client
     result = await db.clients.delete_one({
         "_id": ObjectId(client_id),
         "organization_id": ObjectId(organization_id)
     })
-    
+
     if result.deleted_count == 0:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Client not found"
         )
-    
+
     # TODO: Cascade delete projects, posts, sources for this client
     # This should be handled by a background task or service
-    
+
     logger.info(f"Deleted client {client_id}")
