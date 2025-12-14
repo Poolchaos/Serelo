@@ -48,6 +48,8 @@ openpyxl==3.1.2  # Excel template generation with data validation
 # AI/LLM integration (Release 0.5, expanded in Release 3.0)
 openai==1.12.0
 anthropic==0.39.0  # Claude 3.5 Sonnet support
+pinecone-client==2.2.4  # Vector database for semantic search (Phase 7)
+numpy==1.24.3  # Required for vector operations
 google-generativeai==0.8.3  # Gemini 1.5 Pro support
 tiktoken==0.5.2
 
