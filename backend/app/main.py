@@ -18,7 +18,7 @@ from slowapi.errors import RateLimitExceeded
 from fastapi_csrf_protect import CsrfProtect
 from fastapi_csrf_protect.exceptions import CsrfProtectError
 
-from app.api.v1 import auth, users, projects, sources, jobs, posts, events, admin_bulk, billing, links, social, incidents, test, status, organizations, invitations, prompt_templates, health, wordpress, analytics, white_label
+from app.api.v1 import auth, users, projects, sources, jobs, posts, events, admin_bulk, billing, links, social, incidents, test, status, organizations, invitations, prompt_templates, health, wordpress, analytics, white_label, citations
 from app.routers import templates
 from app.core.config import settings
 from app.core.csrf import csrf_settings
@@ -322,6 +322,7 @@ app.include_router(invitations.router, prefix="/api/v1")  # Organization invitat
 app.include_router(wordpress.router, prefix="/api/v1")  # WordPress integration (Release 2.1)
 app.include_router(analytics.router, prefix="/api/v1")  # Usage analytics and fair use monitoring (Phase 4)
 app.include_router(white_label.router, prefix="/api/v1")  # White-label and client management (Phase 5)
+app.include_router(citations.router, prefix="/api/v1")  # Citation tracking and source attribution (Phase 6)
 app.include_router(test.router, prefix="/api/v1")  # Test utilities for E2E testing
 
 
