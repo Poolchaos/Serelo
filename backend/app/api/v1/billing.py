@@ -21,7 +21,7 @@ from app.core.config import settings
 from app.db.mongodb import get_database
 from app.models.user import User, PyObjectId
 from app.models.billing import (
-    Subscription, PaymentTransaction, UsageRecord, PLAN_DEFINITIONS, PLAN_HIERARCHY
+    Subscription, PaymentTransaction, UsageRecord, PLAN_DEFINITIONS, PLAN_HIERARCHY, get_word_limit_for_plan
 )
 from app.schemas.billing import (
     PlanType, SubscriptionStatus, PaymentStatus,
@@ -587,7 +587,7 @@ async def verify_payment(
             # If upgrading from free plan, subtract the free plan's word limit
             # This prevents users from carrying over all their free usage
             if existing_plan_type == PlanType.FREE:
-                free_word_limit = PLAN_DEFINITIONS[PlanType.FREE]["word_limit"]
+                free_word_limit = get_word_limit_for_plan(PlanType.FREE)
                 current_words_used = max(0, current_words_used - free_word_limit)
         else:
             current_words_used = 0
