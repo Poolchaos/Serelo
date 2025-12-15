@@ -32,14 +32,6 @@ class UsageDataPoint(BaseModel):
     words_generated: int = Field(..., description="Words generated on this date")
 
 
-class UsageAnalytics(BaseModel):
-    """Usage analytics for current user."""
-    current_period: "CurrentPeriodUsage"
-    historical: List[UsageDataPoint] = Field(..., description="Daily usage for last 30 days")
-    projections: "UsageProjections"
-    fair_use: "FairUseInfo"
-
-
 class CurrentPeriodUsage(BaseModel):
     """Current billing period usage."""
     posts_generated: int = Field(..., description="Posts generated this billing cycle")
@@ -67,6 +59,14 @@ class FairUseInfo(BaseModel):
     multiplier: float = Field(..., description="Your usage as multiplier of median")
     is_throttled: bool = Field(..., description="Whether account is currently throttled")
     message: Optional[str] = Field(None, description="Status message or warning")
+
+
+class UsageAnalytics(BaseModel):
+    """Usage analytics for current user."""
+    current_period: CurrentPeriodUsage
+    historical: List[UsageDataPoint] = Field(..., description="Daily usage for last 30 days")
+    projections: UsageProjections
+    fair_use: FairUseInfo
 
 
 class TierStatistics(BaseModel):
