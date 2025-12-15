@@ -397,7 +397,8 @@ async def test_generate_post_ownership_enforcement(authenticated_client, test_pr
                 "email": "other@example.com",
                 "password": "SecurePass123!",
                 "first_name": "Other",
-                "last_name": "User"
+                "last_name": "User",
+                "accepted_terms": True
             },
         )
         assert register_response.status_code == 201
