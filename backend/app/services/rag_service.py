@@ -32,7 +32,7 @@ logger = logging.getLogger(__name__)
 
 class RAGService:
     """Service for retrieval-augmented generation operations with advanced features."""
-    
+
     def __init__(self):
         """Initialize RAG service."""
         self.use_advanced_retrieval = False  # Enable after Pinecone setup
@@ -288,7 +288,7 @@ class RAGService:
         except Exception as e:
             logger.error(f"Error in extract_section_from_location: {str(e)}", exc_info=True)
             raise
-    
+
     async def get_source_context_advanced(
         self,
         source_ids: List[str],
@@ -301,10 +301,10 @@ class RAGService:
     ) -> Dict[str, Any]:
         """
         Advanced source context retrieval using hybrid search and knowledge graph.
-        
+
         This method uses vector + keyword search to find the most relevant chunks,
         then enriches with knowledge graph data for better context.
-        
+
         Args:
             source_ids: List of source document IDs
             topic: Topic/title for the post
@@ -313,29 +313,29 @@ class RAGService:
             project_id: Project ID for knowledge graph
             max_tokens: Maximum token budget
             use_knowledge_graph: Whether to enrich with knowledge graph
-            
+
         Returns:
             Dictionary with enhanced context data
         """
         if not self.use_advanced_retrieval or not vector_db_service.pinecone_initialized:
             logger.info("Advanced retrieval not available, falling back to basic method")
             return await self.get_source_context(source_ids, topic, max_tokens)
-        
+
         try:
             db = get_database()
-            
+
             # Convert string IDs to ObjectIds
             object_ids = [ObjectId(sid) for sid in source_ids]
-            
+
             # Get source documents
             cursor = db.sources.find({
                 "_id": {"$in": object_ids},
                 "status": "parsed",
                 "parsedText": {"$exists": True, "$ne": None}
             })
-            
+
             sources = await cursor.to_list(length=None)
-            
+
             if not sources:
                 logger.warning(f"No parsed sources found for IDs: {source_ids}")
                 return {
@@ -347,16 +347,16 @@ class RAGService:
                     "method": "advanced",
                     "chunks_retrieved": 0
                 }
-            
+
             # Prepare documents for hybrid search
             documents = []
             for source in sources:
                 doc_id = str(source["_id"])
                 text = source.get("parsedText", "")
-                
+
                 # Chunk text for search
                 chunks = await vector_db_service.chunk_text(text, chunk_size=500, overlap=50)
-                
+
                 for i, chunk in enumerate(chunks):
                     chunk_id = vector_db_service.generate_chunk_id(doc_id, chunk, i)
                     documents.append({
@@ -366,9 +366,9 @@ class RAGService:
                         "filename": source.get("filename", f"Source {i+1}"),
                         "page_number": None  # Could extract from metadata
                     })
-            
+
             logger.info(f"Prepared {len(documents)} chunks from {len(sources)} documents")
-            
+
             # Hybrid search for relevant chunks
             search_results = await hybrid_search_service.search_with_fallback(
                 query=f"{topic}. {query}",
@@ -377,11 +377,11 @@ class RAGService:
                 top_k=20,  # Get top 20 chunks
                 filter_dict={"project_id": project_id} if project_id else None
             )
-            
+
             # Build combined text from search results
             combined_parts = []
             source_filenames = list(set(r.filename for r in search_results))
-            
+
             for i, result in enumerate(search_results, 1):
                 separator = (
                     f"\n\n{'=' * 60}\n"
@@ -391,9 +391,9 @@ class RAGService:
                     f"{'=' * 60}\n\n"
                 )
                 combined_parts.append(separator + result.text)
-            
+
             combined_text = "".join(combined_parts)
-            
+
             # Enrich with knowledge graph if enabled
             if use_knowledge_graph and project_id:
                 try:
@@ -406,23 +406,23 @@ class RAGService:
                     logger.info("Context enriched with knowledge graph data")
                 except Exception as e:
                     logger.warning(f"Knowledge graph enrichment failed: {str(e)}")
-            
+
             # Estimate token count and truncate if needed
             token_count = len(combined_text) // 4
             truncated = False
-            
+
             if token_count > max_tokens:
                 truncated = True
                 target_chars = max_tokens * 4
                 combined_text = combined_text[:target_chars] + "\n\n[...CONTENT TRUNCATED...]"
                 token_count = max_tokens
                 logger.info(f"Context truncated from {len(combined_text)} to {target_chars} chars")
-            
+
             logger.info(
                 f"Advanced retrieval: {len(search_results)} chunks, {token_count} tokens "
                 f"(truncated: {truncated})"
             )
-            
+
             return {
                 "sources": sources,
                 "combined_text": combined_text,
@@ -440,20 +440,20 @@ class RAGService:
                     for r in search_results[:5]  # Top 5 for debugging
                 ]
             }
-            
+
         except Exception as e:
             logger.error(f"Advanced retrieval failed: {str(e)}", exc_info=True)
             # Fallback to basic method
             return await self.get_source_context(source_ids, topic, max_tokens)
-    
+
     async def enable_advanced_retrieval(self, openai_api_key: str, pinecone_api_key: str) -> bool:
         """
         Enable advanced retrieval features by initializing vector database.
-        
+
         Args:
             openai_api_key: OpenAI API key for embeddings
             pinecone_api_key: Pinecone API key
-            
+
         Returns:
             True if successful
         """
@@ -463,15 +463,15 @@ class RAGService:
                 api_key=pinecone_api_key,
                 environment="us-east-1"
             )
-            
+
             if success:
                 self.use_advanced_retrieval = True
                 logger.info("Advanced RAG retrieval enabled")
                 return True
-            
+
             logger.warning("Failed to enable advanced retrieval")
             return False
-            
+
         except Exception as e:
             logger.error(f"Failed to enable advanced retrieval: {str(e)}", exc_info=True)
             return False

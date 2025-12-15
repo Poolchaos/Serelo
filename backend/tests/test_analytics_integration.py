@@ -22,7 +22,7 @@ class TestAuthenticationEventTracking:
     """Test analytics tracking for authentication events."""
 
     @patch('app.services.analytics.analytics_service.track')
-    async def test_user_signup_event_tracked(self, mock_track, authenticated_client, test_db):
+    async def test_user_signup_event_tracked(self, mock_track, async_client, test_db):
         """Verify user_signed_up event is tracked on registration."""
         # Arrange
         registration_data = {
@@ -30,13 +30,17 @@ class TestAuthenticationEventTracking:
             "password": "SecurePass123!",
             "first_name": "New",
             "last_name": "User",
+            "accepted_terms": True,  # Required field
             "captchaToken": "mock-token"  # Captcha disabled in tests via conftest.py
         }
 
         # Act
-        response = await authenticated_client.post("/api/v1/auth/register", json=registration_data)
+        response = await async_client.post("/api/v1/auth/register", json=registration_data)
 
         # Assert
+        if response.status_code != 201:
+            print(f"\n[DEBUG] Registration failed: {response.status_code}")
+            print(f"[DEBUG] Response: {response.text}")
         assert response.status_code == 201
         mock_track.assert_called_once()
         call_args = mock_track.call_args
