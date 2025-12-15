@@ -44,6 +44,7 @@ class TestDowngradeDetection:
             status=SubscriptionStatus.ACTIVE,
             words_used=30000,
             words_limit=PLAN_DEFINITIONS[PlanType.PRO]["word_limit"],
+            posts_limit=200,
             billing_cycle_start=now - timedelta(days=10),
             billing_cycle_end=now + timedelta(days=20),
             amount=799.00
@@ -108,6 +109,7 @@ class TestDowngradeDetection:
             status=SubscriptionStatus.ACTIVE,
             words_used=15000,
             words_limit=75000,
+            posts_limit=75,
             billing_cycle_end=now + timedelta(days=15)
         )
         result = await db.subscriptions.insert_one(starter_sub.dict())
@@ -142,6 +144,7 @@ class TestDowngradeDetection:
             status=SubscriptionStatus.ACTIVE,
             words_used=37500,
             words_limit=75000,
+            posts_limit=75,
             billing_cycle_end=now + timedelta(days=15)
         )
         result = await db.subscriptions.insert_one(starter_sub.dict())
@@ -166,6 +169,7 @@ class TestDowngradeDetection:
             status=SubscriptionStatus.ACTIVE,
             words_used=37500,  # Usage transferred
             words_limit=PLAN_DEFINITIONS[PlanType.PRO]["word_limit"],
+            posts_limit=200,
             billing_cycle_start=now,
             billing_cycle_end=now + timedelta(days=30)
         )
@@ -213,6 +217,7 @@ class TestDowngradePeriodEndProcessing:
             status=SubscriptionStatus.ACTIVE,
             words_used=75000,
             words_limit=PLAN_DEFINITIONS[PlanType.PRO]["word_limit"],
+            posts_limit=200,
             billing_cycle_start=now - timedelta(days=30),
             billing_cycle_end=yesterday,  # Period ended
             downgrade_to=PlanType.STARTER,
@@ -296,6 +301,7 @@ class TestDowngradePeriodEndProcessing:
             status=SubscriptionStatus.ACTIVE,
             words_used=150000,
             words_limit=PLAN_DEFINITIONS[PlanType.PRO]["word_limit"],
+            posts_limit=200,
             billing_cycle_end=now + timedelta(days=7),  # 7 days until downgrade
             downgrade_to=PlanType.STARTER
         )
@@ -332,6 +338,7 @@ class TestDowngradePeriodEndProcessing:
             status=SubscriptionStatus.ACTIVE,
             words_used=75000,
             words_limit=PLAN_DEFINITIONS[PlanType.PRO]["word_limit"],
+            posts_limit=200,
             billing_cycle_end=now + timedelta(days=10),
             downgrade_to=PlanType.STARTER,  # Scheduled downgrade
             amount=799.00
@@ -529,6 +536,7 @@ class TestDowngradeEdgeCases:
             status=SubscriptionStatus.ACTIVE,
             words_used=75000,
             words_limit=PLAN_DEFINITIONS[PlanType.PRO]["word_limit"],
+            posts_limit=200,
             billing_cycle_end=now + timedelta(days=10),
             downgrade_to=PlanType.STARTER,
             amount=799.00
@@ -562,6 +570,7 @@ class TestDowngradeEdgeCases:
             status=SubscriptionStatus.ACTIVE,
             words_used=75000,
             words_limit=PLAN_DEFINITIONS[PlanType.PRO]["word_limit"],
+            posts_limit=200,
             billing_cycle_end=now + timedelta(days=10),
             downgrade_to=PlanType.STARTER
         )
@@ -605,6 +614,7 @@ class TestDowngradeIntegration:
             status=SubscriptionStatus.ACTIVE,
             words_used=150000,
             words_limit=PLAN_DEFINITIONS[PlanType.PRO]["word_limit"],
+            posts_limit=200,
             billing_cycle_start=now - timedelta(days=20),
             billing_cycle_end=now + timedelta(days=10),
             amount=799.00

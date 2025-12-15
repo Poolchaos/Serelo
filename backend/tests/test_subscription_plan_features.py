@@ -43,6 +43,7 @@ class TestSubscriptionReactivation:
             cancel_at_period_end=True,  # Marked for cancellation
             words_used=15000,
             words_limit=75000,
+            posts_limit=75,
             billing_cycle_start=now - timedelta(days=15),
             billing_cycle_end=billing_cycle_end,
             next_billing_date=billing_cycle_end,
@@ -96,6 +97,7 @@ class TestSubscriptionReactivation:
             cancel_at_period_end=True,
             words_used=67500,
             words_limit=75000,
+            posts_limit=75,
             billing_cycle_end=billing_cycle_end,
             cancelled_at=now - timedelta(days=20)
         )
@@ -131,6 +133,7 @@ class TestPlanBasedUIData:
             status=SubscriptionStatus.ACTIVE,
             words_used=37500,
             words_limit=225000,
+            posts_limit=200,
             billing_cycle_start=now - timedelta(days=10),
             billing_cycle_end=now + timedelta(days=20),
             amount=999.00,
@@ -263,6 +266,7 @@ class TestPlanBasedFeatureGating:
             status=SubscriptionStatus.ACTIVE,
             words_used=15000,
             words_limit=15000,
+            posts_limit=10,
             billing_cycle_end=datetime.utcnow() + timedelta(days=30)
         )
 
@@ -313,6 +317,7 @@ class TestPlanBasedFeatureGating:
             status=SubscriptionStatus.ACTIVE,
             words_used=75000,
             words_limit=75000,
+            posts_limit=75,
             billing_cycle_end=datetime.utcnow() + timedelta(days=20)
         )
 
@@ -346,6 +351,7 @@ class TestPlanBasedFeatureGating:
             status=SubscriptionStatus.ACTIVE,
             words_used=150000,
             words_limit=225000,
+            posts_limit=200,
             billing_cycle_end=datetime.utcnow() + timedelta(days=20)
         )
 
@@ -380,6 +386,7 @@ class TestPlanDowngrades:
             status=SubscriptionStatus.ACTIVE,
             words_used=112500,
             words_limit=225000,
+            posts_limit=200,
             billing_cycle_end=now + timedelta(days=20)
         )
 
@@ -430,6 +437,7 @@ class TestPlanDowngrades:
             status=SubscriptionStatus.ACTIVE,
             words_used=75000,
             words_limit=225000,
+            posts_limit=200,
             billing_cycle_end=billing_cycle_end,
             downgrade_to=None  # No pending downgrade
         )
@@ -463,6 +471,7 @@ class TestPlanDowngrades:
             status=SubscriptionStatus.ACTIVE,
             words_used=150000,  # More than Starter's 50 limit
             words_limit=225000,
+            posts_limit=200,
             billing_cycle_end=datetime.utcnow() + timedelta(days=20)
         )
 
@@ -540,6 +549,7 @@ class TestCurrencyPricingDisplay:
             status=SubscriptionStatus.ACTIVE,
             words_used=15000,
             words_limit=75000,
+            posts_limit=75,
             billing_cycle_end=datetime.utcnow() + timedelta(days=20),
             amount=399.00,
             currency="ZAR"
@@ -608,6 +618,7 @@ class TestPlanLimitsEnforcement:
             status=SubscriptionStatus.ACTIVE,
             words_used=0,  # Should be reset
             words_limit=75000,
+            posts_limit=75,
             billing_cycle_start=now,  # New cycle started
             billing_cycle_end=new_cycle_end
         )
@@ -636,6 +647,7 @@ class TestPlanLimitsEnforcement:
             status=SubscriptionStatus.CANCELLED,
             words_used=150000,
             words_limit=225000,
+            posts_limit=200,
             billing_cycle_end=datetime.utcnow() - timedelta(days=5)  # Ended
         )
 
