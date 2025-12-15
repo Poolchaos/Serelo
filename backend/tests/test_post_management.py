@@ -493,6 +493,7 @@ async def test_regenerate_post_no_config(authenticated_client, test_project, tes
 
     response = await authenticated_client.post(
         f"/api/v1/posts/{manual_post_id}/regenerate",
+        json={}  # Empty body - all fields are optional
     )
 
     assert response.status_code == 400
@@ -537,6 +538,7 @@ async def test_regenerate_post_ownership_validation(authenticated_client, test_p
 
     response = await authenticated_client.post(
         f"/api/v1/posts/{other_post_id}/regenerate",
+        json={}  # Empty body - all fields are optional
     )
 
     assert response.status_code == 404  # Returns 404, not 403
