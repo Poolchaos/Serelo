@@ -50,9 +50,30 @@ class FairUseService:
 
     def __init__(self):
         """Initialize fair use service."""
-        self.db = get_database()
-        self.subscriptions_collection = self.db.subscriptions
-        self.usage_records_collection = self.db.usage_records
+        self._db = None
+        self._subscriptions_collection = None
+        self._usage_records_collection = None
+
+    @property
+    def db(self):
+        """Lazy initialization of database connection."""
+        if self._db is None:
+            self._db = get_database()
+        return self._db
+
+    @property
+    def subscriptions_collection(self):
+        """Lazy initialization of subscriptions collection."""
+        if self._subscriptions_collection is None:
+            self._subscriptions_collection = self.db.subscriptions
+        return self._subscriptions_collection
+
+    @property
+    def usage_records_collection(self):
+        """Lazy initialization of usage records collection."""
+        if self._usage_records_collection is None:
+            self._usage_records_collection = self.db.usage_records
+        return self._usage_records_collection
 
     async def get_usage_statistics(
         self,

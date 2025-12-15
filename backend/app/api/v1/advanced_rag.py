@@ -17,8 +17,7 @@ from datetime import datetime
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
 
-from app.core.auth import get_current_active_user
-from app.models.user import User
+from app.api.v1.users import get_current_user
 from app.services.vector_db_service import vector_db_service
 from app.services.hybrid_search_service import hybrid_search_service
 from app.services.knowledge_graph_service import knowledge_graph_service, EntityType, RelationType
@@ -120,7 +119,7 @@ class CacheStatsResponse(BaseModel):
 @router.post("/vectorize", response_model=VectorizeResponse)
 async def vectorize_document(
     request: VectorizeDocumentRequest,
-    current_user: User = Depends(get_current_active_user)
+    current_user: dict = Depends(get_current_user)
 ):
     """
     Vectorize a document and store embeddings in Pinecone.
@@ -198,7 +197,7 @@ async def vectorize_document(
 @router.post("/search", response_model=SearchResponse)
 async def hybrid_search(
     request: SearchRequest,
-    current_user: User = Depends(get_current_active_user)
+    current_user: dict = Depends(get_current_user)
 ):
     """
     Perform hybrid vector + keyword search across documents.
@@ -281,7 +280,7 @@ async def hybrid_search(
 @router.post("/extract-entities", response_model=ExtractEntitiesResponse)
 async def extract_entities(
     request: ExtractEntitiesRequest,
-    current_user: User = Depends(get_current_active_user)
+    current_user: dict = Depends(get_current_user)
 ):
     """
     Extract entities and relationships from text for knowledge graph.
@@ -350,7 +349,7 @@ async def extract_entities(
 @router.post("/knowledge-graph/query")
 async def query_knowledge_graph(
     request: KnowledgeGraphQueryRequest,
-    current_user: User = Depends(get_current_active_user)
+    current_user: dict = Depends(get_current_user)
 ):
     """
     Query knowledge graph to find related entities.
@@ -383,7 +382,7 @@ async def query_knowledge_graph(
 
 @router.get("/cache/stats", response_model=CacheStatsResponse)
 async def get_cache_stats(
-    current_user: User = Depends(get_current_active_user)
+    current_user: dict = Depends(get_current_user)
 ):
     """
     Get semantic cache statistics.
@@ -420,7 +419,7 @@ async def get_cache_stats(
 
 @router.get("/stats")
 async def get_advanced_rag_stats(
-    current_user: User = Depends(get_current_active_user)
+    current_user: dict = Depends(get_current_user)
 ):
     """
     Get overall Advanced RAG statistics.
