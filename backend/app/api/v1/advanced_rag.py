@@ -123,7 +123,7 @@ async def vectorize_document(
 ):
     """
     Vectorize a document and store embeddings in Pinecone.
-    
+
     This endpoint chunks the document and generates vector embeddings
     for semantic search.
     """
@@ -133,36 +133,36 @@ async def vectorize_document(
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
                 detail="Vector database not initialized"
             )
-        
+
         # Get document from MongoDB
         db = get_database()
         from bson import ObjectId
-        
+
         document = await db.sources.find_one({
             "_id": ObjectId(request.document_id),
             "status": "parsed"
         })
-        
+
         if not document:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail="Document not found or not parsed"
             )
-        
+
         # Check user has access to project
         # TODO: Add project permission check
-        
+
         text = document.get("parsedText", "")
         if not text:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="Document has no parsed text"
             )
-        
+
         # Vectorize document
         from app.services.llm_service import llm_service
         openai_client = await llm_service.get_openai_client()
-        
+
         result = await vector_db_service.upsert_document(
             document_id=request.document_id,
             text=text,
@@ -177,13 +177,13 @@ async def vectorize_document(
             chunk_size=request.chunk_size,
             overlap=request.overlap
         )
-        
+
         return VectorizeResponse(
             document_id=request.document_id,
             chunks_processed=result["chunks_processed"],
             message=f"Document vectorized successfully: {result['chunks_processed']} chunks"
         )
-        
+
     except HTTPException:
         raise
     except Exception as e:
@@ -201,7 +201,7 @@ async def hybrid_search(
 ):
     """
     Perform hybrid vector + keyword search across documents.
-    
+
     Combines semantic similarity (vector search) with keyword matching
     for optimal results.
     """
@@ -209,14 +209,14 @@ async def hybrid_search(
         # Get user's documents for keyword search
         db = get_database()
         from bson import ObjectId
-        
+
         query_filter = {"status": "parsed"}
         if request.project_id:
             query_filter["projectId"] = ObjectId(request.project_id)
-        
+
         cursor = db.sources.find(query_filter)
         documents_list = await cursor.to_list(length=100)  # Limit to 100 docs
-        
+
         # Prepare documents for search
         documents = []
         for doc in documents_list:
@@ -228,11 +228,11 @@ async def hybrid_search(
                     "text": text,
                     "filename": doc.get("filename", "Unknown")
                 })
-        
+
         # Perform hybrid search
         from app.services.llm_service import llm_service
         openai_client = await llm_service.get_openai_client()
-        
+
         results = await hybrid_search_service.search(
             query=request.query,
             documents=documents,
@@ -243,14 +243,14 @@ async def hybrid_search(
             use_vector=request.use_vector,
             use_keyword=request.use_keyword
         )
-        
+
         # Determine method used
         method = "hybrid"
         if not request.use_vector:
             method = "keyword-only"
         elif not request.use_keyword:
             method = "vector-only"
-        
+
         return SearchResponse(
             results=[
                 SearchResultResponse(
@@ -268,7 +268,7 @@ async def hybrid_search(
             total_results=len(results),
             method=method
         )
-        
+
     except Exception as e:
         logger.error(f"Search failed: {str(e)}", exc_info=True)
         raise HTTPException(
@@ -284,7 +284,7 @@ async def extract_entities(
 ):
     """
     Extract entities and relationships from text for knowledge graph.
-    
+
     Identifies people, organizations, locations, and their relationships.
     """
     try:
@@ -294,14 +294,14 @@ async def extract_entities(
             document_id=request.document_id,
             project_id=request.project_id
         )
-        
+
         # Extract relationships
         relationships = await knowledge_graph_service.extract_relationships(
             text=request.text,
             entities=entities,
             document_id=request.document_id
         )
-        
+
         # Store in database
         if entities or relationships:
             result = await knowledge_graph_service.store_graph(
@@ -309,12 +309,12 @@ async def extract_entities(
                 relationships=relationships,
                 project_id=request.project_id
             )
-            
+
             logger.info(
                 f"Stored knowledge graph: {result['entities']} entities, "
                 f"{result['relationships']} relationships"
             )
-        
+
         return ExtractEntitiesResponse(
             entities=[
                 EntityResponse(
@@ -337,7 +337,7 @@ async def extract_entities(
             total_entities=len(entities),
             total_relationships=len(relationships)
         )
-        
+
     except Exception as e:
         logger.error(f"Entity extraction failed: {str(e)}", exc_info=True)
         raise HTTPException(
@@ -353,7 +353,7 @@ async def query_knowledge_graph(
 ):
     """
     Query knowledge graph to find related entities.
-    
+
     Performs breadth-first search to find entities connected to the
     starting entity within the specified depth.
     """
@@ -362,7 +362,7 @@ async def query_knowledge_graph(
             entity_id=request.entity_id,
             max_depth=request.max_depth
         )
-        
+
         return {
             "entity_id": request.entity_id,
             "max_depth": request.max_depth,
@@ -371,7 +371,7 @@ async def query_knowledge_graph(
             "total_entities": len(result["entities"]),
             "total_relationships": len(result["relationships"])
         }
-        
+
     except Exception as e:
         logger.error(f"Knowledge graph query failed: {str(e)}", exc_info=True)
         raise HTTPException(
@@ -386,12 +386,12 @@ async def get_cache_stats(
 ):
     """
     Get semantic cache statistics.
-    
+
     Returns cache usage metrics including hit rate and total cached responses.
     """
     try:
         stats = await semantic_cache_service.get_stats()
-        
+
         # Calculate hit rate if we have the data
         hit_rate = None
         if stats.get("total_accesses") and stats.get("total_cached_responses"):
@@ -400,7 +400,7 @@ async def get_cache_stats(
                 stats["total_accesses"] / (stats["total_cached_responses"] * 2),
                 1.0
             )
-        
+
         return CacheStatsResponse(
             enabled=stats.get("enabled", False),
             total_cached_responses=stats.get("total_cached_responses"),
@@ -408,7 +408,7 @@ async def get_cache_stats(
             total_accesses=stats.get("total_accesses"),
             hit_rate=hit_rate
         )
-        
+
     except Exception as e:
         logger.error(f"Failed to get cache stats: {str(e)}", exc_info=True)
         raise HTTPException(
@@ -423,18 +423,18 @@ async def get_advanced_rag_stats(
 ):
     """
     Get overall Advanced RAG statistics.
-    
+
     Returns stats for vector DB, knowledge graph, and semantic cache.
     """
     try:
         vector_stats = await vector_db_service.get_stats()
         cache_stats = await semantic_cache_service.get_stats()
-        
+
         # Get knowledge graph stats
         db = get_database()
         entity_count = await db.knowledge_graph_entities.count_documents({})
         relationship_count = await db.knowledge_graph_relationships.count_documents({})
-        
+
         return {
             "vector_database": vector_stats,
             "knowledge_graph": {
@@ -444,7 +444,7 @@ async def get_advanced_rag_stats(
             "semantic_cache": cache_stats,
             "advanced_retrieval_enabled": rag_service.use_advanced_retrieval
         }
-        
+
     except Exception as e:
         logger.error(f"Failed to get stats: {str(e)}", exc_info=True)
         raise HTTPException(

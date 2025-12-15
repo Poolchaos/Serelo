@@ -8,8 +8,8 @@ This document covers Phase 5 (White-Label Agency Features) and Phase 6 (Citation
 
 ## Phase 5: White-Label Agency Features ✅
 
-**Status**: COMPLETE (pre-existing implementation)  
-**Investment**: $0 (already built)  
+**Status**: COMPLETE (pre-existing implementation)
+**Investment**: $0 (already built)
 **Target ROI**: +50% ARPU ($149 → $224/month)
 
 ### Features Implemented
@@ -45,7 +45,7 @@ This document covers Phase 5 (White-Label Agency Features) and Phase 6 (Citation
 - `POST /white-label/clients/{client_id}/allocate-quota` - Allocate posts
 
 #### 4. AGENCY Plan Tier
-**Pricing**: R4,499/month (~$224 USD)  
+**Pricing**: R4,499/month (~$224 USD)
 **Markup**: +50% over BUSINESS tier
 
 **Features**:
@@ -70,7 +70,7 @@ This document covers Phase 5 (White-Label Agency Features) and Phase 6 (Citation
   name: "Acme Digital Agency",
   slug: "acme-digital",
   plan: "agency",
-  
+
   // White-label configuration
   branding: {
     logo_url: "https://cdn.example.com/logo.png",
@@ -81,7 +81,7 @@ This document covers Phase 5 (White-Label Agency Features) and Phase 6 (Citation
   },
   custom_domain: "content.acmedigital.com",
   white_label_enabled: true,
-  
+
   created_at: ISODate("2025-01-01T00:00:00Z")
 }
 ```
@@ -93,18 +93,18 @@ This document covers Phase 5 (White-Label Agency Features) and Phase 6 (Citation
   organization_id: ObjectId("org_id"),
   name: "Client Alpha Corp",
   slug: "alpha-corp",
-  
+
   // Isolation & quotas
   isolated_workspace: true,
   posts_quota: 50,        // Allocated from org quota
   posts_used: 12,         // Current usage
-  
+
   // Client-specific integrations
   wordpress_sites: [
     ObjectId("wp_site_1"),
     ObjectId("wp_site_2")
   ],
-  
+
   created_by: ObjectId("user_id"),
   created_at: ISODate("2025-01-15T00:00:00Z"),
   archived: false
@@ -171,11 +171,11 @@ await fetch(`/api/v1/white-label/clients/${clientId}/allocate-quota`, {
 # Via API or database directly
 db.organizations.updateOne(
   { _id: ObjectId("org_id") },
-  { 
-    $set: { 
+  {
+    $set: {
       white_label_enabled: true,
       plan: "agency"
-    } 
+    }
   }
 )
 ```
@@ -231,8 +231,8 @@ db.organizations.updateOne(
 
 ## Phase 6: Citation Tracking & Source Attribution ✅
 
-**Status**: COMPLETE (just implemented)  
-**Investment**: $15k-$20k (1 FTE × 1 month)  
+**Status**: COMPLETE (just implemented)
+**Investment**: $15k-$20k (1 FTE × 1 month)
 **Target ROI**: Enables legal/medical vertical (+200-300% premium pricing)
 
 ### Features Implemented
@@ -436,7 +436,7 @@ await db.posts.insert_one({
 
 **Example Output**:
 ```markdown
-The court found that negligence was established.[^1] 
+The court found that negligence was established.[^1]
 This precedent has been cited in multiple cases.[^2]
 
 ## Sources
@@ -616,7 +616,7 @@ Add to user/org settings:
 - ✅ Premium tier conversion: 15-25%
 
 ### Combined ROI
-**Investment**: $15k-$20k (Phase 6 only, Phase 5 pre-existing)  
+**Investment**: $15k-$20k (Phase 6 only, Phase 5 pre-existing)
 **Expected Return** (Annual):
 - Agency tier: $135k-$270k ARR
 - Legal/medical premium: $240k-$1.2M ARR

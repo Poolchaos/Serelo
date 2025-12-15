@@ -71,14 +71,14 @@ async def add_citations(
 ) -> ContentWithCitations:
     """
     Add inline citations and footnotes to generated content.
-    
+
     Transforms plain content into content with citation markers [^1], [^2], etc.
     and generates a formatted footnotes section.
-    
+
     Args:
         request: Content and citations to add
         current_user: Authenticated user
-        
+
     Returns:
         ContentWithCitations with inline markers and footnotes
     """
@@ -96,21 +96,21 @@ async def add_citations(
             )
             for c in request.citations
         ]
-        
+
         # Add citations to content
         result = citation_tracker.add_citations_to_content(
             content=request.content,
             citations=citations,
             format_style=request.format_style
         )
-        
+
         logger.info(
             f"Added {len(citations)} citations to content for user {current_user['_id']}, "
             f"format: {request.format_style}"
         )
-        
+
         return result
-        
+
     except Exception as e:
         logger.error(f"Failed to add citations: {e}", exc_info=True)
         raise HTTPException(
@@ -134,39 +134,39 @@ async def validate_citations(
 ) -> CitationValidationResponse:
     """
     Validate citations against project source documents.
-    
+
     Checks:
     - Source documents exist
     - Page numbers are valid
     - Confidence scores are acceptable
-    
+
     Args:
         request: Citations and project ID
         current_user: Authenticated user
-        
+
     Returns:
         Validation results with errors
     """
     db = get_database()
     user_id = ObjectId(current_user["_id"])
-    
+
     # Get project and verify ownership
     project = await db.projects.find_one({
         "_id": ObjectId(request.project_id),
         "userId": user_id
     })
-    
+
     if not project:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Project not found"
         )
-    
+
     # Get source documents
     sources = await db.sources.find({
         "projectId": ObjectId(request.project_id)
     }).to_list(None)
-    
+
     # Format sources for validation
     source_docs = [
         {
@@ -176,7 +176,7 @@ async def validate_citations(
         }
         for source in sources
     ]
-    
+
     # Convert request citations to Citation objects
     citations = [
         citation_tracker.create_citation(
@@ -190,18 +190,18 @@ async def validate_citations(
         )
         for c in request.citations
     ]
-    
+
     # Validate
     valid_citations, errors = citation_tracker.validate_citations(
         citations=citations,
         source_documents=source_docs
     )
-    
+
     logger.info(
         f"Validated {len(citations)} citations for project {request.project_id}: "
         f"{len(valid_citations)} valid, {len(errors)} errors"
     )
-    
+
     return CitationValidationResponse(
         valid=len(errors) == 0,
         valid_citations=[c.dict() for c in valid_citations],
@@ -222,7 +222,7 @@ async def get_citation_formats(
 ) -> List[dict]:
     """
     Get list of available citation formats with descriptions.
-    
+
     Returns:
         List of citation formats
     """
@@ -258,7 +258,7 @@ async def get_citation_formats(
             "example": "[^1]: research.pdf at 12."
         }
     ]
-    
+
     return formats
 
 
@@ -279,16 +279,16 @@ async def extract_citations(
 ) -> List[dict]:
     """
     Automatically extract citations from content by matching to sources.
-    
+
     **Note**: This is an experimental feature that requires semantic
     similarity models. Currently returns placeholder implementation.
-    
+
     Args:
         content: Generated content to analyze
         project_id: Project ID containing sources
         min_confidence: Minimum confidence threshold
         current_user: Authenticated user
-        
+
     Returns:
         List of automatically extracted citations
     """

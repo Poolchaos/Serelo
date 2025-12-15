@@ -36,34 +36,34 @@ router = APIRouter(prefix="/organizations", tags=["Organizations"])
 
 async def get_user_organization_role(user_id: str, organization_id: str) -> tuple[OrganizationMemberRole, dict]:
     """Get user's role in organization and org document.
-    
+
     Args:
         user_id: User ID
         organization_id: Organization ID
-        
+
     Returns:
         Tuple of (role, organization_document)
-        
+
     Raises:
         HTTPException: If not a member
     """
     db = get_database()
     org_service = OrganizationService(db)
-    
+
     org = await org_service.get_organization(organization_id)
     if not org:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Organization not found"
         )
-    
+
     member = await org_service.get_member(organization_id, user_id)
     if not member:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Not a member of this organization"
         )
-    
+
     return member.role, org
 
 

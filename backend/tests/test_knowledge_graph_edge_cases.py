@@ -25,18 +25,18 @@ def mock_db():
     db.knowledge_graph_entities.find = Mock()
     db.knowledge_graph_entities.find_one = AsyncMock()
     db.knowledge_graph_entities.count_documents = AsyncMock(return_value=100)
-    
+
     db.knowledge_graph_relationships = Mock()
     db.knowledge_graph_relationships.update_one = AsyncMock()
     db.knowledge_graph_relationships.find = Mock()
     db.knowledge_graph_relationships.count_documents = AsyncMock(return_value=50)
-    
+
     return db
 
 
 class TestKnowledgeGraphEdgeCases:
     """Edge case tests for KnowledgeGraphService."""
-    
+
     @pytest.mark.asyncio
     async def test_extract_entities_ambiguous_names(self):
         """Test extraction when same name could be different types."""
@@ -46,19 +46,19 @@ class TestKnowledgeGraphEdgeCases:
         The Apple store in New York is busy.
         Apple is a fruit.
         """
-        
+
         entities = await knowledge_graph_service.extract_entities(
             text=text,
             document_id="doc_123",
             project_id="proj_456"
         )
-        
+
         # Should extract multiple entities even with ambiguous "Apple"
         assert len(entities) > 0
         # May find both ORGANIZATION (Apple Inc.) and other contexts
         entity_names = [e.name.lower() for e in entities]
         assert any('apple' in name for name in entity_names)
-    
+
     @pytest.mark.asyncio
     async def test_extract_entities_unicode_names(self):
         """Test extraction with unicode and non-Latin characters."""
@@ -67,34 +67,34 @@ class TestKnowledgeGraphEdgeCases:
         François Müller works at Zürich University.
         الرياض (Riyadh) is a major city.
         """
-        
+
         entities = await knowledge_graph_service.extract_entities(
             text=text,
             document_id="doc_123",
             project_id="proj_456"
         )
-        
+
         # Should extract entities even with unicode
         assert len(entities) >= 0  # May vary based on pattern matching
-    
+
     @pytest.mark.asyncio
     async def test_extract_entities_very_long_names(self):
         """Test extraction with extremely long entity names."""
         text = """
-        The International Union of Pure and Applied Chemistry Working Group 
+        The International Union of Pure and Applied Chemistry Working Group
         on Standardization of Chemical Nomenclature and Terminology met yesterday.
         Dr. Johann Wolfgang von Goethe-Schiller-Institut-München founded the research center.
         """
-        
+
         entities = await knowledge_graph_service.extract_entities(
             text=text,
             document_id="doc_123",
             project_id="proj_456"
         )
-        
+
         # Should handle long names (though may truncate)
         assert isinstance(entities, list)
-    
+
     @pytest.mark.asyncio
     async def test_extract_entities_malformed_text(self):
         """Test extraction from text with HTML, code, special formatting."""
@@ -106,19 +106,19 @@ class TestKnowledgeGraphEdgeCases:
         </div>
         Visit: https://example.com/path?query=test
         """
-        
+
         entities = await knowledge_graph_service.extract_entities(
             text=text,
             document_id="doc_123",
             project_id="proj_456"
         )
-        
+
         # Should extract despite HTML/code
         assert isinstance(entities, list)
         # Should still find "John Smith" and "Google"
         entity_names = [e.name for e in entities]
         assert any('John Smith' in name or 'Google' in name for name in entity_names)
-    
+
     @pytest.mark.asyncio
     async def test_extract_entities_empty_text(self):
         """Test extraction from empty or whitespace-only text."""
@@ -127,17 +127,17 @@ class TestKnowledgeGraphEdgeCases:
             document_id="doc_123",
             project_id="proj_456"
         )
-        
+
         assert entities == []
-        
+
         entities = await knowledge_graph_service.extract_entities(
             text="   \n\n\t  ",
             document_id="doc_123",
             project_id="proj_456"
         )
-        
+
         assert entities == []
-    
+
     @pytest.mark.asyncio
     async def test_extract_entities_massive_text(self):
         """Test extraction from very large text (10MB+)."""
@@ -146,18 +146,18 @@ class TestKnowledgeGraphEdgeCases:
         John Smith works at Google in California.
         Jane Doe founded StartupCo in 2020.
         """ * 50000  # ~10MB
-        
+
         entities = await knowledge_graph_service.extract_entities(
             text=huge_text,
             document_id="doc_123",
             project_id="proj_456"
         )
-        
+
         # Should handle large text without crashing
         assert isinstance(entities, list)
         # Should still extract entities
         assert len(entities) > 0
-    
+
     @pytest.mark.asyncio
     async def test_extract_relationships_circular_references(self):
         """Test handling of circular relationship patterns."""
@@ -166,43 +166,43 @@ class TestKnowledgeGraphEdgeCases:
         Company B founded Company C.
         Company C founded Company A.
         """
-        
+
         entities = await knowledge_graph_service.extract_entities(
             text=text,
             document_id="doc_123",
             project_id="proj_456"
         )
-        
+
         relationships = await knowledge_graph_service.extract_relationships(
             text=text,
             entities=entities,
             document_id="doc_123"
         )
-        
+
         # Should extract relationships even if circular
         assert isinstance(relationships, list)
-    
+
     @pytest.mark.asyncio
     async def test_extract_relationships_self_reference(self):
         """Test that self-referencing relationships are filtered."""
         text = "Google announced Google products."
-        
+
         entities = await knowledge_graph_service.extract_entities(
             text=text,
             document_id="doc_123",
             project_id="proj_456"
         )
-        
+
         relationships = await knowledge_graph_service.extract_relationships(
             text=text,
             entities=entities,
             document_id="doc_123"
         )
-        
+
         # Should not have any self-references (from_id == to_id)
         for rel in relationships:
             assert rel.from_entity_id != rel.to_entity_id
-    
+
     @pytest.mark.asyncio
     async def test_extract_relationships_ambiguous_references(self):
         """Test relationship extraction with ambiguous entity references."""
@@ -211,22 +211,22 @@ class TestKnowledgeGraphEdgeCases:
         He founded it in 1976.
         Steve also worked there.
         """
-        
+
         entities = await knowledge_graph_service.extract_entities(
             text=text,
             document_id="doc_123",
             project_id="proj_456"
         )
-        
+
         relationships = await knowledge_graph_service.extract_relationships(
             text=text,
             entities=entities,
             document_id="doc_123"
         )
-        
+
         # Should extract some relationships despite pronouns
         assert isinstance(relationships, list)
-    
+
     @pytest.mark.asyncio
     async def test_concurrent_entity_extraction(self, mock_db):
         """Test concurrent entity extraction from multiple documents."""
@@ -234,7 +234,7 @@ class TestKnowledgeGraphEdgeCases:
             f"Document {i}: Person {i} works at Company {i}"
             for i in range(20)
         ]
-        
+
         tasks = [
             knowledge_graph_service.extract_entities(
                 text=text,
@@ -243,76 +243,76 @@ class TestKnowledgeGraphEdgeCases:
             )
             for i, text in enumerate(texts)
         ]
-        
+
         results = await asyncio.gather(*tasks, return_exceptions=True)
-        
+
         # All should complete
         assert len(results) == 20
         assert all(not isinstance(r, Exception) for r in results)
         assert all(isinstance(r, list) for r in results)
-    
+
     @pytest.mark.asyncio
     async def test_store_graph_duplicate_entities(self, mock_db):
         """Test storing graph with duplicate entity names."""
         # Skip - requires full database integration
         pytest.skip("Requires database integration test")
-    
+
     @pytest.mark.asyncio
     async def test_store_graph_10k_entities(self, mock_db):
         """Test storing very large graph (10,000 entities)."""
         # Skip - integration test, too slow
         pytest.skip("Integration test - performance test")
-    
+
     @pytest.mark.asyncio
     async def test_get_related_entities_deep_graph(self, mock_db):
         """Test querying graph with max_depth > 5."""
         # Skip - requires database integration
         pytest.skip("Requires database integration test")
-    
+
     @pytest.mark.asyncio
     async def test_get_related_entities_large_fanout(self, mock_db):
         """Test querying entity with 1000+ direct relationships."""
         # Skip - requires database integration
         pytest.skip("Requires database integration test")
-    
+
     @pytest.mark.asyncio
     async def test_enrich_context_no_entities_found(self):
         """Test context enrichment when no entities match."""
         # Skip - requires database integration
         pytest.skip("Requires database integration test")
-    
+
     @pytest.mark.asyncio
     async def test_enrich_context_very_large_base(self):
         """Test enrichment when base context is already very large."""
         # Skip - integration test, too slow
         pytest.skip("Integration test - performance test")
-    
+
     @pytest.mark.asyncio
     async def test_entity_id_generation_consistency(self):
         """Test that entity IDs are generated consistently."""
         text = "John Smith works at Google."
-        
+
         entities1 = await knowledge_graph_service.extract_entities(
             text=text,
             document_id="doc1",
             project_id="proj1"
         )
-        
+
         entities2 = await knowledge_graph_service.extract_entities(
             text=text,
             document_id="doc2",
             project_id="proj1"
         )
-        
+
         # Same entities should get same IDs
         names1 = {e.name: e.entity_id for e in entities1}
         names2 = {e.name: e.entity_id for e in entities2}
-        
+
         for name in names1:
             if name in names2:
                 # IDs should match for same name (case-insensitive)
                 assert names1[name].lower() == names2[name].lower()
-    
+
     @pytest.mark.asyncio
     async def test_extract_entities_mixed_date_formats(self):
         """Test extraction of dates in various formats."""
@@ -323,13 +323,13 @@ class TestKnowledgeGraphEdgeCases:
         Conference in Jan 15, 24
         Started on 15th January 2024
         """
-        
+
         entities = await knowledge_graph_service.extract_entities(
             text=text,
             document_id="doc_123",
             project_id="proj_456"
         )
-        
+
         # Should extract date entities
         date_entities = [e for e in entities if e.type == EntityType.DATE]
         # May find multiple date formats

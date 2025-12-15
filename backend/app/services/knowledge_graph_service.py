@@ -77,15 +77,15 @@ class Relationship(BaseModel):
 
 class KnowledgeGraphService:
     """Service for building and querying knowledge graphs."""
-    
+
     def __init__(self):
         """Initialize knowledge graph service."""
         self.entity_patterns = self._build_entity_patterns()
-    
+
     def _build_entity_patterns(self) -> Dict[EntityType, List[re.Pattern]]:
         """
         Build regex patterns for entity extraction.
-        
+
         Returns:
             Dictionary of entity types to regex patterns
         """
@@ -110,7 +110,7 @@ class KnowledgeGraphService:
                 re.compile(r'\b(?:iPhone|iPad|Windows|macOS|Linux|Android)\b')
             ]
         }
-    
+
     async def extract_entities(
         self,
         text: str,
@@ -119,33 +119,33 @@ class KnowledgeGraphService:
     ) -> List[Entity]:
         """
         Extract entities from text using pattern matching and NLP.
-        
+
         Args:
             text: Text to analyze
             document_id: Source document ID
             project_id: Project ID
-            
+
         Returns:
             List of extracted entities
         """
         entities = []
         seen_names: Set[str] = set()
-        
+
         try:
             # Extract using patterns
             for entity_type, patterns in self.entity_patterns.items():
                 for pattern in patterns:
                     matches = pattern.finditer(text)
-                    
+
                     for match in matches:
                         name = match.group(0).strip()
-                        
+
                         # Skip duplicates
                         if name.lower() in seen_names:
                             continue
-                        
+
                         seen_names.add(name.lower())
-                        
+
                         # Create entity
                         entity = Entity(
                             entity_id=self._generate_entity_id(name),
@@ -157,29 +157,29 @@ class KnowledgeGraphService:
                             created_at=datetime.utcnow().isoformat(),
                             updated_at=datetime.utcnow().isoformat()
                         )
-                        
+
                         entities.append(entity)
-            
+
             logger.info(f"Extracted {len(entities)} entities from document {document_id}")
             return entities
-            
+
         except Exception as e:
             logger.error(f"Entity extraction failed: {str(e)}", exc_info=True)
             return []
-    
+
     def _generate_entity_id(self, name: str) -> str:
         """
         Generate unique entity ID from name.
-        
+
         Args:
             name: Entity name
-            
+
         Returns:
             Entity ID
         """
         import hashlib
         return f"entity_{hashlib.md5(name.lower().encode()).hexdigest()[:12]}"
-    
+
     async def extract_relationships(
         self,
         text: str,
@@ -188,21 +188,21 @@ class KnowledgeGraphService:
     ) -> List[Relationship]:
         """
         Extract relationships between entities.
-        
+
         Args:
             text: Text to analyze
             entities: Extracted entities
             document_id: Source document ID
-            
+
         Returns:
             List of relationships
         """
         relationships = []
-        
+
         try:
             # Build entity name to ID mapping
             entity_map = {e.name.lower(): e.entity_id for e in entities}
-            
+
             # Relationship patterns
             patterns = [
                 (r'(.+?)\s+works?\s+(?:at|for)\s+(.+)', RelationType.WORKS_AT, 0.8),
@@ -212,20 +212,20 @@ class KnowledgeGraphService:
                 (r'(.+?)\s+collaborated\s+with\s+(.+)', RelationType.COLLABORATED_WITH, 0.7),
                 (r'(.+?)\s+mentions?\s+(.+)', RelationType.MENTIONS, 0.6)
             ]
-            
+
             # Extract relationships
             for pattern_str, rel_type, confidence in patterns:
                 pattern = re.compile(pattern_str, re.IGNORECASE)
                 matches = pattern.finditer(text)
-                
+
                 for match in matches:
                     source_text = match.group(1).strip()
                     target_text = match.group(2).strip()
-                    
+
                     # Find matching entities
                     source_id = entity_map.get(source_text.lower())
                     target_id = entity_map.get(target_text.lower())
-                    
+
                     if source_id and target_id and source_id != target_id:
                         relationship = Relationship(
                             relationship_id=f"rel_{source_id}_{target_id}_{rel_type.value}",
@@ -237,16 +237,16 @@ class KnowledgeGraphService:
                             context=match.group(0)[:200],
                             created_at=datetime.utcnow().isoformat()
                         )
-                        
+
                         relationships.append(relationship)
-            
+
             logger.info(f"Extracted {len(relationships)} relationships from document {document_id}")
             return relationships
-            
+
         except Exception as e:
             logger.error(f"Relationship extraction failed: {str(e)}", exc_info=True)
             return []
-    
+
     async def store_graph(
         self,
         entities: List[Entity],
@@ -255,18 +255,18 @@ class KnowledgeGraphService:
     ) -> Dict[str, int]:
         """
         Store knowledge graph in MongoDB.
-        
+
         Args:
             entities: Entities to store
             relationships: Relationships to store
             project_id: Project ID
-            
+
         Returns:
             Summary of stored items
         """
         try:
             db = get_database()
-            
+
             # Upsert entities
             entities_upserted = 0
             for entity in entities:
@@ -293,7 +293,7 @@ class KnowledgeGraphService:
                 )
                 if result.upserted_id or result.modified_count > 0:
                     entities_upserted += 1
-            
+
             # Upsert relationships
             relationships_upserted = 0
             for rel in relationships:
@@ -319,21 +319,21 @@ class KnowledgeGraphService:
                 )
                 if result.upserted_id or result.modified_count > 0:
                     relationships_upserted += 1
-            
+
             logger.info(
                 f"Stored knowledge graph: {entities_upserted} entities, "
                 f"{relationships_upserted} relationships"
             )
-            
+
             return {
                 "entities": entities_upserted,
                 "relationships": relationships_upserted
             }
-            
+
         except Exception as e:
             logger.error(f"Failed to store knowledge graph: {str(e)}", exc_info=True)
             return {"entities": 0, "relationships": 0}
-    
+
     async def get_related_entities(
         self,
         entity_id: str,
@@ -341,27 +341,27 @@ class KnowledgeGraphService:
     ) -> Dict[str, Any]:
         """
         Get entities related to a given entity (breadth-first search).
-        
+
         Args:
             entity_id: Starting entity ID
             max_depth: Maximum relationship depth
-            
+
         Returns:
             Dictionary with entities and relationships
         """
         try:
             db = get_database()
-            
+
             visited_entities: Set[str] = {entity_id}
             related_entities = []
             related_relationships = []
-            
+
             current_level = [entity_id]
-            
+
             for depth in range(max_depth):
                 if not current_level:
                     break
-                
+
                 # Find relationships from current level
                 cursor = db.knowledge_graph_relationships.find({
                     "$or": [
@@ -369,43 +369,43 @@ class KnowledgeGraphService:
                         {"target_entity_id": {"$in": current_level}}
                     ]
                 })
-                
+
                 relationships = await cursor.to_list(length=None)
                 next_level = []
-                
+
                 for rel in relationships:
                     related_relationships.append(rel)
-                    
+
                     # Add connected entities to next level
                     for eid in [rel["source_entity_id"], rel["target_entity_id"]]:
                         if eid not in visited_entities:
                             visited_entities.add(eid)
                             next_level.append(eid)
-                
+
                 current_level = next_level
-            
+
             # Fetch all related entities
             if visited_entities:
                 cursor = db.knowledge_graph_entities.find({
                     "entity_id": {"$in": list(visited_entities)}
                 })
                 related_entities = await cursor.to_list(length=None)
-            
+
             logger.info(
                 f"Found {len(related_entities)} entities and {len(related_relationships)} "
                 f"relationships (depth: {max_depth})"
             )
-            
+
             return {
                 "entities": related_entities,
                 "relationships": related_relationships,
                 "depth": max_depth
             }
-            
+
         except Exception as e:
             logger.error(f"Failed to get related entities: {str(e)}", exc_info=True)
             return {"entities": [], "relationships": [], "depth": 0}
-    
+
     async def enrich_context_with_graph(
         self,
         query: str,
@@ -415,55 +415,55 @@ class KnowledgeGraphService:
     ) -> str:
         """
         Enrich context with knowledge graph information.
-        
+
         Args:
             query: User query
             base_context: Base context from RAG
             project_id: Project ID
             max_entities: Maximum entities to include
-            
+
         Returns:
             Enriched context
         """
         try:
             db = get_database()
-            
+
             # Extract potential entity names from query
             words = re.findall(r'\b[A-Z][a-z]+(?:\s+[A-Z][a-z]+)*\b', query)
-            
+
             if not words:
                 return base_context
-            
+
             # Find matching entities
             cursor = db.knowledge_graph_entities.find({
                 "name": {"$in": words},
                 "metadata.project_id": project_id
             }).limit(max_entities)
-            
+
             entities = await cursor.to_list(length=None)
-            
+
             if not entities:
                 return base_context
-            
+
             # Build enrichment section
             enrichment = "\n\n## Knowledge Graph Context\n\n"
-            
+
             for entity in entities:
                 enrichment += f"### {entity['name']} ({entity['type']})\n"
                 enrichment += f"Mentions: {entity.get('mentions', 0)}\n"
-                
+
                 # Get relationships
                 rels = await self.get_related_entities(entity['entity_id'], max_depth=1)
-                
+
                 if rels['relationships']:
                     enrichment += "Relationships:\n"
                     for rel in rels['relationships'][:3]:  # Limit to 3
                         enrichment += f"- {rel['type']}: {rel.get('context', '')[:100]}\n"
-                
+
                 enrichment += "\n"
-            
+
             return base_context + enrichment
-            
+
         except Exception as e:
             logger.error(f"Failed to enrich context: {str(e)}", exc_info=True)
             return base_context

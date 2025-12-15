@@ -108,7 +108,7 @@ def client():
         mock_db.jobs = mock_collection
         mock_db.sources = mock_collection  # Add sources collection
         mock_db.templates = mock_collection  # Add templates collection
-        
+
         return mock_db
 
     # Mock concurrency manager
@@ -127,7 +127,7 @@ def client():
 
     # Store test IDs in app state for fixtures
     app.state.test_project_id = test_project_id
-    
+
     # Override dependencies (posts.py imports from users.py, not deps.py)
     app.dependency_overrides[get_current_user] = mock_get_current_user
     app.dependency_overrides[get_database] = mock_get_database
