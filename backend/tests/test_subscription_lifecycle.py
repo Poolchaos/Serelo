@@ -39,6 +39,7 @@ class TestSubscriptionCancellationWithGracePeriod:
             status=SubscriptionStatus.ACTIVE,
             words_used=15000,
             words_limit=75000,
+            posts_limit=75,
             billing_cycle_start=now - timedelta(days=15),
             billing_cycle_end=billing_cycle_end,
             next_billing_date=billing_cycle_end,
@@ -88,6 +89,7 @@ class TestSubscriptionCancellationWithGracePeriod:
             cancel_at_period_end=True,
             words_used=15000,
             words_limit=75000,
+            posts_limit=75,
             billing_cycle_start=now - timedelta(days=31),
             billing_cycle_end=billing_cycle_end,
             cancelled_at=now - timedelta(days=5),
@@ -127,6 +129,7 @@ class TestSubscriptionRenewal:
             status=SubscriptionStatus.ACTIVE,
             words_used=67500,  # Almost at limit
             words_limit=75000,
+            posts_limit=75,
             billing_cycle_start=now - timedelta(days=30),
             billing_cycle_end=now,
             paystack_subscription_code="SUB_renewal123"
@@ -184,6 +187,7 @@ class TestSubscriptionRenewal:
             status=SubscriptionStatus.ACTIVE,
             words_used=15000,
             words_limit=75000,
+            posts_limit=75,
             paystack_subscription_code="SUB_failed123"
         )
 
@@ -227,6 +231,7 @@ class TestDoubleClickCancellationPrevention:
             cancel_at_period_end=True,
             words_used=15000,
             words_limit=75000,
+            posts_limit=75,
             billing_cycle_end=billing_cycle_end,
             cancelled_at=now - timedelta(hours=1),
             cancellation_reason="First cancellation"
@@ -263,7 +268,8 @@ class TestSubscriptionUpgradeDowngrade:
             plan_type=PlanType.STARTER,
             status=SubscriptionStatus.ACTIVE,
             words_used=30000,
-            words_limit=75000
+            words_limit=75000,
+            posts_limit=75
         )
 
         await db.subscriptions.insert_one(starter_sub.dict())
@@ -330,6 +336,7 @@ class TestWebhookHandling:
             status=SubscriptionStatus.ACTIVE,
             words_used=15000,
             words_limit=75000,
+            posts_limit=75,
             billing_cycle_end=now + timedelta(days=20),
             paystack_subscription_code="SUB_webhook123"
         )
@@ -376,6 +383,7 @@ class TestResubscriptionSecurityControls:
             cancel_at_period_end=True,  # Marked for cancellation
             words_used=15000,
             words_limit=75000,
+            posts_limit=75,
             billing_cycle_end=billing_cycle_end,
             cancelled_at=now - timedelta(hours=1),
             cancellation_reason="User cancelled"
@@ -413,6 +421,7 @@ class TestResubscriptionSecurityControls:
             cancel_at_period_end=False,  # Not cancelled
             words_used=15000,
             words_limit=75000,
+            posts_limit=75,
             billing_cycle_end=now + timedelta(days=20)
         )
 
@@ -449,6 +458,7 @@ class TestResubscriptionSecurityControls:
             cancel_at_period_end=True,
             words_used=15000,
             words_limit=75000,
+            posts_limit=75,
             billing_cycle_end=billing_cycle_end,
             cancelled_at=now - timedelta(days=10)
         )
@@ -491,6 +501,7 @@ class TestResubscriptionSecurityControls:
             cancel_at_period_end=True,
             words_used=67500,
             words_limit=75000,
+            posts_limit=75,
             billing_cycle_end=billing_cycle_end,
             cancelled_at=now - timedelta(days=5)
         )
@@ -524,6 +535,7 @@ class TestResubscriptionSecurityControls:
             cancel_at_period_end=False,
             words_used=15000,
             words_limit=75000,
+            posts_limit=75,
             billing_cycle_end=now + timedelta(days=20)
         )
 
@@ -597,6 +609,7 @@ class TestRefundPolicyEnforcement:
             status=SubscriptionStatus.ACTIVE,
             words_used=7500,
             words_limit=75000,
+            posts_limit=75,
             amount=399.00,
             billing_cycle_start=now - timedelta(days=5),
             billing_cycle_end=now + timedelta(days=25),
