@@ -340,13 +340,14 @@ async def second_user_client(test_db) -> AsyncGenerator:
     """Create a second authenticated HTTP client for ownership testing."""
     async with AsyncClient(app=app, base_url="http://test") as ac:
         # Register second user
-        await ac.post(
+        register_response = await ac.post(
             "/api/v1/auth/register",
             json={
                 "email": "second@example.com",
                 "password": "SecurePass456!",
                 "first_name": "Second",
                 "last_name": "User",
+                "accepted_terms": True,
             },
         )
 
@@ -359,7 +360,13 @@ async def second_user_client(test_db) -> AsyncGenerator:
             },
         )
 
-        token = login_response.json()["access_token"]
+        # Check for login error (could happen without Redis)
+        login_data = login_response.json()
+        if "access_token" not in login_data:
+            print(f"[ERROR] Login failed: {login_data}")
+            raise ValueError(f"Login failed for second user: {login_data}")
+
+        token = login_data["access_token"]
         ac.headers.update({"Authorization": f"Bearer {token}"})
 
         yield ac
