@@ -239,11 +239,13 @@ async def test_create_system_template_success_for_admin(test_db):
     """Test that admin users can create system templates."""
     from app.models.user import UserRole
     from app.db.mongodb import get_database
+    import uuid
 
-    # Create admin user
+    # Create admin user with unique email
+    unique_id = str(uuid.uuid4())[:8]
     client = AsyncClient(app=app, base_url="http://test")
     admin_data = {
-        "email": "superuser@test.com",
+        "email": f"superuser-{unique_id}@test.com",
         "password": "SecurePass123!@#",
         "first_name": "Super",
         "last_name": "User"
@@ -273,11 +275,12 @@ async def test_create_system_template_success_for_admin(test_db):
     token = login_response.json()["access_token"]
     client.headers["Authorization"] = f"Bearer {token}"
 
-    # Create system template
+    # Create system template with unique name
+    template_name = f"Admin System Template {unique_id}"
     response = await client.post(
         "/api/v1/prompt-templates",
         json={
-            "name": "Admin System Template",
+            "name": template_name,
             "description": "Global template created by admin",
             "template_text": "System prompt: {{instruction}}",
             "variables": [{"name": "instruction", "label": "Instruction", "type": "text", "required": True}],
@@ -290,7 +293,7 @@ async def test_create_system_template_success_for_admin(test_db):
     assert response.status_code == 201
     data = response.json()
     assert data["scope"] == "system"
-    assert data["name"] == "Admin System Template"
+    assert data["name"] == template_name
     assert data["user_id"] is None  # System templates have no user_id
 
     await client.aclose()
