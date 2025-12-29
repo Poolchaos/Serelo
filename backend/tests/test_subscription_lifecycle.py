@@ -18,7 +18,7 @@ import pytest
 from datetime import datetime, timedelta
 from unittest.mock import AsyncMock, patch, MagicMock
 
-from app.models.billing import Subscription, PaymentTransaction, PLAN_DEFINITIONS
+from app.models.billing import Subscription, PaymentTransaction, PLAN_DEFINITIONS, get_word_limit_for_plan
 from app.schemas.billing import PlanType, SubscriptionStatus, PaymentStatus
 
 
@@ -314,7 +314,7 @@ class TestSubscriptionUpgradeDowngrade:
         })
         assert new_sub is not None
         assert new_sub["words_used"] == 0  # Fresh start
-        assert new_sub["words_limit"] == PLAN_DEFINITIONS[PlanType.PRO]["word_limit"]
+        assert new_sub["words_limit"] == get_word_limit_for_plan(PlanType.PRO)
 
 
 class TestWebhookHandling:
