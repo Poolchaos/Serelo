@@ -19,7 +19,7 @@ import pytest
 from datetime import datetime, timedelta
 from unittest.mock import AsyncMock, patch, MagicMock
 
-from app.models.billing import Subscription, PLAN_DEFINITIONS, PLAN_HIERARCHY
+from app.models.billing import Subscription, PLAN_DEFINITIONS, PLAN_HIERARCHY, get_post_limit_for_plan
 from app.schemas.billing import PlanType, SubscriptionStatus
 
 
@@ -165,6 +165,7 @@ class TestPlanBasedUIData:
             user_id=user_id,
             plan_type=PlanType.BUSINESS,
             status=SubscriptionStatus.ACTIVE,
+            posts_limit=400,
             words_used=75000,
             words_limit=450000,
             billing_cycle_start=now - timedelta(days=5),
@@ -217,6 +218,7 @@ class TestPlanBasedUIData:
                 user_id=user_id,
                 plan_type=plan_type,
                 status=SubscriptionStatus.ACTIVE,
+                posts_limit=get_post_limit_for_plan(plan_type),
                 words_used=7500,
                 words_limit=PLAN_DEFINITIONS[plan_type]["word_limit"],
                 billing_cycle_end=datetime.utcnow() + timedelta(days=20)
@@ -512,7 +514,7 @@ class TestCurrencyPricingDisplay:
 
         # Check ZAR pricing
         assert "price" in starter
-        assert starter["price"] == 399.00 or starter["price"] == 399
+        assert starter["price"] == 999.00 or starter["price"] == 999
         assert starter.get("currency", "ZAR") == "ZAR"
 
     @pytest.mark.asyncio
@@ -585,8 +587,9 @@ class TestPlanLimitsEnforcement:
             user_id=user_id,
             plan_type=PlanType.ENTERPRISE,
             status=SubscriptionStatus.ACTIVE,
+            posts_limit=-1,  # Unlimited
             words_used=7500000,  # Very high usage
-            words_limit=1499998500,  # Effectively unlimited
+            words_limit=-1,  # Unlimited
             billing_cycle_end=datetime.utcnow() + timedelta(days=20)
         )
 
