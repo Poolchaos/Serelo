@@ -1516,6 +1516,7 @@ async def _handle_payment_success(payment_data: dict):
                     {
                         "$set": {
                             "postsGenerated": 0,  # Reset monthly usage (post-based)
+                            "words_used": 0,  # Reset word-based usage
                             "billing_cycle_start": billing_cycle_start,
                             "billing_cycle_end": billing_cycle_end,
                             "next_billing_date": billing_cycle_end,
