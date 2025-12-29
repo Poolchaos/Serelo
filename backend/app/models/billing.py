@@ -141,12 +141,12 @@ PLAN_DEFINITIONS = {
         "price": Decimal("0.00"),
         "currency": "ZAR",
         "price_usd": Decimal("0.00"),
-        "post_limit": 10,  # 10 articles per month (hard limit)
+        "word_limit": 10000,  # 10,000 words per month (~10 posts at 1000 words each)
         "max_words_per_post": 1500,
         "max_users": 1,
         "max_wordpress_sites": 0,  # No WordPress integration on free
         "features": [
-            "10 articles per month",
+            "10,000 words per month (~10 posts)",
             "Basic AI content generation",
             "1 brand voice",
             "Community support",
@@ -159,20 +159,18 @@ PLAN_DEFINITIONS = {
         "price": Decimal("999.00"),  # R999/month (~$49 USD)
         "currency": "ZAR",
         "price_usd": Decimal("49.00"),
-        "post_limit": -1,  # Unlimited (fair-use: ~200 posts/month)
+        "word_limit": 75000,  # 75,000 words per month (~50 posts at 1500 words each)
         "max_words_per_post": 3000,
         "max_users": 1,
         "max_wordpress_sites": 5,
         "features": [
-            "Unlimited articles (fair-use)",
-            "Up to 3,000 words per article",
-            "1 user",
-            "5 WordPress sites",
-            "3 brand voices",
-            "Social media generation",
-            "All templates",
+            "75,000 words per month (~50 posts)",
+            "AI social post generation",
+            "1 brand voice",
+            "Basic analytics",
+            "20+ content templates",
             "Email support",
-            "Export to 6 formats"
+            "Save 60% vs hiring writers"
         ],
         "paystack_plan_code": "PLN_wji3yk722495nu4",
         "is_popular": True,
@@ -182,64 +180,62 @@ PLAN_DEFINITIONS = {
         "price": Decimal("2999.00"),  # R2,999/month (~$149 USD)
         "currency": "ZAR",
         "price_usd": Decimal("149.00"),
-        "post_limit": -1,  # Unlimited (fair-use: ~500 posts/month)
+        "word_limit": 300000,  # 300,000 words per month (~150 posts at 2000 words each)
         "max_words_per_post": 5000,
         "max_users": 5,
         "max_wordpress_sites": 20,
         "features": [
-            "Unlimited articles (fair-use)",
-            "Up to 5,000 words per article",
-            "5 team members",
-            "20 WordPress sites",
-            "Unlimited brand voices",
-            "Advanced analytics",
-            "Social media scheduling",
+            "300,000 words per month (~150 posts)",
+            "Advanced AI content generation",
+            "3 brand voices",
             "Priority support",
+            "Advanced analytics dashboard",
+            "Social media scheduling",
+            "Chrome extension",
             "API access",
-            "Bulk generation"
+            "46% cheaper than competitors"
         ],
         "paystack_plan_code": "PLN_0204dphkwgu6umd",
     },
     PlanType.BUSINESS: {
         "name": "Business",
-        "price": Decimal("2999.00"),  # R2,999/month (~$149 USD)
+        "price": Decimal("5999.00"),  # R5,999/month (~$299 USD)
         "currency": "ZAR",
-        "price_usd": Decimal("149.00"),
-        "post_limit": -1,  # Unlimited (fair-use: ~500 posts/month)
+        "price_usd": Decimal("299.00"),
+        "word_limit": 600000,  # 600,000 words per month (~200+ posts)
         "max_words_per_post": 5000,
         "max_users": 10,
         "max_wordpress_sites": 10,
         "features": [
-            "Unlimited articles (fair-use)",
-            "Up to 5,000 words per article",
-            "10 team members",
-            "10 WordPress sites",
-            "Advanced analytics",
-            "Social media scheduling",
+            "600,000 words per month (~200+ posts)",
+            "Unlimited brand voices",
+            "Team collaboration (10 users)",
+            "White-label options",
             "Priority support",
-            "API access",
-            "Bulk generation"
+            "Custom integrations",
+            "Dedicated account manager",
+            "ROI: 12x vs traditional content"
         ],
         "paystack_plan_code": "PLN_business_001",
     },
     PlanType.AGENCY: {
         "name": "Agency",  # White-label tier (Phase 5)
-        "price": Decimal("4499.00"),  # R4,499/month (~$224 USD) - 50% markup over BUSINESS
+        "price": Decimal("9999.00"),  # R9,999/month (~$499 USD)
         "currency": "ZAR",
-        "price_usd": Decimal("224.00"),
-        "post_limit": -1,  # Unlimited (fair-use: ~1,000 posts/month)
+        "price_usd": Decimal("499.00"),
+        "word_limit": 1000000,  # 1,000,000 words per month (unlimited fair-use)
         "max_words_per_post": 10000,
         "max_users": 20,
         "max_wordpress_sites": -1,  # Unlimited WordPress sites
         "white_label_enabled": True,  # Enable white-label features
         "features": [
-            "Everything in Business, plus:",
+            "1,000,000 words per month",
+            "Unlimited brand voices",
             "White-label branding",
             "Custom logo & colors",
             "Custom domain",
             "Client management dashboard",
             "Isolated client workspaces",
-            "Client quota management",
             "Advanced approval workflows",
             "Dedicated account manager",
             "Full API access",
@@ -249,30 +245,29 @@ PLAN_DEFINITIONS = {
     },
     PlanType.ENTERPRISE: {
         "name": "Enterprise",
-        "price": Decimal("19999.00"),  # R19,999/month (~$999 USD) - was contact-only
+        "price": Decimal("19999.00"),  # R19,999/month (~$999 USD)
         "currency": "ZAR",
         "price_usd": Decimal("999.00"),
-        "post_limit": -1,  # Unlimited (no fair-use limits)
+        "word_limit": -1,  # Unlimited
         "max_words_per_post": 20000,
         "max_users": -1,  # Unlimited
         "max_wordpress_sites": -1,  # Unlimited
         "features": [
-            "Unlimited articles (no limits)",
-            "Up to 20,000 words per article",
+            "Unlimited words and posts",
+            "Unlimited brand voices",
             "Unlimited team members",
-            "Unlimited WordPress sites",
+            "Custom AI model training",
             "White-label + custom branding",
             "SOC 2 Type II compliance",
             "SSO/SAML authentication",
-            "Custom AI model training",
             "Dedicated Customer Success Manager",
             "Custom integrations & API",
             "99.9% uptime SLA",
             "1-hour response time guarantee",
             "On-premise deployment option"
         ],
-        "paystack_plan_code": None,  # Self-service billing, contact for custom needs
-        "contact_sales": False,  # Now self-service at base price
+        "paystack_plan_code": None,  # Contact sales for enterprise
+        "contact_sales": True,
     },
 }
 
@@ -297,9 +292,6 @@ def get_word_limit_for_plan(plan_type: PlanType) -> int:
     """
     Get the monthly word quota for a given plan.
 
-    DEPRECATED: Use get_post_limit_for_plan() instead.
-    Kept for backward compatibility during migration.
-
     Args:
         plan_type: The user's subscription plan
 
@@ -307,25 +299,24 @@ def get_word_limit_for_plan(plan_type: PlanType) -> int:
         Monthly word limit (-1 for unlimited)
     """
     plan_def = PLAN_DEFINITIONS.get(plan_type, PLAN_DEFINITIONS[PlanType.FREE])
-    # Return post_limit * 2000 words for backward compat, or -1 for unlimited
-    post_limit = plan_def.get("post_limit", 10)
-    if post_limit == -1:
-        return -1  # Unlimited
-    return post_limit * 2000  # Convert posts to approximate words
+    return plan_def.get("word_limit", 10000)
 
 
 def get_post_limit_for_plan(plan_type: PlanType) -> int:
     """
-    Get the monthly post generation limit for a given plan.
+    Calculate estimated post limit for a given plan based on word quota.
 
     Args:
         plan_type: The user's subscription plan
 
     Returns:
-        Monthly post limit (-1 for unlimited with fair-use)
+        Estimated monthly post limit (assuming 1500 words/post average), or -1 for unlimited
     """
-    plan_def = PLAN_DEFINITIONS.get(plan_type, PLAN_DEFINITIONS[PlanType.FREE])
-    return plan_def.get("post_limit", 10)
+    word_limit = get_word_limit_for_plan(plan_type)
+    if word_limit == -1:
+        return -1  # Unlimited
+    # Estimate posts: divide word_limit by average 1500 words/post
+    return word_limit // 1500
 
 
 def get_max_wordpress_sites_for_plan(plan_type: PlanType) -> int:

@@ -185,7 +185,7 @@ class TestDowngradeDetection:
             "status": SubscriptionStatus.ACTIVE
         })
         assert new_sub["plan_type"] == PlanType.PRO
-        assert new_sub["words_used"] == 25  # Usage transferred
+        assert new_sub["words_used"] == 37500  # Usage transferred
 
 
 class TestDowngradePeriodEndProcessing:
