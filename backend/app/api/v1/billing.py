@@ -21,7 +21,7 @@ from app.core.config import settings
 from app.db.mongodb import get_database
 from app.models.user import User, PyObjectId
 from app.models.billing import (
-    Subscription, PaymentTransaction, UsageRecord, PLAN_DEFINITIONS, PLAN_HIERARCHY, get_word_limit_for_plan
+    Subscription, PaymentTransaction, UsageRecord, PLAN_DEFINITIONS, PLAN_HIERARCHY, get_word_limit_for_plan, get_post_limit_for_plan
 )
 from app.schemas.billing import (
     PlanType, SubscriptionStatus, PaymentStatus,
@@ -1633,7 +1633,8 @@ async def _handle_payment_success(payment_data: dict):
             plan_type=plan_type,
             status=SubscriptionStatus.ACTIVE,
             posts_generated=0,
-            posts_limit=plan_info["post_limit"],
+            posts_limit=get_post_limit_for_plan(plan_type),
+            words_limit=get_word_limit_for_plan(plan_type),
             billing_cycle_start=billing_cycle_start,
             billing_cycle_end=billing_cycle_end,
             amount=float(plan_info["price"]),
