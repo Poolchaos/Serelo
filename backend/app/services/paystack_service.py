@@ -16,7 +16,7 @@ import httpx
 from fastapi import HTTPException, status
 
 from app.core.config import settings
-from app.models.billing import PLAN_DEFINITIONS
+from app.models.billing import PLAN_DEFINITIONS, get_post_limit_for_plan
 from app.schemas.billing import PlanType, PaymentStatus
 
 logger = logging.getLogger(__name__)
@@ -175,7 +175,8 @@ class PaystackService:
         amount_kobo = int(plan_info["price"] * 100)
 
         # Handle unlimited posts
-        post_limit_text = "unlimited posts" if plan_info["post_limit"] == -1 else f"{plan_info['post_limit']} posts"
+        post_limit = get_post_limit_for_plan(plan_type)
+        post_limit_text = "unlimited posts" if post_limit == -1 else f"{post_limit} posts"
 
         data = {
             "name": f"Serelo {plan_info['name']} Plan",
