@@ -318,7 +318,7 @@ class TestDowngradePeriodEndProcessing:
 
         # Verify warning email was attempted
         assert results["warnings_sent"] >= 0  # May be 0 if exact timing doesn't match
-        
+
         # The test verifies that warnings_sent counter exists and is numeric
         # Exact timing of when emails trigger depends on database query matching
         # which requires billing_cycle_end to fall within a specific date range
