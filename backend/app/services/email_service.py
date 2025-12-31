@@ -275,6 +275,16 @@ class EmailService:
         Returns:
             True if email sent successfully, False otherwise
         """
+        # Debug logging for testing
+        testing_env = os.getenv("TESTING")
+        smtp_disabled_env = os.getenv("SMTP_DISABLED", "").lower()
+        print(f"[EMAIL DEBUG] TESTING={testing_env}, SMTP_DISABLED={smtp_disabled_env}")
+
+        # Skip actual SMTP operations in test environment
+        if os.getenv("SMTP_DISABLED", "").lower() == "true" or os.getenv("TESTING") == "1":
+            print(f"SMTP disabled (testing={os.getenv('TESTING')}) - skipping email to {to_email} with subject: {subject}")
+            return True
+
         try:
             # Create message
             msg = MIMEMultipart('alternative')
@@ -1747,6 +1757,244 @@ class EmailService:
         Go to Dashboard: {self.frontend_url}/dashboard
 
         If you have any questions or need assistance, we're here to help!
+
+        Best regards,
+        The Serelo Team
+        """
+
+        return await self._send_email(to_email, subject, text_body, html_body)
+
+    async def send_fair_use_warning_email(
+        self,
+        to_email: str,
+        user_name: str,
+        posts_generated: int,
+        median_for_tier: float,
+        multiplier: float,
+        plan_type: str,
+        percentile: int
+    ) -> bool:
+        """Send fair use warning email when usage is elevated.
+
+        Args:
+            to_email: Recipient email address
+            user_name: User's name
+            posts_generated: Number of posts generated this cycle
+            median_for_tier: Median usage for the tier
+            multiplier: Usage multiplier vs median
+            plan_type: User's plan type
+            percentile: Usage percentile (0-100)
+
+        Returns:
+            True if email sent successfully, False otherwise
+        """
+        subject = "Your Serelo Usage is Higher Than Average"
+
+        greeting = f"Hi {user_name}," if user_name else "Hi there,"
+
+        # Determine severity message
+        if multiplier >= 3.0:
+            severity = "significantly higher"
+            action_message = "To ensure fair access for all users, your account may be temporarily throttled. Please contact support to discuss your usage needs."
+            action_link = f'<a href="{self.frontend_url}/contact" style="background-color: #dc2626; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; display: inline-block; margin-top: 20px;">Contact Support</a>'
+        elif multiplier >= 2.0:
+            severity = "considerably higher"
+            action_message = "While this is still acceptable, we wanted to bring it to your attention. If you continue at this pace, your account may be flagged for review."
+            action_link = f'<a href="{self.frontend_url}/billing" style="background-color: #2563eb; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; display: inline-block; margin-top: 20px;">Review Usage</a>'
+        else:
+            severity = "higher"
+            action_message = "This is just a friendly heads-up. You're within acceptable ranges, but wanted to help you track your usage."
+            action_link = f'<a href="{self.frontend_url}/analytics" style="background-color: #2563eb; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; display: inline-block; margin-top: 20px;">View Analytics</a>'
+
+        html_body = f"""
+        <!DOCTYPE html>
+        <html>
+        <head>
+            <meta charset="utf-8">
+            <title>Usage Notice</title>
+        </head>
+        <body style="font-family: Arial, sans-serif; line-height: 1.6; color: #333;">
+            <div style="max-width: 600px; margin: 0 auto; padding: 20px;">
+                <h1 style="color: #2563eb;">Usage Notice</h1>
+
+                <p>{greeting}</p>
+                <p>We noticed your usage on the <strong>{plan_type}</strong> plan is {severity} than typical for your tier this billing cycle.</p>
+
+                <div style="background-color: #f3f4f6; padding: 20px; border-radius: 8px; margin: 20px 0;">
+                    <h3 style="margin-top: 0; color: #1f2937;">Your Usage Statistics</h3>
+                    <table style="width: 100%; border-collapse: collapse;">
+                        <tr>
+                            <td style="padding: 8px 0;"><strong>Posts Generated:</strong></td>
+                            <td style="text-align: right;">{posts_generated:,}</td>
+                        </tr>
+                        <tr>
+                            <td style="padding: 8px 0;"><strong>Median for Tier:</strong></td>
+                            <td style="text-align: right;">{median_for_tier:,.0f}</td>
+                        </tr>
+                        <tr>
+                            <td style="padding: 8px 0;"><strong>Your Multiplier:</strong></td>
+                            <td style="text-align: right;">{multiplier:.1f}x</td>
+                        </tr>
+                        <tr>
+                            <td style="padding: 8px 0;"><strong>Usage Percentile:</strong></td>
+                            <td style="text-align: right;">{percentile}th</td>
+                        </tr>
+                    </table>
+                </div>
+
+                <p>{action_message}</p>
+
+                <div style="text-align: center; margin: 30px 0;">
+                    {action_link}
+                </div>
+
+                <h3 style="color: #1f2937;">Fair Use Policy</h3>
+                <p>Our unlimited plans are designed for typical business usage. We monitor usage to ensure fair access for all users. If you have legitimate high-volume needs, we're happy to discuss custom solutions.</p>
+
+                <hr style="margin: 30px 0; border: none; border-top: 1px solid #eee;">
+
+                <p style="font-size: 12px; color: #999;">
+                    Questions? Contact us at support@artemisinnovations.co.za or visit our <a href="{self.frontend_url}/help">Help Center</a>.
+                </p>
+            </div>
+        </body>
+        </html>
+        """
+
+        text_body = f"""
+        Usage Notice
+
+        {greeting}
+
+        We noticed your usage on the {plan_type} plan is {severity} than typical for your tier this billing cycle.
+
+        Your Usage Statistics:
+        - Posts Generated: {posts_generated:,}
+        - Median for Tier: {median_for_tier:,.0f}
+        - Your Multiplier: {multiplier:.1f}x
+        - Usage Percentile: {percentile}th
+
+        {action_message}
+
+        Fair Use Policy:
+        Our unlimited plans are designed for typical business usage. We monitor usage to ensure fair access for all users. If you have legitimate high-volume needs, we're happy to discuss custom solutions.
+
+        Questions? Contact us at support@artemisinnovations.co.za
+
+        Best regards,
+        The Serelo Team
+        """
+
+        return await self._send_email(to_email, subject, text_body, html_body)
+
+    async def send_fair_use_throttle_email(
+        self,
+        to_email: str,
+        user_name: str,
+        posts_generated: int,
+        median_for_tier: float,
+        multiplier: float,
+        plan_type: str
+    ) -> bool:
+        """Send email notification when account is throttled due to excessive usage.
+
+        Args:
+            to_email: Recipient email address
+            user_name: User's name
+            posts_generated: Number of posts generated
+            median_for_tier: Median usage for tier
+            multiplier: Usage multiplier
+            plan_type: User's plan type
+
+        Returns:
+            True if email sent successfully
+        """
+        subject = "Serelo Account Temporarily Restricted - Action Required"
+
+        greeting = f"Hi {user_name}," if user_name else "Hi there,"
+
+        html_body = f"""
+        <!DOCTYPE html>
+        <html>
+        <head>
+            <meta charset="utf-8">
+            <title>Account Restriction Notice</title>
+        </head>
+        <body style="font-family: Arial, sans-serif; line-height: 1.6; color: #333;">
+            <div style="max-width: 600px; margin: 0 auto; padding: 20px;">
+                <div style="background-color: #fef2f2; border-left: 4px solid #dc2626; padding: 16px; margin-bottom: 20px;">
+                    <h1 style="color: #dc2626; margin-top: 0;">Account Temporarily Restricted</h1>
+                </div>
+
+                <p>{greeting}</p>
+                <p>Your Serelo account has been temporarily restricted due to usage that significantly exceeds our fair use policy.</p>
+
+                <div style="background-color: #f3f4f6; padding: 20px; border-radius: 8px; margin: 20px 0;">
+                    <h3 style="margin-top: 0; color: #1f2937;">Usage Details</h3>
+                    <table style="width: 100%; border-collapse: collapse;">
+                        <tr>
+                            <td style="padding: 8px 0;"><strong>Your Usage:</strong></td>
+                            <td style="text-align: right;">{posts_generated:,} posts</td>
+                        </tr>
+                        <tr>
+                            <td style="padding: 8px 0;"><strong>Median for {plan_type}:</strong></td>
+                            <td style="text-align: right;">{median_for_tier:,.0f} posts</td>
+                        </tr>
+                        <tr>
+                            <td style="padding: 8px 0;"><strong>Your Multiplier:</strong></td>
+                            <td style="text-align: right; color: #dc2626;"><strong>{multiplier:.1f}x</strong></td>
+                        </tr>
+                    </table>
+                </div>
+
+                <h3 style="color: #1f2937;">What This Means</h3>
+                <p>Your account is currently operating at reduced capacity to ensure fair access for all users. You may experience slower content generation speeds.</p>
+
+                <h3 style="color: #1f2937;">What You Can Do</h3>
+                <ul>
+                    <li><strong>Contact Support:</strong> If you have legitimate high-volume needs, we can discuss custom solutions or enterprise plans.</li>
+                    <li><strong>Wait for Next Cycle:</strong> Your limits will reset at the start of your next billing cycle.</li>
+                    <li><strong>Review Usage:</strong> Check your analytics to understand your usage patterns.</li>
+                </ul>
+
+                <div style="text-align: center; margin: 30px 0;">
+                    <a href="{self.frontend_url}/contact"
+                       style="background-color: #dc2626; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; display: inline-block;">
+                        Contact Support
+                    </a>
+                </div>
+
+                <hr style="margin: 30px 0; border: none; border-top: 1px solid #eee;">
+
+                <p style="font-size: 12px; color: #999;">
+                    We're here to help find the right solution for your needs. Email us at support@artemisinnovations.co.za
+                </p>
+            </div>
+        </body>
+        </html>
+        """
+
+        text_body = f"""
+        Account Temporarily Restricted
+
+        {greeting}
+
+        Your Serelo account has been temporarily restricted due to usage that significantly exceeds our fair use policy.
+
+        Usage Details:
+        - Your Usage: {posts_generated:,} posts
+        - Median for {plan_type}: {median_for_tier:,.0f} posts
+        - Your Multiplier: {multiplier:.1f}x
+
+        What This Means:
+        Your account is currently operating at reduced capacity to ensure fair access for all users. You may experience slower content generation speeds.
+
+        What You Can Do:
+        1. Contact Support: If you have legitimate high-volume needs, we can discuss custom solutions or enterprise plans.
+        2. Wait for Next Cycle: Your limits will reset at the start of your next billing cycle.
+        3. Review Usage: Check your analytics to understand your usage patterns.
+
+        Contact us at support@artemisinnovations.co.za - we're here to help!
 
         Best regards,
         The Serelo Team

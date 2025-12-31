@@ -24,9 +24,9 @@ const OrganizationSwitcher: React.FC = () => {
 
   if (isLoading) {
     return (
-      <div className="flex items-center gap-2 px-3 py-2 text-sm text-gray-400">
-        <div className="h-6 w-6 rounded bg-gray-700 animate-pulse"></div>
-        <div className="h-4 w-32 rounded bg-gray-700 animate-pulse"></div>
+      <div className="flex items-center gap-2 px-3 py-2 text-sm text-neutral-400 dark:text-neutral-500">
+        <div className="h-6 w-6 rounded bg-neutral-200 dark:bg-neutral-700 animate-pulse"></div>
+        <div className="h-4 w-32 rounded bg-neutral-200 dark:bg-neutral-700 animate-pulse"></div>
       </div>
     );
   }
@@ -47,7 +47,7 @@ const OrganizationSwitcher: React.FC = () => {
         />
         <button
           onClick={() => setShowCreateModal(true)}
-          className="flex items-center gap-2 px-3 py-2 text-sm font-medium text-gray-700 hover:text-white hover:bg-gray-800 rounded-lg transition-colors border border-gray-700 border-dashed"
+          className="flex items-center gap-2 px-3 py-2 text-sm font-medium text-neutral-700 dark:text-neutral-300 hover:text-neutral-900 dark:hover:text-white hover:bg-neutral-100 dark:hover:bg-neutral-800 rounded-lg transition-colors border border-neutral-300 dark:border-neutral-700 border-dashed"
         >
           <Plus className="h-4 w-4" />
           <span>Create Organization</span>
@@ -71,7 +71,7 @@ const OrganizationSwitcher: React.FC = () => {
       <div className="relative" ref={dropdownRef}>
       <button
         onClick={() => setIsOpen(!isOpen)}
-        className="flex items-center gap-2 w-full px-3 py-2 text-sm font-medium text-gray-200 hover:bg-gray-800 rounded-lg transition-colors"
+        className="flex items-center gap-2 w-full px-3 py-2 text-sm font-medium text-neutral-700 dark:text-neutral-200 hover:bg-neutral-100 dark:hover:bg-neutral-800 rounded-lg transition-colors"
       >
         <div className="flex items-center gap-2 flex-1 min-w-0">
           <div className="flex-shrink-0 h-6 w-6 rounded bg-gradient-to-br from-blue-500 to-purple-600 flex items-center justify-center text-white text-xs font-bold">
@@ -80,14 +80,14 @@ const OrganizationSwitcher: React.FC = () => {
           <span className="truncate">{currentOrganization.name}</span>
         </div>
         <ChevronDown
-          className={`h-4 w-4 flex-shrink-0 text-gray-400 transition-transform ${
+          className={`h-4 w-4 flex-shrink-0 text-neutral-400 dark:text-neutral-500 transition-transform ${
             isOpen ? 'transform rotate-180' : ''
           }`}
         />
       </button>
 
       {isOpen && (
-        <div className="absolute top-full left-0 right-0 mt-1 bg-gray-800 border border-gray-700 rounded-lg shadow-lg overflow-hidden z-50">
+        <div className="absolute top-full left-0 mt-1 min-w-[240px] bg-white dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 rounded-lg shadow-lg overflow-hidden z-50">
           <div className="py-1">
             {organizations.map((org) => (
               <button
@@ -96,7 +96,7 @@ const OrganizationSwitcher: React.FC = () => {
                   switchOrganization(org.id);
                   setIsOpen(false);
                 }}
-                className="flex items-center gap-2 w-full px-3 py-2 text-sm text-gray-200 hover:bg-gray-700 transition-colors"
+                className="flex items-center gap-2 w-full px-3 py-2 text-sm text-neutral-700 dark:text-neutral-200 hover:bg-neutral-100 dark:hover:bg-neutral-700 transition-colors"
               >
                 <div className="flex-shrink-0 h-6 w-6 rounded bg-gradient-to-br from-blue-500 to-purple-600 flex items-center justify-center text-white text-xs font-bold">
                   {org.name.charAt(0).toUpperCase()}
@@ -109,13 +109,13 @@ const OrganizationSwitcher: React.FC = () => {
             ))}
           </div>
 
-          <div className="border-t border-gray-700">
+          <div className="border-t border-neutral-200 dark:border-neutral-700">
             <button
               onClick={() => {
                 setIsOpen(false);
                 setShowCreateModal(true);
               }}
-              className="flex items-center gap-2 w-full px-3 py-2 text-sm text-blue-400 hover:bg-gray-700 transition-colors"
+              className="flex items-center gap-2 w-full px-3 py-2 text-sm text-blue-600 dark:text-blue-400 hover:bg-neutral-100 dark:hover:bg-neutral-700 transition-colors"
             >
               <Plus className="h-4 w-4" />
               <span>Create Organization</span>
@@ -125,7 +125,7 @@ const OrganizationSwitcher: React.FC = () => {
                 setIsOpen(false);
                 navigate('/organizations/settings');
               }}
-              className="flex items-center gap-2 w-full px-3 py-2 text-sm text-gray-400 hover:bg-gray-700 transition-colors"
+              className="flex items-center gap-2 w-full px-3 py-2 text-sm text-neutral-600 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-700 transition-colors"
             >
               <Settings className="h-4 w-4" />
               <span>Organization Settings</span>

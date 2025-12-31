@@ -59,7 +59,7 @@ test.describe('Post Scheduling - Calendar View', () => {
     ]);
   });
 
-  test('should display scheduled posts in calendar', async ({ page }) => {
+  test('should display scheduled posts in calendar', async ({ page, authUtils }) => {
     // Mock scheduled posts
     const scheduledPosts = [
       {
@@ -115,7 +115,7 @@ test.describe('Post Scheduling - Calendar View', () => {
     });
 
     // Navigate to calendar
-    await page.goto('/calendar');
+    await authUtils.navigateAuthenticated('/calendar');
 
     // Wait for calendar to load - check URL instead of nav link (nav is hidden on mobile)
     await expect(page).toHaveURL(/\/calendar/);
@@ -128,12 +128,12 @@ test.describe('Post Scheduling - Calendar View', () => {
     await expect(page.locator('.rbc-event')).toHaveCount(2, { timeout: 10000 });
   });
 
-  test('should switch between calendar views', async ({ page }) => {
+  test('should switch between calendar views', async ({ page, authUtils }) => {
     await page.route('**/api/v1/social/schedule?**', async (route) => {
       await route.fulfill({ json: [] });
     });
 
-    await page.goto('/calendar');
+    await authUtils.navigateAuthenticated('/calendar');
 
     // Wait for calendar to load - check URL and wait for page to be ready
     await expect(page).toHaveURL(/\/calendar/);
@@ -166,12 +166,12 @@ test.describe('Post Scheduling - Calendar View', () => {
     }
   });
 
-  test('should display empty state when no posts scheduled', async ({ page }) => {
+  test('should display empty state when no posts scheduled', async ({ page, authUtils }) => {
     await page.route('**/api/v1/social/schedule?**', async (route) => {
       await route.fulfill({ json: [] });
     });
 
-    await page.goto('/calendar');
+    await authUtils.navigateAuthenticated('/calendar');
 
     // Wait for calendar to load - check URL and wait for page to be ready
     await expect(page).toHaveURL(/\/calendar/);
@@ -222,7 +222,7 @@ test.describe('Post Scheduling - Edit & Cancel', () => {
     ]);
   });
 
-  test('should open edit modal for scheduled post', async ({ page }) => {
+  test('should open edit modal for scheduled post', async ({ page, authUtils }) => {
     const scheduledPost = {
       id: 'sched-edit-1',
       content: 'Original post content',
@@ -251,7 +251,7 @@ test.describe('Post Scheduling - Edit & Cancel', () => {
       await route.fulfill({ json: [scheduledPost] });
     });
 
-    await page.goto('/calendar');
+    await authUtils.navigateAuthenticated('/calendar');
 
     // Wait for calendar and post to load
     await expect(page).toHaveURL(/\/calendar/);
@@ -273,12 +273,12 @@ test.describe('Post Scheduling - Mobile Experience', () => {
     await authUtils.login('test@example.com', 'password123');
   });
 
-  test('should display mobile-friendly calendar', async ({ page }) => {
+  test('should display mobile-friendly calendar', async ({ page, authUtils }) => {
     await page.route('**/api/v1/social/schedule?**', async (route) => {
       await route.fulfill({ json: [] });
     });
 
-    await page.goto('/calendar');
+    await authUtils.navigateAuthenticated('/calendar');
 
     // Wait for page to load (on mobile the heading might be different or in navigation)
     await page.waitForLoadState('networkidle');
@@ -292,3 +292,4 @@ test.describe('Post Scheduling - Mobile Experience', () => {
     expect(await calendar.count()).toBeGreaterThanOrEqual(0);
   });
 });
+

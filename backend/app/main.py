@@ -18,7 +18,7 @@ from slowapi.errors import RateLimitExceeded
 from fastapi_csrf_protect import CsrfProtect
 from fastapi_csrf_protect.exceptions import CsrfProtectError
 
-from app.api.v1 import auth, users, projects, sources, jobs, posts, events, admin_bulk, billing, links, social, incidents, test, status, organizations, invitations, prompt_templates, health, wordpress
+from app.api.v1 import auth, users, projects, sources, jobs, posts, events, admin_bulk, billing, links, social, incidents, test, status, organizations, invitations, prompt_templates, health, wordpress, analytics, white_label, citations, advanced_rag
 from app.routers import templates
 from app.core.config import settings
 from app.core.csrf import csrf_settings
@@ -67,10 +67,29 @@ async def lifespan(app: FastAPI):
             validation_errors.append("JWT_SECRET_KEY contains placeholder value")
 
         # OpenAI API Key validation
-        if not settings.OPENAI_API_KEY:
-            validation_errors.append("OPENAI_API_KEY is required for content generation")
-        elif not settings.OPENAI_API_KEY.startswith("sk-"):
+        # Check if at least one LLM provider is configured
+        has_openai = bool(settings.OPENAI_API_KEY)
+        has_anthropic = bool(settings.ANTHROPIC_API_KEY)
+        has_google = bool(settings.GOOGLE_API_KEY)
+
+        if not (has_openai or has_anthropic or has_google):
+            validation_errors.append("At least one LLM provider API key is required (OPENAI_API_KEY, ANTHROPIC_API_KEY, or GOOGLE_API_KEY)")
+
+        # Validate OpenAI key format if provided
+        if has_openai and not settings.OPENAI_API_KEY.startswith("sk-"):
             validation_errors.append("OPENAI_API_KEY format is invalid (must start with 'sk-')")
+
+        # Log which providers are available
+        available_providers = []
+        if has_openai:
+            available_providers.append("OpenAI")
+        if has_anthropic:
+            available_providers.append("Anthropic")
+        if has_google:
+            available_providers.append("Google")
+
+        if available_providers:
+            logger.info(f"LLM providers configured: {', '.join(available_providers)}")
 
         # Paystack validation (required for billing)
         if not settings.PAYSTACK_SECRET_KEY:
@@ -301,6 +320,10 @@ app.include_router(status.router, prefix="/api/v1")  # System status and health 
 app.include_router(organizations.router, prefix="/api/v1")  # Organization management (Release 2.0)
 app.include_router(invitations.router, prefix="/api/v1")  # Organization invitations (Release 2.0)
 app.include_router(wordpress.router, prefix="/api/v1")  # WordPress integration (Release 2.1)
+app.include_router(analytics.router, prefix="/api/v1")  # Usage analytics and fair use monitoring (Phase 4)
+app.include_router(white_label.router, prefix="/api/v1")  # White-label and client management (Phase 5)
+app.include_router(citations.router, prefix="/api/v1")  # Citation tracking and source attribution (Phase 6)
+app.include_router(advanced_rag.router, prefix="/api/v1")  # Advanced RAG: vector search, knowledge graph, semantic caching (Phase 7)
 app.include_router(test.router, prefix="/api/v1")  # Test utilities for E2E testing
 
 

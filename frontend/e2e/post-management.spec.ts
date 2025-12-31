@@ -96,8 +96,8 @@ test.describe('Post Management - Posts List', () => {
     });
   });
 
-  test('should display posts list in project', async ({ page }) => {
-    await page.goto('/projects/test-project-123/posts');
+  test('should display posts list in project', async ({ page, authUtils }) => {
+    await authUtils.navigateAuthenticated('/projects/test-project-123/posts');
 
     // Wait for posts to load
     await expect(page.locator('h2:has-text("Generated Posts")').first()).toBeVisible();
@@ -112,8 +112,8 @@ test.describe('Post Management - Posts List', () => {
     await expect(page.locator('text=/4 posts/i')).toBeVisible();
   });
 
-  test('should search posts by title', async ({ page }) => {
-    await page.goto('/projects/test-project-123/posts');
+  test('should search posts by title', async ({ page, authUtils }) => {
+    await authUtils.navigateAuthenticated('/projects/test-project-123/posts');
 
     await expect(page.locator('h2:has-text("Generated Posts")').first()).toBeVisible();
 
@@ -134,8 +134,8 @@ test.describe('Post Management - Posts List', () => {
     await expect(page.locator('text=Introduction to TypeScript')).toBeVisible();
   });
 
-  test('should filter posts by status', async ({ page }) => {
-    await page.goto('/projects/test-project-123/posts');
+  test('should filter posts by status', async ({ page, authUtils }) => {
+    await authUtils.navigateAuthenticated('/projects/test-project-123/posts');
 
     await expect(page.locator('h2:has-text("Generated Posts")').first()).toBeVisible();
 
@@ -159,8 +159,8 @@ test.describe('Post Management - Posts List', () => {
     await expect(page.locator('text=Complete Guide to React Testing')).toBeVisible();
   });
 
-  test('should sort posts by different fields', async ({ page }) => {
-    await page.goto('/projects/test-project-123/posts');
+  test('should sort posts by different fields', async ({ page, authUtils }) => {
+    await authUtils.navigateAuthenticated('/projects/test-project-123/posts');
 
     await expect(page.locator('h2:has-text("Generated Posts")').first()).toBeVisible();
 
@@ -184,7 +184,7 @@ test.describe('Post Management - Posts List', () => {
     await expect(postTitles.first()).toContainText('Introduction'); // 1500 words
   });
 
-  test('should select and delete multiple posts (bulk delete)', async ({ page }) => {
+  test('should select and delete multiple posts (bulk delete)', async ({ page, authUtils }) => {
     // Mock DELETE endpoints
     await page.route('**/api/v1/posts/post-1', async (route) => {
       await route.fulfill({ status: 204 });
@@ -193,7 +193,7 @@ test.describe('Post Management - Posts List', () => {
       await route.fulfill({ status: 204 });
     });
 
-    await page.goto('/projects/test-project-123/posts');
+    await authUtils.navigateAuthenticated('/projects/test-project-123/posts');
 
     await expect(page.locator('h2:has-text("Generated Posts")').first()).toBeVisible();
 
@@ -218,8 +218,8 @@ test.describe('Post Management - Posts List', () => {
     await expect(page.locator('text=/Deleted 2 post/i')).toBeVisible({ timeout: 5000 });
   });
 
-  test('should delete individual post', async ({ page }) => {
-    await page.goto('/projects/test-project-123/posts');
+  test('should delete individual post', async ({ page, authUtils }) => {
+    await authUtils.navigateAuthenticated('/projects/test-project-123/posts');
 
     await expect(page.locator('h2:has-text("Generated Posts")').first()).toBeVisible();
 
@@ -246,8 +246,8 @@ test.describe('Post Management - Posts List', () => {
     await expect(page.locator('text=/Post deleted/i')).toBeVisible({ timeout: 5000 });
   });
 
-  test('should navigate to post detail page', async ({ page }) => {
-    await page.goto('/projects/test-project-123/posts');
+  test('should navigate to post detail page', async ({ page, authUtils }) => {
+    await authUtils.navigateAuthenticated('/projects/test-project-123/posts');
 
     await expect(page.locator('h2:has-text("Generated Posts")').first()).toBeVisible();
 
@@ -280,8 +280,8 @@ test.describe('Post Management - Posts List', () => {
     await expect(page.locator('h1:has-text("Post Details")')).toBeVisible();
   });
 
-  test('should show empty state when no posts match filters', async ({ page }) => {
-    await page.goto('/projects/test-project-123/posts');
+  test('should show empty state when no posts match filters', async ({ page, authUtils }) => {
+    await authUtils.navigateAuthenticated('/projects/test-project-123/posts');
 
     await expect(page.locator('h2:has-text("Generated Posts")').first()).toBeVisible();
 
@@ -300,8 +300,8 @@ test.describe('Post Management - Posts List', () => {
     await expect(page.locator('text=Complete Guide to React Testing')).toBeVisible();
   });
 
-  test('should display status badges correctly', async ({ page }) => {
-    await page.goto('/projects/test-project-123/posts');
+  test('should display status badges correctly', async ({ page, authUtils }) => {
+    await authUtils.navigateAuthenticated('/projects/test-project-123/posts');
 
     await expect(page.locator('h2:has-text("Generated Posts")').first()).toBeVisible();
 
@@ -331,8 +331,8 @@ test.describe('Post Management - Empty State', () => {
     });
   });
 
-  test('should show empty state when project has no posts', async ({ page }) => {
-    await page.goto('/projects/test-project-123/posts');
+  test('should show empty state when project has no posts', async ({ page, authUtils }) => {
+    await authUtils.navigateAuthenticated('/projects/test-project-123/posts');
 
     // Empty state should be visible
     await expect(page.locator('text=/No posts yet/i')).toBeVisible();
@@ -374,8 +374,8 @@ test.describe('Post Management - Mobile Experience', () => {
     await page.setViewportSize({ width: 375, height: 667 }); // iPhone SE
   });
 
-  test('should display posts list on mobile', async ({ page }) => {
-    await page.goto('/projects/test-project-123/posts');
+  test('should display posts list on mobile', async ({ page, authUtils }) => {
+    await authUtils.navigateAuthenticated('/projects/test-project-123/posts');
 
     // Posts list should be visible
     await expect(page.locator('h2:has-text("Generated Posts")').first()).toBeVisible();
@@ -390,5 +390,6 @@ test.describe('Post Management - Mobile Experience', () => {
     await expect(statusFilter).toBeVisible();
   });
 });
+
 
 

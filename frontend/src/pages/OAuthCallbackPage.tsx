@@ -16,7 +16,7 @@
 import { useEffect, useState, useRef } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { Loader2, AlertCircle } from 'lucide-react';
-import { httpClient } from '../services/httpClient';
+import apiClient from '../services/apiClient';
 import { AuthContext } from '../contexts/AuthContext';
 import { OAuthCallbackResponse } from '../services/oauthService';
 import { OAuthCallbackResponse as SocialOAuthResponse } from '../services/socialMediaService';
@@ -89,7 +89,7 @@ export function OAuthCallbackPage() {
         if (isUserAuth) {
           // ===== USER AUTHENTICATION FLOW (Google/GitHub/Microsoft) =====
           log.debug('User authentication flow');
-          const response = await httpClient.get<OAuthCallbackResponse>(`/api/v1/auth/oauth/${platform}/callback`, {
+          const response = await apiClient.get<OAuthCallbackResponse>(`/auth/oauth/${platform}/callback`, {
             params: { code, state }
           });
 
@@ -98,7 +98,7 @@ export function OAuthCallbackPage() {
             hasUser: !!response.data.user
           });
 
-          // Store access token
+          // Store access token FIRST - before any navigation
           if (response.data.access_token) {
             log.debug('Storing access token in localStorage');
             localStorage.setItem('access_token', response.data.access_token);
@@ -122,6 +122,9 @@ export function OAuthCallbackPage() {
             log.debug('User data set in context');
           }
 
+          // Wait a tick to ensure localStorage is written and context is updated
+          await new Promise(resolve => setTimeout(resolve, 100));
+
           // Show success message based on scenario
           if (response.data.scenario === 'new_user') {
             toast.success('Welcome to Serelo! Your account has been created.');
@@ -138,7 +141,7 @@ export function OAuthCallbackPage() {
         } else if (isSocialMedia) {
           // ===== SOCIAL MEDIA PUBLISHING FLOW (Facebook/LinkedIn) =====
           log.debug('Social media publishing flow');
-          const response = await httpClient.get<SocialOAuthResponse>(`/api/v1/social/auth/${platform}/callback`, {
+          const response = await apiClient.get<SocialOAuthResponse>(`/social/auth/${platform}/callback`, {
             params: { code, state }
           });
 

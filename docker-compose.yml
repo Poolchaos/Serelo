@@ -1,6 +1,20 @@
 version: '3.8'
 
 services:
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile.dev
+      args:
+        - VITE_API_URL=http://localhost:8000/api/v1
+        - VITE_PAYSTACK_PUBLIC_KEY=${PAYSTACK_PUBLIC_KEY:-}
+    container_name: serelo_frontend
+    ports:
+      - "3003:80"
+    depends_on:
+      - api
+    restart: unless-stopped
+
   api:
     build:
       context: ./backend
@@ -34,14 +48,14 @@ services:
       - GITHUB_AUTH_CLIENT_ID=${GITHUB_AUTH_CLIENT_ID}
       - GITHUB_AUTH_CLIENT_SECRET=${GITHUB_AUTH_CLIENT_SECRET}
       - OAUTH_STATE_SECRET=${OAUTH_STATE_SECRET}
-      - FRONTEND_URL=${FRONTEND_URL:-http://localhost:3000}
+      - FRONTEND_URL=${FRONTEND_URL:-http://localhost:3003}
       # Social Media OAuth (Facebook, LinkedIn for publishing)
       - SOCIAL_TOKEN_ENCRYPTION_KEY=${SOCIAL_TOKEN_ENCRYPTION_KEY}
       - FACEBOOK_APP_ID=${FACEBOOK_APP_ID:-}
       - FACEBOOK_APP_SECRET=${FACEBOOK_APP_SECRET:-}
       - FACEBOOK_CLIENT_ID=${FACEBOOK_CLIENT_ID:-}
       - FACEBOOK_CLIENT_SECRET=${FACEBOOK_CLIENT_SECRET:-}
-      - FACEBOOK_REDIRECT_URI=${FACEBOOK_REDIRECT_URI:-http://localhost:3000/oauth/facebook/callback}
+      - FACEBOOK_REDIRECT_URI=${FACEBOOK_REDIRECT_URI:-http://localhost:3003/oauth/facebook/callback}
       - LINKEDIN_CLIENT_ID=${LINKEDIN_CLIENT_ID:-}
       - LINKEDIN_CLIENT_SECRET=${LINKEDIN_CLIENT_SECRET:-}
       - LINKEDIN_REDIRECT_URI=${LINKEDIN_REDIRECT_URI:-http://localhost:3000/oauth/linkedin/callback}

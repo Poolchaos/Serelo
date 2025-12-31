@@ -20,7 +20,7 @@ test.describe('Templates Page', () => {
     test.beforeEach(async ({ page, authUtils }) => {
       // Login as FREE user
       await authUtils.login('free@example.com', 'password123');
-      await page.goto('/templates');
+      await authUtils.navigateAuthenticated('/templates');
     });
 
     test('should display templates page with system templates', async ({ page }) => {
@@ -54,9 +54,9 @@ test.describe('Templates Page', () => {
       await expect(page.getByText(/Create unlimited custom templates tailored to your specific needs/i)).toBeVisible();
       await expect(page.getByText(/Define custom variables for flexibility/i)).toBeVisible();
 
-      const viewPlansLink = page.getByRole('link', { name: /View Plans & Pricing/i });
-      await expect(viewPlansLink).toBeVisible();
-      await expect(viewPlansLink).toHaveAttribute('href', '/billing');
+      // Changed from link to button in TemplatesPage.tsx
+      const viewPlansButton = page.getByRole('button', { name: /View Plans & Pricing/i });
+      await expect(viewPlansButton).toBeVisible();
     });
 
     test('should be able to view system templates', async ({ page }) => {
@@ -107,7 +107,34 @@ test.describe('Templates Page', () => {
     test.beforeEach(async ({ page, authUtils }) => {
       // Login as STARTER user
       await authUtils.login('starter@example.com', 'password123');
-      await page.goto('/templates');
+
+      // Monitor ALL API calls
+      page.on('response', async (response) => {
+        const url = response.url();
+        if (url.includes('/api/v1')) {
+          console.log(`[TEST] API call: ${url} - Status: ${response.status()}`);
+          if (url.includes('/billing/subscription')) {
+            try {
+              const data = await response.json();
+              console.log('[TEST] Subscription data:', JSON.stringify(data));
+            } catch (e) {
+              console.log('[TEST] Could not parse subscription response');
+            }
+          }
+        }
+      });
+
+      // Monitor console errors
+      page.on('console', msg => {
+        if (msg.type() === 'error') {
+          console.log(`[BROWSER ERROR]: ${msg.text()}`);
+        }
+      });
+
+      await authUtils.navigateAuthenticated('/templates');
+
+      // Just wait for network to settle
+      await page.waitForLoadState('networkidle', { timeout: 10000 });
     });
 
     test('should show create template button for STARTER+ users', async ({ page }) => {
@@ -238,9 +265,9 @@ test.describe('Templates Page', () => {
       // Template should now be visible (modal closed means state updated)
       await expect(page.getByText(`Edit Test ${timestamp}`)).toBeVisible({ timeout: 10000 });
 
-      // Find and click edit button - wait for it to be visible
-      const templateCard = page.locator('div').filter({ hasText: `Edit Test ${timestamp}` }).first();
-      const editButton = templateCard.getByRole('button', { name: /Edit/i });
+      // Find and click edit button using template-card test ID
+      const templateCard = page.getByTestId('template-card').filter({ hasText: `Edit Test ${timestamp}` });
+      const editButton = templateCard.getByRole('button', { name: 'Edit', exact: true });
       await expect(editButton).toBeVisible({ timeout: 5000 });
       await editButton.click();
 
@@ -259,8 +286,12 @@ test.describe('Templates Page', () => {
       // Save changes - modal will close only after state update is complete
       await page.getByRole('button', { name: 'Save Changes' }).click();
 
-      // Verify update reflected (modal closed means state updated)
-      await expect(page.getByText('Has been edited')).toBeVisible({ timeout: 10000 });
+      // Wait for modal to close first
+      await expect(page.getByRole('heading', { name: 'Edit Template' })).not.toBeVisible({ timeout: 10000 });
+
+      // Verify update reflected in template card (not textarea)
+      const updatedCard = page.getByTestId('template-card').filter({ hasText: `Edit Test ${timestamp}` });
+      await expect(updatedCard.getByText('Has been edited')).toBeVisible();
     });
 
     test('should delete personal template with confirmation', async ({ page }) => {
@@ -292,33 +323,25 @@ test.describe('Templates Page', () => {
       // Wait for template to be fully persisted to database before attempting deletion
       await page.waitForLoadState('networkidle', { timeout: 3000 }).catch(() => {});
 
-      // Setup dialog handler BEFORE clicking delete
-      page.once('dialog', dialog => {
-        console.log(`[TEST] Dialog accepted: ${dialog.message()}`);
-        dialog.accept();
-      });
+      // Find and click delete button using template-card test ID
+      const templateCard = page.getByTestId('template-card').filter({ hasText: `Delete Test ${timestamp}` });
+      const deleteButton = templateCard.getByRole('button', { name: 'Delete', exact: true });
+      await expect(deleteButton).toBeVisible({ timeout: 5000 });
 
-      // Wait for the DELETE API call to complete
+      // Click delete button (opens confirmation modal)
+      await deleteButton.click();
+
+      // Wait for confirmation modal to appear
+      await expect(page.getByRole('heading', { name: 'Delete Template?' })).toBeVisible();
+
+      // Setup response waiter BEFORE confirming
       const deleteResponsePromise = page.waitForResponse(
         response => response.url().includes('/api/v1/templates/') && response.request().method() === 'DELETE',
         { timeout: 10000 }
       );
 
-  // Find and click delete button
-  // Use the specific card selector (matches the card markup) to avoid ambiguous matches
-  const cardSelector = '[class*="bg-white"][class*="rounded-lg"][class*="border"]';
-  await page.waitForSelector(cardSelector, { timeout: 10000 });
-  const templateCard = page.locator(cardSelector).filter({ hasText: `Delete Test ${timestamp}` }).first();
-  const deleteButton = templateCard.getByRole('button', { name: /Delete/i });
-  // Allow a longer timeout and ensure the locator targets the card-specific button
-  await expect(deleteButton).toBeVisible({ timeout: 10000 });
-
-      // Log template ID from UI before deletion
-      const templateElement = page.locator('h3').filter({ hasText: `Delete Test ${timestamp}` });
-      const templateText = await templateElement.textContent();
-      console.log(`[TEST] Template name: ${templateText}`);
-
-  await deleteButton.click();
+      // Confirm deletion in modal
+      await page.getByRole('button', { name: 'Delete', exact: true }).last().click();
 
       // Wait for API response
       const deleteResponse = await deleteResponsePromise;
@@ -337,7 +360,7 @@ test.describe('Templates Page', () => {
     test('should handle 403 error when FREE user tries to create via API', async ({ page, authUtils }) => {
       // This tests backend protection even if frontend is bypassed
       await authUtils.login('free@example.com', 'password123');
-      await page.goto('/templates');
+      await authUtils.navigateAuthenticated('/templates');
 
       // Wait for page to load and ensure auth is stored
       await page.waitForLoadState('networkidle');
@@ -379,7 +402,7 @@ test.describe('Templates Page', () => {
   test.describe('Accessibility', () => {
     test('should be keyboard navigable', async ({ page, authUtils }) => {
       await authUtils.login('starter@example.com', 'password123');
-      await page.goto('/templates');
+      await authUtils.navigateAuthenticated('/templates');
 
       // Tab to create button
       await page.keyboard.press('Tab');
@@ -396,7 +419,7 @@ test.describe('Templates Page', () => {
 
     test('should have proper ARIA labels', async ({ page, authUtils }) => {
       await authUtils.login('starter@example.com', 'password123');
-      await page.goto('/templates');
+      await authUtils.navigateAuthenticated('/templates');
 
       // Check for accessible form labels
       await page.getByRole('button', { name: 'Create Template', exact: true }).click();
@@ -407,3 +430,4 @@ test.describe('Templates Page', () => {
     });
   });
 });
+

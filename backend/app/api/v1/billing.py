@@ -21,7 +21,7 @@ from app.core.config import settings
 from app.db.mongodb import get_database
 from app.models.user import User, PyObjectId
 from app.models.billing import (
-    Subscription, PaymentTransaction, UsageRecord, PLAN_DEFINITIONS, PLAN_HIERARCHY
+    Subscription, PaymentTransaction, UsageRecord, PLAN_DEFINITIONS, PLAN_HIERARCHY, get_word_limit_for_plan, get_post_limit_for_plan
 )
 from app.schemas.billing import (
     PlanType, SubscriptionStatus, PaymentStatus,
@@ -204,18 +204,24 @@ async def get_subscription(
     })
 
     if not subscription_doc:
-        # Count existing word usage for this user
+        # Count existing usage for this user
         posts_collection = db.posts
         existing_posts = await posts_collection.find({"userId": current_user["_id"]}).to_list(None)
         existing_words_used = sum(post.get("word_count", 0) for post in existing_posts)
+        existing_posts_count = len(existing_posts)
 
-        # Create a free plan subscription for the user with actual word count
+        # Create a free plan subscription for the user with actual usage
+        from app.models.billing import get_post_limit_for_plan
+        post_limit = get_post_limit_for_plan(PlanType.FREE)
+
         new_subscription = Subscription(
             user_id=current_user["_id"],
             plan_type=PlanType.FREE,
             status=SubscriptionStatus.ACTIVE,
+            posts_generated=existing_posts_count,
+            posts_limit=post_limit,
             words_used=existing_words_used,
-            words_limit=PLAN_DEFINITIONS[PlanType.FREE]["word_limit"]
+            words_limit=PLAN_DEFINITIONS[PlanType.FREE].get("word_limit", 0)  # Deprecated
         )
 
         await subscriptions_collection.insert_one(new_subscription.dict())
@@ -224,8 +230,10 @@ async def get_subscription(
         return SubscriptionInfo(
             plan_type=PlanType.FREE,
             status=SubscriptionStatus.ACTIVE,
+            posts_generated=existing_posts_count,
+            posts_limit=post_limit,
             words_used=existing_words_used,
-            words_limit=PLAN_DEFINITIONS[PlanType.FREE]["word_limit"]
+            words_limit=PLAN_DEFINITIONS[PlanType.FREE].get("word_limit", 0)
         )
 
     subscription = Subscription(**subscription_doc)
@@ -248,6 +256,8 @@ async def get_subscription(
     return SubscriptionInfo(
         plan_type=subscription.plan_type,
         status=subscription.status,
+        posts_generated=subscription.posts_generated,
+        posts_limit=subscription.posts_limit,
         words_used=subscription.words_used,
         words_limit=subscription.words_limit,
         billing_cycle_start=subscription.billing_cycle_start,
@@ -270,15 +280,24 @@ async def get_usage(
     """Get current user's usage information."""
     subscription_info = await get_subscription(current_user, db)
 
-    # Handle unlimited plans (words_limit = -1)
-    if subscription_info.words_limit == -1:
-        words_remaining = -1  # Unlimited
+    # Calculate post-based usage (primary)
+    if subscription_info.posts_limit == -1:
+        posts_remaining = -1  # Unlimited
         usage_percentage = 0.0  # No limit, so no percentage
     else:
+        posts_remaining = max(0, subscription_info.posts_limit - subscription_info.posts_generated)
+        usage_percentage = (subscription_info.posts_generated / subscription_info.posts_limit * 100) if subscription_info.posts_limit > 0 else 0
+
+    # Calculate word-based usage (deprecated, for backward compatibility)
+    if subscription_info.words_limit == -1 or subscription_info.words_limit == 0:
+        words_remaining = 0
+    else:
         words_remaining = max(0, subscription_info.words_limit - subscription_info.words_used)
-        usage_percentage = (subscription_info.words_used / subscription_info.words_limit * 100) if subscription_info.words_limit > 0 else 0
 
     return UsageInfo(
+        posts_generated=subscription_info.posts_generated,
+        posts_limit=subscription_info.posts_limit,
+        posts_remaining=posts_remaining,
         words_used=subscription_info.words_used,
         words_limit=subscription_info.words_limit,
         words_remaining=words_remaining,
@@ -479,7 +498,9 @@ async def verify_payment(
 
     try:
         # Verify with Paystack
+        logger.info(f"Verifying payment for reference: {reference}, user: {current_user.get('email')}")
         paystack_data = await paystack_service.verify_transaction(reference)
+        logger.info(f"Paystack verification response: {paystack_data}")
 
         if paystack_data["status"] != "success":
             raise HTTPException(
@@ -551,24 +572,25 @@ async def verify_payment(
                 "effective_date": existing_subscription.get("billing_cycle_end"),
                 "subscription": {
                     "plan_type": existing_subscription.get("plan_type"),
-                    "posts_limit": existing_subscription.get("posts_limit"),
+                    "words_limit": existing_subscription.get("words_limit"),
                     "billing_cycle_end": existing_subscription.get("billing_cycle_end"),
                     "downgrade_to": transaction.plan_type
                 }
             }
 
         # Handle UPGRADE or NEW subscription: Immediate activation
-        # Calculate posts to carry over, excluding the free plan's 10 posts
+        # Calculate words to carry over from existing subscription
         if existing_subscription:
-            current_posts_used = existing_subscription.get("posts_used", 0)
+            current_words_used = existing_subscription.get("words_used", 0)
             existing_plan_type = existing_subscription.get("plan_type")
 
-            # If upgrading from free plan, subtract the 10 free posts
+            # If upgrading from free plan, subtract the free plan's word limit
+            # This prevents users from carrying over all their free usage
             if existing_plan_type == PlanType.FREE:
-                free_plan_limit = PLAN_DEFINITIONS[PlanType.FREE]["post_limit"]
-                current_posts_used = max(0, current_posts_used - free_plan_limit)
+                free_word_limit = get_word_limit_for_plan(PlanType.FREE)
+                current_words_used = max(0, current_words_used - free_word_limit)
         else:
-            current_posts_used = 0
+            current_words_used = 0
 
         # Cancel any existing active subscriptions (for upgrades)
         await subscriptions_collection.update_many(
@@ -586,13 +608,13 @@ async def verify_payment(
             }
         )
 
-        # Create new subscription with transferred posts_used count
+        # Create new subscription with transferred words_used count
         subscription = Subscription(
             user_id=PyObjectId(current_user["_id"]),
             plan_type=transaction.plan_type,
             status=SubscriptionStatus.ACTIVE,
-            posts_used=current_posts_used,
-            posts_limit=plan_info["post_limit"],
+            words_used=current_words_used,
+            words_limit=plan_info["word_limit"],
             billing_cycle_start=billing_cycle_start,
             billing_cycle_end=billing_cycle_end,
             amount=float(plan_info["price"]),
@@ -648,12 +670,13 @@ async def verify_payment(
             "status": "success",
             "subscription": {
                 "plan_type": subscription.plan_type,
-                "posts_limit": subscription.posts_limit,
+                "words_limit": subscription.words_limit,
                 "billing_cycle_end": subscription.billing_cycle_end
             }
         }
 
     except Exception as e:
+        logger.error(f"Payment verification failed for reference {reference}: {str(e)}", exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Payment verification failed: {str(e)}"
@@ -957,19 +980,25 @@ async def get_organization_subscription(
     })
 
     if not subscription_doc:
-        # Count existing word usage for this organization
+        # Count existing usage for this organization
         posts_collection = db.posts
         existing_posts = await posts_collection.find({"organization_id": org_object_id}).to_list(None)
         existing_words_used = sum(post.get("word_count", 0) for post in existing_posts)
+        existing_posts_count = len(existing_posts)
 
-        # Create a free plan subscription for the organization with actual word count
+        # Create a free plan subscription for the organization with actual usage
+        from app.models.billing import get_post_limit_for_plan
+        post_limit = get_post_limit_for_plan(PlanType.FREE)
+
         new_subscription = Subscription(
             user_id=current_user["_id"],  # Creator/owner ID for reference
             organization_id=org_object_id,
             plan_type=PlanType.FREE,
             status=SubscriptionStatus.ACTIVE,
+            posts_generated=existing_posts_count,
+            posts_limit=post_limit,
             words_used=existing_words_used,
-            words_limit=PLAN_DEFINITIONS[PlanType.FREE]["word_limit"]
+            words_limit=PLAN_DEFINITIONS[PlanType.FREE].get("word_limit", 0)  # Deprecated
         )
 
         await subscriptions_collection.insert_one(new_subscription.dict())
@@ -977,8 +1006,10 @@ async def get_organization_subscription(
         return SubscriptionInfo(
             plan_type=PlanType.FREE,
             status=SubscriptionStatus.ACTIVE,
+            posts_generated=existing_posts_count,
+            posts_limit=post_limit,
             words_used=existing_words_used,
-            words_limit=PLAN_DEFINITIONS[PlanType.FREE]["word_limit"]
+            words_limit=PLAN_DEFINITIONS[PlanType.FREE].get("word_limit", 0)
         )
 
     subscription = Subscription(**subscription_doc)
@@ -1000,6 +1031,8 @@ async def get_organization_subscription(
     return SubscriptionInfo(
         plan_type=subscription.plan_type,
         status=subscription.status,
+        posts_generated=subscription.posts_generated,
+        posts_limit=subscription.posts_limit,
         words_used=subscription.words_used,
         words_limit=subscription.words_limit,
         billing_cycle_start=subscription.billing_cycle_start,
@@ -1032,15 +1065,24 @@ async def get_organization_usage(
 
     subscription_info = await get_organization_subscription(org_id, current_user, db)
 
-    # Handle unlimited plans
-    if subscription_info.words_limit == -1:
-        words_remaining = -1
-        usage_percentage = 0.0
+    # Calculate post-based usage (primary)
+    if subscription_info.posts_limit == -1:
+        posts_remaining = -1  # Unlimited
+        usage_percentage = 0.0  # No limit, so no percentage
+    else:
+        posts_remaining = max(0, subscription_info.posts_limit - subscription_info.posts_generated)
+        usage_percentage = (subscription_info.posts_generated / subscription_info.posts_limit * 100) if subscription_info.posts_limit > 0 else 0
+
+    # Calculate word-based usage (deprecated, for backward compatibility)
+    if subscription_info.words_limit == -1 or subscription_info.words_limit == 0:
+        words_remaining = 0
     else:
         words_remaining = max(0, subscription_info.words_limit - subscription_info.words_used)
-        usage_percentage = (subscription_info.words_used / subscription_info.words_limit * 100) if subscription_info.words_limit > 0 else 0
 
     return UsageInfo(
+        posts_generated=subscription_info.posts_generated,
+        posts_limit=subscription_info.posts_limit,
+        posts_remaining=posts_remaining,
         words_used=subscription_info.words_used,
         words_limit=subscription_info.words_limit,
         words_remaining=words_remaining,
@@ -1473,7 +1515,8 @@ async def _handle_payment_success(payment_data: dict):
                     {"_id": existing_subscription["_id"]},
                     {
                         "$set": {
-                            "posts_used": 0,  # Reset monthly usage
+                            "postsGenerated": 0,  # Reset monthly usage (post-based)
+                            "words_used": 0,  # Reset word-based usage
                             "billing_cycle_start": billing_cycle_start,
                             "billing_cycle_end": billing_cycle_end,
                             "next_billing_date": billing_cycle_end,
@@ -1589,8 +1632,9 @@ async def _handle_payment_success(payment_data: dict):
             user_id=user_id,
             plan_type=plan_type,
             status=SubscriptionStatus.ACTIVE,
-            posts_used=0,
-            posts_limit=plan_info["post_limit"],
+            posts_generated=0,
+            posts_limit=get_post_limit_for_plan(plan_type),
+            words_limit=get_word_limit_for_plan(plan_type),
             billing_cycle_start=billing_cycle_start,
             billing_cycle_end=billing_cycle_end,
             amount=float(plan_info["price"]),

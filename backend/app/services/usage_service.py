@@ -12,7 +12,7 @@ from fastapi import HTTPException, status
 from bson import ObjectId
 
 from app.db.mongodb import get_database
-from app.models.billing import Subscription, UsageRecord, PLAN_DEFINITIONS, PyObjectId
+from app.models.billing import Subscription, UsageRecord, PLAN_DEFINITIONS, PyObjectId, get_word_limit_for_plan
 from app.schemas.billing import PlanType, SubscriptionStatus
 
 
@@ -40,7 +40,7 @@ class UsageService:
         Raises:
             HTTPException: If user has exceeded their plan limits
         """
-        db = await get_database()
+        db = get_database()
         subscriptions_collection = db.subscriptions
 
         # Check organization subscription first if organization_id provided
@@ -61,7 +61,7 @@ class UsageService:
         # Default to free plan if no subscription
         if not subscription_doc:
             current_usage = await self.get_current_usage(user_id)
-            free_limit = PLAN_DEFINITIONS[PlanType.FREE]["word_limit"]
+            free_limit = get_word_limit_for_plan(PlanType.FREE)
 
             if current_usage + estimated_words > free_limit:
                 remaining = max(0, free_limit - current_usage)
@@ -146,7 +146,7 @@ class UsageService:
         Returns:
             True if usage recorded successfully
         """
-        db = await get_database()
+        db = get_database()
         subscriptions_collection = db.subscriptions
         usage_collection = db.usage_records
 
@@ -222,7 +222,7 @@ class UsageService:
         Returns:
             Number of words used this month
         """
-        db = await get_database()
+        db = get_database()
         subscriptions_collection = db.subscriptions
         usage_collection = db.usage_records
 
@@ -271,7 +271,7 @@ class UsageService:
         Returns:
             True if reset successful
         """
-        db = await get_database()
+        db = get_database()
         subscriptions_collection = db.subscriptions
 
         await subscriptions_collection.update_one(
@@ -298,7 +298,7 @@ class UsageService:
         Returns:
             Usage percentage (0-100)
         """
-        db = await get_database()
+        db = get_database()
         subscriptions_collection = db.subscriptions
 
         subscription_doc = await subscriptions_collection.find_one({
@@ -309,7 +309,7 @@ class UsageService:
         if not subscription_doc:
             # Free user
             current_usage = await self.get_current_usage(user_id)
-            free_limit = PLAN_DEFINITIONS[PlanType.FREE]["word_limit"]
+            free_limit = get_word_limit_for_plan(PlanType.FREE)
             return (current_usage / free_limit) * 100 if free_limit > 0 else 0
 
         subscription = Subscription(**subscription_doc)

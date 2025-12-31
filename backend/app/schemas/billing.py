@@ -19,6 +19,7 @@ class PlanType(str, Enum):
     STARTER = "starter"
     PRO = "pro"
     BUSINESS = "business"
+    AGENCY = "agency"  # White-label tier (Phase 5)
     ENTERPRISE = "enterprise"
 
 
@@ -91,8 +92,15 @@ class SubscriptionInfo(BaseModel):
     """User subscription information."""
     plan_type: PlanType
     status: SubscriptionStatus
+
+    # NEW: Post-based tracking (primary)
+    posts_generated: int = 0  # Posts generated this billing cycle
+    posts_limit: int = Field(..., description="Maximum posts per month (-1 for unlimited)")
+
+    # DEPRECATED: Word-based tracking (keep for backward compatibility)
     words_used: int = 0
-    words_limit: int
+    words_limit: int = 0
+
     billing_cycle_start: Optional[datetime] = None
     billing_cycle_end: Optional[datetime] = None
     paystack_customer_code: Optional[str] = None
@@ -106,10 +114,17 @@ class SubscriptionInfo(BaseModel):
 
 class UsageInfo(BaseModel):
     """Current usage information."""
-    words_used: int
-    words_limit: int
-    words_remaining: int
-    usage_percentage: float
+    # NEW: Post-based tracking (primary)
+    posts_generated: int = 0
+    posts_limit: int  # -1 for unlimited
+    posts_remaining: int  # -1 for unlimited
+
+    # DEPRECATED: Word-based tracking (keep for backward compatibility)
+    words_used: int = 0
+    words_limit: int = 0
+    words_remaining: int = 0
+
+    usage_percentage: float  # 0.0 for unlimited plans
 
 
 class BillingHistoryItem(BaseModel):

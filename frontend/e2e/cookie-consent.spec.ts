@@ -6,16 +6,27 @@
  * ARTEMIS INNOVATIONS (PTY) LTD.
  */
 
-import { test, expect } from '@playwright/test';
+import { test, expect } from './fixtures';
 
 // Type declaration for window API
+interface ConsentState {
+  categories?: {
+    essential?: boolean;
+    functional?: boolean;
+    analytics?: boolean;
+    marketing?: boolean;
+  };
+  timestamp?: number;
+  version?: number;
+}
+
 declare global {
   interface Window {
     __sereloConsent?: {
-      get: () => unknown;
+      get: () => ConsentState | null;
       allow: (category: string) => boolean;
       version: number;
-      onChange: (cb: (state: unknown) => void) => () => void;
+      onChange: (cb: (state: ConsentState | null) => void) => () => void;
       openSettings: () => void;
     };
   }
@@ -227,7 +238,7 @@ test.describe('Cookie Consent System', () => {
   // SKIPPED: Cookie Settings button not rendered/accessible on /legal/cookies page in test.
   // Button placement on legal pages needs investigation or these tests should be removed.
   test.skip('should open settings from Cookie Policy page', async ({ page }) => {
-    await page.goto('/legal/cookies');
+    await authUtils.navigateAuthenticated('/legal/cookies');
 
     // Wait for page to load
     await page.waitForLoadState('networkidle');
@@ -252,7 +263,7 @@ test.describe('Cookie Consent System', () => {
   // SKIPPED: Cookie Settings button selector doesn't match or is not accessible on Privacy page.
   // Consider removing this test or fixing button implementation on legal pages.
   test.skip('should open settings from Privacy Policy page', async ({ page }) => {
-    await page.goto('/legal/privacy');
+    await authUtils.navigateAuthenticated('/legal/privacy');
 
     // Wait for page to load
     await page.waitForLoadState('networkidle');
@@ -379,7 +390,7 @@ test.describe('Cookie Consent System', () => {
     await expect(page.getByTestId('cookie-banner')).not.toBeVisible();
 
     // Navigate to another page
-    await page.goto('/dashboard');
+    await authUtils.navigateAuthenticated('/dashboard');
 
     // Wait for React to hydrate (longer timeout for navigation)
     await page.waitForLoadState('domcontentloaded');
@@ -485,3 +496,4 @@ test.describe('Cookie Consent System', () => {
     await expect(modal.getByTestId('toggle-analytics')).not.toBeChecked();
   });
 });
+

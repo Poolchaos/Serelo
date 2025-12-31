@@ -11,7 +11,7 @@
  * Automated checks for code standards and best practices
  * These tests scan the codebase for common issues like emojis, hardcoded text, and debugging code
  */
-import { test, expect } from '@playwright/test';
+import { test, expect } from './fixtures';
 import * as fs from 'fs';
 import * as path from 'path';
 

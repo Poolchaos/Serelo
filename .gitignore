@@ -51,5 +51,6 @@ Thumbs.db
 node_modules/
 test-results/
 playwright-report/
+test-output/
 
 z-logs.txt

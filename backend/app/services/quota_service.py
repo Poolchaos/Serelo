@@ -51,7 +51,7 @@ async def refund_quota_for_failed_post(
             logger.error(f"No active subscription found for user {user_id}, cannot refund quota")
             return False
 
-        # Refund the quota
+        # Refund the quota by decrementing posts_generated
         refund_entry = {
             "amount": amount,
             "reason": reason,
@@ -61,8 +61,8 @@ async def refund_quota_for_failed_post(
         result = await db.subscriptions.update_one(
             {"_id": subscription["_id"]},
             {
-                "$inc": {"posts_remaining": amount},
-                "$push": {"refund_history": refund_entry}
+                "$inc": {"postsGenerated": -amount},  # Decrement posts_generated to refund
+                "$push": {"refundHistory": refund_entry}
             }
         )
 
@@ -106,7 +106,15 @@ async def check_user_quota(
         if not subscription:
             return (False, 0)
 
-        remaining = subscription.get("posts_remaining", 0)
+        posts_generated = subscription.get("postsGenerated", 0)
+        posts_limit = subscription.get("postsLimit", 0)
+
+        # For unlimited plans (posts_limit = -1), always has quota
+        if posts_limit == -1:
+            return (True, -1)  # -1 indicates unlimited
+
+        # For limited plans, calculate remaining
+        remaining = posts_limit - posts_generated
         has_quota = remaining >= required_amount
 
         return (has_quota, remaining)
@@ -145,13 +153,24 @@ async def deduct_quota(
             logger.error(f"No active subscription found for user {user_id}")
             return False
 
-        result = await db.subscriptions.update_one(
-            {
-                "_id": subscription["_id"],
-                "posts_remaining": {"$gte": amount}  # Ensure we have enough
-            },
-            {"$inc": {"posts_remaining": -amount}}
-        )
+        posts_limit = subscription.get("postsLimit", 0)
+        posts_generated = subscription.get("postsGenerated", 0)
+
+        # For unlimited plans (posts_limit = -1), always allow but track usage
+        if posts_limit == -1:
+            result = await db.subscriptions.update_one(
+                {"_id": subscription["_id"]},
+                {"$inc": {"postsGenerated": amount}}
+            )
+        else:
+            # For limited plans, ensure we have enough quota before deducting
+            result = await db.subscriptions.update_one(
+                {
+                    "_id": subscription["_id"],
+                    "postsGenerated": {"$lte": posts_limit - amount}  # Ensure we have enough
+                },
+                {"$inc": {"postsGenerated": amount}}
+            )
 
         if result.modified_count > 0:
             logger.info(f"✅ Deducted {amount} credit(s) from user {user_id}")

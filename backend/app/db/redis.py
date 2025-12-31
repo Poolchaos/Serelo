@@ -54,10 +54,12 @@ async def close_redis_connection() -> None:
 
     if _redis_client:
         await _redis_client.close()
+        _redis_client = None
         print("✅ Closed Redis connection")
 
     if _connection_pool:
         await _connection_pool.disconnect()
+        _connection_pool = None
 
 
 def get_redis() -> Redis:
