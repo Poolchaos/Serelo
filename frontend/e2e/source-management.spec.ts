@@ -20,8 +20,8 @@ test.describe('Source Management', () => {
     await authUtils.login('test@example.com', 'password123');
   });
 
-  test('should navigate to sources via project dashboard', async ({ page }) => {
-    await page.goto('/dashboard');
+  test('should navigate to sources via project dashboard', async ({ page, authUtils }) => {
+    await authUtils.navigateAuthenticated('/dashboard');
     await page.waitForLoadState('domcontentloaded');
 
     const projectLink = page.locator('a[href^="/projects/"]').first();
@@ -41,8 +41,8 @@ test.describe('Source Management', () => {
     }
   });
 
-  test('should display upload area', async ({ page }) => {
-    await page.goto('/dashboard');
+  test('should display upload area', async ({ page, authUtils }) => {
+    await authUtils.navigateAuthenticated('/dashboard');
     await page.waitForLoadState('domcontentloaded');
 
     const projectLink = page.locator('a[href^="/projects/"]').first();
@@ -61,8 +61,8 @@ test.describe('Source Management', () => {
     }
   });
 
-  test('should show empty state or existing sources', async ({ page }) => {
-    await page.goto('/dashboard');
+  test('should show empty state or existing sources', async ({ page, authUtils }) => {
+    await authUtils.navigateAuthenticated('/dashboard');
     await page.waitForLoadState('domcontentloaded');
 
     const projectLink = page.locator('a[href^="/projects/"]').first();
@@ -81,8 +81,8 @@ test.describe('Source Management', () => {
     }
   });
 
-  test('should have file input with correct accept attribute', async ({ page }) => {
-    await page.goto('/dashboard');
+  test('should have file input with correct accept attribute', async ({ page, authUtils }) => {
+    await authUtils.navigateAuthenticated('/dashboard');
     await page.waitForLoadState('domcontentloaded');
 
     const projectLink = page.locator('a[href^="/projects/"]').first();
@@ -104,8 +104,8 @@ test.describe('Source Management', () => {
     }
   });
 
-  test('should display source list when sources exist', async ({ page }) => {
-    await page.goto('/dashboard');
+  test('should display source list when sources exist', async ({ page, authUtils }) => {
+    await authUtils.navigateAuthenticated('/dashboard');
     await page.waitForLoadState('domcontentloaded');
 
     const projectLink = page.locator('a[href^="/projects/"]').first();
@@ -125,8 +125,8 @@ test.describe('Source Management', () => {
     }
   });
 
-  test('should have delete functionality available', async ({ page }) => {
-    await page.goto('/dashboard');
+  test('should have delete functionality available', async ({ page, authUtils }) => {
+    await authUtils.navigateAuthenticated('/dashboard');
     await page.waitForLoadState('domcontentloaded');
 
     const projectLink = page.locator('a[href^="/projects/"]').first();
@@ -150,8 +150,8 @@ test.describe('Source Management', () => {
     }
   });
 
-  test('should show confirmation dialog when deleting source', async ({ page }) => {
-    await page.goto('/dashboard');
+  test('should show confirmation dialog when deleting source', async ({ page, authUtils }) => {
+    await authUtils.navigateAuthenticated('/dashboard');
     await page.waitForLoadState('domcontentloaded');
 
     const projectLink = page.locator('a[href^="/projects/"]').first();
@@ -175,8 +175,8 @@ test.describe('Source Management', () => {
     }
   });
 
-  test('should allow canceling source deletion', async ({ page }) => {
-    await page.goto('/dashboard');
+  test('should allow canceling source deletion', async ({ page, authUtils }) => {
+    await authUtils.navigateAuthenticated('/dashboard');
     await page.waitForLoadState('domcontentloaded');
 
     const projectLink = page.locator('a[href^="/projects/"]').first();
@@ -205,3 +205,4 @@ test.describe('Source Management', () => {
     }
   });
 });
+

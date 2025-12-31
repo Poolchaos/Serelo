@@ -154,8 +154,8 @@ async def get_me(
 
     if subscription:
         subscription_tier = subscription.get("plan_type")
-        posts_used = subscription.get("posts_used", 0)
-        posts_limit = subscription.get("posts_limit")
+        posts_used = subscription.get("postsGenerated", 0)  # Updated field name
+        posts_limit = subscription.get("postsLimit")
 
     return UserProfileResponse(
         id=str(current_user["_id"]),
@@ -672,6 +672,12 @@ async def get_deletion_status(
     if status_val == UserStatus.PENDING_DELETION:
         return {
             "status": "pending_deletion",
+            "is_deletion_pending": True,
+            "deletion_info": {
+                "requested_at": current_user.get("deletion_requested_at"),
+                "hard_delete_at": current_user.get("deletion_scheduled_at"),
+                "reason": current_user.get("deletion_reason"),
+            },
             "deletion_requested_at": current_user.get("deletion_requested_at"),
             "deletion_scheduled_at": current_user.get("deletion_scheduled_at"),
             "deletion_reason": current_user.get("deletion_reason"),
@@ -681,11 +687,13 @@ async def get_deletion_status(
     elif status_val == UserStatus.DELETED:
         return {
             "status": "deleted",
+            "is_deletion_pending": False,
             "message": "Account has been permanently deleted"
         }
     else:
         return {
             "status": "active",
+            "is_deletion_pending": False,
             "message": "Account is active"
         }
 

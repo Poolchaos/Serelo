@@ -15,6 +15,7 @@ import { defineConfig, devices } from '@playwright/test';
  */
 export default defineConfig({
   testDir: './e2e',
+  testMatch: '**/*.spec.ts',  // Only match .spec.ts files, not .test.tsx
 
   /* Maximum time one test can run for */
   timeout: 60 * 1000,  // Increased from 45s for cross-browser reliability
@@ -39,15 +40,15 @@ export default defineConfig({
 
   /* Reporter to use. See https://playwright.dev/docs/test-reporters */
   reporter: [
-    ['html'],
-    ['json', { outputFile: 'test-results/results.json' }],
-    ['junit', { outputFile: 'test-results/results.xml' }]
+    ['html', { outputFolder: 'test-output/playwright-report' }],
+    ['json', { outputFile: 'test-output/results.json' }],
+    ['junit', { outputFile: 'test-output/results.xml' }]
   ],
 
   /* Shared settings for all the projects below. See https://playwright.dev/docs/api/class-testoptions. */
   use: {
     /* Base URL to use in actions like `await page.goto('/')`. */
-    baseURL: 'http://localhost:3000',
+    baseURL: 'http://localhost:3003',
 
     /* Increased timeouts for cross-browser reliability */
     actionTimeout: 20000,  // Increased from 15s
@@ -97,13 +98,14 @@ export default defineConfig({
   globalTeardown: './e2e/global-teardown.ts',
 
   /* Run your local dev server before starting the tests */
-  webServer: {
-    command: 'npm run dev',
-    url: 'http://localhost:3000',
-    reuseExistingServer: !process.env.CI,
-    timeout: 120 * 1000, // 2 minutes
-  },
+  // webServer disabled - tests run against Docker frontend on port 3003
+  // webServer: {
+  //   command: 'npm run dev',
+  //   url: 'http://localhost:3000',
+  //   reuseExistingServer: !process.env.CI,
+  //   timeout: 120 * 1000, // 2 minutes
+  // },
 
   /* Output directory */
-  outputDir: 'test-results/',
+  outputDir: 'test-output/test-results/',
 });

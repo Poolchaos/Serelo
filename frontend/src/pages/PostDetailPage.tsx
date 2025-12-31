@@ -40,6 +40,10 @@ import { NeedsInputList } from '../components/posts/NeedsInputList';
 import { GenerationConfigDisplay } from '../components/posts/GenerationConfigDisplay';
 import { RegeneratePostModal } from '../components/posts/RegeneratePostModal';
 import { useTextSelection } from '../hooks/useTextSelection';
+import { useFeatureAccess, Feature } from '../hooks/useFeatureAccess';
+import { useUserPlan } from '../hooks/useUserPlan';
+import { UpgradePrompt } from '../components/common/UpgradePrompt';
+import { GenerationLoader } from '../components/common/GenerationLoader';
 import toast from 'react-hot-toast';
 import { logger } from '../utils/logger';
 
@@ -48,6 +52,8 @@ const log = logger.child({ component: 'PostDetailPage' });
 export function PostDetailPage() {
   const { postId } = useParams<{ postId: string }>();
   const navigate = useNavigate();
+  const canRegenerate = useFeatureAccess(Feature.POST_REGENERATION);
+  const { subscription } = useUserPlan();
   const [post, setPost] = useState<Post | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -58,6 +64,12 @@ export function PostDetailPage() {
   const [showVersionHistory, setShowVersionHistory] = useState(false);
   const [showRegenerateModal, setShowRegenerateModal] = useState(false);
   const [currentVersionNum, setCurrentVersionNum] = useState<number | undefined>();
+
+  // Regeneration state
+  const [regenerating, setRegenerating] = useState(false);
+  const [regenerationProgress, setRegenerationProgress] = useState(0);
+  const [regenerationMessage, setRegenerationMessage] = useState('');
+  const [regenerationStartTime, setRegenerationStartTime] = useState<Date | null>(null);
 
   // Magic Edit integration
   const contentRef = useRef<HTMLDivElement>(null);
@@ -730,19 +742,57 @@ ${post.bodyMd.split('\n').map(line => {
     if (!postId) return;
 
     try {
-      const { jobId, postId: newPostId } = await postService.regeneratePost(postId, modifiedConfig);
-      toast.success('Regeneration started! Redirecting to new post...');
+      setRegenerating(true);
+      setRegenerationStartTime(new Date());
+      setRegenerationProgress(0);
+      setRegenerationMessage('Starting regeneration...');
 
-      // Poll for completion
-      await postService.pollJobStatus(jobId);
+      const { jobId, postId: newPostId } = await postService.regeneratePost(postId, modifiedConfig);
+
+      setRegenerationMessage('Regenerating post with new settings...');
+
+      // Poll for completion with progress updates (5 minute timeout)
+      await postService.pollJobStatus(
+        jobId,
+        (progress) => {
+          const percentage = progress * 100;
+          setRegenerationProgress(percentage);
+
+          // Generate message based on progress
+          if (percentage < 20) {
+            setRegenerationMessage('Analyzing content...');
+          } else if (percentage < 50) {
+            setRegenerationMessage('Generating new version...');
+          } else if (percentage < 80) {
+            setRegenerationMessage('Refining output...');
+          } else {
+            setRegenerationMessage('Finalizing post...');
+          }
+        },
+        150, // maxAttempts: 150 attempts × 2s = 5 minutes
+        2000 // intervalMs: 2 seconds
+      );
+
+      setRegenerationMessage('Regeneration complete! Redirecting...');
+      setRegenerationProgress(100);
+      toast.success('Post regenerated successfully!');
 
       // Navigate to the new post
       setTimeout(() => {
         navigate(`/posts/${newPostId}`);
+        // Reset state
+        setRegenerating(false);
+        setRegenerationProgress(0);
+        setRegenerationMessage('');
+        setRegenerationStartTime(null);
       }, 1000);
     } catch (error) {
       log.error('Error regenerating post', { error });
       toast.error('Failed to regenerate post');
+      setRegenerating(false);
+      setRegenerationProgress(0);
+      setRegenerationMessage('');
+      setRegenerationStartTime(null);
       throw error;
     }
   };
@@ -773,21 +823,22 @@ ${post.bodyMd.split('\n').map(line => {
     <div className="min-h-screen bg-neutral-50 dark:bg-neutral-900">
       {/* Navigation Bar */}
       <nav className="bg-white dark:bg-neutral-800 shadow-sm border-b border-neutral-200 dark:border-neutral-700">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between h-16">
-            <div className="flex items-center">
-              <Link to={`/projects/${post.projectId}`} className="text-primary-600 hover:text-primary-700 dark:text-primary-400 dark:hover:text-primary-300 mr-4 flex items-center gap-2">
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
+          <div className="flex justify-between h-14 sm:h-16">
+            <div className="flex items-center min-w-0">
+              <Link to={`/projects/${post.projectId}`} className="text-primary-600 hover:text-primary-700 dark:text-primary-400 dark:hover:text-primary-300 mr-2 sm:mr-4 flex items-center gap-1 sm:gap-2 flex-shrink-0">
                 <ArrowLeft className="w-4 h-4" />
-                Back to Project
+                <span className="hidden sm:inline">Back to Project</span>
+                <span className="sm:hidden text-sm">Back</span>
               </Link>
-              <h1 className="text-xl font-bold text-neutral-900 dark:text-white">Post Details</h1>
+              <h1 className="text-base sm:text-xl font-bold text-neutral-900 dark:text-white truncate">Post Details</h1>
             </div>
-            <div className="flex items-center gap-3">
-              {/* View Mode Toggle */}
-              <div className="flex rounded-lg border border-neutral-300 dark:border-neutral-600 overflow-hidden">
+            <div className="flex items-center gap-1 sm:gap-2 md:gap-3">
+              {/* View Mode Toggle - Hidden on mobile and tablet */}
+              <div className="hidden lg:flex rounded-lg border border-neutral-300 dark:border-neutral-600 overflow-hidden">
                 <button
                   onClick={() => setViewMode('rendered')}
-                  className={`px-4 py-2 text-sm font-medium transition-colors ${
+                  className={`px-3 py-1.5 text-sm font-medium transition-colors ${
                     viewMode === 'rendered'
                       ? 'bg-primary-600 text-white dark:bg-primary-500'
                       : 'bg-white dark:bg-neutral-700 text-neutral-700 dark:text-neutral-200 hover:bg-neutral-50 dark:hover:bg-neutral-600'
@@ -797,7 +848,7 @@ ${post.bodyMd.split('\n').map(line => {
                 </button>
                 <button
                   onClick={() => setViewMode('markdown')}
-                  className={`px-4 py-2 text-sm font-medium transition-colors ${
+                  className={`px-3 py-1.5 text-sm font-medium transition-colors ${
                     viewMode === 'markdown'
                       ? 'bg-primary-600 text-white dark:bg-primary-500'
                       : 'bg-white dark:bg-neutral-700 text-neutral-700 dark:text-neutral-200 hover:bg-neutral-50 dark:hover:bg-neutral-600'
@@ -807,50 +858,32 @@ ${post.bodyMd.split('\n').map(line => {
                 </button>
               </div>
 
-              {/* Copy Button */}
-              <button
-                onClick={handleCopyContent}
-                className="btn btn-secondary flex items-center gap-2"
-                title="Copy markdown to clipboard"
-              >
-                {copied ? (
-                  <>
-                    <Check className="w-4 h-4" />
-                    Copied!
-                  </>
-                ) : (
-                  <>
-                    <Copy className="w-4 h-4" />
-                    Copy
-                  </>
-                )}
-              </button>
-
               {/* Publish Button */}
               <button
                 onClick={() => setShowPublisherModal(true)}
-                className="btn btn-primary flex items-center gap-2"
+                className="btn btn-primary flex items-center gap-1.5 text-sm px-2.5 py-1.5 sm:px-3 sm:py-2"
                 title="Publish to social media"
               >
                 <Send className="w-4 h-4" />
-                Publish
+                <span className="hidden md:inline">Publish</span>
               </button>
 
               {/* WordPress Publish Button */}
               <button
                 onClick={() => setShowWordPressModal(true)}
-                className="btn btn-secondary flex items-center gap-2"
+                className="btn btn-secondary flex items-center gap-1.5 text-sm px-2.5 py-1.5 sm:px-3 sm:py-2"
                 title="Publish to WordPress"
+                data-testid="wordpress-publish-button"
               >
                 <Globe className="w-4 h-4" />
-                WordPress
+                <span className="hidden md:inline">WordPress</span>
               </button>
 
-              {/* Regenerate Button - Only show if post has generationConfig */}
+              {/* Regenerate Button - Shows upgrade prompt for FREE users */}
               {post.generationConfig && (
                 <button
                   onClick={() => setShowRegenerateModal(true)}
-                  className="btn btn-secondary flex items-center gap-2"
+                  className="hidden lg:flex btn btn-secondary items-center gap-1.5 text-sm px-3 py-2"
                   title="Regenerate with modified settings"
                 >
                   <RefreshCw className="w-4 h-4" />
@@ -858,24 +891,24 @@ ${post.bodyMd.split('\n').map(line => {
                 </button>
               )}
 
-              {/* Version History Button */}
+              {/* Version History Button - Shows upgrade prompt for FREE users */}
               <button
                 data-testid="versions-button"
                 onClick={() => setShowVersionHistory(true)}
-                className="btn btn-secondary flex items-center gap-2"
+                className="hidden sm:flex btn btn-secondary items-center gap-1.5 text-sm px-2.5 py-1.5 sm:px-3 sm:py-2"
                 title="View version history"
                 aria-label="View version history"
               >
                 <History className="w-4 h-4" />
-                Versions
+                <span className="hidden md:inline">Versions</span>
               </button>
 
               {/* Export Dropdown */}
               <div className="relative group">
-                <button className="btn btn-primary flex items-center gap-2">
+                <button className="btn btn-primary flex items-center gap-1.5 text-sm px-2.5 py-1.5 sm:px-3 sm:py-2">
                   <Download className="w-4 h-4" />
-                  Export
-                  <ChevronDown className="w-4 h-4" />
+                  <span className="hidden sm:inline">Export</span>
+                  <ChevronDown className="w-3 h-3 sm:w-4 sm:h-4" />
                 </button>
 
                 {/* Dropdown Menu */}
@@ -1045,8 +1078,27 @@ ${post.bodyMd.split('\n').map(line => {
           <div
             ref={contentRef}
             data-testid="post-content"
-            className="bg-white dark:bg-neutral-800 shadow-sm rounded-lg border border-neutral-200 dark:border-neutral-700 p-8 md:p-12"
+            className="bg-white dark:bg-neutral-800 shadow-sm rounded-lg border border-neutral-200 dark:border-neutral-700 p-8 md:p-12 relative"
           >
+            {/* Copy Button - Top Right Corner */}
+            <button
+              onClick={handleCopyContent}
+              className="absolute top-4 right-4 flex items-center gap-2 px-3 py-2 bg-white dark:bg-neutral-700 border border-neutral-300 dark:border-neutral-600 rounded-md hover:bg-neutral-50 dark:hover:bg-neutral-600 transition-colors shadow-sm"
+              title="Copy content as markdown"
+            >
+              {copied ? (
+                <>
+                  <Check className="w-4 h-4 text-green-600 dark:text-green-400" />
+                  <span className="text-sm font-medium text-green-600 dark:text-green-400">Copied!</span>
+                </>
+              ) : (
+                <>
+                  <Copy className="w-4 h-4 text-neutral-600 dark:text-neutral-400" />
+                  <span className="text-sm font-medium text-neutral-700 dark:text-neutral-300">Copy</span>
+                </>
+              )}
+            </button>
+
             {viewMode === 'rendered' ? (
               <div className="prose prose-slate dark:prose-invert max-w-none">
                 <ReactMarkdown
@@ -1200,26 +1252,105 @@ ${post.bodyMd.split('\n').map(line => {
         />
       )}
 
-      {/* Version History Panel */}
+      {/* Version History Panel/Upgrade Prompt */}
       {postId && (
-        <VersionHistoryPanel
-          postId={postId}
-          currentVersion={currentVersionNum}
-          onRestore={handleVersionRestore}
-          isOpen={showVersionHistory}
-          onClose={() => setShowVersionHistory(false)}
-        />
+        canRegenerate ? (
+          <VersionHistoryPanel
+            postId={postId}
+            currentVersion={currentVersionNum}
+            onRestore={handleVersionRestore}
+            isOpen={showVersionHistory}
+            onClose={() => setShowVersionHistory(false)}
+          />
+        ) : (
+          showVersionHistory && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onClick={() => setShowVersionHistory(false)}>
+              <div className="relative max-w-4xl w-full" onClick={(e) => e.stopPropagation()}>
+                <button
+                  onClick={() => setShowVersionHistory(false)}
+                  className="absolute -top-2 -right-2 z-10 p-2 rounded-full bg-white dark:bg-gray-800 hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-300 shadow-lg transition-colors"
+                  aria-label="Close"
+                >
+                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                  </svg>
+                </button>
+                <UpgradePrompt
+                  featureName="Version History"
+                  description="Track all changes to your posts and restore previous versions with full version control."
+                  features={[
+                    'View complete version history',
+                    'See all edits and modifications',
+                    'Restore previous versions',
+                    'Compare different versions',
+                    'Track content evolution',
+                  ]}
+                  requiredPlan="Starter"
+                  currentPlan={subscription?.plan_type || 'free'}
+                />
+              </div>
+            </div>
+          )
+        )
       )}
 
-      {/* Regenerate Post Modal */}
+      {/* Regenerate Post Modal/Upgrade Prompt */}
       {post.generationConfig && (
-        <RegeneratePostModal
-          isOpen={showRegenerateModal}
-          onClose={() => setShowRegenerateModal(false)}
-          onRegenerate={handleRegenerate}
-          originalConfig={post.generationConfig}
-        />
+        canRegenerate ? (
+          <RegeneratePostModal
+            isOpen={showRegenerateModal}
+            onClose={() => setShowRegenerateModal(false)}
+            onRegenerate={handleRegenerate}
+            originalConfig={post.generationConfig}
+          />
+        ) : (
+          showRegenerateModal && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onClick={() => setShowRegenerateModal(false)}>
+              <div className="relative max-w-4xl w-full" onClick={(e) => e.stopPropagation()}>
+                <button
+                  onClick={() => setShowRegenerateModal(false)}
+                  className="absolute -top-2 -right-2 z-10 p-2 rounded-full bg-white dark:bg-gray-800 hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-300 shadow-lg transition-colors"
+                  aria-label="Close"
+                >
+                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                  </svg>
+                </button>
+                <UpgradePrompt
+                  featureName="Post Regeneration"
+                  description="Regenerate posts with modified settings to create variations and improve your content."
+                  features={[
+                    'Regenerate posts with different topics',
+                    'Adjust voice, tone, and style',
+                    'Modify word count and channel',
+                    'Update custom instructions',
+                    'Create multiple variations',
+                  ]}
+                  requiredPlan="Starter"
+                  currentPlan={subscription?.plan_type || 'free'}
+                />
+              </div>
+            </div>
+          )
+        )
       )}
+
+      {/* Regeneration Loader */}
+      <GenerationLoader
+        isOpen={regenerating}
+        progress={regenerationProgress}
+        message={regenerationMessage}
+        startTime={regenerationStartTime}
+        onCancel={() => {
+          setRegenerating(false);
+          setRegenerationProgress(0);
+          setRegenerationMessage('');
+          setRegenerationStartTime(null);
+          toast('Regeneration cancelled', { icon: 'ℹ️' });
+        }}
+        title="Regenerating Post"
+        subtitle="Creating a new version with your updated settings"
+      />
     </div>
   );
 }

@@ -11,6 +11,7 @@ import { useUserPlan } from '../../hooks/useUserPlan';
 import { BulkGenerationComponent } from '../../components/BulkGenerationComponent';
 import { ProjectContextType } from './ProjectLayout';
 import { CreditCard, Zap, AlertTriangle, Loader2, CheckCircle } from 'lucide-react';
+import { UpgradePrompt } from '../../components/common/UpgradePrompt';
 import { logger } from '../../utils/logger';
 
 const log = logger.child({ component: 'ProjectBulk' });
@@ -149,86 +150,23 @@ export function ProjectBulk() {
 
   // If free plan, show upgrade prompt
   if (!hasAccess) {
-
     return (
-      <div className="max-w-4xl mx-auto">
-        <div className="card border-2 border-purple-200 bg-gradient-to-br from-purple-50 to-blue-50">
-          {/* Lock Icon */}
-          <div className="text-center mb-6">
-            <div className="inline-flex items-center justify-center w-16 h-16 bg-purple-100 rounded-full mb-4">
-              <Zap className="w-8 h-8 text-purple-600" />
-            </div>
-            <h2 className="text-2xl font-bold text-gray-900 mb-2">
-              Bulk Generation - Pro Feature
-            </h2>
-            <p className="text-gray-600 max-w-2xl mx-auto">
-              Generate multiple posts at once by uploading a CSV file. Save time and scale your content creation effortlessly.
-            </p>
-          </div>
-
-          {/* Current Plan Notice */}
-          <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4 mb-6">
-            <div className="flex items-start gap-3">
-              <CreditCard className="w-5 h-5 text-yellow-600 mt-0.5 flex-shrink-0" />
-              <div>
-                <h3 className="font-semibold text-gray-900 mb-1">
-                  Current Plan: <span className="capitalize">{currentPlan}</span>
-                </h3>
-                <p className="text-sm text-gray-700">
-                  Bulk generation is available on Starter and Pro plans. Upgrade to unlock this feature.
-                </p>
-              </div>
-            </div>
-          </div>
-
-          {/* Features Included */}
-          <div className="mb-6">
-            <h3 className="font-semibold text-gray-900 mb-3">What you'll get:</h3>
-            <ul className="space-y-2">
-              <li className="flex items-start gap-2">
-                <CheckCircle className="w-5 h-5 text-green-600 flex-shrink-0 mt-0.5" />
-                <span className="text-gray-700">Upload CSV files with multiple topics and settings</span>
-              </li>
-              <li className="flex items-start gap-2">
-                <CheckCircle className="w-5 h-5 text-green-600 flex-shrink-0 mt-0.5" />
-                <span className="text-gray-700">Generate 10, 50, or 100+ posts in one batch</span>
-              </li>
-              <li className="flex items-start gap-2">
-                <CheckCircle className="w-5 h-5 text-green-600 flex-shrink-0 mt-0.5" />
-                <span className="text-gray-700">Customize voice, length, and instructions per post</span>
-              </li>
-              <li className="flex items-start gap-2">
-                <CheckCircle className="w-5 h-5 text-green-600 flex-shrink-0 mt-0.5" />
-                <span className="text-gray-700">Track progress with real-time batch monitoring</span>
-              </li>
-              <li className="flex items-start gap-2">
-                <CheckCircle className="w-5 h-5 text-green-600 flex-shrink-0 mt-0.5" />
-                <span className="text-gray-700">Export results in bulk (CSV, ZIP)</span>
-              </li>
-            </ul>
-          </div>
-
-          {/* Plan Options - REMOVED: Redirect to billing instead */}
-
-
-          {/* CTA Buttons */}
-          <div className="flex gap-3 justify-center">
-            <Link
-              to="/billing"
-              className="btn btn-primary flex items-center gap-2"
-            >
-              <Zap className="w-4 h-4" />
-              View Plans & Upgrade
-            </Link>
-            <Link
-              to={`/projects/${projectId}`}
-              className="btn btn-secondary"
-            >
-              Back to Overview
-            </Link>
-          </div>
-        </div>
-      </div>
+      <UpgradePrompt
+        featureName="Bulk Generation"
+        description="Generate multiple posts at once by uploading a CSV file. Save time and scale your content creation effortlessly."
+        features={[
+          'Upload CSV files with multiple topics and settings',
+          'Generate 10, 50, or 100+ posts in one batch',
+          'Customize voice, length, and instructions per post',
+          'Track progress with real-time batch monitoring',
+          'Export results in bulk (CSV, ZIP)',
+        ]}
+        requiredPlan="Starter"
+        currentPlan={currentPlan}
+        isCancelled={isCancelled}
+        backLink={`/projects/${projectId}/overview`}
+        backLinkText="Back to Overview"
+      />
     );
   }
 

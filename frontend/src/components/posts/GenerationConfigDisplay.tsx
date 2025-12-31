@@ -66,12 +66,14 @@ export function GenerationConfigDisplay({ config }: GenerationConfigDisplayProps
             )}
 
             {/* Target Length */}
-            <div>
-              <label className="block text-xs font-semibold text-neutral-500 dark:text-neutral-400 uppercase tracking-wide mb-1">
-                Target Length
-              </label>
-              <p className="text-neutral-900 dark:text-white capitalize">{config.targetLength}</p>
-            </div>
+            {config.targetLength && (
+              <div>
+                <label className="block text-xs font-semibold text-neutral-500 dark:text-neutral-400 uppercase tracking-wide mb-1">
+                  Target Length
+                </label>
+                <p className="text-neutral-900 dark:text-white capitalize">{config.targetLength}</p>
+              </div>
+            )}
 
             {/* Target Word Count */}
             {config.targetWordCount && (

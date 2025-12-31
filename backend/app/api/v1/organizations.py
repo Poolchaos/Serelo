@@ -31,6 +31,42 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/organizations", tags=["Organizations"])
 
 
+# ========== Helper Functions ==========
+
+
+async def get_user_organization_role(user_id: str, organization_id: str) -> tuple[OrganizationMemberRole, dict]:
+    """Get user's role in organization and org document.
+
+    Args:
+        user_id: User ID
+        organization_id: Organization ID
+
+    Returns:
+        Tuple of (role, organization_document)
+
+    Raises:
+        HTTPException: If not a member
+    """
+    db = get_database()
+    org_service = OrganizationService(db)
+
+    org = await org_service.get_organization(organization_id)
+    if not org:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Organization not found"
+        )
+
+    member = await org_service.get_member(organization_id, user_id)
+    if not member:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Not a member of this organization"
+        )
+
+    return member.role, org
+
+
 # ========== Request/Response Schemas ==========
 
 
@@ -102,7 +138,7 @@ async def create_organization(
             created_by=ObjectId(current_user["_id"]),
             plan=request.plan,
         )
-        return OrganizationResponse.model_validate(org)
+        return OrganizationResponse.from_organization(org, member_count=1)
     except ValueError as e:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -139,15 +175,7 @@ async def list_organizations(
         validated_orgs = []
         for i, org in enumerate(orgs):
             try:
-                # Convert Organization model to dict (without aliases for response model)
-                org_dict = org.model_dump(by_alias=False)
-                # Convert ObjectId to string and datetime to ISO format
-                org_dict["id"] = str(org_dict.get("id", ""))
-                org_dict.pop("_id", None)  # Remove _id field
-                org_dict["created_at"] = org.created_at.isoformat() if hasattr(org.created_at, 'isoformat') else str(org.created_at)
-                org_dict["updated_at"] = org.updated_at.isoformat() if hasattr(org.updated_at, 'isoformat') else str(org.updated_at)
-
-                validated_org = OrganizationResponse.model_validate(org_dict)
+                validated_org = OrganizationResponse.from_organization(org)
                 validated_orgs.append(validated_org)
             except Exception as validation_error:
                 logger.error(f"[ORGANIZATIONS] Failed to validate organization {i}: {org}. Error: {validation_error}")
@@ -199,7 +227,7 @@ async def get_organization(
             detail="Organization not found"
         )
 
-    return OrganizationResponse.model_validate(org)
+    return OrganizationResponse.from_organization(org)
 
 
 @router.patch(
@@ -255,7 +283,7 @@ async def update_organization(
             detail="Organization not found"
         )
 
-    return OrganizationResponse.model_validate(org)
+    return OrganizationResponse.from_organization(org)
 
 
 @router.delete(
@@ -336,7 +364,54 @@ async def list_members(
     org_service = OrganizationService()
 
     members = await org_service.list_members(ObjectId(org_id))
-    return [OrganizationMemberResponse.model_validate(m) for m in members]
+
+    # Enrich each member with user details
+    enriched_members = []
+    for m in members:
+        enriched_member = await org_service.enrich_member_with_user_details(m)
+        enriched_members.append(OrganizationMemberResponse.model_validate(enriched_member))
+
+    return enriched_members
+
+
+@router.get(
+    "/{org_id}/members/me",
+    response_model=OrganizationMemberResponse,
+    summary="Get current user's membership",
+    responses={
+        401: {"description": "Unauthorized - authentication required"},
+        403: {"description": "Forbidden - not a member"},
+        404: {"description": "Membership not found"},
+    },
+)
+async def get_my_membership(
+    org_id: str,
+    current_user: Annotated[dict, Depends(get_current_user)]
+) -> OrganizationMemberResponse:
+    """Get current user's membership details for this organization.
+
+    Args:
+        org_id: Organization ID
+        current_user: Current authenticated user
+
+    Returns:
+        Current user's membership details
+
+    Raises:
+        HTTPException: If membership not found (404)
+    """
+    org_service = OrganizationService()
+
+    member_data = await org_service.get_member(ObjectId(org_id), ObjectId(current_user["_id"]))
+    if not member_data:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Membership not found"
+        )
+
+    # Enrich with user details
+    enriched_member = await org_service.enrich_member_with_user_details(member_data)
+    return OrganizationMemberResponse.model_validate(enriched_member)
 
 
 @router.get(
@@ -380,7 +455,9 @@ async def get_member(
             detail="Member not found"
         )
 
-    return OrganizationMemberResponse.model_validate(member_data)
+    # Enrich with user details
+    enriched_member = await org_service.enrich_member_with_user_details(member_data)
+    return OrganizationMemberResponse.model_validate(enriched_member)
 
 
 @router.patch(
@@ -429,7 +506,8 @@ async def update_member_role(
     updated_member = await org_service.update_member_role(
         ObjectId(org_id),
         ObjectId(user_id),
-        request.role
+        request.role,
+        ObjectId(current_user["_id"])
     )
 
     if not updated_member:
@@ -438,7 +516,9 @@ async def update_member_role(
             detail="Member not found"
         )
 
-    return OrganizationMemberResponse.model_validate(updated_member)
+    # Enrich with user details
+    enriched_member = await org_service.enrich_member_with_user_details(updated_member)
+    return OrganizationMemberResponse.model_validate(enriched_member)
 
 
 @router.delete(
@@ -547,7 +627,9 @@ async def assign_projects_to_member(
             detail="Member not found"
         )
 
-    return OrganizationMemberResponse.model_validate(updated_member)
+    # Enrich with user details
+    enriched_member = await org_service.enrich_member_with_user_details(updated_member)
+    return OrganizationMemberResponse.model_validate(enriched_member)
 
 
 # ========== Audit Log Endpoint ==========

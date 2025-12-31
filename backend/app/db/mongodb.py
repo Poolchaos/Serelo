@@ -49,10 +49,12 @@ async def close_mongo_connection() -> None:
 
     Called during application shutdown to cleanly close the database connection.
     """
-    global _client
+    global _client, _database
 
     if _client:
         _client.close()
+        _client = None
+        _database = None
         print("✅ Closed MongoDB connection")
 
 

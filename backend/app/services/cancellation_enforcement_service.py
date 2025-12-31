@@ -17,7 +17,7 @@ from typing import Dict, List, Optional, Tuple
 from bson import ObjectId
 from motor.motor_asyncio import AsyncIOMotorDatabase
 
-from ..models.billing import Subscription
+from ..models.billing import Subscription, get_post_limit_for_plan, get_word_limit_for_plan
 from ..models.scheduled_post import PublishStatus
 from ..schemas.billing import SubscriptionStatus, PlanType
 from .email_service import EmailService
@@ -637,8 +637,9 @@ class CancellationEnforcementService:
                 user_id=ObjectId(user_id),
                 plan_type=new_plan_type,
                 status=SubscriptionStatus.ACTIVE,
-                posts_used=0,  # Reset usage for new billing cycle
-                posts_limit=new_plan_info["post_limit"],
+                posts_generated=0,  # Reset usage for new billing cycle
+                posts_limit=get_post_limit_for_plan(new_plan_type),
+                words_limit=get_word_limit_for_plan(new_plan_type),
                 billing_cycle_start=datetime.utcnow(),
                 billing_cycle_end=datetime.utcnow() + timedelta(days=30),
                 amount=float(new_plan_info["price"]),
@@ -702,7 +703,7 @@ class CancellationEnforcementService:
             {"userId": user_id},
             {
                 "$set": {
-                    "postsLimit": plan_info["post_limit"],
+                    "postsLimit": get_post_limit_for_plan(plan_type),
                     "maxConnectedAccounts": plan_info.get("max_connected_accounts", 3),
                     "maxScheduledPosts": plan_info.get("max_scheduled_posts", 10),
                     "updated_at": datetime.utcnow()

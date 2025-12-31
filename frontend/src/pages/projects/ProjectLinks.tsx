@@ -7,8 +7,9 @@
  */
 
 import { useState, useEffect } from 'react';
-import { useParams, useOutletContext } from 'react-router-dom';
+import { useParams, useOutletContext, Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
+import { Zap } from 'lucide-react';
 import { LinkLibraryTable } from '../../components/links/LinkLibraryTable';
 import { AddLinkModal } from '../../components/links/AddLinkModal';
 import { EditLinkModal } from '../../components/links/EditLinkModal';
@@ -16,6 +17,8 @@ import { CSVImportModal } from '../../components/links/CSVImportModal';
 import { linkService, InternalLink } from '../../services/linkService';
 import { ProjectContextType } from './ProjectLayout';
 import { Skeleton } from '../../components/common/Skeleton';
+import { useUserPlan } from '../../hooks/useUserPlan';
+import { UpgradePrompt } from '../../components/common/UpgradePrompt';
 import { logger } from '../../utils/logger';
 
 const log = logger.child({ component: 'ProjectLinks' });
@@ -29,6 +32,7 @@ const log = logger.child({ component: 'ProjectLinks' });
 export function ProjectLinks() {
   const { projectId } = useParams<{ projectId: string }>();
   useOutletContext<ProjectContextType>(); // Access shared project context
+  const { subscription, isLoading: isLoadingPlan } = useUserPlan();
 
   const [links, setLinks] = useState<InternalLink[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -39,10 +43,18 @@ export function ProjectLinks() {
   const [showCSVModal, setShowCSVModal] = useState(false);
   const [selectedLink, setSelectedLink] = useState<InternalLink | null>(null);
 
+  // Check if user has access to link management (Starter+)
+  const hasPaidPlan = subscription && ['starter', 'pro', 'business', 'enterprise'].includes(subscription.plan_type);
+  const isCancelled = subscription?.status === 'cancelled';
+  const hasAccess = hasPaidPlan && !isCancelled;
+  const currentPlan = subscription?.plan_type || 'free';
+
   useEffect(() => {
-    loadLinks();
+    if (hasAccess) {
+      loadLinks();
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [projectId]);
+  }, [projectId, hasAccess]);
 
   const loadLinks = async () => {
     if (!projectId) return;
@@ -138,6 +150,40 @@ export function ProjectLinks() {
       throw err;
     }
   };
+
+  // Show loading state while checking subscription
+  if (isLoadingPlan) {
+    return (
+      <div className="max-w-5xl mx-auto">
+        <div className="card p-12 text-center">
+          <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-primary-600 mb-4"></div>
+          <p className="text-gray-600">Loading...</p>
+        </div>
+      </div>
+    );
+  }
+
+  // Show upgrade prompt for FREE users or cancelled subscriptions
+  if (!hasAccess) {
+    return (
+      <UpgradePrompt
+        featureName="Link Management"
+        description="Manage internal link opportunities for automatic linking in your content. Improve SEO and user experience with strategic internal links."
+        features={[
+          'Create and manage internal link opportunities',
+          'Automatic linking in generated content',
+          'Import links via CSV for bulk management',
+          'Priority-based linking strategies',
+          'Improve SEO with strategic internal linking',
+        ]}
+        requiredPlan="Starter"
+        currentPlan={currentPlan}
+        isCancelled={isCancelled}
+        backLink={`/projects/${projectId}/overview`}
+        backLinkText="Back to Overview"
+      />
+    );
+  }
 
   if (error) {
     return (

@@ -16,8 +16,8 @@ const Tab: React.FC<TabProps> = ({ label, icon, path, isActive }) => (
     to={path}
     className={`flex items-center gap-2 px-4 py-2 font-medium transition-colors ${
       isActive
-        ? 'text-blue-500 border-b-2 border-blue-500'
-        : 'text-gray-400 hover:text-gray-200'
+        ? 'text-blue-600 dark:text-blue-500 border-b-2 border-blue-600 dark:border-blue-500'
+        : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-200'
     }`}
   >
     {icon}
@@ -67,7 +67,7 @@ const OrganizationSettingsPage: React.FC = () => {
   if (!currentOrganization) {
     return (
       <div className="flex items-center justify-center h-64">
-        <div className="text-gray-400">Loading organization...</div>
+        <div className="text-neutral-600 dark:text-neutral-400">Loading organization...</div>
       </div>
     );
   }
@@ -80,12 +80,12 @@ const OrganizationSettingsPage: React.FC = () => {
   return (
     <div className="max-w-5xl mx-auto px-4 py-8">
       <div className="mb-6">
-        <h1 className="text-2xl font-bold text-white mb-2">Organization Settings</h1>
-        <p className="text-gray-400">Manage your organization settings and team members</p>
+        <h1 className="text-2xl font-bold text-neutral-900 dark:text-white mb-2">Organization Settings</h1>
+        <p className="text-neutral-600 dark:text-neutral-400">Manage your organization settings and team members</p>
       </div>
 
       {/* Tabs */}
-      <div className="flex gap-4 border-b border-gray-700 mb-6">
+      <div className="flex gap-4 border-b border-neutral-200 dark:border-neutral-700 mb-6">
         <Tab
           label="General"
           icon={<Settings className="h-4 w-4" />}
@@ -114,12 +114,12 @@ const OrganizationSettingsPage: React.FC = () => {
 
       {/* General Settings */}
       {isGeneralTab && (
-        <div className="bg-gray-800 rounded-lg p-6">
-          <h2 className="text-lg font-semibold text-white mb-4">General Settings</h2>
+        <div className="bg-white dark:bg-neutral-800 rounded-lg p-6 border border-neutral-200 dark:border-neutral-700">
+          <h2 className="text-lg font-semibold text-neutral-900 dark:text-white mb-4">General Settings</h2>
 
           <form onSubmit={handleSave} className="space-y-4">
             <div>
-              <label htmlFor="orgName" className="block text-sm font-medium text-gray-300 mb-2">
+              <label htmlFor="orgName" className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-2">
                 Organization Name
               </label>
               <input
@@ -127,7 +127,7 @@ const OrganizationSettingsPage: React.FC = () => {
                 id="orgName"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                className="w-full px-4 py-2 bg-gray-900 border border-gray-700 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="w-full px-4 py-2 bg-white dark:bg-neutral-900 border border-neutral-300 dark:border-neutral-700 rounded-lg text-neutral-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
                 placeholder="Enter organization name"
                 required
                 minLength={1}
@@ -136,32 +136,32 @@ const OrganizationSettingsPage: React.FC = () => {
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-gray-300 mb-2">
+              <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-2">
                 Organization Slug
               </label>
-              <div className="px-4 py-2 bg-gray-900 border border-gray-700 rounded-lg text-gray-400">
+              <div className="px-4 py-2 bg-neutral-50 dark:bg-neutral-900 border border-neutral-300 dark:border-neutral-700 rounded-lg text-neutral-600 dark:text-neutral-400">
                 {currentOrganization.slug}
               </div>
-              <p className="text-sm text-gray-500 mt-1">Slug cannot be changed</p>
+              <p className="text-sm text-neutral-500 dark:text-neutral-500 mt-1">Slug cannot be changed</p>
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-gray-300 mb-2">
+              <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-2">
                 Plan
               </label>
-              <div className="px-4 py-2 bg-gray-900 border border-gray-700 rounded-lg text-gray-400 capitalize">
+              <div className="px-4 py-2 bg-neutral-50 dark:bg-neutral-900 border border-neutral-300 dark:border-neutral-700 rounded-lg text-neutral-600 dark:text-neutral-400 capitalize">
                 {currentOrganization.plan}
               </div>
             </div>
 
             {saveError && (
-              <div className="p-3 bg-red-900/20 border border-red-500/50 rounded-lg text-red-400 text-sm">
+              <div className="p-3 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-500/50 rounded-lg text-red-600 dark:text-red-400 text-sm">
                 {saveError}
               </div>
             )}
 
             {saveSuccess && (
-              <div className="p-3 bg-green-900/20 border border-green-500/50 rounded-lg text-green-400 text-sm">
+              <div className="p-3 bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-500/50 rounded-lg text-green-600 dark:text-green-400 text-sm">
                 Organization updated successfully
               </div>
             )}
@@ -170,7 +170,7 @@ const OrganizationSettingsPage: React.FC = () => {
               <button
                 type="submit"
                 disabled={isSaving || name.trim() === currentOrganization.name}
-                className="px-4 py-2 bg-blue-600 hover:bg-blue-700 disabled:bg-gray-700 disabled:text-gray-400 text-white rounded-lg font-medium transition-colors"
+                className="px-4 py-2 bg-blue-600 hover:bg-blue-700 disabled:bg-neutral-300 dark:disabled:bg-neutral-700 disabled:text-neutral-500 dark:disabled:text-neutral-400 text-white rounded-lg font-medium transition-colors"
               >
                 {isSaving ? 'Saving...' : 'Save Changes'}
               </button>
