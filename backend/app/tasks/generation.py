@@ -553,7 +553,7 @@ def _validate_custom_structure(
 
 
 def _generate_outline(
-    provider,
+    fallback_service,
     topic: str,
     sources: List[Dict[str, str]],
     voice: str,
@@ -698,12 +698,14 @@ def _generate_outline(
             "prompt": response.prompt_tokens,
             "completion": response.completion_tokens,
             "total": response.total_tokens,
-        }
+        },
+        "provider": response.provider,
+        "model": response.model,
     }
 
 
 def _generate_sections(
-    provider,
+    fallback_service,
     outline: Dict,
     sources: List[Dict[str, str]],
     voice: str,
@@ -1139,7 +1141,7 @@ Fix all issues above and regenerate the section.
     }
 
 
-def _generate_metadata(provider, full_draft: str) -> Dict:
+def _generate_metadata(fallback_service, full_draft: str) -> Dict:
     """
     Stage 3: Generate SEO metadata (title, description, slug).
 
@@ -1600,7 +1602,7 @@ def generate_post(
             "logs": ["Generating outline..."]
         })
         outline_result = _generate_outline(
-            provider,
+            fallback_service,
             safe_topic,
             sources,
             voice,
@@ -1611,6 +1613,8 @@ def generate_post(
         )
         outline = outline_result["outline"]
         outline_tokens = outline_result["tokens"]
+        provider_used = outline_result["provider"]
+        model_used = outline_result["model"]
 
         # Calculate section budgets after outline generated
         section_headings = [outline["h1"]] + [s["h2"] for s in outline["sections"]]
@@ -1624,7 +1628,8 @@ def generate_post(
         # Stage 2: Draft sections with quality controls
         # Progress 10-80% handled inside _generate_sections (with SSE events)
         sections_result = _generate_sections(
-            provider, outline, sources, voice, job_id, user_id, target_length_preset,  # Use preset string
+            fallback_service,
+            outline, sources, voice, job_id, user_id, target_length_preset,  # Use preset string
             section_budgets=section_budgets,
             domain=domain,
             custom_instructions=safe_custom_instructions,
@@ -1636,6 +1641,9 @@ def generate_post(
         sections_tokens = sections_result["tokens"]
         section_context = sections_result["section_context"]
         validation_stats = sections_result["validation_stats"]
+
+        # Calculate total_words for later use in link processing
+        total_words = sum(block["wordCount"] for block in content_blocks)
 
         # ═══════════════════════════════════════════════════════════════════
         # CRITICAL: POST-GENERATION CONSTRAINT VALIDATION (Soft Constraints Model)
@@ -1696,7 +1704,7 @@ def generate_post(
             "progress": 85,
             "logs": ["Generating SEO metadata..."]
         })
-        metadata_result = _generate_metadata(provider, full_draft)
+        metadata_result = _generate_metadata(fallback_service, full_draft)
         metadata_tokens = metadata_result["tokens"]
 
         # Stage 4: Process link opportunities (if linking enabled)
@@ -1970,8 +1978,8 @@ def generate_post(
                 "urlSlug": metadata_result["url_slug"],
             },
             "aiProviderDetails": {
-                "provider": response.provider,  # Dynamic based on which provider succeeded
-                "model": response.model,  # Model used by successful provider
+                "provider": provider_used,  # Dynamic based on which provider succeeded
+                "model": model_used,  # Model used by successful provider
                 "promptVersion": get_active_version(),
                 "totalTokens": total_tokens,
                 "promptTokens": total_prompt_tokens,
