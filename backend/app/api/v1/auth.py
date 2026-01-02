@@ -24,6 +24,7 @@ from app.core.security import (
     create_refresh_token,
     decode_token,
 )
+from app.core.config import settings
 from app.core.pii_redaction import redact_email, redact_user_id
 from app.core.strings import AUTH_STRINGS
 from app.db.mongodb import get_database
@@ -366,7 +367,7 @@ async def login_user(request: Request, body: LoginRequest, response: Response, d
         # Clear failed attempts on successful login (skip if Redis unavailable)
         if lockout_service:
             try:
-                await lockout_service.clear_failed_attempts(request.email)
+                await lockout_service.clear_failed_attempts(credentials.email)
             except Exception as e:
                 logger.warning(f"Failed to clear lockout attempts: {e}")
 
@@ -415,7 +416,7 @@ async def login_user(request: Request, body: LoginRequest, response: Response, d
             key="refresh_token",
             value=refresh_token,
             httponly=True,
-            secure=True,  # Enable for HTTPS in production
+            secure=settings.ENVIRONMENT == "production",  # Only secure in production (requires HTTPS)
             samesite="lax",  # Changed from "strict" to allow cookies after tab wake-up
             max_age=30 * 24 * 60 * 60,  # 30 days (matches REFRESH_TOKEN_EXPIRE_DAYS)
             path="/",
@@ -546,7 +547,7 @@ async def refresh_token(
         value=new_refresh_token,
         max_age=30 * 24 * 60 * 60,  # 30 days in seconds
         httponly=True,
-        secure=True,
+        secure=settings.ENVIRONMENT == "production",  # Only secure in production (requires HTTPS)
         samesite="lax",  # Lax allows cookies after tab wake-up while maintaining CSRF protection
         path="/",
     )
@@ -608,7 +609,7 @@ async def logout(
         value="",
         max_age=0,
         httponly=True,
-        secure=True,
+        secure=settings.ENVIRONMENT == "production",  # Only secure in production (requires HTTPS)
         samesite="strict",
         path="/",
     )
