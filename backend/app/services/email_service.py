@@ -166,6 +166,136 @@ class EmailService:
 
         return await self._send_email(to_email, subject, text_body, html_body)
 
+    async def send_email_change_notification(
+        self,
+        old_email: str,
+        new_email: str,
+        user_name: str = None,
+        change_timestamp: datetime = None
+    ) -> bool:
+        """Send notification to old email address when email is changed.
+
+        Args:
+            old_email: Previous email address (notification recipient)
+            new_email: New email address
+            user_name: Optional user name for personalization
+            change_timestamp: When the change occurred (defaults to now)
+
+        Returns:
+            True if email sent successfully, False otherwise
+        """
+        if change_timestamp is None:
+            change_timestamp = datetime.utcnow()
+
+        # Mask the new email for security (show first 2 chars and domain)
+        email_parts = new_email.split('@')
+        if len(email_parts[0]) > 2:
+            masked_new_email = f"{email_parts[0][:2]}***@{email_parts[1]}"
+        else:
+            masked_new_email = f"***@{email_parts[1]}"
+
+        greeting = f"Hello {user_name}," if user_name else "Hello,"
+        subject = "Your Serelo account email has been changed"
+        formatted_time = change_timestamp.strftime("%B %d, %Y at %H:%M UTC")
+
+        # Create security/help URL
+        help_url = f"{self.frontend_url}/settings/profile"
+        password_change_url = f"{self.frontend_url}/auth/forgot-password"
+
+        html_body = f"""
+        <!DOCTYPE html>
+        <html>
+        <head>
+            <meta charset="utf-8">
+            <title>Email Address Changed</title>
+        </head>
+        <body style="font-family: Arial, sans-serif; line-height: 1.6; color: #333;">
+            <div style="max-width: 600px; margin: 0 auto; padding: 20px;">
+                <h1 style="color: #dc2626;">Email Address Changed</h1>
+
+                <p>{greeting}</p>
+                <p>This is a security notification to inform you that the email address for your Serelo account has been changed.</p>
+
+                <div style="background-color: #fef2f2; border-left: 4px solid #dc2626; padding: 15px; margin: 20px 0;">
+                    <p style="margin: 0;"><strong>Change Details:</strong></p>
+                    <p style="margin: 10px 0 0 0;"><strong>Previous Email:</strong> {old_email}</p>
+                    <p style="margin: 10px 0 0 0;"><strong>New Email:</strong> {masked_new_email}</p>
+                    <p style="margin: 10px 0 0 0;"><strong>Date:</strong> {formatted_time}</p>
+                </div>
+
+                <div style="background-color: #fff3cd; border-left: 4px solid #ffc107; padding: 15px; margin: 20px 0;">
+                    <p style="margin: 0; color: #856404;">
+                        <strong>⚠️ Didn't make this change?</strong>
+                    </p>
+                    <p style="margin: 10px 0 0 0; color: #856404;">
+                        If you did not authorize this email change, your account may be compromised. Take action immediately:
+                    </p>
+                </div>
+
+                <ol style="margin: 20px 0; padding-left: 20px; line-height: 1.8;">
+                    <li><strong>Change your password immediately</strong> to secure your account</li>
+                    <li><strong>Review your account activity</strong> for any suspicious changes</li>
+                    <li><strong>Contact our support team</strong> if you need assistance</li>
+                </ol>
+
+                <div style="text-align: center; margin: 30px 0;">
+                    <a href="{password_change_url}"
+                       style="background-color: #dc2626; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; display: inline-block; margin-right: 10px;">
+                        Change Password Now
+                    </a>
+                    <a href="{help_url}"
+                       style="background-color: #2563eb; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; display: inline-block;">
+                        View Account Settings
+                    </a>
+                </div>
+
+                <p style="margin-top: 30px; font-size: 14px; color: #666;">
+                    <strong>Note:</strong> The new email address must be verified before it becomes fully active.
+                    If this was you, please check your new email inbox for the verification link.
+                </p>
+
+                <hr style="margin: 30px 0; border: none; border-top: 1px solid #eee;">
+
+                <p style="font-size: 12px; color: #999;">
+                    This is an automated security notification. You're receiving this because the email address
+                    associated with your Serelo account was changed. If you made this change, no action is needed.
+                </p>
+            </div>
+        </body>
+        </html>
+        """
+
+        text_body = f"""
+        Email Address Changed - Serelo Security Notification
+
+        {greeting if user_name else "Hello,"}
+
+        This is a security notification to inform you that the email address for your Serelo account has been changed.
+
+        Change Details:
+        - Previous Email: {old_email}
+        - New Email: {masked_new_email}
+        - Date: {formatted_time}
+
+        ⚠️ DIDN'T MAKE THIS CHANGE?
+
+        If you did not authorize this email change, your account may be compromised. Take action immediately:
+
+        1. Change your password immediately to secure your account
+        2. Review your account activity for any suspicious changes
+        3. Contact our support team if you need assistance
+
+        Change Password: {password_change_url}
+        View Account Settings: {help_url}
+
+        Note: The new email address must be verified before it becomes fully active.
+
+        ---
+        This is an automated security notification. If you made this change, no action is needed.
+        """
+
+        return await self._send_email(old_email, subject, text_body, html_body)
+
     async def send_organization_invitation(
         self,
         to_email: str,
