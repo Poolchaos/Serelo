@@ -40,7 +40,8 @@ export interface UserProfile {
   id: string;
   email: string;
   plan: string;
-  is_verified?: boolean;
+  isVerified?: boolean;  // Backend returns camelCase
+  is_verified?: boolean; // Deprecated: keep for backward compat
   created_at: string;
   updated_at: string;
   total_projects: number;

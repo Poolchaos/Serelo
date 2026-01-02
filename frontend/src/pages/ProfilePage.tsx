@@ -314,7 +314,7 @@ export function ProfilePage() {
                   <div className="flex justify-between items-center">
                     <span className="text-gray-600 dark:text-gray-400">Email Status:</span>
                     <div className="flex items-center gap-2">
-                      {profile?.is_verified ? (
+                      {(profile?.isVerified || profile?.is_verified) ? (
                         <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium bg-success-100 dark:bg-success-900/20 text-success-800 dark:text-success-300">
                           <Check className="h-3 w-3" />
                           Verified
@@ -332,16 +332,28 @@ export function ProfilePage() {
                                   method: 'POST',
                                   headers: {
                                     'Content-Type': 'application/json',
-                                    'Authorization': `Bearer ${localStorage.getItem('token')}`,
+                                    'Authorization': `Bearer ${localStorage.getItem('access_token')}`,
                                   },
                                   body: JSON.stringify({ email: profile?.email }),
                                 });
+
                                 if (response.ok) {
                                   toast.success('Verification email sent! Please check your inbox.');
                                 } else {
-                                  toast.error('Failed to send verification email. Please try again later.');
+                                  // Parse error response
+                                  const errorData = await response.json();
+                                  const errorMessage = errorData?.detail || 'Failed to send verification email.';
+
+                                  // If already verified, reload profile to sync state
+                                  if (errorMessage.toLowerCase().includes('already verified')) {
+                                    toast.success('Your email is already verified!');
+                                    await loadProfile(); // Refresh to sync state
+                                  } else {
+                                    toast.error(errorMessage);
+                                  }
                                 }
                               } catch (error) {
+                                log.error('Error resending verification', { error });
                                 toast.error('Failed to send verification email. Please try again later.');
                               }
                             }}
