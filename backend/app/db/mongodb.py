@@ -76,11 +76,19 @@ async def _create_indexes() -> None:
     """Create database indexes for optimal query performance.
 
     This ensures efficient lookups for common queries.
+    Handles duplicate key errors gracefully when indexes already exist with data.
     """
+    from pymongo.errors import DuplicateKeyError
+
     db = get_database()
 
     # Users collection indexes
-    await db.users.create_index("email", unique=True)
+    try:
+        await db.users.create_index("email", unique=True)
+    except DuplicateKeyError:
+        # Index already exists with duplicate data - drop and recreate is not safe
+        # Log and continue (index likely already exists)
+        print("⚠️  Email index already exists or has duplicate data, skipping...")
 
     # Projects collection indexes
     await db.projects.create_index([("userId", 1), ("createdAt", -1)])

@@ -208,12 +208,60 @@ async def seed_test_users():
         await db.subscriptions.insert_one(subscription_doc)
 
         price_display = f"R{plan_config['amount']}/mo" if plan_config["amount"] else "Free"
-        posts_display = "Unlimited" if plan_config["posts_limit"] == -1 else f"{plan_config['posts_limit']} posts"
-        print(f"✅ Created {plan_type.upper()} subscription for {user_data['email']} ({price_display}, {posts_display})")
+        words_display = "Unlimited" if plan_config["words_limit"] == -1 else f"{plan_config['words_limit']:,} words"
+        print(f"✅ Created {plan_type.upper()} subscription for {user_data['email']} ({price_display}, {words_display})")
 
+    # Create default organization for test@example.com user (for E2E tests)
+    await create_test_organization(db)
 
     client.close()
     print("\n✨ Database seeding completed!")
+
+
+async def create_test_organization(db):
+    """Create a default organization for the main E2E test user."""
+    print("\n🏢 Creating test organization...")
+
+    # Find test@example.com user
+    test_user = await db.users.find_one({"email": "test@example.com"})
+    if not test_user:
+        print("⚠️  Test user (test@example.com) not found, skipping organization creation")
+        return
+
+    test_user_id = test_user["_id"]
+
+    # Check if organization already exists
+    existing_org = await db.organizations.find_one({"slug": "test-org"})
+    if existing_org:
+        print("ℹ️  Test organization already exists, skipping...")
+        return
+
+    # Create organization
+    org_doc = {
+        "name": "Test Organization",
+        "slug": "test-org",
+        "plan": "pro",
+        "createdBy": test_user_id,
+        "defaultRole": "writer",
+        "stripeCustomerId": None,
+        "createdAt": datetime.utcnow(),
+        "updatedAt": datetime.utcnow(),
+    }
+    result = await db.organizations.insert_one(org_doc)
+    org_id = result.inserted_id
+
+    # Add user as OWNER member
+    member_doc = {
+        "organizationId": org_id,
+        "userId": test_user_id,
+        "role": "owner",
+        "assignedProjectIds": [],
+        "invitedBy": None,
+        "joinedAt": datetime.utcnow(),
+    }
+    await db.organization_members.insert_one(member_doc)
+
+    print(f"✅ Created 'Test Organization' with test@example.com as owner")
 
 
 async def clear_test_data():
