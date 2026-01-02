@@ -220,6 +220,13 @@ async def update_me(
 
     # Handle email update
     if profile_data.email:
+        # Check if email is different from current
+        if profile_data.email == current_user["email"]:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="New email is the same as current email"
+            )
+
         # Check if email already exists (for another user)
         existing_user = await db.users.find_one({
             "email": profile_data.email,
@@ -232,7 +239,51 @@ async def update_me(
                 detail="Email address already in use"
             )
 
+        # Generate verification token for new email
+        from app.services.email_service import email_service, generate_verification_token
+        from datetime import timedelta
+
+        verification_token = generate_verification_token()
+        verification_expires = datetime.utcnow() + timedelta(hours=24)
+
+        # Update email but mark as unverified
         update_data["email"] = profile_data.email
+        update_data["is_verified"] = False
+        update_data["verification_token"] = verification_token
+        update_data["verification_token_expires"] = verification_expires
+
+        # Send verification email to NEW address
+        old_email = current_user["email"]
+        try:
+            user_name = f"{current_user.get('first_name', '')} {current_user.get('last_name', '')}".strip()
+            if not user_name:
+                user_name = current_user["email"].split('@')[0]
+
+            await email_service.send_verification_email(
+                to_email=profile_data.email,
+                user_name=user_name,
+                verification_token=verification_token
+            )
+        except Exception as e:
+            logger.error(f"Failed to send verification email to new address: {e}")
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail="Failed to send verification email. Please try again."
+            )
+
+        # Send notification to OLD email address (security best practice)
+        try:
+            await email_service.send_email_change_notification(
+                old_email=old_email,
+                new_email=profile_data.email,
+                user_name=user_name,
+                change_timestamp=datetime.utcnow()
+            )
+        except Exception as e:
+            # Log but don't fail the request if notification fails
+            logger.warning(f"Failed to send email change notification to old address: {e}")
+
+        logger.info(f"User {user_id} changed email from {old_email} to {profile_data.email} - verification required")
 
     # If no updates, return current profile
     if not update_data:
@@ -271,6 +322,7 @@ async def update_me(
         id=str(updated_user["_id"]),
         email=updated_user["email"],
         plan=updated_user["plan"],
+        is_verified=updated_user.get("is_verified", False),
         created_at=updated_user["created_at"],
         updated_at=updated_user["updated_at"],
         total_projects=total_projects,

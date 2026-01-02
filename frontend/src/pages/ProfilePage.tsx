@@ -75,7 +75,18 @@ export function ProfilePage() {
     try {
       const updatedProfile = await userService.updateProfile({ email });
       setProfile(updatedProfile);
-      toast.success('Profile updated successfully!');
+
+      // If email changed, show verification message
+      if (email !== profile?.email) {
+        toast.success(
+          'Email updated! Please check your new email inbox to verify your new address.',
+          { duration: 6000 }
+        );
+        // Reload profile to show unverified status
+        await loadProfile();
+      } else {
+        toast.success('Profile updated successfully!');
+      }
     } catch (error) {
       log.error('Error updating profile', { error });
       const message = error instanceof Error && 'response' in error

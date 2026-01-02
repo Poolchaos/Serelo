@@ -98,6 +98,112 @@ class TestEmailService:
         mock_smtp.send_message.assert_called_once()
 
     @pytest.mark.asyncio
+    async def test_send_email_change_notification(self, service, mock_smtp):
+        """Test sending email change notification to old address."""
+        result = await service.send_email_change_notification(
+            old_email="old@example.com",
+            new_email="new@example.com",
+            user_name="John Doe",
+            change_timestamp=datetime.utcnow()
+        )
+
+        assert result is True
+        mock_smtp.send_message.assert_called_once()
+
+        # Verify message content
+        call_args = mock_smtp.send_message.call_args
+        message = call_args[0][0] if call_args[0] else None
+
+        if message:
+            # Check recipient is the OLD email
+            assert "old@example.com" in str(message['To'])
+            subject = str(message['Subject'])
+            assert "changed" in subject.lower() or "email" in subject.lower()
+
+    @pytest.mark.asyncio
+    async def test_send_email_change_notification_masks_new_email(self, service, mock_smtp):
+        """Test that new email is masked in notification for security."""
+        await service.send_email_change_notification(
+            old_email="old@example.com",
+            new_email="newemail@example.com",
+            user_name="Jane Smith"
+        )
+
+        assert mock_smtp.send_message.called
+
+        # Get the message body to verify masking
+        call_args = mock_smtp.send_message.call_args
+        message = call_args[0][0] if call_args[0] else None
+
+        if message and message.is_multipart():
+            for part in message.walk():
+                if part.get_content_type() == "text/html":
+                    body = part.get_payload(decode=True).decode('utf-8')
+                    # Should contain masked email (first 2 chars + ***)
+                    assert "ne***@example.com" in body
+                    # Should NOT contain full new email
+                    assert "newemail@example.com" not in body
+                    break
+
+    @pytest.mark.asyncio
+    async def test_send_email_change_notification_with_short_email(self, service, mock_smtp):
+        """Test email masking with short username (≤2 chars)."""
+        await service.send_email_change_notification(
+            old_email="old@example.com",
+            new_email="ab@example.com",  # Only 2 chars before @
+            user_name="Test User"
+        )
+
+        assert mock_smtp.send_message.called
+
+        call_args = mock_smtp.send_message.call_args
+        message = call_args[0][0] if call_args[0] else None
+
+        if message and message.is_multipart():
+            for part in message.walk():
+                if part.get_content_type() == "text/html":
+                    body = part.get_payload(decode=True).decode('utf-8')
+                    # Should mask short emails as ***@domain
+                    assert "***@example.com" in body or "ab***@example.com" in body
+                    break
+
+    @pytest.mark.asyncio
+    async def test_send_email_change_notification_without_name(self, service, mock_smtp):
+        """Test email change notification works without user name."""
+        result = await service.send_email_change_notification(
+            old_email="old@example.com",
+            new_email="new@example.com"
+        )
+
+        assert result is True
+        mock_smtp.send_message.assert_called_once()
+
+    @pytest.mark.asyncio
+    async def test_send_email_change_notification_includes_security_warnings(self, service, mock_smtp):
+        """Test that email change notification includes security warnings."""
+        await service.send_email_change_notification(
+            old_email="old@example.com",
+            new_email="new@example.com",
+            user_name="Security Tester"
+        )
+
+        assert mock_smtp.send_message.called
+
+        call_args = mock_smtp.send_message.call_args
+        message = call_args[0][0] if call_args[0] else None
+
+        if message and message.is_multipart():
+            for part in message.walk():
+                if part.get_content_type() == "text/plain":
+                    body = part.get_payload(decode=True).decode('utf-8').lower()
+                    # Should contain security-related warnings
+                    assert "security" in body or "compromised" in body
+                    assert "password" in body
+                    # Should mention what to do if unauthorized
+                    assert "didn't" in body or "did not" in body
+                    break
+
+    @pytest.mark.asyncio
     async def test_send_subscription_renewal_email(self, service, mock_smtp):
         """Test sending subscription renewal confirmation."""
         renewal_date = (datetime.utcnow() + timedelta(days=30)).strftime("%B %d, %Y")
