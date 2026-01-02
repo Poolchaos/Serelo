@@ -107,6 +107,7 @@ services:
       context: ./backend
       dockerfile: Dockerfile
     container_name: serelo_celery_worker
+    restart: unless-stopped
     environment:
       - MONGODB_URL=mongodb://mongodb:27017
       - MONGODB_DB_NAME=serelo_db
@@ -149,6 +150,7 @@ services:
       context: ./backend
       dockerfile: Dockerfile
     container_name: serelo_celery_beat
+    restart: unless-stopped
     environment:
       - MONGODB_URL=mongodb://mongodb:27017
       - MONGODB_DB_NAME=serelo_db
