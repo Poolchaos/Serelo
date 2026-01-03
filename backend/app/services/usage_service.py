@@ -10,8 +10,10 @@ from typing import Optional
 
 from fastapi import HTTPException, status
 from bson import ObjectId
+from pymongo import MongoClient
 
 from app.db.mongodb import get_database
+from app.core.config import settings
 from app.models.billing import Subscription, UsageRecord, PLAN_DEFINITIONS, PyObjectId, get_word_limit_for_plan
 from app.schemas.billing import PlanType, SubscriptionStatus
 
@@ -212,6 +214,105 @@ class UsageService:
 
         await usage_collection.insert_one(usage_record.dict())
         return True
+
+    def record_usage_sync(
+        self,
+        user_id: str,
+        word_count: int,
+        action: str = "post_generated",
+        resource_type: str = "blog_post",
+        resource_id: Optional[str] = None,
+        organization_id: Optional[str] = None
+    ) -> bool:
+        """Synchronous version of record_usage for Celery tasks.
+
+        Uses PyMongo directly instead of async Motor.
+
+        Args:
+            user_id: User ID
+            word_count: Number of words/characters generated
+            action: Action performed
+            resource_type: Type of resource
+            resource_id: ID of the resource created
+            organization_id: Optional organization ID
+
+        Returns:
+            True if usage recorded successfully
+        """
+        try:
+            client = MongoClient(settings.MONGODB_URL)
+            db = client[settings.MONGODB_DB_NAME]
+            subscriptions_collection = db.subscriptions
+            usage_collection = db.usage_records
+
+            # Check organization subscription first if organization_id provided
+            subscription_doc = None
+            if organization_id:
+                subscription_doc = subscriptions_collection.find_one({
+                    "organization_id": ObjectId(organization_id),
+                    "status": SubscriptionStatus.ACTIVE.value
+                })
+
+            # Fall back to user subscription
+            if not subscription_doc:
+                subscription_doc = subscriptions_collection.find_one({
+                    "user_id": ObjectId(user_id),
+                    "status": SubscriptionStatus.ACTIVE.value
+                })
+
+            # For free users without subscription, track usage separately
+            if not subscription_doc:
+                current_month = datetime.utcnow().replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+                next_month = (current_month + timedelta(days=32)).replace(day=1)
+
+                usage_record = {
+                    "user_id": ObjectId(user_id),
+                    "organization_id": ObjectId(organization_id) if organization_id else None,
+                    "subscription_id": None,
+                    "action": action,
+                    "resource_type": resource_type,
+                    "resource_id": ObjectId(resource_id) if resource_id else None,
+                    "word_count": word_count,
+                    "billing_cycle_start": current_month,
+                    "billing_cycle_end": next_month,
+                    "created_at": datetime.utcnow()
+                }
+
+                usage_collection.insert_one(usage_record)
+                client.close()
+                return True
+
+            # Update subscription word usage counter
+            subscriptions_collection.update_one(
+                {"_id": subscription_doc["_id"]},
+                {
+                    "$inc": {"words_used": word_count},
+                    "$set": {"updated_at": datetime.utcnow()}
+                }
+            )
+
+            # Create detailed usage record
+            usage_record = {
+                "user_id": ObjectId(user_id),
+                "organization_id": ObjectId(organization_id) if organization_id else None,
+                "subscription_id": subscription_doc["_id"],
+                "action": action,
+                "resource_type": resource_type,
+                "resource_id": ObjectId(resource_id) if resource_id else None,
+                "word_count": word_count,
+                "billing_cycle_start": subscription_doc.get("billing_cycle_start"),
+                "billing_cycle_end": subscription_doc.get("billing_cycle_end"),
+                "created_at": datetime.utcnow()
+            }
+
+            usage_collection.insert_one(usage_record)
+            client.close()
+            return True
+
+        except Exception as e:
+            import logging
+            logging.getLogger(__name__).error(f"Error recording usage (sync): {e}")
+            return False
 
     async def get_current_usage(self, user_id: str) -> int:
         """Get current month's word usage for a user.

@@ -2126,26 +2126,20 @@ def generate_post(
             except Exception as e:
                 logger.warning(f"Could not retrieve organization_id from post: {e}")
 
-            loop = asyncio.new_event_loop()
-            asyncio.set_event_loop(loop)
-            try:
-                usage_recorded = loop.run_until_complete(
-                    usage_service.record_usage(
-                        user_id=user_id,
-                        word_count=total_words,
-                        action="post_generated",
-                        resource_type="blog_post",
-                        resource_id=post_id,
-                        organization_id=organization_id
-                    )
-                )
-                if usage_recorded:
-                    logger.info(f"✓ Recorded {total_words} words usage for user {user_id}" +
-                               (f" (org: {organization_id})" if organization_id else ""))
-                else:
-                    logger.warning(f"Failed to record usage for user {user_id}")
-            finally:
-                loop.close()
+            # Use synchronous version for Celery tasks
+            usage_recorded = usage_service.record_usage_sync(
+                user_id=user_id,
+                word_count=total_words,
+                action="post_generated",
+                resource_type="blog_post",
+                resource_id=post_id,
+                organization_id=organization_id
+            )
+            if usage_recorded:
+                logger.info(f"✓ Recorded {total_words} characters usage for user {user_id}" +
+                           (f" (org: {organization_id})" if organization_id else ""))
+            else:
+                logger.warning(f"Failed to record usage for user {user_id}")
         except Exception as usage_error:
             # Don't fail the task if usage recording fails
             logger.error(f"Error recording usage for job {job_id}: {usage_error}")
