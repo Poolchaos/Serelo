@@ -40,22 +40,17 @@ export interface UserProfile {
   id: string;
   email: string;
   plan: string;
-  isVerified?: boolean;  // Backend returns camelCase
-  is_verified?: boolean; // Deprecated: keep for backward compat
-  created_at: string;
-  updated_at: string;
-  total_projects: number;
-  total_sources: number;
-  total_posts: number;
-  storage_used_mb: number;
+  isVerified?: boolean;
+  createdAt: string;
+  updatedAt: string;
+  totalProjects: number;
+  totalSources: number;
+  totalPosts: number;
+  storageUsedMb: number;
   status?: 'active' | 'pending_deletion' | 'deleted' | 'suspended';
-  deletionRequestedAt?: string;  // camelCase to match backend
-  deletionScheduledAt?: string;  // camelCase to match backend
-  deletionReason?: string;        // camelCase to match backend
-  // Aliases for backward compatibility
-  deletion_requested_at?: string;
-  deletion_scheduled_at?: string;
-  deletion_reason?: string;
+  deletionRequestedAt?: string;
+  deletionScheduledAt?: string;
+  deletionReason?: string;
 }
 
 export interface UpdateProfileRequest {

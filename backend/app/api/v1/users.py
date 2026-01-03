@@ -115,9 +115,11 @@ async def get_me(
     # Get usage statistics
     total_projects = await db.projects.count_documents({"userId": user_id})
     total_sources = await db.sources.count_documents({"userId": user_id})
+    # Only count successful posts (generated, published, scheduled)
     total_posts = await db.posts.count_documents({
         "userId": user_id,
-        "deletedAt": None  # Exclude soft-deleted posts
+        "deletedAt": None,
+        "status": {"$in": ["generated", "published", "scheduled"]}
     })
 
     # Calculate storage usage (sum of all source file sizes)
