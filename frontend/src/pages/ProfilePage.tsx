@@ -243,15 +243,15 @@ export function ProfilePage() {
           </div>
           <div className="bg-gradient-to-br from-success-50 to-success-100 dark:from-success-900/20 dark:to-success-800/20 rounded-lg p-4 border border-success-200 dark:border-success-700">
             <p className="text-sm text-success-700 dark:text-success-300 font-medium">Projects</p>
-            <p className="text-2xl font-bold text-success-900 dark:text-success-100">{profile?.total_projects ?? 0}</p>
+            <p className="text-2xl font-bold text-success-900 dark:text-success-100">{profile?.totalProjects ?? 0}</p>
           </div>
           <div className="bg-gradient-to-br from-info-50 to-info-100 dark:from-info-900/20 dark:to-info-800/20 rounded-lg p-4 border border-info-200 dark:border-info-700">
             <p className="text-sm text-info-700 dark:text-info-300 font-medium">Posts</p>
-            <p className="text-2xl font-bold text-info-900 dark:text-info-100">{profile?.total_posts ?? 0}</p>
+            <p className="text-2xl font-bold text-info-900 dark:text-info-100">{profile?.totalPosts ?? 0}</p>
           </div>
           <div className="bg-gradient-to-br from-warning-50 to-warning-100 dark:from-warning-900/20 dark:to-warning-800/20 rounded-lg p-4 border border-warning-200 dark:border-warning-700">
             <p className="text-sm text-warning-700 dark:text-warning-300 font-medium">Storage</p>
-            <p className="text-2xl font-bold text-warning-900 dark:text-warning-100">{(profile?.storage_used_mb ?? 0).toFixed(1)} MB</p>
+            <p className="text-2xl font-bold text-warning-900 dark:text-warning-100">{(profile?.storageUsedMb ?? 0).toFixed(1)} MB</p>
           </div>
         </div>
 
