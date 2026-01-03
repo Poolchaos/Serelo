@@ -83,7 +83,7 @@ export function UsageGate({
               </h3>
 
               <p className="text-gray-600 mb-4">
-                You've reached your monthly limit of {usage?.words_limit === -1 ? 'unlimited' : usage?.words_limit.toLocaleString()} words.
+                You've reached your monthly limit of {usage?.words_limit === -1 ? 'unlimited' : usage?.words_limit.toLocaleString()} characters.
                 To {action}, please upgrade your plan.
               </p>
 
@@ -93,7 +93,7 @@ export function UsageGate({
                     Recommended: {formatPlanName(upgradeRecommendation.plan_type)} Plan
                   </h4>
                   <ul className="text-sm text-blue-800 space-y-1">
-                    <li>• {upgradeRecommendation.word_limit.toLocaleString()} words per month</li>
+                    <li>• {upgradeRecommendation.word_limit.toLocaleString()} characters per month</li>
                     <li>• R{upgradeRecommendation.price.toFixed(2)} per month</li>
                     {upgradeRecommendation.features.slice(0, 2).map((feature, index) => (
                       <li key={index}>• {feature}</li>

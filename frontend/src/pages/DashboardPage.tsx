@@ -278,12 +278,12 @@ export function DashboardPage() {
                 </svg>
               </div>
               <div className="ml-4">
-                <p className="text-sm font-medium text-gray-500">Total Words</p>
+                <p className="text-sm font-medium text-gray-500">Characters Used</p>
                 <p className="text-2xl font-bold text-gray-900">
                   {(usage?.words_used ?? 0).toLocaleString()}
                 </p>
                 <p className="text-xs text-gray-500 mt-1">
-                  ~{Math.floor((usage?.words_used ?? 0) / 1500)} posts generated
+                  of {(usage?.words_limit ?? 10000).toLocaleString()} limit
                 </p>
               </div>
             </div>
@@ -297,7 +297,7 @@ export function DashboardPage() {
                 </svg>
               </div>
               <div className="ml-4">
-                <p className="text-sm font-medium text-gray-500">Total Words</p>
+                <p className="text-sm font-medium text-gray-500">Total Characters</p>
                 <p className="text-2xl font-bold text-gray-900">
                   {stats?.totals.word_count ? (stats.totals.word_count / 1000).toFixed(1) + 'K' : '0'}
                 </p>
@@ -316,7 +316,7 @@ export function DashboardPage() {
                 </svg>
               </div>
               <div className="ml-4">
-                <p className="text-sm font-medium text-gray-500">Words Remaining</p>
+                <p className="text-sm font-medium text-gray-500">Characters Remaining</p>
                 <p className="text-2xl font-bold text-gray-900">
                   {usage?.words_remaining === -1 ? '∞' : (usage?.words_remaining ?? 10000).toLocaleString()}
                 </p>

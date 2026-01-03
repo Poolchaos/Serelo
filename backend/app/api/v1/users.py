@@ -466,9 +466,13 @@ async def get_activity(
             "project_id": str(project["_id"])
         })
 
-    # Get recent posts (with creation date)
+    # Get recent posts (only successful ones - generated, published, scheduled)
     recent_posts = await db.posts.find(
-        {"userId": user_id, "deletedAt": None}
+        {
+            "userId": user_id,
+            "deletedAt": None,
+            "status": {"$in": ["generated", "published", "scheduled"]}
+        }
     ).sort("createdAt", -1).limit(limit).to_list(length=limit)
 
     for post in recent_posts:

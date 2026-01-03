@@ -364,7 +364,7 @@ export function BillingPage() {
                 <p className={`text-sm ${subscription.status === 'cancelled' || subscription.cancel_at_period_end || subscription.downgrade_to ? 'text-warning-700' : 'text-primary-700'}`}>
                   {usage && usage.words_used !== undefined && usage.words_limit !== undefined ? (
                     <>
-                      {usage.words_used.toLocaleString()}/{usage.words_limit === -1 ? 'Unlimited' : usage.words_limit.toLocaleString()} words used this month
+                      {usage.words_used.toLocaleString()}/{usage.words_limit === -1 ? 'Unlimited' : usage.words_limit.toLocaleString()} characters used this month
                       {usage.words_limit === -1 || usage.words_remaining === undefined ? '' : ` (${usage.words_remaining.toLocaleString()} remaining)`}
                     </>
                   ) : (
@@ -470,9 +470,9 @@ export function BillingPage() {
                   </svg>
                 </div>
                 <div className="ml-4">
-                  <p className="text-sm font-medium text-gray-500">Words Used</p>
+                  <p className="text-sm font-medium text-gray-500">Characters Used</p>
                   <p className="text-2xl font-bold text-gray-900">{usage.words_used.toLocaleString()}</p>
-                  <p className="text-xs text-gray-500 mt-1">~{Math.floor(usage.words_used / 1500)} posts</p>
+                  <p className="text-xs text-gray-500 mt-1">this billing cycle</p>
                 </div>
               </div>
             </Card>
@@ -485,12 +485,12 @@ export function BillingPage() {
                   </svg>
                 </div>
                 <div className="ml-4">
-                  <p className="text-sm font-medium text-gray-500">Words Limit</p>
+                  <p className="text-sm font-medium text-gray-500">Character Limit</p>
                   <p className="text-2xl font-bold text-gray-900">
                     {usage.words_limit === -1 ? 'Unlimited' : usage.words_limit.toLocaleString()}
                   </p>
                   <p className="text-xs text-gray-500 mt-1">
-                    {usage.words_limit === -1 ? '' : `~${Math.floor(usage.words_limit / 1500)} posts`}
+                    {usage.words_limit === -1 ? '' : 'per month'}
                   </p>
                 </div>
               </div>
@@ -504,7 +504,7 @@ export function BillingPage() {
                   </svg>
                 </div>
                 <div className="ml-4">
-                  <p className="text-sm font-medium text-gray-500">Words Remaining</p>
+                  <p className="text-sm font-medium text-gray-500">Characters Remaining</p>
                   <p className="text-2xl font-bold text-gray-900">
                     {usage.words_limit === -1 || usage.words_remaining === undefined ? '∞' : usage.words_remaining.toLocaleString()}
                   </p>

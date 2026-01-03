@@ -189,9 +189,9 @@ export function Header({ className = '' }: HeaderProps) {
               <div className="hidden sm:flex items-center space-x-2">
                 <div className="text-sm text-gray-600">
                   <span className={getUsageColor()}>
-                    {usage.words_used}/{usage.words_limit === -1 ? '∞' : usage.words_limit}
+                    {usage.words_used.toLocaleString()}/{usage.words_limit === -1 ? '∞' : usage.words_limit.toLocaleString()}
                   </span>
-                  <span className="text-gray-400 ml-1">words</span>
+                  <span className="text-gray-400 ml-1">characters</span>
                 </div>
 
                 {/* Usage Bar */}
@@ -265,7 +265,7 @@ export function Header({ className = '' }: HeaderProps) {
                         <div className="flex justify-between items-center">
                           <span className="text-sm text-gray-600">Usage</span>
                           <span className={`text-sm ${getUsageColor()}`}>
-                            {usage.words_used}/{usage.words_limit === -1 ? '∞' : usage.words_limit} words
+                            {usage.words_used.toLocaleString()}/{usage.words_limit === -1 ? '∞' : usage.words_limit.toLocaleString()} characters
                           </span>
                         </div>
                         <div className="mt-1 w-full h-2 bg-gray-200 rounded-full overflow-hidden">
@@ -376,7 +376,7 @@ export function Header({ className = '' }: HeaderProps) {
             </h3>
             <p className="text-gray-600 mb-4">
               You're approaching your usage limit. Upgrade to {formatPlanName(upgradeRecommendation.plan_type)}
-              for {upgradeRecommendation.word_limit.toLocaleString()} words per month.
+              for {upgradeRecommendation.word_limit.toLocaleString()} characters per month.
             </p>
             <div className="flex space-x-3">
               <Link
