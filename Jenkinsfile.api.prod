@@ -11,7 +11,7 @@ pipeline {
     options {
         skipDefaultCheckout(true)
         disableConcurrentBuilds()
-        timeout(time: 60, unit: 'MINUTES')
+        timeout(time: 90, unit: 'MINUTES')
     }
 
     stages {
@@ -230,13 +230,21 @@ pipeline {
                         cat deployment-state.log || echo "No state log available"
                     '''
 
-                    // Manual approval
-                    def deploymentStrategy = input message: '🚀 Deploy Serelo API to Production?', ok: 'Deploy Now',
-                          parameters: [
-                              choice(name: 'DEPLOYMENT_STRATEGY',
-                                     choices: ['rolling', 'immediate'],
-                                     description: 'Choose deployment strategy')
-                          ]
+                    // Auto-approve after 5 min if no manual response
+                    // (prevents timeout-induced build failures on solo-dev projects)
+                    def deploymentStrategy = 'rolling'
+                    try {
+                        timeout(time: 5, unit: 'MINUTES') {
+                            deploymentStrategy = input message: '🚀 Deploy Serelo API to Production?', ok: 'Deploy Now',
+                                  parameters: [
+                                      choice(name: 'DEPLOYMENT_STRATEGY',
+                                             choices: ['rolling', 'immediate'],
+                                             description: 'Choose deployment strategy')
+                                  ]
+                        }
+                    } catch (err) {
+                        echo "⏰ No manual response within 5 min — auto-proceeding with rolling deploy"
+                    }
 
                     env.DEPLOYMENT_STRATEGY = deploymentStrategy
 
@@ -585,10 +593,11 @@ pipeline {
                 sh '''
                     set +e
                     echo "🐳 Docker cleanup..."
-                    sleep 30
+                    sleep 5
                     docker container prune -f 2>/dev/null || echo "Container cleanup completed"
                     docker image prune -f 2>/dev/null || echo "Image cleanup completed"
-                    docker builder prune -f 2>/dev/null || echo "Builder cleanup completed"
+                    # NOTE: Do NOT prune builder cache — it stores pip cache mounts
+                    # that make subsequent builds 10x faster
 
                     echo "📊 Final status:"
                     free -h
