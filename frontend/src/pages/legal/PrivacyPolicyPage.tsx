@@ -51,7 +51,7 @@ export function PrivacyPolicyPage() {
           {/* Title */}
           <div className="bg-gradient-to-r from-blue-600 to-indigo-600 px-8 py-8">
             <h1 className="text-4xl font-bold text-white mb-2">Privacy Policy</h1>
-            <p className="text-blue-100 text-sm">Last updated: November 13, 2025 | POPIA & GDPR Compliant</p>
+            <p className="text-blue-100 text-sm">Last updated: February 10, 2026 | POPIA & GDPR Compliant</p>
             <p className="text-blue-100 text-xs mt-1">
               This Privacy Policy is based on official information from our Information Officer and reflects our current data practices.
               As our operations evolve, we will update this policy and notify users via in-app notice and/or email.
@@ -251,9 +251,16 @@ export function PrivacyPolicyPage() {
                     <li><strong>CSRF Protection:</strong> All state-changing requests are protected against cross-site attacks</li>
                   </ul>
                   <p className="mt-3 text-gray-700">
-                    <strong>Breach Notification:</strong> If a personal data breach is likely to result in a risk to individuals, we will notify the relevant
-                    supervisory authority without undue delay (and, where feasible, within 72 hours) and, where required, notify affected individuals without undue delay.
+                    <strong>Breach Notification:</strong> If a personal data breach compromises the confidentiality, integrity, or availability
+                    of your personal information:
                   </p>
+                  <ul className="mt-2 list-disc list-inside space-y-1 text-gray-700">
+                    <li><strong>POPIA (South Africa):</strong> We will notify the Information Regulator and affected data subjects as soon
+                    as reasonably possible after becoming aware of the breach, in accordance with Section 22 of the Protection of
+                    Personal Information Act 4 of 2013.</li>
+                    <li><strong>GDPR (EU/UK):</strong> We will notify the relevant supervisory authority without undue delay (and, where
+                    feasible, within 72 hours) and, where required, notify affected individuals without undue delay.</li>
+                  </ul>
                 </div>
 
                 <div>
@@ -309,11 +316,23 @@ export function PrivacyPolicyPage() {
 
                 <div className="bg-green-50 border-l-4 border-green-600 p-4 rounded mt-4">
                   <p className="font-semibold text-green-900 mb-2">How to Exercise Your Rights:</p>
-                  <p className="text-green-800">
-                    You can exercise many of your rights directly within your account settings. For example, you can
-                    update your personal information in your profile and delete your account from the account management page.
-                    For any other requests, such as a full data export, please contact us at <strong>{siteConfig.emails.privacy}</strong>.
-                    We will respond to all requests in accordance with applicable data protection laws.
+                  <ol className="list-decimal list-inside space-y-2 text-green-800">
+                    <li><strong>Self-service:</strong> Update your personal information in your profile, or delete your
+                    account from <em>Settings → Account → Delete Account</em>. When you delete your account, we cancel
+                    your Paystack subscription, revoke all OAuth tokens, delete your files, projects, and posts, and
+                    permanently remove your record after a 30-day grace period (or immediately upon confirmation).</li>
+                    <li><strong>Email request:</strong> For any other request (access, rectification, data export, objection, or
+                    restriction), email <strong>{siteConfig.emails.privacy}</strong> from the address associated with your account.</li>
+                    <li><strong>PAIA request:</strong> You may also submit a formal request using{' '}
+                    <a href="https://inforegulator.org.za/wp-content/uploads/2020/07/InfoRegSA-PAIA-Form02-Reg7.pdf"
+                      target="_blank" rel="noopener noreferrer" className="underline text-green-700 hover:text-green-900">
+                      PAIA Form 2 (PDF)
+                    </a>.</li>
+                  </ol>
+                  <p className="mt-3 text-green-800">
+                    <strong>Response time:</strong> We will acknowledge receipt within <strong>5 business days</strong> and
+                    provide a substantive response within <strong>30 days</strong>, as required by POPIA. For GDPR requests,
+                    we respond within one calendar month.
                   </p>
                 </div>
 
@@ -323,6 +342,29 @@ export function PrivacyPolicyPage() {
                     <strong> withdraw consent</strong> at any time without affecting the lawfulness of processing before withdrawal.
                     You have the right to <strong>lodge a complaint</strong> with your local data protection authority.
                   </p>
+                </div>
+
+                <div className="bg-yellow-50 border-l-4 border-yellow-600 p-4 rounded mt-2">
+                  <p className="font-semibold text-yellow-900 mb-2">Lodge a Complaint — South Africa</p>
+                  <p className="text-yellow-800">
+                    If you are not satisfied with how we process your personal information, you may lodge a complaint
+                    with the Information Regulator (South Africa):
+                  </p>
+                  <ul className="mt-2 text-yellow-800 space-y-1 list-none">
+                    <li><strong>Address:</strong> JD House, 27 Stiemens Street, Braamfontein, Johannesburg, 2001</li>
+                    <li><strong>P.O. Box:</strong> 31533, Braamfontein, Johannesburg, 2017</li>
+                    <li><strong>Email:</strong>{' '}
+                      <a href="mailto:complaints@inforegulator.org.za" className="underline hover:text-yellow-900">
+                        complaints@inforegulator.org.za
+                      </a>
+                    </li>
+                    <li><strong>Tel:</strong> 010 023 5207</li>
+                    <li><strong>Website:</strong>{' '}
+                      <a href="https://inforegulator.org.za" target="_blank" rel="noopener noreferrer" className="underline hover:text-yellow-900">
+                        https://inforegulator.org.za
+                      </a>
+                    </li>
+                  </ul>
                 </div>
               </div>
             </section>
@@ -362,10 +404,41 @@ export function PrivacyPolicyPage() {
               </div>
             </section>
 
-            {/* Section 8: Contact Us */}
+            {/* Section 8: Responsible Party (POPIA) */}
+            <section className="pb-10 border-b border-gray-200">
+              <h2 className="text-2xl font-bold text-gray-900 mb-4 pb-2 border-b-2 border-blue-600 inline-block">
+                8. Responsible Party (POPIA)
+              </h2>
+              <div className="mt-6 space-y-4 text-gray-700">
+                <p>
+                  In terms of the Protection of Personal Information Act 4 of 2013 ("POPIA"), the Responsible Party
+                  for your personal information is:
+                </p>
+                <div className="bg-gradient-to-r from-green-50 to-emerald-50 p-6 rounded-lg border border-green-200">
+                  <p className="text-gray-800">
+                    <strong className="text-green-900">Responsible Party:</strong> {siteConfig.companyLegalName}<br/>
+                    <strong className="text-green-900">Registration:</strong> {siteConfig.registrationNumber}<br/>
+                    <strong className="text-green-900">Information Officer:</strong> Phillip-Juan van der Berg (Director)<br/>
+                    <strong className="text-green-900">Physical Address:</strong> 20 Avery Road, Hoheizen, Bellville, 7530, South Africa<br/>
+                    <strong className="text-green-900">Email:</strong> {siteConfig.emails.privacy}<br/>
+                    <strong className="text-green-900">PAIA Manual:</strong>{' '}
+                    <a href="https://artemisinnovations.co.za/legal/paia-manual" target="_blank" rel="noopener noreferrer"
+                      className="text-green-700 underline hover:text-green-800">
+                      https://artemisinnovations.co.za/legal/paia-manual
+                    </a>
+                  </p>
+                </div>
+                <p>
+                  The Information Officer is responsible for encouraging compliance with POPIA, dealing with requests
+                  made to the body under POPIA, and working with the Information Regulator in relation to investigations.
+                </p>
+              </div>
+            </section>
+
+            {/* Section 9: Contact Us */}
             <section className="pb-0">
               <h2 className="text-2xl font-bold text-gray-900 mb-4 pb-2 border-b-2 border-blue-600 inline-block">
-                8. Contact Us
+                9. Contact Us
               </h2>
               <div className="mt-6 space-y-4 text-gray-700">
                 <p>For privacy-related questions or to exercise your rights:</p>
@@ -398,10 +471,10 @@ export function PrivacyPolicyPage() {
               </div>
             </section>
 
-            {/* Section 9: Changes to This Policy */}
+            {/* Section 10: Changes to This Policy */}
             <section className="pb-0">
               <h2 className="text-2xl font-bold text-gray-900 mb-4 pb-2 border-b-2 border-blue-600 inline-block">
-                9. Changes to This Policy
+                10. Changes to This Policy
               </h2>
               <div className="mt-6 space-y-4 text-gray-700">
                 <p>
