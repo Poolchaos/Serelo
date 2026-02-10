@@ -11,6 +11,7 @@ pipeline {
     options {
         skipDefaultCheckout(true)
         timeout(time: 45, unit: 'MINUTES')
+        disableConcurrentBuilds()
     }
 
     stages {
@@ -235,7 +236,7 @@ pipeline {
                                     echo '✅ Container verified running'
                                 else
                                     echo '❌ Container failed to start'
-                                    docker logs serelo-web --tail 20 2>/dev/null || echo 'No logs available'
+                                    docker logs serelo-web-prod --tail 20 2>/dev/null || echo 'No logs available'
                                     exit 1
                                 fi
 
@@ -261,11 +262,11 @@ pipeline {
                             docker ps --filter name=serelo-web
 
                             echo '=== Web Logs (last 10 lines) ==='
-                            docker logs --tail 10 serelo-web
+                            docker logs --tail 10 serelo-web-prod
 
                             echo '=== Health Check ==='
                             sleep 3
-                            curl -f http://localhost:3000/health || echo 'Health check failed'
+                            curl -f http://localhost:3001/health || echo 'Health check failed'
                         "
                     '''
 

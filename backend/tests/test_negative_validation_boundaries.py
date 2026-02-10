@@ -269,7 +269,7 @@ class TestTopicFieldBoundaries:
     async def test_topic_empty(self, authenticated_client, test_project):
         """Test empty topic is rejected."""
         response = await authenticated_client.post(
-            f"/api/v1/projects/{test_project['_id']}/posts",
+            f"/api/v1/projects/{test_project['id']}/posts",
             json={
                 "topic": "",
                 "channel": "blog",
@@ -281,7 +281,7 @@ class TestTopicFieldBoundaries:
     async def test_topic_single_character(self, authenticated_client, test_project):
         """Test single character topic."""
         response = await authenticated_client.post(
-            f"/api/v1/projects/{test_project['_id']}/posts",
+            f"/api/v1/projects/{test_project['id']}/posts",
             json={
                 "topic": "A",
                 "channel": "blog",
@@ -296,7 +296,7 @@ class TestTopicFieldBoundaries:
         # Assume max is 1000 characters
         long_topic = "A" * 1000
         response = await authenticated_client.post(
-            f"/api/v1/projects/{test_project['_id']}/posts",
+            f"/api/v1/projects/{test_project['id']}/posts",
             json={
                 "topic": long_topic,
                 "channel": "blog",
@@ -309,7 +309,7 @@ class TestTopicFieldBoundaries:
         """Test topic exceeding maximum length."""
         oversized_topic = "A" * 10000
         response = await authenticated_client.post(
-            f"/api/v1/projects/{test_project['_id']}/posts",
+            f"/api/v1/projects/{test_project['id']}/posts",
             json={
                 "topic": oversized_topic,
                 "channel": "blog",
@@ -331,7 +331,7 @@ class TestTopicFieldBoundaries:
 
         for topic in special_topics:
             response = await authenticated_client.post(
-                f"/api/v1/projects/{test_project['_id']}/posts",
+                f"/api/v1/projects/{test_project['id']}/posts",
                 json={
                     "topic": topic,
                     "channel": "blog",
@@ -348,7 +348,7 @@ class TestTargetLengthBoundaries:
     async def test_target_length_zero(self, authenticated_client, test_project):
         """Test zero target length."""
         response = await authenticated_client.post(
-            f"/api/v1/projects/{test_project['_id']}/posts",
+            f"/api/v1/projects/{test_project['id']}/posts",
             json={
                 "topic": "Test Topic",
                 "channel": "blog",
@@ -360,7 +360,7 @@ class TestTargetLengthBoundaries:
     async def test_target_length_negative(self, authenticated_client, test_project):
         """Test negative target length."""
         response = await authenticated_client.post(
-            f"/api/v1/projects/{test_project['_id']}/posts",
+            f"/api/v1/projects/{test_project['id']}/posts",
             json={
                 "topic": "Test Topic",
                 "channel": "blog",
@@ -372,7 +372,7 @@ class TestTargetLengthBoundaries:
     async def test_target_length_minimum_valid(self, authenticated_client, test_project):
         """Test minimum valid target length (assume 100)."""
         response = await authenticated_client.post(
-            f"/api/v1/projects/{test_project['_id']}/posts",
+            f"/api/v1/projects/{test_project['id']}/posts",
             json={
                 "topic": "Test Topic",
                 "channel": "blog",
@@ -384,7 +384,7 @@ class TestTargetLengthBoundaries:
     async def test_target_length_maximum_valid(self, authenticated_client, test_project):
         """Test maximum valid target length (assume 10000)."""
         response = await authenticated_client.post(
-            f"/api/v1/projects/{test_project['_id']}/posts",
+            f"/api/v1/projects/{test_project['id']}/posts",
             json={
                 "topic": "Test Topic",
                 "channel": "blog",
@@ -396,7 +396,7 @@ class TestTargetLengthBoundaries:
     async def test_target_length_exceeds_maximum(self, authenticated_client, test_project):
         """Test target length exceeding maximum."""
         response = await authenticated_client.post(
-            f"/api/v1/projects/{test_project['_id']}/posts",
+            f"/api/v1/projects/{test_project['id']}/posts",
             json={
                 "topic": "Test Topic",
                 "channel": "blog",
@@ -409,7 +409,7 @@ class TestTargetLengthBoundaries:
     async def test_target_length_non_integer(self, authenticated_client, test_project):
         """Test non-integer target length."""
         response = await authenticated_client.post(
-            f"/api/v1/projects/{test_project['_id']}/posts",
+            f"/api/v1/projects/{test_project['id']}/posts",
             json={
                 "topic": "Test Topic",
                 "channel": "blog",
@@ -428,7 +428,7 @@ class TestDateTimeValidationBoundaries:
         past_date = (datetime.utcnow() - timedelta(days=1)).isoformat()
 
         response = await authenticated_client.post(
-            f"/api/v1/projects/{test_project['_id']}/posts",
+            f"/api/v1/projects/{test_project['id']}/posts",
             json={
                 "topic": "Test Topic",
                 "channel": "blog",
@@ -444,7 +444,7 @@ class TestDateTimeValidationBoundaries:
         far_future = (datetime.utcnow() + timedelta(days=3650)).isoformat()
 
         response = await authenticated_client.post(
-            f"/api/v1/projects/{test_project['_id']}/posts",
+            f"/api/v1/projects/{test_project['id']}/posts",
             json={
                 "topic": "Test Topic",
                 "channel": "blog",
@@ -460,7 +460,7 @@ class TestDateTimeValidationBoundaries:
         now = datetime.utcnow().isoformat()
 
         response = await authenticated_client.post(
-            f"/api/v1/projects/{test_project['_id']}/posts",
+            f"/api/v1/projects/{test_project['id']}/posts",
             json={
                 "topic": "Test Topic",
                 "channel": "blog",
@@ -474,7 +474,7 @@ class TestDateTimeValidationBoundaries:
     async def test_scheduled_date_invalid_format(self, authenticated_client, test_project):
         """Test invalid date format."""
         response = await authenticated_client.post(
-            f"/api/v1/projects/{test_project['_id']}/posts",
+            f"/api/v1/projects/{test_project['id']}/posts",
             json={
                 "topic": "Test Topic",
                 "channel": "blog",
@@ -499,7 +499,7 @@ class TestChannelFieldBoundaries:
     async def test_channel_empty(self, authenticated_client, test_project):
         """Test empty channel."""
         response = await authenticated_client.post(
-            f"/api/v1/projects/{test_project['_id']}/posts",
+            f"/api/v1/projects/{test_project['id']}/posts",
             json={
                 "topic": "Test Topic",
                 "channel": "",
@@ -511,7 +511,7 @@ class TestChannelFieldBoundaries:
     async def test_channel_invalid_value(self, authenticated_client, test_project):
         """Test invalid channel value."""
         response = await authenticated_client.post(
-            f"/api/v1/projects/{test_project['_id']}/posts",
+            f"/api/v1/projects/{test_project['id']}/posts",
             json={
                 "topic": "Test Topic",
                 "channel": "invalid-channel-xyz",
@@ -526,7 +526,7 @@ class TestChannelFieldBoundaries:
 
         for channel in valid_channels:
             response = await authenticated_client.post(
-                f"/api/v1/projects/{test_project['_id']}/posts",
+                f"/api/v1/projects/{test_project['id']}/posts",
                 json={
                     "topic": "Test Topic",
                     "channel": channel,

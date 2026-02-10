@@ -6,6 +6,7 @@
 
 """WordPress integration API endpoints."""
 import logging
+import markdown
 from datetime import datetime
 from typing import List
 from bson import ObjectId
@@ -440,10 +441,12 @@ async def publish_post_to_wordpress(
     wp_service = WordPressService(connection)
 
     try:
-        # Convert markdown to HTML (WordPress expects HTML)
-        # Note: Serelo stores bodyMd (markdown) - need to convert
-        # For now, use bodyMd as-is (WordPress can handle markdown with plugin)
-        content = post_doc.get("bodyMd", "")
+        # Convert markdown to HTML — WordPress REST API expects HTML content
+        raw_md = post_doc.get("bodyMd", "")
+        content = markdown.markdown(
+            raw_md,
+            extensions=["extra", "codehilite", "toc", "nl2br"]
+        )
 
         # Prepare SEO metadata for Yoast
         seo_meta = {}
@@ -527,6 +530,18 @@ async def publish_post_to_wordpress(
             record_id=record_id
         )
 
+    except WordPressAuthenticationError as e:
+        logger.error(f"WordPress authentication failed: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail=f"WordPress authentication failed. Please reconnect your site. ({e})"
+        )
+    except WordPressConnectionError as e:
+        logger.error(f"WordPress connection failed: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail=f"Could not reach WordPress site. Please check it is online. ({e})"
+        )
     except WordPressPublishError as e:
         logger.error(f"Failed to publish post to WordPress: {e}")
         raise HTTPException(

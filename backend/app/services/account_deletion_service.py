@@ -30,6 +30,7 @@ from motor.motor_asyncio import AsyncIOMotorDatabase
 from app.models.user import UserStatus
 from app.core.pii_redaction import redact_user_id, redact_email
 from app.services.email_service import email_service
+from app.services.paystack_service import paystack_service
 
 logger = logging.getLogger(__name__)
 
@@ -294,7 +295,29 @@ class AccountDeletionService:
             jobs_result = await self.db.jobs.delete_many({"userId": user_oid})
             deletion_summary["collections_affected"]["jobs"] = jobs_result.deleted_count
 
-            # 9. Cancel subscriptions (keep for 7 years per ZA law)
+            # 8b. Delete WordPress connections (encrypted credentials)
+            wp_result = await self.db.wordpress_connections.delete_many({"user_id": user_oid})
+            deletion_summary["collections_affected"]["wordpress_connections"] = wp_result.deleted_count
+            if wp_result.deleted_count:
+                logger.info(f"Deleted {wp_result.deleted_count} WordPress connections")
+
+            # 9. Cancel subscriptions via Paystack API, then mark in DB (7-year retention for ZA law)
+            active_subs = await self.db.subscriptions.find({
+                "userId": user_oid,
+                "status": {"$in": ["active", "cancelled"]}
+            }).to_list(None)
+
+            for sub in active_subs:
+                sub_code = sub.get("paystack_subscription_code")
+                email_token = sub.get("paystack_email_token") or sub.get("email_token")
+                if sub_code and email_token:
+                    try:
+                        await paystack_service.cancel_subscription(sub_code, email_token)
+                        logger.info(f"Cancelled Paystack subscription: {sub_code}")
+                    except Exception as e:
+                        logger.warning(f"Failed to cancel Paystack subscription {sub_code}: {e}")
+                        # Continue deletion even if Paystack call fails
+
             subscriptions_result = await self.db.subscriptions.update_many(
                 {"userId": user_oid},
                 {
@@ -379,23 +402,59 @@ class AccountDeletionService:
         """
         Revoke OAuth tokens with social media platforms.
 
+        Makes best-effort API calls to revoke tokens. Failures are logged
+        but do not block account deletion.
+
         Args:
             connected_accounts: List of connected account documents
         """
+        import httpx
+        from app.core.encryption import get_encryption_service
+
+        encryption = get_encryption_service()
+
         for account in connected_accounts:
             platform = account.get("platform")
             account_id = str(account.get("_id"))
 
             try:
-                # Note: Platform-specific token revocation not yet implemented
-                # Currently logs intent only. Tokens will expire naturally.
-                logger.info(f"Revoking {platform} token for account {redact_user_id(account_id)}")
+                encrypted_token = account.get("accessToken")
+                if not encrypted_token:
+                    logger.info(f"No token found for {platform} account {redact_user_id(account_id)}")
+                    continue
 
-                # Future enhancement - Add platform-specific API calls:
-                # if platform == "facebook":
-                #     await facebook_service.revoke_token(account["accessToken"])
-                # elif platform == "linkedin":
-                #     await linkedin_service.revoke_token(account["accessToken"])
+                try:
+                    access_token = encryption.decrypt(encrypted_token)
+                except Exception:
+                    logger.warning(f"Cannot decrypt {platform} token for {redact_user_id(account_id)} — skipping revocation")
+                    continue
+
+                if platform == "facebook":
+                    # Facebook Graph API token revocation
+                    async with httpx.AsyncClient(timeout=10.0) as client:
+                        resp = await client.delete(
+                            f"https://graph.facebook.com/v18.0/me/permissions",
+                            params={"access_token": access_token}
+                        )
+                        if resp.status_code == 200:
+                            logger.info(f"Revoked Facebook token for {redact_user_id(account_id)}")
+                        else:
+                            logger.warning(f"Facebook token revocation returned {resp.status_code} for {redact_user_id(account_id)}")
+
+                elif platform == "linkedin":
+                    # LinkedIn OAuth2 token revocation
+                    async with httpx.AsyncClient(timeout=10.0) as client:
+                        resp = await client.post(
+                            "https://www.linkedin.com/oauth/v2/revoke",
+                            data={"token": access_token},
+                            headers={"Content-Type": "application/x-www-form-urlencoded"}
+                        )
+                        if resp.status_code == 200:
+                            logger.info(f"Revoked LinkedIn token for {redact_user_id(account_id)}")
+                        else:
+                            logger.warning(f"LinkedIn token revocation returned {resp.status_code} for {redact_user_id(account_id)}")
+                else:
+                    logger.info(f"No revocation endpoint for {platform} — token will expire naturally")
 
             except Exception as e:
                 logger.error(f"Failed to revoke {platform} token for account {redact_user_id(account_id)}: {e}")

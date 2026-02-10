@@ -48,7 +48,7 @@ class TestLargeCSVFileHandling:
 
         if file_size_mb < 15:  # Skip if file generation failed
             response = await authenticated_client.post(
-                f"/api/v1/projects/{test_project['_id']}/bulk-upload",
+                f"/api/v1/projects/{test_project['id']}/bulk-upload",
                 files={"file": ("large.csv", csv_file, "text/csv")}
             )
 
@@ -82,7 +82,7 @@ class TestLargeCSVFileHandling:
         csv_file.seek(0)
 
         response = await authenticated_client.post(
-            f"/api/v1/projects/{test_project['_id']}/bulk-upload",
+            f"/api/v1/projects/{test_project['id']}/bulk-upload",
             files={"file": ("huge.csv", csv_file, "text/csv")}
         )
 
@@ -108,7 +108,7 @@ class TestLargeCSVFileHandling:
         csv_file.seek(0)
 
         response = await authenticated_client.post(
-            f"/api/v1/projects/{test_project['_id']}/bulk-upload",
+            f"/api/v1/projects/{test_project['id']}/bulk-upload",
             files={"file": ("long_fields.csv", csv_file, "text/csv")}
         )
 
@@ -132,7 +132,7 @@ class TestBulkGenerationMemorySafety:
         post_ids = []
         for i in range(100):
             response = await authenticated_client.post(
-                f"/api/v1/projects/{test_project['_id']}/posts",
+                f"/api/v1/projects/{test_project['id']}/posts",
                 json={
                     "topic": f"Topic {i}",
                     "channel": "blog",
@@ -161,7 +161,7 @@ class TestBulkGenerationMemorySafety:
         tasks = []
         for i in range(20):
             response = await authenticated_client.post(
-                f"/api/v1/projects/{test_project['_id']}/posts",
+                f"/api/v1/projects/{test_project['id']}/posts",
                 json={
                     "topic": f"Topic {i}",
                     "channel": "blog",
@@ -187,7 +187,7 @@ class TestPDFGenerationMemorySafety:
         """Test PDF generation with heavy image content."""
         # Create post with image references
         response = await authenticated_client.get(
-            f"/api/v1/projects/{test_project['_id']}/posts/{test_post['_id']}/pdf"
+            f"/api/v1/projects/{test_project['id']}/posts/{test_post['_id']}/pdf"
         )
 
         # Should return PDF or timeout, not crash
@@ -234,7 +234,7 @@ class TestRequestSizeLimit:
     ):
         """Test that API advertises request size limits."""
         response = await authenticated_client.options(
-            f"/api/v1/projects/{test_project['_id']}/bulk-upload"
+            f"/api/v1/projects/{test_project['id']}/bulk-upload"
         )
 
         # Should include Content-Length limits in response headers or docs
@@ -273,7 +273,7 @@ class TestMemoryCleanup:
         malicious_csv = b"=2+5,blog\n"
 
         response = await authenticated_client.post(
-            f"/api/v1/projects/{test_project['_id']}/bulk-upload",
+            f"/api/v1/projects/{test_project['id']}/bulk-upload",
             files={"file": ("malicious.csv", malicious_csv, "text/csv")}
         )
 
@@ -300,7 +300,7 @@ class TestStreamingResponse:
         """Test that CSV export streams results, not buffered."""
         # Export large project with 1000+ posts
         response = await authenticated_client.get(
-            f"/api/v1/projects/{test_project['_id']}/export/csv"
+            f"/api/v1/projects/{test_project['id']}/export/csv"
         )
 
         # Should have Transfer-Encoding: chunked or Content-Length

@@ -41,7 +41,7 @@ class TestMongoDBConnectionTimeout:
             mock_db_get.return_value = mock_db
 
             response = await authenticated_client.post(
-                f"/api/v1/projects/{test_project['_id']}/posts",
+                f"/api/v1/projects/{test_project['id']}/posts",
                 json={
                     "topic": "Test Topic",
                     "channel": "blog",
@@ -77,7 +77,7 @@ class TestMongoDBConnectionTimeout:
             responses = []
             for i in range(10):
                 response = await authenticated_client.post(
-                    f"/api/v1/projects/{test_project['_id']}/posts",
+                    f"/api/v1/projects/{test_project['id']}/posts",
                     json={
                         "topic": f"Topic {i}",
                         "channel": "blog",
@@ -103,7 +103,7 @@ class TestMongoDBConnectionTimeout:
             mock_db_get.return_value = mock_db
 
             response = await authenticated_client.post(
-                f"/api/v1/projects/{test_project['_id']}/posts",
+                f"/api/v1/projects/{test_project['id']}/posts",
                 json={
                     "topic": "Test",
                     "channel": "blog",
@@ -127,7 +127,7 @@ class TestMongoDBConnectionTimeout:
             mock_db_get.return_value = mock_db
 
             response = await authenticated_client.post(
-                f"/api/v1/projects/{test_project['_id']}/posts",
+                f"/api/v1/projects/{test_project['id']}/posts",
                 json={
                     "topic": "Test",
                     "channel": "blog",
@@ -151,7 +151,7 @@ class TestRedisConnectionFailure:
             mock_limiter.side_effect = asyncio.TimeoutError("Redis connection timeout")
 
             response = await authenticated_client.post(
-                f"/api/v1/projects/{test_project['_id']}/posts",
+                f"/api/v1/projects/{test_project['id']}/posts",
                 json={
                     "topic": "Test",
                     "channel": "blog",
@@ -222,7 +222,7 @@ class TestDatabaseFailureErrorMessages:
             mock_db_get.return_value = mock_db
 
             response = await authenticated_client.post(
-                f"/api/v1/projects/{test_project['_id']}/posts",
+                f"/api/v1/projects/{test_project['id']}/posts",
                 json={
                     "topic": "Test",
                     "channel": "blog",
@@ -250,7 +250,7 @@ class TestDatabaseFailureErrorMessages:
             mock_db_get.return_value = mock_db
 
             response = await authenticated_client.post(
-                f"/api/v1/projects/{test_project['_id']}/posts",
+                f"/api/v1/projects/{test_project['id']}/posts",
                 json={
                     "topic": "Test",
                     "channel": "blog",

@@ -1496,6 +1496,13 @@ async def _handle_payment_success(payment_data: dict):
 
         logger.info(f"Processing payment success for reference: {reference}, subscription_code: {subscription_code}")
 
+        # Idempotency guard: reject duplicate webhook deliveries by reference
+        if reference:
+            existing_txn = await transactions_collection.find_one({"reference": reference, "status": PaymentStatus.SUCCESS})
+            if existing_txn:
+                logger.info(f"Duplicate webhook detected for reference: {reference} — skipping")
+                return
+
         # Check if this is a renewal (subscription already exists with this subscription_code)
         if subscription_code:
             existing_subscription = await subscriptions_collection.find_one({
