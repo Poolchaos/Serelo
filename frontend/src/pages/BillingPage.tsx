@@ -637,7 +637,7 @@ export function BillingPage() {
                 ) : plan.contact_sales ? (
                   // Enterprise plan - Contact Sales
                   <a
-                    href="mailto:sales@artemisinnovations.co.za?subject=Enterprise Plan Inquiry"
+                    href="mailto:sales@serelo.co.za?subject=Enterprise Plan Inquiry"
                     className="block w-full"
                   >
                     <AccessibleButton

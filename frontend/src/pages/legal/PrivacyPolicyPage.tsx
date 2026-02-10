@@ -422,9 +422,9 @@ export function PrivacyPolicyPage() {
                     <strong className="text-green-900">Physical Address:</strong> 20 Avery Road, Hoheizen, Bellville, 7530, South Africa<br/>
                     <strong className="text-green-900">Email:</strong> {siteConfig.emails.privacy}<br/>
                     <strong className="text-green-900">PAIA Manual:</strong>{' '}
-                    <a href="https://artemisinnovations.co.za/legal/paia-manual" target="_blank" rel="noopener noreferrer"
+                    <a href="https://serelo.co.za/legal/paia-manual" target="_blank" rel="noopener noreferrer"
                       className="text-green-700 underline hover:text-green-800">
-                      https://artemisinnovations.co.za/legal/paia-manual
+                      https://serelo.co.za/legal/paia-manual
                     </a>
                   </p>
                 </div>
@@ -450,12 +450,12 @@ export function PrivacyPolicyPage() {
                     <strong className="text-blue-900">POPIA Information Officer:</strong> Phillip-Juan van der Berg (Director)<br/>
                     <strong className="text-blue-900">DPO:</strong> No DPO appointed<br/>
                     <strong className="text-blue-900">PAIA Manual:</strong> <a
-                      href="https://artemisinnovations.co.za/legal/paia-manual"
+                      href="https://serelo.co.za/legal/paia-manual"
                       target="_blank"
                       rel="noopener noreferrer"
                       className="text-blue-700 underline hover:text-blue-800"
                     >
-                      https://artemisinnovations.co.za/legal/paia-manual
+                      https://serelo.co.za/legal/paia-manual
                     </a><br/>
                     <strong className="text-blue-900">PAIA Request Form (Form 2):</strong> <a
                       href="https://inforegulator.org.za/wp-content/uploads/2020/07/InfoRegSA-PAIA-Form02-Reg7.pdf"
@@ -502,7 +502,7 @@ export function PrivacyPolicyPage() {
               </Link>
               <span className="text-gray-300">•</span>
               <a
-                href="https://artemisinnovations.co.za/legal/paia-manual"
+                href="https://serelo.co.za/legal/paia-manual"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="text-gray-600 hover:text-blue-600 font-medium"

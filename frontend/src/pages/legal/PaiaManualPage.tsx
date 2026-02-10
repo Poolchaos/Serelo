@@ -87,7 +87,7 @@ export function PaiaManualPage() {
                 <p><strong>Information Officer:</strong> Phillip-Juan van der Berg (Director)</p>
                 <p><strong>Email (PAIA requests):</strong> {siteConfig.emails.privacy}</p>
                 <p><strong>Address:</strong> {siteConfig.address.full}</p>
-                <p><strong>Website:</strong> <a href="https://artemisinnovations.co.za" className="text-blue-700 underline hover:text-blue-800" target="_blank" rel="noopener noreferrer">artemisinnovations.co.za</a></p>
+                <p><strong>Website:</strong> <a href="https://serelo.co.za" className="text-blue-700 underline hover:text-blue-800" target="_blank" rel="noopener noreferrer">serelo.co.za</a></p>
               </div>
             </section>
 

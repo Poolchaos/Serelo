@@ -478,7 +478,7 @@ export function TermsOfServicePage() {
               </Link>
               <span className="text-gray-300">•</span>
               <a
-                href="https://artemisinnovations.co.za/legal/paia-manual"
+                href="https://serelo.co.za/legal/paia-manual"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="text-gray-600 hover:text-blue-600 font-medium"

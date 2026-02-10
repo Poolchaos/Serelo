@@ -263,7 +263,7 @@ allowed_origins = (
     ] if settings.ENVIRONMENT == "development"
     else [
         settings.FRONTEND_URL,
-        "https://app.serelo.artemisinnovations.co.za",
+        "https://app.serelo.co.za",
     ]
 )
 

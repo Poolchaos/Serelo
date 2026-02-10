@@ -11,15 +11,15 @@ export const siteConfig = {
   registrationNumber: '2023/513746/07',
 
   // URLs
-  appUrl: 'https://app.serelo.artemisinnovations.co.za',
+  appUrl: 'https://app.serelo.co.za',
 
   // Contact Emails
   emails: {
-    legal: 'legal@artemisinnovations.co.za',
-    privacy: 'privacy@artemisinnovations.co.za',
-    security: 'security@artemisinnovations.co.za',
-    support: 'support@artemisinnovations.co.za',
-    billing: 'billing@artemisinnovations.co.za',
+    legal: 'legal@serelo.co.za',
+    privacy: 'privacy@serelo.co.za',
+    security: 'security@serelo.co.za',
+    support: 'support@serelo.co.za',
+    billing: 'billing@serelo.co.za',
   },
 
   // Registered Address
