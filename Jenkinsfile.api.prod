@@ -263,35 +263,43 @@ pipeline {
                                 echo '🌐 Ensuring Docker network exists...'
                                 docker network create serelo-net 2>/dev/null || echo 'Network already exists'
 
-                                # Deploy Redis
-                                echo '🗄️ Deploying Redis...'
-                                docker stop serelo-redis 2>/dev/null || echo 'No Redis to stop'
-                                docker rm serelo-redis 2>/dev/null || echo 'No Redis to remove'
+                                # Deploy Redis (only if not already running)
+                                echo '🗄️ Checking Redis...'
+                                if docker ps --filter name=serelo-redis --format '{{.Status}}' | grep -q 'Up'; then
+                                    echo '✅ Redis already running — skipping restart'
+                                else
+                                    echo '🗄️ Starting Redis...'
+                                    docker stop serelo-redis 2>/dev/null || true
+                                    docker rm serelo-redis 2>/dev/null || true
 
-                                docker run -d --name serelo-redis \\
-                                    --restart unless-stopped \\
-                                    --network serelo-net \\
-                                    -v serelo-redis-data:/data \\
-                                    redis:7-alpine redis-server --appendonly yes
+                                    docker run -d --name serelo-redis \\
+                                        --restart unless-stopped \\
+                                        --network serelo-net \\
+                                        -v serelo-redis-data:/data \\
+                                        redis:7-alpine redis-server --appendonly yes
+                                    echo '✅ Redis deployed'
+                                fi
 
-                                echo '✅ Redis deployed'
+                                # Deploy MinIO (only if not already running)
+                                echo '📦 Checking MinIO...'
+                                if docker ps --filter name=serelo-minio --format '{{.Status}}' | grep -q 'Up'; then
+                                    echo '✅ MinIO already running — skipping restart'
+                                else
+                                    echo '📦 Starting MinIO...'
+                                    docker stop serelo-minio 2>/dev/null || true
+                                    docker rm serelo-minio 2>/dev/null || true
 
-                                # Deploy MinIO
-                                echo '📦 Deploying MinIO...'
-                                docker stop serelo-minio 2>/dev/null || echo 'No MinIO to stop'
-                                docker rm serelo-minio 2>/dev/null || echo 'No MinIO to remove'
-
-                                docker run -d --name serelo-minio \\
-                                    --restart unless-stopped \\
-                                    --network serelo-net \\
-                                    -p 127.0.0.1:9000:9000 \\
-                                    -p 127.0.0.1:9001:9001 \\
-                                    -e MINIO_ROOT_USER='${SERELO_S3_ACCESS_KEY}' \
-                                    -e MINIO_ROOT_PASSWORD='${SERELO_S3_SECRET_KEY}' \
-                                    -v serelo-minio-data:/data \\
-                                    minio/minio:latest server /data --console-address ':9001'
-
-                                echo '✅ MinIO deployed'
+                                    docker run -d --name serelo-minio \\
+                                        --restart unless-stopped \\
+                                        --network serelo-net \\
+                                        -p 127.0.0.1:9000:9000 \\
+                                        -p 127.0.0.1:9001:9001 \\
+                                        -e MINIO_ROOT_USER='${SERELO_S3_ACCESS_KEY}' \
+                                        -e MINIO_ROOT_PASSWORD='${SERELO_S3_SECRET_KEY}' \
+                                        -v serelo-minio-data:/data \\
+                                        minio/minio:latest server /data --console-address ':9001'
+                                    echo '✅ MinIO deployed'
+                                fi
 
                                 # Wait for services to be ready
                                 echo '⏳ Waiting for services to start...'
@@ -342,7 +350,12 @@ pipeline {
                     string(credentialsId: 'SERELO_GITHUB_AUTH_CLIENT_ID', variable: 'SERELO_GITHUB_AUTH_CLIENT_ID'),
                     string(credentialsId: 'SERELO_GITHUB_AUTH_CLIENT_SECRET', variable: 'SERELO_GITHUB_AUTH_CLIENT_SECRET'),
                     string(credentialsId: 'SERELO_OAUTH_STATE_SECRET', variable: 'SERELO_OAUTH_STATE_SECRET'),
-                    string(credentialsId: 'SERELO_FRONTEND_URL', variable: 'SERELO_FRONTEND_URL')
+                    string(credentialsId: 'SERELO_FRONTEND_URL', variable: 'SERELO_FRONTEND_URL'),
+                    string(credentialsId: 'SERELO_ENCRYPTION_KEY', variable: 'SERELO_ENCRYPTION_KEY'),
+                    string(credentialsId: 'SERELO_SMTP_HOST', variable: 'SERELO_SMTP_HOST'),
+                    string(credentialsId: 'SERELO_SMTP_PORT', variable: 'SERELO_SMTP_PORT'),
+                    string(credentialsId: 'SERELO_SMTP_USERNAME', variable: 'SERELO_SMTP_USERNAME'),
+                    string(credentialsId: 'SERELO_SMTP_PASSWORD', variable: 'SERELO_SMTP_PASSWORD')
                 ]) {
                     script {
                         echo "🚀 === DEPLOYING SERELO API TO PRODUCTION ==="
@@ -392,6 +405,12 @@ pipeline {
                                     -e GITHUB_AUTH_CLIENT_SECRET='${SERELO_GITHUB_AUTH_CLIENT_SECRET}' \\
                                     -e OAUTH_STATE_SECRET='${SERELO_OAUTH_STATE_SECRET}' \\
                                     -e FRONTEND_URL='${SERELO_FRONTEND_URL}' \\
+                                    -e ENVIRONMENT=production \\
+                                    -e ENCRYPTION_KEY='${SERELO_ENCRYPTION_KEY}' \\
+                                    -e SMTP_HOST='${SERELO_SMTP_HOST}' \\
+                                    -e SMTP_PORT='${SERELO_SMTP_PORT}' \\
+                                    -e SMTP_USERNAME='${SERELO_SMTP_USERNAME}' \\
+                                    -e SMTP_PASSWORD='${SERELO_SMTP_PASSWORD}' \\
                                     -e TEST_MODE=false \\
                                     ${FULL_IMAGE_NAME}
 
@@ -452,7 +471,13 @@ pipeline {
                     string(credentialsId: 'SERELO_S3_SECRET_KEY', variable: 'SERELO_S3_SECRET_KEY'),
                     string(credentialsId: 'SERELO_JWT_SECRET', variable: 'SERELO_JWT_SECRET'),
                     string(credentialsId: 'SERELO_OPENAI_KEY', variable: 'SERELO_OPENAI_KEY'),
-                    string(credentialsId: 'SERELO_SOCIAL_ENCRYPTION_KEY', variable: 'SERELO_SOCIAL_ENCRYPTION_KEY')
+                    string(credentialsId: 'SERELO_SOCIAL_ENCRYPTION_KEY', variable: 'SERELO_SOCIAL_ENCRYPTION_KEY'),
+                    string(credentialsId: 'SERELO_ENCRYPTION_KEY', variable: 'SERELO_ENCRYPTION_KEY'),
+                    string(credentialsId: 'SERELO_FRONTEND_URL', variable: 'SERELO_FRONTEND_URL'),
+                    string(credentialsId: 'SERELO_SMTP_HOST', variable: 'SERELO_SMTP_HOST'),
+                    string(credentialsId: 'SERELO_SMTP_PORT', variable: 'SERELO_SMTP_PORT'),
+                    string(credentialsId: 'SERELO_SMTP_USERNAME', variable: 'SERELO_SMTP_USERNAME'),
+                    string(credentialsId: 'SERELO_SMTP_PASSWORD', variable: 'SERELO_SMTP_PASSWORD')
                 ]) {
                     script {
                         echo "🐝 === DEPLOYING CELERY WORKERS ==="
@@ -478,6 +503,13 @@ pipeline {
                                     -e JWT_SECRET_KEY='${SERELO_JWT_SECRET}' \
                                     -e OPENAI_API_KEY='${SERELO_OPENAI_KEY}' \
                                     -e SOCIAL_TOKEN_ENCRYPTION_KEY='${SERELO_SOCIAL_ENCRYPTION_KEY}' \
+                                    -e ENCRYPTION_KEY='${SERELO_ENCRYPTION_KEY}' \
+                                    -e ENVIRONMENT=production \
+                                    -e FRONTEND_URL='${SERELO_FRONTEND_URL}' \
+                                    -e SMTP_HOST='${SERELO_SMTP_HOST}' \
+                                    -e SMTP_PORT='${SERELO_SMTP_PORT}' \
+                                    -e SMTP_USERNAME='${SERELO_SMTP_USERNAME}' \
+                                    -e SMTP_PASSWORD='${SERELO_SMTP_PASSWORD}' \
                                     ${FULL_IMAGE_NAME} \\
                                     celery -A app.core.celery_app worker --loglevel=info --queues=parsing,generation,maintenance
 
@@ -496,6 +528,8 @@ pipeline {
                                     -e S3_SECRET_KEY='${SERELO_S3_SECRET_KEY}' \
                                     -e JWT_SECRET_KEY='${SERELO_JWT_SECRET}' \
                                     -e OPENAI_API_KEY='${SERELO_OPENAI_KEY}' \
+                                    -e ENCRYPTION_KEY='${SERELO_ENCRYPTION_KEY}' \
+                                    -e ENVIRONMENT=production \
                                     ${FULL_IMAGE_NAME} \\
                                     celery -A app.core.celery_app beat --loglevel=info
 

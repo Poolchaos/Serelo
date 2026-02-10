@@ -5,6 +5,7 @@
 # ARTEMIS INNOVATIONS (PTY) LTD.
 
 """Email service for sending transactional emails."""
+import logging
 import os
 import secrets
 from datetime import datetime, timedelta
@@ -12,6 +13,8 @@ from typing import Optional
 import smtplib
 from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
+
+logger = logging.getLogger(__name__)
 
 
 class EmailService:
@@ -29,7 +32,7 @@ class EmailService:
         self.frontend_url = os.getenv("FRONTEND_URL", "http://localhost:3000")
 
         # Debug logging
-        print(f"Email Service Config: host={self.smtp_server}, port={self.smtp_port}, use_ssl={self.smtp_use_ssl}, from={self.from_email}, username={self.smtp_username}")
+        logger.debug(f"Email Service Config: host={self.smtp_server}, port={self.smtp_port}, use_ssl={self.smtp_use_ssl}, from={self.from_email}")
 
     async def send_verification_email(self, to_email: str, verification_token: str, user_name: str = None) -> bool:
         """Send email verification email to user.
@@ -408,11 +411,11 @@ class EmailService:
         # Debug logging for testing
         testing_env = os.getenv("TESTING")
         smtp_disabled_env = os.getenv("SMTP_DISABLED", "").lower()
-        print(f"[EMAIL DEBUG] TESTING={testing_env}, SMTP_DISABLED={smtp_disabled_env}")
+        logger.debug(f"[EMAIL] TESTING={testing_env}, SMTP_DISABLED={smtp_disabled_env}")
 
         # Skip actual SMTP operations in test environment
         if os.getenv("SMTP_DISABLED", "").lower() == "true" or os.getenv("TESTING") == "1":
-            print(f"SMTP disabled (testing={os.getenv('TESTING')}) - skipping email to {to_email} with subject: {subject}")
+            logger.info(f"SMTP disabled (testing={os.getenv('TESTING')}) - skipping email to {to_email} with subject: {subject}")
             return True
 
         try:
@@ -430,29 +433,29 @@ class EmailService:
             msg.attach(html_part)
 
             # Send email - use SSL or STARTTLS based on configuration
-            print(f"Sending email via {'SSL' if self.smtp_use_ssl else 'STARTTLS'} on port {self.smtp_port}")
+            logger.info(f"Sending email via {'SSL' if self.smtp_use_ssl else 'STARTTLS'} on port {self.smtp_port}")
             if self.smtp_use_ssl:
                 # Use SMTP_SSL for port 465 (Gmail)
-                print(f"Using SMTP_SSL to connect to {self.smtp_server}:{self.smtp_port}")
+                logger.debug(f"Using SMTP_SSL to connect to {self.smtp_server}:{self.smtp_port}")
                 with smtplib.SMTP_SSL(self.smtp_server, self.smtp_port) as server:
                     if self.smtp_username and self.smtp_password:
                         server.login(self.smtp_username, self.smtp_password)
                     server.send_message(msg)
             else:
                 # Use SMTP with STARTTLS for port 587
-                print(f"Using SMTP with STARTTLS to connect to {self.smtp_server}:{self.smtp_port}")
+                logger.debug(f"Using SMTP with STARTTLS to connect to {self.smtp_server}:{self.smtp_port}")
                 with smtplib.SMTP(self.smtp_server, self.smtp_port) as server:
                     server.starttls()
                     if self.smtp_username and self.smtp_password:
                         server.login(self.smtp_username, self.smtp_password)
                     server.send_message(msg)
 
-            print("Email sent successfully!")
+            logger.info("Email sent successfully")
             return True
 
         except Exception as e:
             # Log error in production, but don't expose details
-            print(f"Email sending failed: {e}")
+            logger.error(f"Email sending failed: {e}")
             return False
 
 

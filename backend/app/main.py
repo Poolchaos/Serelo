@@ -31,6 +31,7 @@ from app.db.redis import connect_to_redis, close_redis_connection
 from app.db.init_indexes import ensure_incident_indexes, ensure_template_indexes
 from app.middleware.security import SecurityHeadersMiddleware
 from app.middleware.request_size import RequestSizeLimitMiddleware
+from app.middleware.rate_limiting import GlobalRateLimitMiddleware
 
 logger = logging.getLogger(__name__)
 from app.middleware.nosql_protection import NoSQLInjectionMiddleware
@@ -295,6 +296,10 @@ app.add_middleware(RequestSizeLimitMiddleware)
 
 # NoSQL injection protection middleware - sanitizes query parameters
 app.add_middleware(NoSQLInjectionMiddleware)
+
+# Global rate limiting middleware - baseline protection for all endpoints
+# Authenticated: 1000/hour, Unauthenticated: 100/hour
+app.add_middleware(GlobalRateLimitMiddleware, limiter=limiter)
 
 # Prometheus metrics instrumentation
 # This automatically tracks HTTP request metrics

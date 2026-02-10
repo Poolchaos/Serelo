@@ -42,6 +42,8 @@ celery_app.conf.update(
     task_soft_time_limit=240,  # Soft limit before hard kill
     worker_prefetch_multiplier=1,  # Prevent worker from grabbing too many tasks
     worker_max_tasks_per_child=100,  # Restart worker after 100 tasks (memory management)
+    task_acks_late=True,  # Acknowledge tasks AFTER execution (prevents lost tasks on crash)
+    task_reject_on_worker_lost=True,  # Re-queue tasks if worker dies unexpectedly
 )
 
 # Task routing (for future scaling)

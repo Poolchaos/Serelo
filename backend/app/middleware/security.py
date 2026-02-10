@@ -67,4 +67,16 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
         # Modern browsers use CSP instead, but this provides defense-in-depth
         response.headers["X-XSS-Protection"] = "1; mode=block"
 
+        # Strict-Transport-Security (HSTS) - Forces HTTPS for 1 year + subdomains
+        # preload allows inclusion in browser HSTS preload lists
+        response.headers["Strict-Transport-Security"] = (
+            "max-age=31536000; includeSubDomains; preload"
+        )
+
+        # Permissions-Policy - Restricts browser features
+        # Disables camera, microphone, geolocation, and payment APIs
+        response.headers["Permissions-Policy"] = (
+            "camera=(), microphone=(), geolocation=(), payment=()"
+        )
+
         return response
