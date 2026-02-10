@@ -288,7 +288,7 @@ describe('BillingPage', () => {
 
       await waitFor(() => {
         const mailtoLink = screen.getByRole('link', { name: /Contact Sales/i });
-        expect(mailtoLink).toHaveAttribute('href', expect.stringContaining('mailto:sales@artemisinnovations.co.za'));
+        expect(mailtoLink).toHaveAttribute('href', expect.stringContaining('mailto:sales@serelo.co.za'));
       });
     });
 
