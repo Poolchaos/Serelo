@@ -186,14 +186,7 @@ pipeline {
                     echo "📋 Ready to deploy: ${env.FULL_IMAGE_NAME}"
                     echo "🎯 Target: Serelo Web Production"
 
-                    // Auto-approve after 5 min if no manual response
-                    try {
-                        timeout(time: 5, unit: 'MINUTES') {
-                            input message: '🚀 Deploy Serelo Web to Production?', ok: 'Deploy Now'
-                        }
-                    } catch (err) {
-                        echo "⏰ No manual response within 5 min — auto-proceeding with deploy"
-                    }
+                    input message: '🚀 Deploy Serelo Web to Production?', ok: 'Deploy Now'
 
                     echo "✅ Deployment approved"
                 }
@@ -291,7 +284,7 @@ pipeline {
                 sh '''
                     set +e
                     echo "🐳 Docker cleanup..."
-                    sleep 5
+                    sleep 20
                     docker container prune -f 2>/dev/null || echo "Cleanup completed"
                     docker image prune -f 2>/dev/null || echo "Image cleanup completed"
 
