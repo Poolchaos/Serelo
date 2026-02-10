@@ -137,24 +137,8 @@ class UserService {
     }
   }
 
-  /**
-   * Request account deletion (30-day grace period)
-   */
-  async requestDeletion(reason?: string): Promise<{ message: string; scheduled_for: string }> {
-    const response = await apiClient.post<{ message: string; scheduled_for: string }>(
-      `/users/me/request-deletion`,
-      { reason }
-    );
-    return response.data;
-  }
-
-  /**
-   * Cancel pending account deletion
-   */
-  async cancelDeletion(): Promise<{ message: string }> {
-    const response = await apiClient.post<{ message: string }>(`/users/me/cancel-deletion`);
-    return response.data;
-  }
+  // Account deletion methods have moved to AccountService.ts
+  // Use: import { accountService } from './AccountService';
 }
 
 export const userService = new UserService();

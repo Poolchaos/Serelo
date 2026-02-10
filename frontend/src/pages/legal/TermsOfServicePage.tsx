@@ -51,7 +51,7 @@ export function TermsOfServicePage() {
           {/* Title */}
           <div className="bg-gradient-to-r from-blue-600 to-indigo-600 px-8 py-8">
             <h1 className="text-4xl font-bold text-white mb-2">Terms of Service</h1>
-            <p className="text-blue-100 text-sm">Last updated: October 23, 2025</p>
+            <p className="text-blue-100 text-sm">Last updated: February 10, 2026</p>
             <p className="text-blue-100 text-xs mt-1">
               These Terms are a living document and may be updated as our operations evolve and after legal review. When material changes occur,
               we will notify you via in‑app notice and/or email and update the date above.
@@ -342,9 +342,12 @@ export function TermsOfServicePage() {
                 <div>
                   <p className="font-semibold text-gray-900">7.3. Limitation of Liability</p>
                   <p className="mt-1">
-                    To the maximum extent permitted by law, our liability for any damages arising from or related to the Service is limited to
-                    the amount you paid for the Service in the twelve (12) months preceding the claim. In no event are we liable for indirect,
-                    incidental, special, exemplary, punitive, or consequential damages, or loss of profits, revenues, data, or goodwill.
+                    To the maximum extent permitted by applicable law, our total aggregate liability for any and all claims arising from
+                    or related to the Service shall not exceed the <strong>greater of R1,000 (one thousand South African Rand) or the
+                    total fees actually paid by you for the Service in the twelve (12) months immediately preceding the event giving
+                    rise to the claim</strong>. In no event are we liable for indirect, incidental, special, exemplary, punitive, or
+                    consequential damages, or loss of profits, revenues, data, or goodwill, whether based on contract, tort, strict
+                    liability, or any other legal theory, even if we have been advised of the possibility of such damages.
                   </p>
                 </div>
               </div>
@@ -370,11 +373,14 @@ export function TermsOfServicePage() {
               </h2>
               <div className="mt-6 space-y-4 text-gray-700">
                 <p>
-                  These Terms shall be governed by and construed in accordance with the laws of South Africa.
+                  These Terms shall be governed by and construed in accordance with the laws of the Republic of South Africa,
+                  including the Consumer Protection Act 68 of 2008, the Protection of Personal Information Act 4 of 2013 (POPIA),
+                  and the Electronic Communications and Transactions Act 25 of 2002 (ECTA), without regard to conflict of law principles.
                 </p>
                 <p>
-                  Any disputes arising from these Terms or your use of the Service shall be resolved in the competent courts
-                  of the Republic of South Africa, Gauteng.
+                  Any dispute arising from or in connection with these Terms or your use of the Service shall be subject to
+                  the exclusive jurisdiction of the <strong>Western Cape Division of the High Court of South Africa</strong>,
+                  Cape Town, South Africa.
                 </p>
                 <p>
                   We encourage resolving disputes through good faith discussions before pursuing legal action.

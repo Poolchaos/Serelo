@@ -13,6 +13,7 @@
 import { useState, useEffect } from 'react';
 import { Layout } from '../components/layout/Layout';
 import { userService, UserProfile } from '../services/userService';
+import { accountService, DeletionStatus } from '../services/AccountService';
 import toast from 'react-hot-toast';
 import { User, Lock, Bell, Copy, Trash2, AlertTriangle, Check } from 'lucide-react';
 import { SkeletonStatCard, SkeletonInput, SkeletonButton } from '../components/common/Skeleton';
@@ -42,11 +43,28 @@ export function ProfilePage() {
   const [deleteConfirmText, setDeleteConfirmText] = useState('');
   const [deletionReason, setDeletionReason] = useState<string>('');
   const [deleting, setDeleting] = useState(false);
+  const [deletionStatus, setDeletionStatus] = useState<DeletionStatus | null>(null);
 
   useEffect(() => {
     document.title = 'Profile Settings - Serelo';
     loadProfile();
   }, []);
+
+  // Fetch deletion status when account tab is selected
+  useEffect(() => {
+    if (activeTab === 'account') {
+      loadDeletionStatus();
+    }
+  }, [activeTab]);
+
+  const loadDeletionStatus = async () => {
+    try {
+      const status = await accountService.getDeletionStatus();
+      setDeletionStatus(status);
+    } catch (error) {
+      log.error('Error loading deletion status', { error });
+    }
+  };
 
   const loadProfile = async () => {
     try {
@@ -140,13 +158,14 @@ export function ProfilePage() {
   const handleRequestDeletion = async () => {
     setDeleting(true);
     try {
-      const result = await userService.requestDeletion(deletionReason || undefined);
+      const result = await accountService.requestDeletion({ reason: deletionReason || undefined });
       toast.success(result.message);
       setShowDeleteModal(false);
       setDeleteConfirmText('');
       setDeletionReason('');
-      // Reload profile to show deletion status
+      // Reload profile and deletion status to show deletion status
       await loadProfile();
+      await loadDeletionStatus();
     } catch (error) {
       log.error('Error requesting deletion', { error });
       const message = error instanceof Error && 'response' in error
@@ -161,10 +180,11 @@ export function ProfilePage() {
   const handleCancelDeletion = async () => {
     setDeleting(true);
     try {
-      const result = await userService.cancelDeletion();
+      const result = await accountService.cancelDeletion();
       toast.success(result.message);
-      // Reload profile to update status
+      // Reload profile and deletion status to update
       await loadProfile();
+      await loadDeletionStatus();
     } catch (error) {
       log.error('Error canceling deletion', { error });
       const message = error instanceof Error && 'response' in error
@@ -605,7 +625,7 @@ export function ProfilePage() {
             <h2 className="text-xl font-semibold mb-6">Account Management</h2>
 
             {/* Deletion Status Banner */}
-            {profile?.status === 'pending_deletion' && (profile.deletionScheduledAt || profile.deletion_scheduled_at) && (
+            {deletionStatus?.is_deletion_pending && deletionStatus.deletion_scheduled_at && (
               <div className="mb-6 p-4 bg-warning-50 dark:bg-warning-900/20 border border-warning-200 dark:border-warning-700 rounded-lg">
                 <div className="flex items-start">
                   <AlertTriangle className="h-5 w-5 text-warning-600 dark:text-warning-400 mr-3 mt-0.5 flex-shrink-0" />
@@ -616,7 +636,7 @@ export function ProfilePage() {
                     <p className="text-sm text-warning-700 dark:text-warning-300 mb-3">
                       Your account is scheduled for permanent deletion on{' '}
                       <strong>
-                        {new Date(profile.deletionScheduledAt || profile.deletion_scheduled_at!).toLocaleDateString('en-US', {
+                        {new Date(deletionStatus.deletion_scheduled_at).toLocaleDateString('en-US', {
                           year: 'numeric',
                           month: 'long',
                           day: 'numeric',
@@ -624,9 +644,9 @@ export function ProfilePage() {
                       </strong>
                       . You can cancel this request at any time before that date.
                     </p>
-                    {(profile.deletionReason || profile.deletion_reason) && (
+                    {deletionStatus.deletion_reason && (
                       <p className="text-sm text-warning-700 dark:text-warning-300 mb-3">
-                        Reason: <em>{profile.deletionReason || profile.deletion_reason}</em>
+                        Reason: <em>{deletionStatus.deletion_reason}</em>
                       </p>
                     )}
                     <button
@@ -642,7 +662,7 @@ export function ProfilePage() {
             )}
 
             {/* Delete Account Section */}
-            {profile?.status !== 'pending_deletion' && (
+            {(!deletionStatus || !deletionStatus.is_deletion_pending) && (
               <div className="space-y-6">
                 <div className="p-6 bg-error-50 dark:bg-error-900/20 border border-error-200 dark:border-error-700 rounded-lg">
                   <div className="flex items-start">
