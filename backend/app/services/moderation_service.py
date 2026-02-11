@@ -266,7 +266,7 @@ class ModerationService:
         return (
             "Your request couldn't be completed because it may violate our Acceptable Use Policy. "
             "Please review our content guidelines and try again with a different topic. "
-            "If you believe this is an error, please contact support@artemisinnovations.co.za."
+            "If you believe this is an error, please contact support@serelo.co.za."
         )
 
 

@@ -34,11 +34,11 @@ async def test_email_notification():
         print(f"📊 Current status: {current_status}")
 
         # Trip the breaker (this should send an email)
-        print("\n🔴 Tripping circuit breaker (email should be sent to infra@artemisinnovations.co.za)...")
+        print("\n🔴 Tripping circuit breaker (email should be sent to infra@serelo.co.za)...")
         await breaker.trip(reason="Test failure - verifying email notifications")
 
         print("✅ Circuit breaker tripped successfully!")
-        print("📧 Check infra@artemisinnovations.co.za for the alert email")
+        print("📧 Check infra@serelo.co.za for the alert email")
 
         # Wait a moment
         await asyncio.sleep(2)
@@ -48,7 +48,7 @@ async def test_email_notification():
         await breaker.reset()
 
         print("✅ Circuit breaker reset successfully!")
-        print("📧 Check infra@artemisinnovations.co.za for the recovery email")
+        print("📧 Check infra@serelo.co.za for the recovery email")
 
     finally:
         await redis_client.close()
