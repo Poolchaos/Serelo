@@ -71,7 +71,7 @@ class UsageService:
                     status_code=status.HTTP_402_PAYMENT_REQUIRED,
                     detail={
                         "code": "USAGE_LIMIT_EXCEEDED",
-                        "message": f"Free plan limit of {free_limit:,} words per month exceeded. {remaining:,} words remaining.",
+                        "message": f"Free plan limit of {free_limit:,} words exceeded. {remaining:,} words remaining. Upgrade to continue generating content.",
                         "usage": current_usage,
                         "limit": free_limit,
                         "remaining": remaining,
@@ -167,12 +167,8 @@ class UsageService:
                 "status": SubscriptionStatus.ACTIVE
             })
 
-        # For free users without subscription, track usage separately
+        # For free users without subscription, track usage separately (lifetime cap)
         if not subscription_doc:
-            # Create usage record for free user
-            current_month = datetime.utcnow().replace(day=1, hour=0, minute=0, second=0, microsecond=0)
-            next_month = (current_month + timedelta(days=32)).replace(day=1)
-
             usage_record = UsageRecord(
                 user_id=PyObjectId(user_id),
                 organization_id=PyObjectId(organization_id) if organization_id else None,
@@ -181,8 +177,8 @@ class UsageService:
                 resource_type=resource_type,
                 resource_id=PyObjectId(resource_id) if resource_id else None,
                 word_count=word_count,
-                billing_cycle_start=current_month,
-                billing_cycle_end=next_month
+                billing_cycle_start=datetime.utcnow(),
+                billing_cycle_end=datetime.utcnow()  # No billing cycle for free users
             )
 
             await usage_collection.insert_one(usage_record.dict())
@@ -260,11 +256,8 @@ class UsageService:
                     "status": SubscriptionStatus.ACTIVE.value
                 })
 
-            # For free users without subscription, track usage separately
+            # For free users without subscription, track usage separately (lifetime cap)
             if not subscription_doc:
-                current_month = datetime.utcnow().replace(day=1, hour=0, minute=0, second=0, microsecond=0)
-                next_month = (current_month + timedelta(days=32)).replace(day=1)
-
                 usage_record = {
                     "user_id": ObjectId(user_id),
                     "organization_id": ObjectId(organization_id) if organization_id else None,
@@ -273,8 +266,8 @@ class UsageService:
                     "resource_type": resource_type,
                     "resource_id": ObjectId(resource_id) if resource_id else None,
                     "word_count": word_count,
-                    "billing_cycle_start": current_month,
-                    "billing_cycle_end": next_month,
+                    "billing_cycle_start": datetime.utcnow(),
+                    "billing_cycle_end": datetime.utcnow(),  # No billing cycle for free users
                     "created_at": datetime.utcnow()
                 }
 
@@ -337,19 +330,12 @@ class UsageService:
             subscription = Subscription(**subscription_doc)
             return subscription.words_used
 
-        # For free users, sum word_count from usage records in current month
-        current_month = datetime.utcnow().replace(day=1, hour=0, minute=0, second=0, microsecond=0)
-        next_month = (current_month + timedelta(days=32)).replace(day=1)
-
+        # For free users, sum ALL word_count from usage records (lifetime cap, no monthly reset)
         pipeline = [
             {
                 "$match": {
                     "user_id": PyObjectId(user_id),
-                    "action": "post_generated",
-                    "created_at": {
-                        "$gte": current_month,
-                        "$lt": next_month
-                    }
+                    "action": "post_generated"
                 }
             },
             {
