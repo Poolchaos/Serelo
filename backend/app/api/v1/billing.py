@@ -169,7 +169,12 @@ async def get_plans(
             logger.info(f"Plan {plan_type}: converted price = {price} {user_currency}")
 
         # Human-readable displays
-        word_limit_display = "Unlimited words" if word_limit == -1 else f"{word_limit:,} words per month"
+        if word_limit == -1:
+            word_limit_display = "Unlimited words"
+        elif plan_type == "free":
+            word_limit_display = f"{word_limit:,} words (lifetime)"
+        else:
+            word_limit_display = f"{word_limit:,} words per month"
         max_users_display = "Unlimited users" if max_users == -1 else f"Up to {max_users} {'user' if max_users == 1 else 'users'}"
 
         plans.append(PlanDetails(

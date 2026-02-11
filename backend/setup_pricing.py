@@ -58,10 +58,10 @@ PRICING_DATA = {
 # Plan metadata (currency-independent) - Word-based quotas
 PLAN_METADATA = {
     "free": {
-        "word_limit": 10000,  # 10K words (~10 posts)
+        "word_limit": 10000,  # 10K words lifetime cap
         "max_users": 1,
         "features": [
-            "10,000 words per month (~10 posts)",
+            "10,000 words free (lifetime)",
             "Basic AI content generation",
             "1 brand voice",
             "Community support"

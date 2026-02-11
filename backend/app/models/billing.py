@@ -141,12 +141,12 @@ PLAN_DEFINITIONS = {
         "price": Decimal("0.00"),
         "currency": "ZAR",
         "price_usd": Decimal("0.00"),
-        "word_limit": 10000,  # 10,000 words per month (~10 posts at 1000 words each)
+        "word_limit": 10000,  # 10,000 words lifetime cap (one-time free allowance)
         "max_words_per_post": 1500,
         "max_users": 1,
         "max_wordpress_sites": 0,  # No WordPress integration on free
         "features": [
-            "10,000 words per month (~10 posts)",
+            "10,000 words free (lifetime)",
             "Basic AI content generation",
             "1 brand voice",
             "Community support",
