@@ -92,11 +92,13 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
               <Link
                 to="/dashboard"
                 className="
-                  text-xl font-bold text-blue-600 hover:text-blue-700
-                  focus:outline-none focus:ring-2 focus:ring-blue-500 rounded-md
+                  flex items-center gap-2
+                  text-xl font-bold text-teal-700 hover:text-teal-800
+                  focus:outline-none focus:ring-2 focus:ring-teal-500 rounded-md
                 "
                 aria-label="Serelo - Go to dashboard"
               >
+                <img src="/images/logo.svg" alt="" className="h-8 w-8" aria-hidden="true" />
                 Serelo
               </Link>
             </div>
