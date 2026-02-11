@@ -260,7 +260,7 @@ class AuditLogService:
             {
                 "captcha_score": 0.3,
                 "error_codes": ["timeout-or-duplicate"],
-                "hostname": "artemisinnovations.co.za",
+                "hostname": "serelo.co.za",
                 "monitor_only": False
             }
         """

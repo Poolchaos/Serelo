@@ -27,7 +27,7 @@ class EmailService:
         self.smtp_username = os.getenv("SMTP_USERNAME", "")
         self.smtp_password = os.getenv("SMTP_PASSWORD", "")
         self.smtp_use_ssl = os.getenv("SMTP_USE_SSL", "False").lower() == "true"
-        self.from_email = os.getenv("EMAIL_FROM", "noreply@artemisinnovations.co.za")
+        self.from_email = os.getenv("EMAIL_FROM", "noreply@serelo.co.za")
         self.from_name = os.getenv("EMAIL_FROM_NAME", "Serelo")
         self.frontend_url = os.getenv("FRONTEND_URL", "http://localhost:3000")
 
@@ -1431,7 +1431,7 @@ class EmailService:
                 <hr style="margin: 30px 0; border: none; border-top: 1px solid #eee;">
 
                 <p style="font-size: 12px; color: #999;">
-                    Questions? Contact us at support@artemisinnovations.co.za
+                    Questions? Contact us at support@serelo.co.za
                 </p>
 
                 <p style="font-size: 12px; color: #999;">
@@ -1458,7 +1458,7 @@ class EmailService:
 
         View your billing details: {billing_url}
 
-        Questions? Contact us at support@artemisinnovations.co.za
+        Questions? Contact us at support@serelo.co.za
 
         Best regards,
         The Serelo Team
@@ -1528,7 +1528,7 @@ class EmailService:
                 <hr style="margin: 30px 0; border: none; border-top: 1px solid #eee;">
 
                 <p style="font-size: 12px; color: #999;">
-                    Need help? Check out our <a href="{self.frontend_url}/help">Help Center</a> or contact support@artemisinnovations.co.za
+                    Need help? Check out our <a href="{self.frontend_url}/help">Help Center</a> or contact support@serelo.co.za
                 </p>
 
                 <p style="font-size: 12px; color: #999;">
@@ -1559,7 +1559,7 @@ class EmailService:
 
         Get started: {dashboard_url}
 
-        Need help? Check out our Help Center or contact support@artemisinnovations.co.za
+        Need help? Check out our Help Center or contact support@serelo.co.za
 
         Best regards,
         The Serelo Team
@@ -1634,7 +1634,7 @@ class EmailService:
                 <hr style="margin: 30px 0; border: none; border-top: 1px solid #eee;">
 
                 <p style="font-size: 12px; color: #999;">
-                    Need help? Contact us at billing@artemisinnovations.co.za
+                    Need help? Contact us at billing@serelo.co.za
                 </p>
 
                 <p style="font-size: 12px; color: #999;">
@@ -1666,7 +1666,7 @@ class EmailService:
 
         Note: If payment continues to fail, your subscription may be cancelled and you'll lose access to {plan_name} features.
 
-        Need help? Contact us at billing@artemisinnovations.co.za
+        Need help? Contact us at billing@serelo.co.za
 
         Best regards,
         The Serelo Team
@@ -1987,7 +1987,7 @@ class EmailService:
                 <hr style="margin: 30px 0; border: none; border-top: 1px solid #eee;">
 
                 <p style="font-size: 12px; color: #999;">
-                    Questions? Contact us at support@artemisinnovations.co.za or visit our <a href="{self.frontend_url}/help">Help Center</a>.
+                    Questions? Contact us at support@serelo.co.za or visit our <a href="{self.frontend_url}/help">Help Center</a>.
                 </p>
             </div>
         </body>
@@ -2012,7 +2012,7 @@ class EmailService:
         Fair Use Policy:
         Our unlimited plans are designed for typical business usage. We monitor usage to ensure fair access for all users. If you have legitimate high-volume needs, we're happy to discuss custom solutions.
 
-        Questions? Contact us at support@artemisinnovations.co.za
+        Questions? Contact us at support@serelo.co.za
 
         Best regards,
         The Serelo Team
@@ -2100,7 +2100,7 @@ class EmailService:
                 <hr style="margin: 30px 0; border: none; border-top: 1px solid #eee;">
 
                 <p style="font-size: 12px; color: #999;">
-                    We're here to help find the right solution for your needs. Email us at support@artemisinnovations.co.za
+                    We're here to help find the right solution for your needs. Email us at support@serelo.co.za
                 </p>
             </div>
         </body>
@@ -2127,7 +2127,7 @@ class EmailService:
         2. Wait for Next Cycle: Your limits will reset at the start of your next billing cycle.
         3. Review Usage: Check your analytics to understand your usage patterns.
 
-        Contact us at support@artemisinnovations.co.za - we're here to help!
+        Contact us at support@serelo.co.za - we're here to help!
 
         Best regards,
         The Serelo Team

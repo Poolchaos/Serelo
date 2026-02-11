@@ -329,7 +329,7 @@ async def create_checkout(
     if request.plan_type == PlanType.ENTERPRISE:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Enterprise plan requires contacting sales. Please email sales@artemisinnovations.co.za"
+            detail="Enterprise plan requires contacting sales. Please email sales@serelo.co.za"
         )
 
     subscriptions_collection = db.subscriptions

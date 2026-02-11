@@ -154,7 +154,7 @@ This is an automated alert from the Serelo resilience system.
             """
 
             await email_service._send_email(
-                to_email="infra@artemisinnovations.co.za",
+                to_email="infra@serelo.co.za",
                 subject=subject,
                 text_body=text_content,
                 html_body=html_content
@@ -235,7 +235,7 @@ This is an automated notification from the Serelo resilience system.
             """
 
             await email_service._send_email(
-                to_email="infra@artemisinnovations.co.za",
+                to_email="infra@serelo.co.za",
                 subject=subject,
                 text_body=text_content,
                 html_body=html_content
