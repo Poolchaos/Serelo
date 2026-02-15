@@ -123,9 +123,22 @@ async def stream_events(
     logger.info(f"[SSE] User {user_id} connected to event stream")
 
     async def event_generator() -> AsyncGenerator:
-        """Generate SSE events from Redis Pub/Sub subscription."""
+        """Generate SSE events from Redis Pub/Sub subscription.
+
+        Heartbeat Fix (S1-02):
+        - Heartbeats fire every 30s to prevent proxy/LB timeouts (nginx, CloudFlare)
+        - Uses asyncio.wait() with timeout to check heartbeats during idle periods
+        - IMPORTANT: Do NOT use asyncio.wait_for() as it cancels the underlying task,
+          which corrupts async generators and causes StopAsyncIteration
+        - Previous bugs:
+          1. heartbeat check was after timer reset (always ~0 delta)
+          2. wait_for() cancelled the __anext__() task, corrupting the generator
+        """
+        import json
+
         last_heartbeat = time.time()
         heartbeat_interval = 30  # seconds
+        pending_event_task = None
 
         try:
             # Send initial connection confirmation
@@ -135,29 +148,61 @@ async def stream_events(
             }
 
             # Subscribe to user's event channel
-            async for event in event_bus.subscribe(channel):
+            subscription = event_bus.subscribe(channel)
+            event_iterator = subscription.__aiter__()
+
+            while True:
                 # Check if client disconnected
                 if await request.is_disconnected():
                     logger.info(f"[SSE] User {user_id} disconnected")
                     break
 
-                # Send event to client
-                import json
-                yield {
-                    "event": "message",
-                    "data": json.dumps(event),
-                    "retry": 5000  # Client should retry after 5 seconds on error
-                }
+                # Start event task if not already pending
+                # CRITICAL: Reuse pending task - don't create new one if old is still waiting
+                if pending_event_task is None:
+                    pending_event_task = asyncio.create_task(event_iterator.__anext__())
 
-                last_heartbeat = time.time()
+                # Calculate time until next heartbeat is due
+                time_to_next_heartbeat = max(0.1, (last_heartbeat + heartbeat_interval) - time.time())
 
-                # Send heartbeat if needed (prevents proxy timeouts)
-                if time.time() - last_heartbeat > heartbeat_interval:
+                # Wait for event OR heartbeat timeout (whichever comes first)
+                # Using asyncio.wait() instead of wait_for() to avoid task cancellation
+                done, _ = await asyncio.wait(
+                    [pending_event_task],
+                    timeout=time_to_next_heartbeat,
+                    return_when=asyncio.FIRST_COMPLETED
+                )
+
+                if pending_event_task in done:
+                    # Event received
+                    try:
+                        event = pending_event_task.result()
+                        pending_event_task = None  # Task completed, clear it for next iteration
+
+                        # Send event to client
+                        yield {
+                            "event": "message",
+                            "data": json.dumps(event),
+                            "retry": 5000  # Client should retry after 5 seconds on error
+                        }
+
+                        # Update heartbeat timer after sending real message
+                        last_heartbeat = time.time()
+
+                    except StopAsyncIteration:
+                        # Subscription ended (shouldn't happen normally)
+                        logger.warning(f"[SSE] Subscription ended for user {user_id}")
+                        break
+                else:
+                    # Timeout - heartbeat interval elapsed, send heartbeat
+                    # NOTE: pending_event_task is still running - don't cancel it!
+                    now = time.time()
                     yield {
                         "event": "heartbeat",
-                        "data": f'{{"timestamp":{time.time()}}}'
+                        "data": f'{{"timestamp":{now}}}'
                     }
-                    last_heartbeat = time.time()
+                    last_heartbeat = now
+                    logger.debug(f"[SSE] Heartbeat sent for user {user_id}")
 
         except asyncio.CancelledError:
             logger.info(f"[SSE] Connection cancelled for user {user_id}")
@@ -168,6 +213,13 @@ async def stream_events(
                 "data": f'{{"error":"Internal server error","message":"{str(e)}"}}'
             }
         finally:
+            # Cancel any pending task on cleanup
+            if pending_event_task is not None and not pending_event_task.done():
+                pending_event_task.cancel()
+                try:
+                    await pending_event_task
+                except (asyncio.CancelledError, StopAsyncIteration):
+                    pass
             logger.info(f"[SSE] Closing event stream for user {user_id}")
 
     return EventSourceResponse(
