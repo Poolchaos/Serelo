@@ -129,6 +129,10 @@ class SEOMetadataResponse(BaseModel):
     seo_title: Optional[str] = Field(default=None, alias="seoTitle")
     meta_description: Optional[str] = Field(default=None, alias="metaDescription")
     url_slug: Optional[str] = Field(default=None, alias="urlSlug")
+    focus_keyword: Optional[str] = Field(default=None, alias="focusKeyword")
+    og_json: Optional[dict] = Field(default=None, alias="ogJson")  # Open Graph metadata
+    twitter_json: Optional[dict] = Field(default=None, alias="twitterJson")  # Twitter Card metadata
+    schema_json: Optional[dict] = Field(default=None, alias="schemaJson")  # Schema.org JSON-LD
 
     class Config:
         populate_by_name = True

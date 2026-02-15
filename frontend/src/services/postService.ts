@@ -36,6 +36,16 @@ export interface NeedsInputMarker {
   resolvedBy: string | null;
 }
 
+export interface SEOMetadata {
+  seoTitle?: string;
+  metaDescription?: string;
+  urlSlug?: string;
+  focusKeyword?: string;
+  ogJson?: Record<string, string>;      // Open Graph metadata
+  twitterJson?: Record<string, string>; // Twitter Card metadata
+  schemaJson?: Record<string, unknown>; // Schema.org JSON-LD
+}
+
 export interface Post {
   id: string;
   projectId: string;
@@ -44,7 +54,8 @@ export interface Post {
   slug?: string;
   wordCount: number;
   status: string;
-  metaDescription?: string;
+  seoMetadata?: SEOMetadata;  // Nested SEO metadata
+  metaDescription?: string;   // Legacy flat field for backwards compatibility
   keywords?: string[];
   voice: string;  // Updated to support all 11 voice presets
   generationConfig?: GenerationConfig;  // Complete generation parameters for regeneration
@@ -222,6 +233,26 @@ class PostService {
     const response = await apiClient.patch<Post>(
       `/posts/${postId}/markers/${markerIndex}/resolve`
     );
+    return response.data;
+  }
+
+  /**
+   * Update post content and/or SEO metadata
+   */
+  async updatePost(
+    postId: string,
+    updates: {
+      title?: string;
+      bodyMd?: string;
+      seoMetadata?: {
+        seoTitle?: string;
+        metaDescription?: string;
+        urlSlug?: string;
+        focusKeyword?: string;
+      };
+    }
+  ): Promise<Post> {
+    const response = await apiClient.put<Post>(`/posts/${postId}`, updates);
     return response.data;
   }
 }
