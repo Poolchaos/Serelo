@@ -135,6 +135,7 @@ class SEOMetadata(BaseModel):
     seo_title: Optional[str] = Field(default=None, alias="seoTitle")  # 50-60 chars
     meta_description: Optional[str] = Field(default=None, alias="metaDescription")  # 150-160 chars
     url_slug: Optional[str] = Field(default=None, alias="urlSlug")  # kebab-case slug
+    focus_keyword: Optional[str] = Field(default=None, alias="focusKeyword")  # Primary SEO keyword/phrase
 
     class Config:
         populate_by_name = True

@@ -51,17 +51,19 @@ OUTPUT SCHEMA (return exactly these keys):
 - seo_title: string (50-60 chars, max 70, includes primary keyword, title case)
 - meta_description: string (150-160 chars, max 165, enticing, ends with period)
 - url_slug: string (3-8 words, lowercase-hyphenated, keyword-rich, no special chars)
+- focus_keyword: string (1-4 words, the single most important keyword/phrase the post targets)
 
 CONSTRAINTS:
 - SEO Title: Click-worthy but accurate, primary keyword present
 - Meta Description: Highlights value proposition, calls to action
 - URL Slug: Readable, concise, SEO-friendly (only a-z, 0-9, hyphens)
+- Focus Keyword: The primary keyword/phrase the entire article is optimized for. Must appear in the title and meta description.
 
 VALIDATION INSTRUCTION:
 Before responding, verify your output against the schema requirements. If invalid, regenerate silently.
 
 VALID OUTPUT EXAMPLE (no code fences):
-{{"seo_title":"How to Learn Python: Complete Beginner Guide","meta_description":"Master Python programming with our step-by-step guide. Learn syntax, libraries, and best practices. Perfect for beginners starting today.","url_slug":"how-to-learn-python-beginners-guide"}}
+{{"seo_title":"How to Learn Python: Complete Beginner Guide","meta_description":"Master Python programming with our step-by-step guide. Learn syntax, libraries, and best practices. Perfect for beginners starting today.","url_slug":"how-to-learn-python-beginners-guide","focus_keyword":"learn Python"}}
 
 Your response must be pure JSON starting with {{ and ending with }}. Generate now."""
 

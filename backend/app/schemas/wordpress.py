@@ -54,6 +54,7 @@ class WordPressConnectionResponse(BaseModel):
     wp_version: Optional[str] = None
     wp_user_id: Optional[int] = None
     wp_user_roles: Optional[List[str]] = None
+    seo_plugin: Optional[str] = None  # Detected SEO plugin
     created_at: datetime
     updated_at: datetime
 
@@ -67,6 +68,7 @@ class WordPressConnectionTestResponse(BaseModel):
     wp_user_name: Optional[str] = None
     wp_user_roles: Optional[List[str]] = None
     site_name: Optional[str] = None
+    seo_plugin: Optional[str] = None  # Detected SEO plugin: 'yoast', 'rankmath', 'aioseo'
     tested_at: str
 
 

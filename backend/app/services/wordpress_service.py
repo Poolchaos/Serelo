@@ -280,6 +280,7 @@ class WordPressService:
         content: str,
         status: WordPressPublishStatus = WordPressPublishStatus.DRAFT,
         excerpt: Optional[str] = None,
+        slug: Optional[str] = None,
         categories: Optional[List[int]] = None,
         tags: Optional[List[int]] = None,
         featured_media: Optional[int] = None,
@@ -292,6 +293,7 @@ class WordPressService:
             content: Post content (HTML)
             status: Publish status (draft, publish, pending, private)
             excerpt: Optional post excerpt
+            slug: Optional URL slug
             categories: Optional list of category IDs
             tags: Optional list of tag IDs
             featured_media: Optional media ID for featured image
@@ -312,6 +314,9 @@ class WordPressService:
 
             if excerpt:
                 post_data["excerpt"] = excerpt
+
+            if slug:
+                post_data["slug"] = slug
 
             if categories:
                 post_data["categories"] = categories
@@ -368,6 +373,7 @@ class WordPressService:
         content: Optional[str] = None,
         status: Optional[WordPressPublishStatus] = None,
         excerpt: Optional[str] = None,
+        slug: Optional[str] = None,
         categories: Optional[List[int]] = None,
         tags: Optional[List[int]] = None,
         featured_media: Optional[int] = None,
@@ -403,6 +409,8 @@ class WordPressService:
                 post_data["status"] = status.value
             if excerpt is not None:
                 post_data["excerpt"] = excerpt
+            if slug is not None:
+                post_data["slug"] = slug
             if categories is not None:
                 post_data["categories"] = categories
             if tags is not None:
