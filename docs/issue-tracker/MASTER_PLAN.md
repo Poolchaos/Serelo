@@ -12,10 +12,10 @@
 
 | Sprint | Theme | Items | Done | Status |
 |--------|-------|:-----:|:----:|--------|
-| **Sprint 1** | Security & Stability | 5 | 1 | `🟡 IN PROGRESS` |
+| **Sprint 1** | Security & Stability | 5 | 2 | `🟡 IN PROGRESS` |
 | **Sprint 2** | Performance & Scalability | 3 | 0 | `⚪ QUEUED` |
 | **Sprint 3** | Product Polish & Docs | 3 | 0 | `⚪ QUEUED` |
-| | **TOTAL** | **11** | **1** | |
+| | **TOTAL** | **11** | **2** | |
 
 ---
 
@@ -41,10 +41,10 @@
 
 ### High
 
-- [ ] **S1-02 · Fix SSE Heartbeat (Dead Code)** `⏱ 30 min`
+- [x] **S1-02 · Fix SSE Heartbeat (Dead Code)** `⏱ 30 min` ✅ *Completed 2026-02-15*
   - **Issue**: `last_heartbeat` is reset to `time.time()` immediately before the staleness check, so the elapsed delta is always ~0. Heartbeat never fires. Additionally, the check is inside the message loop — it can't fire during idle periods (exactly when it's needed).
   - **File**: `backend/app/api/v1/events.py` — L148-161
-  - **Fix Strategy**: Move the heartbeat timestamp reset AFTER the staleness check. For idle-period coverage, use `asyncio.wait_for()` with a 30s timeout on the Redis subscription iterator to interleave heartbeat yields during silence.
+  - **Fix Strategy**: ~~Move the heartbeat timestamp reset AFTER the staleness check.~~ Used `asyncio.wait()` (not `wait_for()` as it cancels tasks) with timeout to interleave heartbeat yields during idle periods.
   - **Risk if Skipped**: Nginx/CloudFlare kill idle SSE connections after 60-120s → users see "connection lost" during generation.
   - **Audit Ref**: Verification Finding #13
 
