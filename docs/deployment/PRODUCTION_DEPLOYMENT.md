@@ -79,7 +79,7 @@ Configure these credentials in Jenkins (Manage Jenkins → Credentials):
 | `PROD_OPENAI_API_KEY` | Secret text | OpenAI API key for GPT-4 |
 | `PROD_PAYSTACK_SECRET_KEY` | Secret text | Paystack payment gateway secret |
 | `PROD_PAYSTACK_PUBLIC_KEY` | Secret text | Paystack public key |
-| `HCAPTCHA_SECRET_KEY` | Secret text | hCaptcha secret for bot protection |
+| `RECAPTCHA_SECRET_KEY` | Secret text | Google reCAPTCHA v3 secret for bot protection |
 
 ### Social Media OAuth (Optional)
 | Credential ID | Type | Description |

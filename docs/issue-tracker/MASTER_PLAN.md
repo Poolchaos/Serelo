@@ -14,7 +14,7 @@
 |--------|-------|:-----:|:----:|--------|
 | **Sprint 1** | Security & Stability | 5 | 5 | `🟢 COMPLETE` |
 | **Sprint 2** | Performance & Scalability | 3 | 3 | `🟢 COMPLETE` |
-| **Sprint 3** | Product Polish & Docs | 3 | 0 | `⚪ QUEUED` |
+| **Sprint 3** | Product Polish & Docs | 3 | 3 | `🟢 COMPLETE` |
 | **Sprint 4** | UI/UX Fixes | 5 | 0 | `🟡 IN PROGRESS` |
 | | **TOTAL** | **16** | **2** | |
 
@@ -117,24 +117,29 @@
 
 ### Medium
 
-- [ ] **S3-01 · Add Brief-First Disclaimer to Generated Posts** `⏱ 1 hr`
+- [x] **S3-01 · Add Brief-First Disclaimer to Generated Posts** `⏱ 1 hr` ✅ *Completed 2026-02-15*
   - **Issue**: When no source documents are uploaded, the prompt falls back to `"use your knowledge"` and disables `[NEEDS_INPUT]` checks. The "Source-First" claim doesn't hold for brief-first mode.
   - **File**: `backend/app/prompts/v1_0/section.py` — L175-179
-  - **Fix Strategy**: Add a `source_grounded: bool` flag to generated post metadata. Surface a UI banner when `sources_count == 0`: _"This content is AI-generated without source verification."_
+  - **Fix Strategy**: Added `sourceGrounded: bool` flag to Post model. Backend sets it based on whether sources were provided. Frontend shows `BriefFirstBanner` when `sourceGrounded=false`.
   - **Audit Ref**: Verification Finding #8
 
 ### Low
 
-- [ ] **S3-02 · Correct CAPTCHA Documentation (hCaptcha → reCAPTCHA v3)** `⏱ 15 min`
+- [x] **S3-02 · Correct CAPTCHA Documentation (hCaptcha → reCAPTCHA v3)** `⏱ 15 min` ✅ *Completed 2026-02-15*
   - **Issue**: Docs/comments reference "hCaptcha" but the code uses Google reCAPTCHA v3 (`https://www.google.com/recaptcha/api/siteverify`).
   - **File**: `backend/app/services/captcha_service.py` — L46
-  - **Fix Strategy**: Find-and-replace "hCaptcha" → "Google reCAPTCHA v3" in all docs and code comments.
+  - **Fix Strategy**: Updated all references in docs, README, and code comments.
   - **Audit Ref**: Verification Finding #11
 
-- [ ] **S3-03 · Evaluate CAPTCHA on Generate Endpoint** `⏱ 2 hr`
+- [x] **S3-03 · Evaluate CAPTCHA on Generate Endpoint** `⏱ 2 hr` ✅ *Completed 2026-02-15*
   - **Issue**: CAPTCHA only protects `/register` and `/login`. The `/generate` endpoint relies solely on JWT + rate limiting.
   - **File**: `backend/app/api/v1/auth.py` — L65, L268
-  - **Fix Strategy**: Low priority — JWT auth + rate limiting already defend this. Add CAPTCHA only if post-launch abuse patterns emerge. Document the decision.
+  - **Decision**: No CAPTCHA needed on `/generate`. It's protected by:
+    - JWT authentication (must have valid account)
+    - Rate limiting (per-user request throttling)
+    - Usage quotas (word limits per plan)
+    - Cost-based billing (acts as natural abuse limiter)
+  - **Action**: Monitor post-launch. Add CAPTCHA only if abuse patterns emerge.
   - **Audit Ref**: Verification Finding #6
 
 ---

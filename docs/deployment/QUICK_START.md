@@ -80,7 +80,7 @@ Repeat for Web (use `Jenkinsfile.web.prod`) and Full Stack (use `Jenkinsfile.ful
 | Auth | PROD_JWT_SECRET_KEY, PROD_SOCIAL_TOKEN_ENCRYPTION_KEY | 2 |
 | AI | PROD_OPENAI_API_KEY | 1 |
 | Payments | PROD_PAYSTACK_SECRET_KEY, PROD_PAYSTACK_PUBLIC_KEY | 2 |
-| Security | HCAPTCHA_SECRET_KEY | 1 |
+| Security | RECAPTCHA_SECRET_KEY | 1 |
 | OAuth (Optional) | PROD_FACEBOOK_*, PROD_LINKEDIN_*, PROD_*_REDIRECT_URI | 6 |
 | **TOTAL** | | **22 credentials** |
 
