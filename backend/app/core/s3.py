@@ -6,10 +6,13 @@
 
 """S3/MinIO storage client for file management."""
 import uuid
+from datetime import timedelta
 from typing import BinaryIO, Optional
 
-from miniopy_async import Minio
+import aiohttp
+from miniopy_async import Minio as AsyncMinio
 from miniopy_async.error import S3Error
+from minio import Minio as SyncMinio  # Sync client for presigned URLs
 
 from app.core.config import settings
 
@@ -22,13 +25,26 @@ class S3Client:
         # Parse endpoint URL to extract host and port
         endpoint = settings.S3_ENDPOINT.replace("http://", "").replace("https://", "")
 
-        self.client = Minio(
+        # Async client for actual S3 operations (uses internal Docker network)
+        self.client = AsyncMinio(
             endpoint=endpoint,
             access_key=settings.S3_ACCESS_KEY,
             secret_key=settings.S3_SECRET_KEY,
             secure=settings.S3_ENDPOINT.startswith("https://"),
         )
         self.bucket_name = settings.S3_BUCKET_NAME
+
+        # Sync client using public endpoint for presigned URLs only
+        # Region must be specified to avoid network calls for region discovery
+        # No network calls are made - just generates signed URL strings
+        public_endpoint = settings.S3_PUBLIC_ENDPOINT.replace("http://", "").replace("https://", "")
+        self.presign_client = SyncMinio(
+            endpoint=public_endpoint,
+            access_key=settings.S3_ACCESS_KEY,
+            secret_key=settings.S3_SECRET_KEY,
+            secure=settings.S3_PUBLIC_ENDPOINT.startswith("https://"),
+            region="us-east-1",  # MinIO default region - prevents network discovery
+        )
 
     async def ensure_bucket_exists(self) -> None:
         """Create bucket if it doesn't exist."""
@@ -120,16 +136,21 @@ class S3Client:
             File content as bytes or None if not found
         """
         try:
-            response = await self.client.get_object(
-                bucket_name=self.bucket_name,
-                object_name=s3_key
-            )
-            # Read all data from response
-            data = await response.read()
-            await response.close()
-            await response.release_conn()
-            return data
+            async with aiohttp.ClientSession() as session:
+                response = await self.client.get_object(
+                    bucket_name=self.bucket_name,
+                    object_name=s3_key,
+                    session=session
+                )
+                # The response from miniopy_async is an aiohttp response
+                # Read the response content
+                data = await response.read()
+                return data
         except S3Error:
+            return None
+        except Exception as e:
+            # Log error but return None for file not found scenarios
+            print(f"Error downloading file {s3_key}: {str(e)}")
             return None
 
     async def file_exists(self, s3_key: str) -> bool:
@@ -150,6 +171,32 @@ class S3Client:
             return True
         except S3Error:
             return False
+
+    async def get_presigned_url(
+        self,
+        s3_key: str,
+        filename: str,
+        expires: timedelta = timedelta(hours=1)
+    ) -> str:
+        """
+        Generate a presigned URL for downloading a file.
+
+        Args:
+            s3_key: S3 object key
+            filename: Original filename (used by frontend for download attribute)
+            expires: URL expiration time (default 1 hour)
+
+        Returns:
+            Presigned URL string (using public endpoint for browser access)
+        """
+        # Use sync presign_client with public endpoint (localhost:9000)
+        # This generates a signed URL without making network calls
+        url = self.presign_client.presigned_get_object(
+            bucket_name=self.bucket_name,
+            object_name=s3_key,
+            expires=expires,
+        )
+        return url
 
 
 # Global S3 client instance

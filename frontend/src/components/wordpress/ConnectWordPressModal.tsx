@@ -155,14 +155,6 @@ export default function ConnectWordPressModal({
   const footer = (
     <div className="flex gap-3">
       <button
-        data-testid="wordpress-connect-cancel"
-        onClick={handleClose}
-        disabled={isSubmitting}
-        className="flex-1 px-4 py-2 border border-neutral-300 dark:border-neutral-600 rounded-lg text-neutral-700 dark:text-neutral-300 font-medium hover:bg-neutral-50 dark:hover:bg-neutral-700 transition-colors disabled:opacity-50"
-      >
-        Cancel
-      </button>
-      <button
         data-testid="wordpress-connect-submit"
         onClick={handleSubmit}
         disabled={isSubmitting}
@@ -176,6 +168,14 @@ export default function ConnectWordPressModal({
         ) : (
           'Connect WordPress'
         )}
+      </button>
+      <button
+        data-testid="wordpress-connect-cancel"
+        onClick={handleClose}
+        disabled={isSubmitting}
+        className="flex-1 px-4 py-2 border border-neutral-300 dark:border-neutral-600 rounded-lg text-neutral-700 dark:text-neutral-300 font-medium hover:bg-neutral-50 dark:hover:bg-neutral-700 transition-colors disabled:opacity-50"
+      >
+        Cancel
       </button>
     </div>
   );
@@ -283,8 +283,8 @@ export default function ConnectWordPressModal({
             </div>
           </div>
 
-          {/* Error Message */}
-          {error && (
+          {/* Error Message - only show if no testResult (to avoid duplicate) */}
+          {error && !testResult && (
             <div
               data-testid="wordpress-connect-error"
               className="flex items-start gap-3 p-3 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg"

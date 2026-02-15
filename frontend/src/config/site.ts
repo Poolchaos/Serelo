@@ -6,7 +6,7 @@
 export const siteConfig = {
   // Product & Company Names
   productName: 'Serelo',
-  companyName: 'Artemis Innovations',
+  companyName: 'Serelo',
   companyLegalName: 'ARTEMIS INNOVATIONS (PTY) LTD',
   registrationNumber: '2023/513746/07',
 

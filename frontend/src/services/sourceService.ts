@@ -76,10 +76,10 @@ class SourceService {
   /**
    * Download a source file
    */
-  async downloadSource(sourceId: string): Promise<Blob> {
-    const response = await apiClient.get(`/sources/${sourceId}/download`, {
-      responseType: 'blob',
-    });
+  async downloadSource(sourceId: string): Promise<{ downloadUrl: string; filename: string }> {
+    const response = await apiClient.get<{ downloadUrl: string; filename: string }>(
+      `/sources/${sourceId}/download`
+    );
     return response.data;
   }
 

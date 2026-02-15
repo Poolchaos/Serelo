@@ -12,6 +12,10 @@ python download_models.py || echo "⚠️  Model download failed, using fallback
 echo "🌱 Seeding database with test data and subscriptions..."
 python seed_test_data.py
 
+# Seed system templates
+echo "📝 Seeding system templates..."
+python seed_system_templates.py || echo "⚠️  Template seeding failed, continuing anyway"
+
 # Start the API server
 echo "✨ Starting FastAPI server..."
 exec "$@"

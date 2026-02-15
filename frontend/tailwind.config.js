@@ -11,6 +11,7 @@ export default {
       colors: {
         // PRIMARY COLOR SYSTEM (Artemis Teal - use for all primary actions)
         primary: {
+          DEFAULT: '#14B8A6',  // Allow bg-primary without number
           50: '#F0FDFA',
           100: '#CCFBF1',
           200: '#99F6E4',
