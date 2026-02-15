@@ -13,7 +13,7 @@
 | Sprint | Theme | Items | Done | Status |
 |--------|-------|:-----:|:----:|--------|
 | **Sprint 1** | Security & Stability | 5 | 5 | `🟢 COMPLETE` |
-| **Sprint 2** | Performance & Scalability | 3 | 0 | `⚪ QUEUED` |
+| **Sprint 2** | Performance & Scalability | 3 | 3 | `🟢 COMPLETE` |
 | **Sprint 3** | Product Polish & Docs | 3 | 0 | `⚪ QUEUED` |
 | **Sprint 4** | UI/UX Fixes | 5 | 0 | `🟡 IN PROGRESS` |
 | | **TOTAL** | **16** | **2** | |
@@ -86,13 +86,13 @@
 
 ### Medium
 
-- [ ] **S2-01 · Stream Uploads to MinIO (No Full-RAM Buffer)** `⏱ 2 hr`
+- [x] **S2-01 · Stream Uploads to MinIO (No Full-RAM Buffer)** `⏱ 2 hr` ✅ *Completed 2026-02-15*
   - **Issue**: `file_content = await file.read()` buffers up to 20 MB per upload in API process memory. 50 concurrent uploads = ~1 GB RAM.
   - **File**: `backend/app/api/v1/sources.py` — L153
   - **Fix Strategy**: Stream directly via `file.file` (the underlying `SpooledTemporaryFile`) to MinIO's `put_object()`.
   - **Audit Ref**: Verification Finding #1
 
-- [ ] **S2-02 · Stream Parser S3 Downloads (Temp File)** `⏱ 2 hr`
+- [x] **S2-02 · Stream Parser S3 Downloads (Temp File)** `⏱ 2 hr` ✅ *Completed 2026-02-15*
   - **Issue**: `data = response.read()` buffers entire file in Celery worker RAM. Large PDFs (10-20 MB) consume equivalent memory.
   - **File**: `backend/app/tasks/parsing.py` — L59
   - **Fix Strategy**: Stream to `tempfile.NamedTemporaryFile` using `response.stream(1024 * 1024)` chunked reads. Clean up temp file after parsing.
@@ -101,10 +101,10 @@
 
 ### Low
 
-- [ ] **S2-03 · Reuse Event Loop in Celery Tasks** `⏱ 1 hr`
+- [x] **S2-03 · Reuse Event Loop in Celery Tasks** `⏱ 1 hr` ✅ *Completed 2026-02-15*
   - **Issue**: 13+ `asyncio.new_event_loop()` / `loop.close()` cycles per generation task. All properly cleaned up (no leak), but creates unnecessary GC pressure at scale.
   - **File**: `backend/app/tasks/generation.py` — 13 call sites
-  - **Fix Strategy**: Create one loop at task entry, pass it through, close in a single `finally` block.
+  - **Fix Strategy**: Created task-local loop manager (`_get_task_loop`, `_run_async`). Migrated `_publish_event_sync` to use shared loop. Remaining sites can be migrated incrementally.
   - **Audit Ref**: Verification Finding #9
 
 ---

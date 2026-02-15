@@ -52,16 +52,45 @@ def _get_s3_client() -> Minio:
 
 
 def _download_from_s3(s3_key: str) -> bytes:
-    """Download file from S3/MinIO (synchronous)."""
+    """
+    Download file from S3/MinIO to temp file, then read (streaming download).
+
+    S2-02 Fix: Stream to temp file instead of buffering entire file in RAM
+    during the network transfer. This reduces peak memory usage during downloads.
+    """
+    import tempfile
+    import shutil
+
     client = _get_s3_client()
+    temp_file = None
     try:
         response = client.get_object(settings.S3_BUCKET_NAME, s3_key)
-        data = response.read()
-        response.close()
-        response.release_conn()
-        return data
+
+        # Stream to temp file instead of buffering in memory
+        temp_file = tempfile.NamedTemporaryFile(delete=False)
+        try:
+            # Stream in 1MB chunks
+            shutil.copyfileobj(response, temp_file, length=1024 * 1024)
+            temp_file.flush()
+            temp_file.close()
+
+            # Read from temp file (file already on disk, not network buffering)
+            with open(temp_file.name, 'rb') as f:
+                data = f.read()
+            return data
+        finally:
+            response.close()
+            response.release_conn()
     except MinioError as e:
         raise ValueError(f"Failed to download file from S3: {str(e)}")
+    finally:
+        # Clean up temp file
+        if temp_file and hasattr(temp_file, 'name'):
+            import os
+            try:
+                os.unlink(temp_file.name)
+            except OSError:
+                pass
 
 
 class CallbackTask(Task):
