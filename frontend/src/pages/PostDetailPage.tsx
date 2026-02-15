@@ -37,6 +37,7 @@ import { MagicEditToolbar } from '../components/posts/MagicEditToolbar';
 import { VersionHistoryPanel } from '../components/posts/VersionHistoryPanel';
 import { NeedsInputBanner } from '../components/posts/NeedsInputBanner';
 import { NeedsInputList } from '../components/posts/NeedsInputList';
+import { BriefFirstBanner } from '../components/posts/BriefFirstBanner';
 import { GenerationConfigDisplay } from '../components/posts/GenerationConfigDisplay';
 import { RegeneratePostModal } from '../components/posts/RegeneratePostModal';
 import { useTextSelection } from '../hooks/useTextSelection';
@@ -1058,6 +1059,11 @@ ${post.bodyMd.split('\n').map(line => {
               </div>
             )}
           </div>
+
+          {/* Brief-First Banner (S3-01: Show when content not source-grounded) */}
+          {post.sourceGrounded === false && (
+            <BriefFirstBanner topic={post.generationConfig?.topic} />
+          )}
 
           {/* Needs Input Banner (Sprint 2: Source-grounded generation) */}
           {post.needsInput && post.needsInput.length > 0 && (

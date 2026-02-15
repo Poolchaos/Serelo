@@ -1990,6 +1990,7 @@ def generate_post(
             "needsInput": needs_input_markers,  # Sprint 2: [NEEDS_INPUT] markers
             "sourceTokensUsed": source_tokens_used,  # Sprint 2: RAG token usage
             "sourceTruncated": source_truncated,  # Sprint 2: Whether sources were truncated
+            "sourceGrounded": bool(source_ids and len(source_ids) > 0),  # S3-01: True if sources provided, False if brief-first
             "generationWarnings": warnings if warnings else [],  # NEW: Soft constraint warnings
             "seoMetadata": {
                 "seoTitle": metadata_result["seo_title"],

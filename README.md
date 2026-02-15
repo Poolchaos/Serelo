@@ -75,7 +75,7 @@ A production-grade content generation platform that eliminates AI hallucinations
 - **Trust & Safety Services** 🛡️
   - **Status:** ✅ Complete (October 2025) - 100/100 tests passing
   - **Audit Log Service** - Centralized event logging with TTL (26 tests)
-  - **CAPTCHA Service** - hCaptcha integration with bot scoring (24 tests)
+  - **CAPTCHA Service** - Google reCAPTCHA v3 integration with bot scoring (24 tests)
   - **Email Validation** - Format validation & disposable domain detection (24 tests)
   - **Moderation Service** - OpenAI content moderation for harmful content (26 tests)
   - Monitor-only mode for all services (log without blocking)

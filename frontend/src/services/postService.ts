@@ -52,6 +52,7 @@ export interface Post {
   needsInput?: NeedsInputMarker[];  // Sprint 2: Source-grounded generation markers
   sourceTokensUsed?: number;  // Sprint 2: Tokens from source context
   sourceTruncated?: boolean;  // Sprint 2: Whether sources were truncated
+  sourceGrounded?: boolean;  // S3-01: True if generated from sources, false if brief-first (AI knowledge)
   createdAt: string;
   updatedAt: string;
 }

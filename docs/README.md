@@ -11,7 +11,7 @@ All diagrams are auto-generated from Mermaid source files on every push to `main
 #### 🏗️ [System Architecture](./diagrams/trust-and-safety-architecture.svg)
 Complete overview of the Trust & Safety service layer, showing:
 - 4 core services (Audit Log, CAPTCHA, Email Validation, Moderation)
-- External API integrations (hCaptcha, OpenAI)
+- External API integrations (Google reCAPTCHA v3, OpenAI)
 - Data flow and audit logging
 - Service relationships
 
@@ -86,10 +86,10 @@ Service dependency visualization (auto-generated):
 ---
 
 ### CAPTCHA Service
-**Purpose:** Bot detection and prevention using hCaptcha
+**Purpose:** Bot detection and prevention using Google reCAPTCHA v3
 
 **Key Features:**
-- hCaptcha API integration
+- Google reCAPTCHA v3 API integration
 - Bot scoring (0-1 scale, <0.5 = likely bot)
 - Hostname validation
 - Fail-open policy on errors
@@ -97,7 +97,7 @@ Service dependency visualization (auto-generated):
 
 **Configuration:**
 ```python
-HCAPTCHA_SECRET_KEY=your_secret_key
+RECAPTCHA_SECRET_KEY=your_secret_key
 TANDS_CAPTCHA_ENABLED=true
 TANDS_CAPTCHA_MONITOR_ONLY=false  # Set true to log without blocking
 ```

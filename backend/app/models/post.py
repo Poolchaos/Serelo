@@ -286,6 +286,7 @@ class Post(BaseModel):
     needs_input: List[NeedsInputMarker] = Field(default_factory=list, alias="needsInput")  # Markers for insufficient data
     source_tokens_used: Optional[int] = Field(default=None, alias="sourceTokensUsed")  # Tokens from RAG retrieval
     source_truncated: bool = Field(default=False, alias="sourceTruncated")  # Whether sources were truncated
+    source_grounded: bool = Field(default=True, alias="sourceGrounded")  # S3-01: True if generated from uploaded sources, False if brief-first (AI knowledge)
 
     # Embedded documents
     seo: Optional[SEOData] = None

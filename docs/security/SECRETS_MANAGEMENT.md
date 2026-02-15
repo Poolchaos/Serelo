@@ -42,7 +42,7 @@ The following secrets are currently in use (stored in `.env` file, **never commi
 | Paystack Secret | `PAYSTACK_SECRET_KEY` | Payment processing | On compromise only |
 | Facebook App Secret | `FACEBOOK_APP_SECRET` | OAuth integration | On compromise only |
 | LinkedIn App Secret | `LINKEDIN_APP_SECRET` | OAuth integration | On compromise only |
-| hCaptcha Secret | `HCAPTCHA_SECRET_KEY` | Bot detection | On compromise only |
+| reCAPTCHA Secret | `RECAPTCHA_SECRET_KEY` | Bot detection | On compromise only |
 | MinIO Root Password | `MINIO_ROOT_PASSWORD` | Object storage | Every 90 days |
 | Redis Password | `REDIS_PASSWORD` | Cache/broker auth | Every 90 days |
 | Social Token Encryption Key | `SOCIAL_TOKEN_ENCRYPTION_KEY` | Encrypt OAuth tokens in DB | Every 90 days |

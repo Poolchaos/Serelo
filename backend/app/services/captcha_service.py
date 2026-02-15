@@ -88,7 +88,8 @@ class CaptchaService:
     """
     Service for verifying CAPTCHA challenges.
 
-    Currently supports hCaptcha, but designed to support multiple providers.
+    Uses Google reCAPTCHA v3 for risk-based scoring without user friction.
+    Score ranges from 0.0 (bot) to 1.0 (human).
     """
 
     def __init__(self):
