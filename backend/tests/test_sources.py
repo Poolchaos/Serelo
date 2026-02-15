@@ -70,14 +70,14 @@ class TestSourceUpload:
         data = response.json()
 
         assert data["filename"] == "test.pdf"
-        assert data["file_type"] == "pdf"
-        assert data["status"] == "uploaded"
-        assert data["project_id"] == test_project["id"]
-        assert "s3_key" in data
-        assert data["s3_key"].startswith(f"sources/{test_project['id']}/")
+        assert data["contentType"] == "pdf"
+        assert data["parseStatus"] == "uploaded"
+        assert data["projectId"] == test_project["id"]
+        assert "s3Key" in data
+        assert data["s3Key"].startswith(f"sources/{test_project['id']}/")
 
         # Verify file exists in S3
-        exists = await s3_client.file_exists(data["s3_key"])
+        exists = await s3_client.file_exists(data["s3Key"])
         assert exists is True
 
     @pytest.mark.asyncio
@@ -101,7 +101,7 @@ class TestSourceUpload:
         assert response.status_code == 201
         data = response.json()
         assert data["filename"] == "document.docx"
-        assert data["file_type"] == "docx"
+        assert data["contentType"] == "docx"
 
     @pytest.mark.asyncio
     async def test_upload_markdown_success(
@@ -120,7 +120,7 @@ class TestSourceUpload:
         assert response.status_code == 201
         data = response.json()
         assert data["filename"] == "notes.md"
-        assert data["file_type"] == "markdown"
+        assert data["contentType"] == "markdown"
 
     @pytest.mark.asyncio
     async def test_upload_csv_success(
@@ -138,7 +138,7 @@ class TestSourceUpload:
         assert response.status_code == 201
         data = response.json()
         assert data["filename"] == "data.csv"
-        assert data["file_type"] == "csv"
+        assert data["contentType"] == "csv"
 
     @pytest.mark.asyncio
     async def test_upload_invalid_file_type(
@@ -169,8 +169,9 @@ class TestSourceUpload:
             files=files,
         )
 
-        # Request middleware returns 413 for payload too large
-        assert response.status_code == 413
+        # Handler validates size and returns 400 for files > 20MB
+        assert response.status_code == 400
+        assert "exceeds maximum" in response.json()["detail"].lower()
 
     @pytest.mark.asyncio
     async def test_upload_to_nonexistent_project(
@@ -290,7 +291,7 @@ class TestSourceListing:
         assert response.status_code == 200
         data = response.json()
         assert len(data["sources"]) == 1
-        assert data["sources"][0]["status"] == "uploaded"
+        assert data["sources"][0]["parseStatus"] == "uploaded"
 
         # Filter by parsed status (should be empty)
         response = await authenticated_client.get(
@@ -328,7 +329,7 @@ class TestSourceListing:
         assert response.status_code == 200
         data = response.json()
         assert len(data["sources"]) == 2
-        assert all(s["file_type"] == "pdf" for s in data["sources"])
+        assert all(s["contentType"] == "pdf" for s in data["sources"])
 
     @pytest.mark.asyncio
     async def test_list_sources_other_users_project(
@@ -457,15 +458,15 @@ class TestSourceRetrieval:
 
         # Get source details
         response = await authenticated_client.get(
-            f"/api/v1/sources/sources/{source_id}"
+            f"/api/v1/sources/{source_id}"
         )
 
         assert response.status_code == 200
         data = response.json()
         assert data["id"] == source_id
         assert data["filename"] == "test.pdf"
-        assert data["file_type"] == "pdf"
-        assert data["status"] == "uploaded"
+        assert data["contentType"] == "pdf"
+        assert data["parseStatus"] == "uploaded"
 
     @pytest.mark.asyncio
     async def test_get_nonexistent_source(
@@ -475,7 +476,7 @@ class TestSourceRetrieval:
         fake_source_id = str(ObjectId())
 
         response = await authenticated_client.get(
-            f"/api/v1/sources/sources/{fake_source_id}"
+            f"/api/v1/sources/{fake_source_id}"
         )
 
         assert response.status_code == 404
@@ -495,7 +496,7 @@ class TestSourceRetrieval:
 
         # First user tries to access it
         response = await authenticated_client.get(
-            f"/api/v1/sources/sources/{source_id}"
+            f"/api/v1/sources/{source_id}"
         )
 
         assert response.status_code == 404  # Security: returns 404 not 403
@@ -520,14 +521,14 @@ class TestSourceUpdate:
 
         # Update the filename
         response = await authenticated_client.put(
-            f"/api/v1/sources/sources/{source_id}",
+            f"/api/v1/sources/{source_id}",
             json={"filename": "renamed-document.pdf"},
         )
 
         assert response.status_code == 200
         data = response.json()
         assert data["filename"] == "renamed-document.pdf"
-        assert data["file_type"] == "pdf"  # Type remains the same
+        assert data["contentType"] == "pdf"  # Type remains the same
         assert data["id"] == source_id
 
     @pytest.mark.asyncio
@@ -545,7 +546,7 @@ class TestSourceUpdate:
 
         # Try to rename with different extension
         response = await authenticated_client.put(
-            f"/api/v1/sources/sources/{source_id}",
+            f"/api/v1/sources/{source_id}",
             json={"filename": "changed.docx"},
         )
 
@@ -568,7 +569,7 @@ class TestSourceUpdate:
 
         # Try path traversal - Pydantic validation returns 422
         response = await authenticated_client.put(
-            f"/api/v1/sources/sources/{source_id}",
+            f"/api/v1/sources/{source_id}",
             json={"filename": "../../../etc/passwd"},
         )
 
@@ -579,7 +580,7 @@ class TestSourceUpdate:
         """Test updating a non-existent source."""
         fake_id = str(ObjectId())
         response = await authenticated_client.put(
-            f"/api/v1/sources/sources/{fake_id}",
+            f"/api/v1/sources/{fake_id}",
             json={"filename": "newname.pdf"},
         )
 
@@ -589,7 +590,7 @@ class TestSourceUpdate:
     async def test_update_source_invalid_id(self, test_db, authenticated_client):
         """Test updating with invalid source ID format."""
         response = await authenticated_client.put(
-            "/api/v1/sources/sources/invalid-id",
+            "/api/v1/sources/invalid-id",
             json={"filename": "newname.pdf"},
         )
 
@@ -611,7 +612,7 @@ class TestSourceUpdate:
 
         # First user tries to update it
         response = await authenticated_client.put(
-            f"/api/v1/sources/sources/{source_id}",
+            f"/api/v1/sources/{source_id}",
             json={"filename": "hacked.pdf"},
         )
 
@@ -624,7 +625,7 @@ class TestSourceUpdate:
         client = AsyncClient(app=app, base_url="http://test")
 
         response = await client.put(
-            f"/api/v1/sources/sources/{str(ObjectId())}",
+            f"/api/v1/sources/{str(ObjectId())}",
             json={"filename": "newname.pdf"},
         )
 
@@ -649,7 +650,7 @@ class TestSourceDeletion:
         )
         source_data = upload_response.json()
         source_id = source_data["id"]
-        s3_key = source_data["s3_key"]
+        s3_key = source_data["s3Key"]
 
         # Verify file exists in S3
         exists_before = await s3_client.file_exists(s3_key)
@@ -657,12 +658,12 @@ class TestSourceDeletion:
 
         # Delete source
         response = await authenticated_client.delete(
-            f"/api/v1/sources/sources/{source_id}"
+            f"/api/v1/sources/{source_id}"
         )
 
         assert response.status_code == 200
         data = response.json()
-        assert data["deleted_id"] == source_id
+        assert data["deletedId"] == source_id
         assert "deleted successfully" in data["message"]
 
         # Verify file deleted from S3
@@ -671,7 +672,7 @@ class TestSourceDeletion:
 
         # Verify source no longer retrievable
         get_response = await authenticated_client.get(
-            f"/api/v1/sources/sources/{source_id}"
+            f"/api/v1/sources/{source_id}"
         )
         assert get_response.status_code == 404
 
@@ -683,7 +684,7 @@ class TestSourceDeletion:
         fake_source_id = str(ObjectId())
 
         response = await authenticated_client.delete(
-            f"/api/v1/sources/sources/{fake_source_id}"
+            f"/api/v1/sources/{fake_source_id}"
         )
 
         assert response.status_code == 404
@@ -703,14 +704,14 @@ class TestSourceDeletion:
 
         # First user tries to delete it
         response = await authenticated_client.delete(
-            f"/api/v1/sources/sources/{source_id}"
+            f"/api/v1/sources/{source_id}"
         )
 
         assert response.status_code == 404  # Security: returns 404 not 403
 
         # Verify source still exists
         get_response = await second_user_client.get(
-            f"/api/v1/sources/sources/{source_id}"
+            f"/api/v1/sources/{source_id}"
         )
         assert get_response.status_code == 200
 

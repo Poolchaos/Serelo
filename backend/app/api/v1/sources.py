@@ -40,8 +40,9 @@ ALLOWED_FILE_TYPES = {
         "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
     ],
     "pdf": ["application/pdf"],
-    "md": ["text/markdown", "text/plain"],
-    "csv": ["text/csv", "application/csv"],
+    "md": ["text/markdown", "text/plain", "application/octet-stream"],  # Browsers often send octet-stream for .md
+    "csv": ["text/csv", "application/csv", "text/plain", "application/octet-stream"],  # CSV can be text/plain too
+    "txt": ["text/plain", "application/octet-stream"],  # TXT support (matches frontend claim)
 }
 
 
@@ -86,6 +87,7 @@ def validate_file_type(filename: str, content_type: str) -> SourceType:
         "pdf": SourceType.PDF,
         "md": SourceType.MARKDOWN,
         "csv": SourceType.CSV,
+        "txt": SourceType.MARKDOWN,  # Treat TXT as markdown (plain text)
     }
 
     return ext_to_type[ext]
@@ -95,7 +97,7 @@ def validate_file_type(filename: str, content_type: str) -> SourceType:
     "/projects/{project_id}/sources",
     response_model=SourceUploadResponse,
     status_code=status.HTTP_201_CREATED,
-    response_model_by_alias=False,
+    response_model_by_alias=True,
     summary="Upload source file to project",
     responses={
         201: {"description": "Source file uploaded successfully"},
@@ -352,9 +354,9 @@ async def list_sources(
 
 
 @router.get(
-    "/sources/{source_id}",
+    "/{source_id}",
     response_model=SourceResponse,
-    response_model_by_alias=False,
+    response_model_by_alias=True,
     summary="Get source details",
     responses={
         200: {"description": "Source details"},
@@ -409,9 +411,9 @@ async def get_source(
 
 
 @router.put(
-    "/sources/{source_id}",
+    "/{source_id}",
     response_model=SourceResponse,
-    response_model_by_alias=False,
+    response_model_by_alias=True,
     summary="Update source file metadata",
     responses={
         200: {"description": "Source updated successfully"},
@@ -505,7 +507,7 @@ async def update_source(
 
 
 @router.get(
-    "/sources/{source_id}/download",
+    "/{source_id}/download",
     summary="Download source file",
     responses={
         200: {"description": "File download stream"},
@@ -587,9 +589,9 @@ async def download_source(
 
 
 @router.delete(
-    "/sources/{source_id}",
+    "/{source_id}",
     response_model=SourceDeleteResponse,
-    response_model_by_alias=False,
+    response_model_by_alias=True,
     summary="Delete source file",
     responses={
         200: {"description": "Source deleted successfully"},

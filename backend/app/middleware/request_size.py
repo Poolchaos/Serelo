@@ -53,8 +53,26 @@ class RequestSizeLimitMiddleware(BaseHTTPMiddleware):
             Response or error if size exceeded
         """
         # Skip size check for file upload endpoints (they have their own validation)
-        upload_paths = ["/api/v1/sources/upload", "/api/v1/links/import"]
-        if any(request.url.path.startswith(path) for path in upload_paths):
+        # S1-03 Fix: Updated paths to match actual routes with dynamic segments
+        # - /api/v1/sources/projects/{project_id}/sources -> source file uploads (20MB limit in handler)
+        # - /api/v1/projects/{project_id}/links/import-csv -> links CSV import
+        # - /api/v1/posts/projects/{project_id}/generate-bulk -> bulk CSV upload
+        upload_path_prefixes = [
+            "/api/v1/sources/projects/",  # Source file uploads
+            "/api/v1/posts/projects/",    # Bulk generation CSV uploads
+        ]
+        upload_path_suffixes = [
+            "/links/import-csv",          # Links CSV import (under /api/v1/projects/{id}/links/)
+        ]
+
+        path = request.url.path
+
+        # Check prefix matches (for paths starting with upload routes)
+        if any(path.startswith(prefix) for prefix in upload_path_prefixes):
+            return await call_next(request)
+
+        # Check suffix matches (for paths ending with upload routes)
+        if any(path.endswith(suffix) for suffix in upload_path_suffixes):
             return await call_next(request)
 
         # Check Content-Length header
