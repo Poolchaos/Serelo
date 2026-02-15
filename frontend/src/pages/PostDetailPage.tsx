@@ -33,6 +33,7 @@ import PublishToWordPressModal from '../components/wordpress/PublishToWordPressM
 import { createScheduledPost } from '../services/scheduledPostService';
 import { SEOAnalysisPanel } from '../components/seo/SEOAnalysisPanel';
 import { PremiumSEOAuditButton } from '../components/seo/PremiumSEOAuditButton';
+import { SEOMetadataEditor } from '../components/seo/SEOMetadataEditor';
 import { MagicEditToolbar } from '../components/posts/MagicEditToolbar';
 import { VersionHistoryPanel } from '../components/posts/VersionHistoryPanel';
 import { NeedsInputBanner } from '../components/posts/NeedsInputBanner';
@@ -1059,6 +1060,14 @@ ${post.bodyMd.split('\n').map(line => {
               </div>
             )}
           </div>
+
+          {/* SEO Metadata Editor */}
+          <SEOMetadataEditor
+            postId={post.id}
+            postTitle={post.title || ''}
+            currentMetadata={post.seoMetadata}
+            onUpdate={loadPost}
+          />
 
           {/* Brief-First Banner (S3-01: Show when content not source-grounded) */}
           {post.sourceGrounded === false && (

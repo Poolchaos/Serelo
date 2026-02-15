@@ -125,6 +125,80 @@ async def test_update_post_success(authenticated_client, generated_post, test_db
 
 
 @pytest.mark.asyncio
+async def test_update_post_seo_with_focus_keyword(authenticated_client, generated_post, test_db):
+    """Test updating SEO metadata including focusKeyword field."""
+    response = await authenticated_client.put(
+        f"/api/v1/posts/{generated_post['id']}",
+        json={
+            "seoMetadata": {
+                "seoTitle": "SEO Title with Focus Keyword",
+                "metaDescription": "Description with focus keyword included",
+                "urlSlug": "seo-focus-keyword-test",
+                "focusKeyword": "test keyword",
+            },
+        },
+    )
+
+    assert response.status_code == 200
+    data = response.json()
+
+    # Check all SEO fields including focusKeyword
+    assert data["seoMetadata"]["seoTitle"] == "SEO Title with Focus Keyword"
+    assert data["seoMetadata"]["metaDescription"] == "Description with focus keyword included"
+    assert data["seoMetadata"]["urlSlug"] == "seo-focus-keyword-test"
+    assert data["seoMetadata"]["focusKeyword"] == "test keyword"
+
+    # Verify stored in database
+    post = await test_db.posts.find_one({"_id": ObjectId(generated_post['id'])})
+    assert post["seoMetadata"]["focusKeyword"] == "test keyword"
+
+
+@pytest.mark.asyncio
+async def test_get_post_includes_social_metadata(authenticated_client, generated_post, test_db):
+    """Test that fetching a post includes generated OG, Twitter, and Schema metadata."""
+    # First update the post to have SEO metadata
+    await authenticated_client.put(
+        f"/api/v1/posts/{generated_post['id']}",
+        json={
+            "seoMetadata": {
+                "seoTitle": "Social Metadata Test Title",
+                "metaDescription": "A test description for social media sharing preview cards.",
+                "urlSlug": "social-metadata-test",
+                "focusKeyword": "social metadata",
+            },
+        },
+    )
+
+    # Now fetch the post
+    response = await authenticated_client.get(f"/api/v1/posts/{generated_post['id']}")
+    assert response.status_code == 200
+    data = response.json()
+
+    # Verify SEO metadata exists
+    assert data["seoMetadata"]["seoTitle"] == "Social Metadata Test Title"
+
+    # Verify Open Graph metadata is generated
+    assert data["seoMetadata"]["ogJson"] is not None
+    og = data["seoMetadata"]["ogJson"]
+    assert og["og:title"] == "Social Metadata Test Title"
+    assert og["og:description"] == "A test description for social media sharing preview cards."
+    assert og["og:type"] == "article"
+
+    # Verify Twitter Card metadata is generated
+    assert data["seoMetadata"]["twitterJson"] is not None
+    tc = data["seoMetadata"]["twitterJson"]
+    assert tc["twitter:title"] == "Social Metadata Test Title"
+    assert tc["twitter:card"] == "summary_large_image"
+
+    # Verify Schema.org JSON-LD is generated
+    assert data["seoMetadata"]["schemaJson"] is not None
+    schema = data["seoMetadata"]["schemaJson"]
+    assert schema["@type"] == "Article"
+    assert schema["headline"] == "Social Metadata Test Title"
+    assert schema["@context"] == "https://schema.org"
+
+
+@pytest.mark.asyncio
 async def test_update_post_partial(authenticated_client, generated_post, test_db):
     """Test updating only title (partial update)."""
     response = await authenticated_client.put(

@@ -47,6 +47,7 @@ from app.core.concurrency import get_concurrency_manager, ConcurrencyManager
 from app.core.safeguards import get_system_safeguards, SystemSafeguards
 from app.core.plan_gating import Feature, has_feature_access, check_bulk_generation_limit
 from app.core.feature_utils import get_user_plan
+from app.core.social_metadata import generate_social_metadata
 from app.schemas.billing import PlanType
 
 logger = logging.getLogger(__name__)
@@ -593,14 +594,32 @@ def _transform_post_doc(post: dict) -> PostResponse:
             custom_instructions=gc.get("customInstructions"),
         )
 
-    # Transform SEO metadata
+    # Transform SEO metadata and generate social metadata
     seo_meta = None
     if post.get("seoMetadata"):
         sm = post["seoMetadata"]
+        title = sm.get("seoTitle") or post.get("title", "")
+        description = sm.get("metaDescription", "")
+
+        # Generate OG, Twitter, and Schema.org metadata
+        social_meta = generate_social_metadata(
+            title=title,
+            description=description,
+            url_slug=sm.get("urlSlug"),
+            word_count=post.get("wordCount"),
+            keywords=post.get("keywords"),
+            date_published=post.get("createdAt").isoformat() if post.get("createdAt") else None,
+            date_modified=post.get("updatedAt").isoformat() if post.get("updatedAt") else None,
+        )
+
         seo_meta = SEOMetadataResponse(
             seo_title=sm.get("seoTitle"),
             meta_description=sm.get("metaDescription"),
             url_slug=sm.get("urlSlug"),
+            focus_keyword=sm.get("focusKeyword"),
+            og_json=social_meta["og"],
+            twitter_json=social_meta["twitter"],
+            schema_json=social_meta["schema"],
         )
 
     return PostResponse(
