@@ -135,7 +135,7 @@ export const AccessibleButton = forwardRef<HTMLButtonElement, AccessibleButtonPr
           </span>
         )}
 
-        <span>
+        <span className="inline-flex items-center">
           {loading && loadingText ? loadingText : children}
         </span>
 

@@ -15,7 +15,8 @@
 | **Sprint 1** | Security & Stability | 5 | 2 | `🟡 IN PROGRESS` |
 | **Sprint 2** | Performance & Scalability | 3 | 0 | `⚪ QUEUED` |
 | **Sprint 3** | Product Polish & Docs | 3 | 0 | `⚪ QUEUED` |
-| | **TOTAL** | **11** | **2** | |
+| **Sprint 4** | UI/UX Fixes | 5 | 0 | `🟡 IN PROGRESS` |
+| | **TOTAL** | **16** | **2** | |
 
 ---
 
@@ -138,6 +139,60 @@
 
 ---
 
+## Sprint 4 — UI/UX Fixes 🎨
+
+> **Goal**: Fix UI bugs and missing integrations identified during user testing.
+> **Estimated Effort**: ~2 hours
+> **Source**: User-reported issues from screenshots (2026-02-15)
+
+### High
+
+- [ ] **S4-01 · System Templates Not Seeded on Startup** `⏱ 10 min`
+  - **Issue**: Templates page shows empty for new users. `seed_system_templates.py` exists but wasn't being called in `startup.sh`. 24 system templates should be available to all users.
+  - **File**: `backend/startup.sh`
+  - **Fix Strategy**: Added `python seed_system_templates.py` to startup script. Needs rebuild to verify.
+  - **Status**: Code fix applied, pending verification.
+
+- [ ] **S4-02 · AccessibleButton Icon+Text Not Inline** `⏱ 5 min`
+  - **Issue**: "Upgrade to Create Templates" button shows icon stacked above text instead of inline. The span wrapping children lacks flex styling.
+  - **File**: `frontend/src/components/AccessibleButton.tsx` — L140
+  - **Fix Strategy**: Changed `<span>` to `<span className="inline-flex items-center">`.
+  - **Status**: Code fix applied, pending verification.
+
+### Medium
+
+- [ ] **S4-03 · WordPress Modal Shows Duplicate Error Messages** `⏱ 5 min`
+  - **Issue**: When WordPress connection fails, both `error` state AND `testResult` with status 'error' display, showing the same message twice.
+  - **File**: `frontend/src/components/wordpress/ConnectWordPressModal.tsx` — L282
+  - **Fix Strategy**: Only show `error` div when `!testResult` to avoid duplication.
+  - **Status**: Code fix applied, pending verification.
+
+- [ ] **S4-04 · WordPress Modal Cancel Button Position** `⏱ 5 min`
+  - **Issue**: Cancel button is on the left side of the modal footer. Standard UX places destructive/cancel actions on the right.
+  - **File**: `frontend/src/components/wordpress/ConnectWordPressModal.tsx` — L146
+  - **Fix Strategy**: Swapped button order so "Connect WordPress" is left, "Cancel" is right.
+  - **Status**: Code fix applied, pending verification.
+
+- [ ] **S4-05 · bg-primary Tailwind Class Not Working** `⏱ 5 min`
+  - **Issue**: Buttons using `bg-primary` class were invisible because Tailwind config had `primary.500` but no `primary.DEFAULT`. The class wasn't generating any CSS.
+  - **File**: `frontend/tailwind.config.js` — L13
+  - **Fix Strategy**: Added `DEFAULT: '#14B8A6'` to the primary color object.
+  - **Status**: Code fix applied, pending verification.
+
+---
+
+## Clarifications (Not Bugs) 📋
+
+> These items were raised during user testing but are **working as designed**.
+
+| Issue | Clarification |
+|-------|---------------|
+| **Prompt Templates should be free?** | ✅ Confirmed free for all users. No plan restriction in code. Backend API at `/api/v1/prompt-templates` accessible to all authenticated users. |
+| **WordPress empty state - how to add?** | ✅ Click "Add Connection" or "Connect Your First Site" button to open the connection modal. Working as designed. |
+| **Publish modal missing WordPress** | ✅ WordPress publishing has a **separate button** ("WordPress" icon) next to the "Publish" button on Post Detail page. This is intentional — social media and WordPress have different publishing flows. |
+
+---
+
 ## Closed / False Alarms ✅
 
 > These items were flagged in the Phase 1 audit but **disproven** during independent verification. They require no action.
@@ -164,6 +219,11 @@
 | 8 | Brief-first bypasses grounding | Sprint 3 | S3-01 | Medium |
 | 11 | hCaptcha docs mismatch | Sprint 3 | S3-02 | Low |
 | 6 | CAPTCHA not on generate | Sprint 3 | S3-03 | Low |
+| UI-1 | System templates not seeded | Sprint 4 | S4-01 | High |
+| UI-2 | Button icon/text layout | Sprint 4 | S4-02 | High |
+| UI-3 | Duplicate error messages | Sprint 4 | S4-03 | Medium |
+| UI-4 | Cancel button position | Sprint 4 | S4-04 | Medium |
+| UI-5 | bg-primary class broken | Sprint 4 | S4-05 | High |
 | ~~3~~ | ~~S3 stream leak~~ | — | — | ~~False Alarm~~ |
 | ~~10~~ | ~~OpenAI 503 retry~~ | — | — | ~~False Alarm~~ |
 
@@ -178,4 +238,4 @@
 
 ---
 
-_Last updated: 2026-02-14 · Generated from audit verification data — no new research performed._
+_Last updated: 2026-02-15 · Added Sprint 4 (UI/UX fixes) from user testing session._

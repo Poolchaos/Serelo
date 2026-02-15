@@ -54,6 +54,7 @@ export function SourcesList({
 }: SourcesListProps) {
   const [dragActive, setDragActive] = useState(false);
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
+  const [downloadingId, setDownloadingId] = useState<string | null>(null);
 
   const handleFileUpload = async (files: FileList | null) => {
     if (!files || files.length === 0) return;
@@ -120,19 +121,28 @@ export function SourcesList({
   };
 
   const handleDownload = async (source: Source) => {
+    setDownloadingId(source.id);
     try {
-      const blob = await sourceService.downloadSource(source.id);
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = source.filename;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
+      // Get presigned URL from API
+      const { downloadUrl } = await sourceService.downloadSource(source.id);
+
+      // Open presigned URL directly - browser will handle download
+      // Using window.open ensures the download dialog appears
+      const link = document.createElement('a');
+      link.href = downloadUrl;
+      link.download = source.filename;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+
       toast.success('Download started');
     } catch (err) {
+      console.error('Download error:', err);
       toast.error(err instanceof Error ? err.message : 'Failed to download file');
+    } finally {
+      setDownloadingId(null);
     }
   };
 
@@ -355,10 +365,15 @@ export function SourcesList({
                   <div className="flex items-center gap-1 flex-shrink-0">
                     <button
                       onClick={() => handleDownload(source)}
-                      className="p-2 text-gray-600 hover:text-blue-600 hover:bg-blue-50 rounded-md transition-colors"
+                      disabled={downloadingId === source.id}
+                      className="p-2 text-gray-600 hover:text-blue-600 hover:bg-blue-50 rounded-md transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                       title="Download file"
                     >
-                      <Download className="w-4 h-4" />
+                      {downloadingId === source.id ? (
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                      ) : (
+                        <Download className="w-4 h-4" />
+                      )}
                     </button>
                     <button
                       onClick={() => setDeleteConfirmId(source.id)}

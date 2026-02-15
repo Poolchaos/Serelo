@@ -510,7 +510,7 @@ async def update_source(
     "/{source_id}/download",
     summary="Download source file",
     responses={
-        200: {"description": "File download stream"},
+        200: {"description": "Presigned download URL"},
         404: {"description": "Source not found"},
     },
 )
@@ -519,13 +519,11 @@ async def download_source(
     current_user: dict = Depends(get_current_user),
 ):
     """
-    Download the original source file from S3/MinIO storage.
+    Get a presigned URL to download the source file from S3/MinIO storage.
 
-    Returns the file as a streaming response with appropriate headers.
+    Returns a presigned URL that the client can use to download directly from storage.
+    This is much faster than streaming through the API.
     """
-    from fastapi.responses import StreamingResponse
-    import io
-
     db = get_database()
 
     # Validate source ID
@@ -548,43 +546,29 @@ async def download_source(
             detail=SOURCE_STRINGS["SOURCE_NOT_FOUND"],
         )
 
-    # Download file from S3
+    # Generate presigned URL for direct download from S3
     try:
-        file_bytes = await s3_client.get_file(source["s3Key"])
-
-        if file_bytes is None:
+        # Verify file exists first
+        exists = await s3_client.file_exists(source["s3Key"])
+        if not exists:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail="File not found in storage",
             )
 
-        file_stream = io.BytesIO(file_bytes)
-
-        # Determine content type based on file type
-        content_type_map = {
-            "pdf": "application/pdf",
-            "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-            "md": "text/markdown",
-            "csv": "text/csv",
-        }
-
-        content_type = content_type_map.get(
-            source.get("fileType", "").lower(),
-            "application/octet-stream"
+        # Generate presigned URL (valid for 1 hour)
+        download_url = await s3_client.get_presigned_url(
+            s3_key=source["s3Key"],
+            filename=source["filename"]
         )
 
-        return StreamingResponse(
-            file_stream,
-            media_type=content_type,
-            headers={
-                "Content-Disposition": f"attachment; filename=\"{source['filename']}\"",
-                "Content-Length": str(source["fileSize"]),
-            }
-        )
+        return {"downloadUrl": download_url, "filename": source["filename"]}
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to download file: {str(e)}",
+            detail=f"Failed to generate download URL: {str(e)}",
         )
 
 
