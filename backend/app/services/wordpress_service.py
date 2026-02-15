@@ -129,9 +129,16 @@ class WordPressService:
 
                 root_data = root_response.json() if root_response.status_code == 200 else {}
 
+                # Check WordPress version - namespaces is a list, not a dict
+                namespaces = root_data.get("namespaces", [])
+                wp_version = None
+                if isinstance(namespaces, list):
+                    # Find wp/v2 namespace
+                    wp_version = "wp/v2" if "wp/v2" in namespaces else None
+
                 return {
                     "status": "connected",
-                    "wp_version": root_data.get("namespaces", {}).get("wp/v2"),
+                    "wp_version": wp_version,
                     "wp_user_id": user_data.get("id"),
                     "wp_user_name": user_data.get("name"),
                     "wp_user_roles": user_data.get("roles", []),

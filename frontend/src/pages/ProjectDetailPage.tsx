@@ -134,9 +134,16 @@ export function ProjectDetailPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [projectId]);
 
-  // Fetch internal links count
+  // Fetch internal links count (only for paid plans - Links feature requires Starter+)
   useEffect(() => {
     if (!projectId) return;
+
+    // Internal Link Management is a Starter+ feature - skip API call for free users
+    const hasPaidPlan = subscription && ['starter', 'pro', 'business', 'enterprise'].includes(subscription.plan_type);
+    if (!hasPaidPlan) {
+      setInternalLinksCount(0);
+      return;
+    }
 
     const fetchLinksCount = async () => {
       try {
@@ -149,7 +156,7 @@ export function ProjectDetailPage() {
     };
 
     fetchLinksCount();
-  }, [projectId]);
+  }, [projectId, subscription]);
 
   // Listen for SSE events for active job
   useEffect(() => {

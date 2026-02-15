@@ -256,6 +256,41 @@ export function AuthProvider({ children }: AuthProviderProps) {
     };
   }, [token]);
 
+  // Handle tab visibility changes - refresh token when tab becomes visible
+  useEffect(() => {
+    const handleVisibilityChange = async () => {
+      if (document.visibilityState === 'visible' && token) {
+        log.info('Tab became visible, checking token validity');
+
+        // Check if token is expired or about to expire (within 2 minutes)
+        const timeUntilExpiration = authService.getTimeUntilExpiration();
+        if (timeUntilExpiration !== null && timeUntilExpiration < 120) {
+          log.info('Token expired or expiring soon, attempting refresh', {
+            timeUntilExpiration
+          });
+          try {
+            const success = await authService.refreshAccessToken();
+            if (success) {
+              const newToken = authService.getAccessToken();
+              setToken(newToken);
+              log.info('Token refreshed successfully after tab became visible');
+            } else {
+              log.warn('Token refresh failed after tab visibility');
+              // Don't immediately logout - let user try again
+            }
+          } catch (error) {
+            log.error('Token refresh error after tab visibility', { error });
+          }
+        }
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
+  }, [token]);
+
   // Attach user context to Sentry when user changes
   useEffect(() => {
     if (user) {
@@ -294,7 +329,16 @@ export function AuthProvider({ children }: AuthProviderProps) {
 
   return (
     <AuthContext.Provider value={value}>
-      {children}
+      {isLoading ? (
+        <div className="min-h-screen flex items-center justify-center bg-gray-50">
+          <div className="text-center">
+            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto mb-4"></div>
+            <p className="text-gray-600">Loading...</p>
+          </div>
+        </div>
+      ) : (
+        children
+      )}
     </AuthContext.Provider>
   );
 }

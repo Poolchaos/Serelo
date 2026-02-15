@@ -408,21 +408,36 @@ class AuthService {
 
   /**
    * Start automatic token refresh
-   * Refresh every 14 minutes (access token valid for 15 minutes)
+   * Refresh 5 minutes before expiration based on stored token lifetime
    */
   startTokenRefresh(): void {
     this.stopTokenRefresh();
 
-    // Refresh every 14 minutes (840,000 ms)
+    // Calculate refresh interval based on stored token expiration
+    const expiresAtStr = localStorage.getItem('access_token_expires_at');
+    let refreshIntervalMs = 50 * 60 * 1000; // Default: 50 minutes (for 60-min tokens)
+
+    if (expiresAtStr) {
+      const expiresAt = parseInt(expiresAtStr, 10);
+      const now = Date.now();
+      const remainingMs = expiresAt - now;
+
+      // Refresh 5 minutes before expiration, but at least every 1 minute
+      const refreshBeforeMs = 5 * 60 * 1000; // 5 minutes
+      refreshIntervalMs = Math.max(60 * 1000, remainingMs - refreshBeforeMs);
+    }
+
     this.refreshInterval = window.setInterval(async () => {
       const success = await this.refreshAccessToken();
       if (!success) {
         // Stop interval if refresh fails
         this.stopTokenRefresh();
       }
-    }, 14 * 60 * 1000);
+    }, refreshIntervalMs);
 
-    log.info('Token refresh started (14 minute interval)');
+    log.info('Token refresh started', {
+      intervalMinutes: Math.floor(refreshIntervalMs / 60000)
+    });
   }
 
   /**

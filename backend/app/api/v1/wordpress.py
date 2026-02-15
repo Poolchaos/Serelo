@@ -284,6 +284,8 @@ async def test_wordpress_connection(
             }
         )
 
+        # Remove 'status' from test_result to avoid duplicate kwarg
+        test_result.pop("status", None)
         return WordPressConnectionTestResponse(
             status="connected",
             message="Connection successful",
