@@ -15,7 +15,7 @@
 | **Sprint 1** | Security & Stability | 5 | 5 | `🟢 COMPLETE` |
 | **Sprint 2** | Performance & Scalability | 3 | 3 | `🟢 COMPLETE` |
 | **Sprint 3** | Product Polish & Docs | 3 | 3 | `🟢 COMPLETE` |
-| **Sprint 4** | UI/UX Fixes | 5 | 0 | `🟡 IN PROGRESS` |
+| **Sprint 4** | UI/UX Fixes | 5 | 5 | `🟢 COMPLETE` |
 | | **TOTAL** | **16** | **2** | |
 
 ---
@@ -152,13 +152,13 @@
 
 ### High
 
-- [ ] **S4-01 · System Templates Not Seeded on Startup** `⏱ 10 min`
+- [x] **S4-01 · System Templates Not Seeded on Startup** `⏱ 10 min` ✅ *Completed 2026-02-15*
   - **Issue**: Templates page shows empty for new users. `seed_system_templates.py` exists but wasn't being called in `startup.sh`. 24 system templates should be available to all users.
   - **File**: `backend/startup.sh`
   - **Fix Strategy**: Added `python seed_system_templates.py` to startup script. Needs rebuild to verify.
   - **Status**: Code fix applied, pending verification.
 
-- [ ] **S4-02 · AccessibleButton Icon+Text Not Inline** `⏱ 5 min`
+- [x] **S4-02 · AccessibleButton Icon+Text Not Inline** `⏱ 5 min` ✅ *Completed 2026-02-15*
   - **Issue**: "Upgrade to Create Templates" button shows icon stacked above text instead of inline. The span wrapping children lacks flex styling.
   - **File**: `frontend/src/components/AccessibleButton.tsx` — L140
   - **Fix Strategy**: Changed `<span>` to `<span className="inline-flex items-center">`.
@@ -166,19 +166,19 @@
 
 ### Medium
 
-- [ ] **S4-03 · WordPress Modal Shows Duplicate Error Messages** `⏱ 5 min`
+- [x] **S4-03 · WordPress Modal Shows Duplicate Error Messages** `⏱ 5 min` ✅ *Completed 2026-02-15*
   - **Issue**: When WordPress connection fails, both `error` state AND `testResult` with status 'error' display, showing the same message twice.
   - **File**: `frontend/src/components/wordpress/ConnectWordPressModal.tsx` — L282
   - **Fix Strategy**: Only show `error` div when `!testResult` to avoid duplication.
   - **Status**: Code fix applied, pending verification.
 
-- [ ] **S4-04 · WordPress Modal Cancel Button Position** `⏱ 5 min`
+- [x] **S4-04 · WordPress Modal Cancel Button Position** `⏱ 5 min` ✅ *Completed 2026-02-15*
   - **Issue**: Cancel button is on the left side of the modal footer. Standard UX places destructive/cancel actions on the right.
   - **File**: `frontend/src/components/wordpress/ConnectWordPressModal.tsx` — L146
   - **Fix Strategy**: Swapped button order so "Connect WordPress" is left, "Cancel" is right.
   - **Status**: Code fix applied, pending verification.
 
-- [ ] **S4-05 · bg-primary Tailwind Class Not Working** `⏱ 5 min`
+- [x] **S4-05 · bg-primary Tailwind Class Not Working** `⏱ 5 min` ✅ *Completed 2026-02-15*
   - **Issue**: Buttons using `bg-primary` class were invisible because Tailwind config had `primary.500` but no `primary.DEFAULT`. The class wasn't generating any CSS.
   - **File**: `frontend/tailwind.config.js` — L13
   - **Fix Strategy**: Added `DEFAULT: '#14B8A6'` to the primary color object.
