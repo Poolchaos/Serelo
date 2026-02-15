@@ -150,9 +150,16 @@ async def upload_source(
             detail=SOURCE_STRINGS["FILE_REQUIRED"],
         )
 
-    # Read file content
-    file_content = await file.read()
-    file_size = len(file_content)
+    # S2-01 Fix: Get file size without reading entire file into memory
+    # Use the underlying SpooledTemporaryFile which handles large files efficiently
+    # SpooledTemporaryFile keeps small files in memory, spools to disk for large files
+    file.file.seek(0, 2)  # Seek to end
+    file_size = file.file.tell()  # Get position (= file size)
+    file.file.seek(0)  # Reset to beginning
+
+    # Fallback: check if UploadFile has size attribute (from Content-Length)
+    if file_size == 0 and hasattr(file, 'size') and file.size:
+        file_size = file.size
 
     # Validate file size
     if file_size > MAX_FILE_SIZE:
@@ -168,12 +175,10 @@ async def upload_source(
     s3_key = s3_client.generate_s3_key(project_id, file.filename)
 
     try:
-        # Upload to S3 (need to create a file-like object from bytes)
-        from io import BytesIO
-        file_data = BytesIO(file_content)
-
+        # S2-01 Fix: Stream directly to S3 using the file's underlying file object
+        # This avoids buffering the entire file in API process memory
         await s3_client.upload_file(
-            file_data=file_data,
+            file_data=file.file,  # Pass the SpooledTemporaryFile directly
             s3_key=s3_key,
             content_type=file.content_type or "application/octet-stream",
             file_size=file_size,

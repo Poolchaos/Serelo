@@ -70,6 +70,33 @@ from app.models.post import PostStatus
 logger = logging.getLogger(__name__)
 
 
+# S2-03: Task-local event loop management to reduce GC pressure
+# Instead of creating/destroying loops per async call, reuse a single loop per task
+import threading
+_task_local = threading.local()
+
+
+def _get_task_loop() -> asyncio.AbstractEventLoop:
+    """Get or create a task-local event loop for reuse within a Celery task."""
+    if not hasattr(_task_local, 'loop') or _task_local.loop is None or _task_local.loop.is_closed():
+        _task_local.loop = asyncio.new_event_loop()
+        asyncio.set_event_loop(_task_local.loop)
+    return _task_local.loop
+
+
+def _close_task_loop():
+    """Close the task-local event loop. Call at end of task."""
+    if hasattr(_task_local, 'loop') and _task_local.loop is not None and not _task_local.loop.is_closed():
+        _task_local.loop.close()
+        _task_local.loop = None
+
+
+def _run_async(coro):
+    """Run an async coroutine using the task-local event loop."""
+    loop = _get_task_loop()
+    return loop.run_until_complete(coro)
+
+
 # NOTE: _generate_with_retry removed - LLMFallbackService handles retries and failover internally
 
 
@@ -77,18 +104,10 @@ def _publish_event_sync(user_id: str, job_id: str, event_type: str, **kwargs):
     """
     Synchronous wrapper for publishing events from Celery tasks.
 
-    Celery workers run synchronously, but publish_job_event is async.
-    This creates a new event loop to run the async function.
+    Uses task-local event loop to reduce GC pressure from repeated loop creation.
     """
     try:
-        loop = asyncio.new_event_loop()
-        asyncio.set_event_loop(loop)
-        try:
-            loop.run_until_complete(
-                publish_job_event(user_id, job_id, event_type, **kwargs)
-            )
-        finally:
-            loop.close()
+        _run_async(publish_job_event(user_id, job_id, event_type, **kwargs))
     except Exception as e:
         # Don't fail the task if event publishing fails
         logger.warning(f"Failed to publish event: {e}")
