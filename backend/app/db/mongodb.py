@@ -111,6 +111,12 @@ async def _create_indexes() -> None:
     await db.jobs.create_index([("userId", 1), ("createdAt", -1)])
     await db.jobs.create_index("celeryTaskId")
     await db.jobs.create_index("status")
+    # S1-05: Compound index for active-job guard query (projectId, userId, status, jobType)
+    await db.jobs.create_index(
+        [("projectId", 1), ("userId", 1), ("status", 1), ("jobType", 1)],
+        name="idx_jobs_active_guard",
+        background=True
+    )
 
     # Organizations collection indexes
     await db.organizations.create_index("slug", unique=True)

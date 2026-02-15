@@ -12,7 +12,7 @@
 
 | Sprint | Theme | Items | Done | Status |
 |--------|-------|:-----:|:----:|--------|
-| **Sprint 1** | Security & Stability | 5 | 2 | `🟡 IN PROGRESS` |
+| **Sprint 1** | Security & Stability | 5 | 5 | `🟢 COMPLETE` |
 | **Sprint 2** | Performance & Scalability | 3 | 0 | `⚪ QUEUED` |
 | **Sprint 3** | Product Polish & Docs | 3 | 0 | `⚪ QUEUED` |
 | **Sprint 4** | UI/UX Fixes | 5 | 0 | `🟡 IN PROGRESS` |
@@ -49,7 +49,7 @@
   - **Risk if Skipped**: Nginx/CloudFlare kill idle SSE connections after 60-120s → users see "connection lost" during generation.
   - **Audit Ref**: Verification Finding #13
 
-- [ ] **S1-03 · Fix Middleware Upload-Skip Path** `⏱ 10 min`
+- [x] **S1-03 · Fix Middleware Upload-Skip Path** `⏱ 10 min` ✅ *Completed 2026-02-15*
   - **Issue**: `SKIP_PATHS` contains `/api/v1/sources/upload` but the actual upload route is `/api/v1/sources/projects/{project_id}/sources`. The 1 MB request-size limit may incorrectly apply to file uploads.
   - **File**: `backend/app/middleware/request_size.py` — L58
   - **Fix Strategy**: Update `SKIP_PATHS` to `"/api/v1/sources/projects/"` and change matching to `startswith()` to handle the dynamic `{project_id}` segment.
@@ -57,13 +57,13 @@
 
 ### Medium
 
-- [ ] **S1-04 · Enforce CAPTCHA (Disable Monitor-Only)** `⏱ 5 min`
+- [x] **S1-04 · Enforce CAPTCHA (Disable Monitor-Only)** `⏱ 5 min` ✅ *Completed 2026-02-15*
   - **Issue**: `.env` has `TANDS_CAPTCHA_MONITOR_ONLY=true`. CAPTCHA runs but never blocks — bots can register and brute-force logins freely.
   - **File**: `.env` — L142
   - **Fix Strategy**: Set `TANDS_CAPTCHA_MONITOR_ONLY=false` after confirming score threshold (`0.5` default) via monitoring logs.
   - **Audit Ref**: Verification Finding #5
 
-- [ ] **S1-05 · Add Compound Index for Active-Job Guard** `⏱ 10 min`
+- [x] **S1-05 · Add Compound Index for Active-Job Guard** `⏱ 10 min` ✅ *Completed 2026-02-15*
   - **Issue**: The active-job guard query filters on `(projectId, userId, jobType, status)` but no compound index covers it. Collection scan at scale.
   - **File**: `backend/app/db/mongodb.py` — L112-114
   - **Fix Strategy**: Add index:
