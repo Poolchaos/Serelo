@@ -131,9 +131,16 @@ export function ProjectGenerate() {
   // Internal links count
   const [internalLinksCount, setInternalLinksCount] = useState(0);
 
-  // Fetch internal links count
+  // Fetch internal links count (only for paid plans - Links feature requires Starter+)
   useEffect(() => {
     if (!projectId) return;
+
+    // Internal Link Management is a Starter+ feature - skip API call for free users
+    const hasPaidPlan = subscription && ['starter', 'pro', 'business', 'enterprise'].includes(subscription.plan_type);
+    if (!hasPaidPlan) {
+      setInternalLinksCount(0);
+      return;
+    }
 
     const fetchLinksCount = async () => {
       try {
@@ -146,7 +153,7 @@ export function ProjectGenerate() {
     };
 
     fetchLinksCount();
-  }, [projectId]);
+  }, [projectId, subscription]);
 
   // Redirect to billing if quota exceeded (but not for unlimited plans)
   useEffect(() => {

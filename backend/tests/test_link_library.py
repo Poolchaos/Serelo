@@ -756,3 +756,54 @@ async def test_access_other_users_links(authenticated_client, second_user_client
     assert response.status_code == 404
 
 
+# ============================================================================
+# Plan Gating Tests - FREE users should not access Links feature
+# ============================================================================
+
+@pytest.mark.asyncio
+async def test_free_user_blocked_from_listing_links(authenticated_client, test_project):
+    """FREE users (no subscription) should get 403 when trying to list links."""
+    project_id = test_project["id"]
+
+    # Try to list links without a subscription (user is FREE tier)
+    response = await authenticated_client.get(
+        f"/api/v1/projects/{project_id}/links"
+    )
+
+    # Should be 403 Forbidden - feature requires STARTER+
+    assert response.status_code == 403
+    detail = response.json()["detail"]
+    assert "upgrade" in detail.lower() or "plan" in detail.lower() or "starter" in detail.lower()
+
+
+@pytest.mark.asyncio
+async def test_free_user_blocked_from_creating_links(authenticated_client, test_project):
+    """FREE users (no subscription) should get 403 when trying to create links."""
+    project_id = test_project["id"]
+
+    # Try to create link without a subscription
+    response = await authenticated_client.post(
+        f"/api/v1/projects/{project_id}/links",
+        json={
+            "sourcePage": "Test Page",
+            "targetUrl": "/test",
+            "anchorTexts": ["test"],
+            "priority": "medium"
+        }
+    )
+
+    # Should be 403 Forbidden - feature requires STARTER+
+    assert response.status_code == 403
+
+
+@pytest.mark.asyncio
+async def test_starter_user_can_access_links(authenticated_client, starter_subscription, test_project):
+    """STARTER users should be able to access links feature."""
+    project_id = test_project["id"]
+
+    # List links should work for STARTER users
+    response = await authenticated_client.get(
+        f"/api/v1/projects/{project_id}/links"
+    )
+
+    assert response.status_code == 200

@@ -415,4 +415,73 @@ describe('BillingPage', () => {
       });
     });
   });
-});
+
+  describe('Usage Terminology', () => {
+    it('should display "words" terminology (not "characters")', async () => {
+      vi.mocked(useUserPlanModule.useUserPlan).mockReturnValue({
+        usage: mockUsageFull,
+        subscription: mockSubscription,
+        plans: [],
+        isLoading: false,
+        error: null,
+        refetch: vi.fn(),
+        checkUsageLimit: vi.fn(),
+        getUsageWarningMessage: vi.fn(),
+        shouldShowUpgradePrompt: vi.fn(),
+        getUpgradeRecommendation: vi.fn()
+      });
+
+      vi.mocked(httpClientModule.httpClient.get).mockResolvedValue({
+        data: mockPlans,
+        status: 200,
+        statusText: 'OK',
+        headers: {},
+        config: {} as any
+      });
+
+      renderWithRouter(<BillingPage />);
+
+      await waitFor(() => {
+        // Should display "words" terminology in usage section
+        expect(screen.getByText(/words used this month/i)).toBeInTheDocument();
+      });
+
+      // Should NOT display "characters" terminology
+      expect(screen.queryByText(/characters used this month/i)).not.toBeInTheDocument();
+      expect(screen.queryByText(/Characters Used/i)).not.toBeInTheDocument();
+      expect(screen.queryByText(/Character Limit/i)).not.toBeInTheDocument();
+      expect(screen.queryByText(/Characters Remaining/i)).not.toBeInTheDocument();
+    });
+
+    it('should display Word labels in usage stats cards', async () => {
+      vi.mocked(useUserPlanModule.useUserPlan).mockReturnValue({
+        usage: mockUsageFull,
+        subscription: mockSubscription,
+        plans: [],
+        isLoading: false,
+        error: null,
+        refetch: vi.fn(),
+        checkUsageLimit: vi.fn(),
+        getUsageWarningMessage: vi.fn(),
+        shouldShowUpgradePrompt: vi.fn(),
+        getUpgradeRecommendation: vi.fn()
+      });
+
+      vi.mocked(httpClientModule.httpClient.get).mockResolvedValue({
+        data: mockPlans,
+        status: 200,
+        statusText: 'OK',
+        headers: {},
+        config: {} as any
+      });
+
+      renderWithRouter(<BillingPage />);
+
+      await waitFor(() => {
+        // Should display "Words Used", "Word Limit", "Words Remaining" labels
+        expect(screen.getByText('Words Used')).toBeInTheDocument();
+        expect(screen.getByText('Word Limit')).toBeInTheDocument();
+        expect(screen.getByText('Words Remaining')).toBeInTheDocument();
+      });
+    });
+  });

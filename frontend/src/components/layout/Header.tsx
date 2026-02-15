@@ -191,7 +191,7 @@ export function Header({ className = '' }: HeaderProps) {
                   <span className={getUsageColor()}>
                     {usage.words_used.toLocaleString()}/{usage.words_limit === -1 ? '∞' : usage.words_limit.toLocaleString()}
                   </span>
-                  <span className="text-gray-400 ml-1">characters</span>
+                  <span className="text-gray-400 ml-1">words</span>
                 </div>
 
                 {/* Usage Bar */}
