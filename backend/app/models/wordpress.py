@@ -72,6 +72,7 @@ class WordPressConnection(BaseModel):
     wp_version: Optional[str] = None
     wp_user_id: Optional[int] = None  # WordPress user ID of authenticated user
     wp_user_roles: Optional[list[str]] = None  # WordPress user roles
+    seo_plugin: Optional[str] = None  # Detected SEO plugin: 'yoast', 'rankmath', 'aioseo', or None
 
     # Timestamps
     created_at: datetime = Field(default_factory=datetime.utcnow)

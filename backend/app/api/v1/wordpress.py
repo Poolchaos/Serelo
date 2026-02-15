@@ -279,6 +279,7 @@ async def test_wordpress_connection(
                     "wp_version": test_result.get("wp_version"),
                     "wp_user_id": test_result.get("wp_user_id"),
                     "wp_user_roles": test_result.get("wp_user_roles"),
+                    "seo_plugin": test_result.get("seo_plugin"),
                     "updated_at": datetime.utcnow()
                 }
             }
@@ -450,15 +451,40 @@ async def publish_post_to_wordpress(
             extensions=["extra", "codehilite", "toc", "nl2br"]
         )
 
-        # Prepare SEO metadata for Yoast
+        # Prepare SEO metadata based on detected plugin
         seo_meta = {}
+        seo_slug = None
+        seo_excerpt = None
         if post_doc.get("seoMetadata"):
             seo_data = post_doc["seoMetadata"]
-            seo_meta = {
-                "_yoast_wpseo_title": seo_data.get("metaTitle", post_doc.get("title")),
-                "_yoast_wpseo_metadesc": seo_data.get("metaDescription", ""),
-                "_yoast_wpseo_focuskw": seo_data.get("focusKeyword", "")
-            }
+            seo_title = seo_data.get("seoTitle", post_doc.get("title", ""))
+            seo_desc = seo_data.get("metaDescription", "")
+            focus_kw = seo_data.get("focusKeyword", "")
+            seo_slug = seo_data.get("urlSlug")
+            seo_excerpt = seo_desc  # Use meta description as WordPress excerpt
+
+            # Detect which SEO plugin to target
+            detected_plugin = connection.seo_plugin if hasattr(connection, 'seo_plugin') else None
+
+            if detected_plugin == "rankmath":
+                seo_meta = {
+                    "rank_math_title": seo_title,
+                    "rank_math_description": seo_desc,
+                    "rank_math_focus_keyword": focus_kw,
+                }
+            elif detected_plugin == "aioseo":
+                seo_meta = {
+                    "_aioseo_title": seo_title,
+                    "_aioseo_description": seo_desc,
+                    "_aioseo_keywords": focus_kw,
+                }
+            else:
+                # Default to Yoast (most common)
+                seo_meta = {
+                    "_yoast_wpseo_title": seo_title,
+                    "_yoast_wpseo_metadesc": seo_desc,
+                    "_yoast_wpseo_focuskw": focus_kw,
+                }
 
         if existing_record and publish_data.update_existing:
             # Update existing WordPress post
@@ -467,6 +493,8 @@ async def publish_post_to_wordpress(
                 title=post_doc.get("title"),
                 content=content,
                 status=publish_data.status,
+                excerpt=seo_excerpt,
+                slug=seo_slug,
                 categories=publish_data.categories,
                 tags=publish_data.tags,
                 meta=seo_meta if seo_meta else None
@@ -494,6 +522,8 @@ async def publish_post_to_wordpress(
                 title=post_doc.get("title"),
                 content=content,
                 status=publish_data.status,
+                excerpt=seo_excerpt,
+                slug=seo_slug,
                 categories=publish_data.categories,
                 tags=publish_data.tags,
                 meta=seo_meta if seo_meta else None

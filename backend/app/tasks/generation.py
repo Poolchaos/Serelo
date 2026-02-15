@@ -1996,6 +1996,7 @@ def generate_post(
                 "seoTitle": metadata_result["seo_title"],
                 "metaDescription": metadata_result["meta_description"],
                 "urlSlug": metadata_result["url_slug"],
+                "focusKeyword": metadata_result.get("focus_keyword", ""),
             },
             "aiProviderDetails": {
                 "provider": provider_used,  # Dynamic based on which provider succeeded
