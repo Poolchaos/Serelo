@@ -496,7 +496,7 @@ async def get_activity(
     # Get recent sources (with upload date)
     recent_sources = await db.sources.find(
         {"userId": user_id}
-    ).sort("uploadedAt", -1).limit(limit).to_list(length=limit)
+    ).sort("createdAt", -1).limit(limit).to_list(length=limit)
 
     for source in recent_sources:
         # Get project name for context
@@ -508,7 +508,7 @@ async def get_activity(
             "type": "source_uploaded",
             "title": "Uploaded source",
             "subtitle": source["filename"],
-            "timestamp": source["uploadedAt"].isoformat(),
+            "timestamp": source["createdAt"].isoformat(),
             "project_id": str(source["projectId"]),
             "project_name": project_name
         })

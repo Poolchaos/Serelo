@@ -57,7 +57,7 @@ SOURCE_STRINGS = {
     "UPLOAD_SUCCESS": "Source file uploaded successfully",
     "FILE_REQUIRED": "File is required",
     "FILE_TOO_LARGE": "File size exceeds maximum allowed (20MB)",
-    "INVALID_FILE_TYPE": "Unsupported file type. Allowed types: DOCX, PDF, MD, CSV",
+    "INVALID_FILE_TYPE": "Unsupported file type. Allowed types: PDF, DOCX, MD, CSV, TXT",
     "SOURCE_NOT_FOUND": "Source file not found or you don't have access to it",
     "SOURCE_DELETED": "Source file deleted successfully",
     "UPLOAD_FAILED": "File upload failed. Please try again",
