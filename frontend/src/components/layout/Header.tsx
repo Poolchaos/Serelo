@@ -291,13 +291,6 @@ export function Header({ className = '' }: HeaderProps) {
                       Profile Settings
                     </Link>
                     <Link
-                      to="/social-accounts"
-                      className="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-50"
-                      onClick={() => setShowUserMenu(false)}
-                    >
-                      Social Accounts
-                    </Link>
-                    <Link
                       to="/billing"
                       className="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-50"
                       onClick={() => setShowUserMenu(false)}
