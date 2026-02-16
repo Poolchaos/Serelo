@@ -57,9 +57,9 @@ export const OrganizationProvider: React.FC<{ children: ReactNode }> = ({ childr
       // Get stored organization ID or use first one, or use provided ID
       const storedOrgId = localStorage.getItem('currentOrganizationId');
       const selectedOrg = selectOrgId
-        ? orgs.find((org: Organization) => org.id === selectOrgId)
+        ? orgs.find((org: Organization) => org.id === selectOrgId) || orgs[0]
         : storedOrgId
-        ? orgs.find((org: Organization) => org.id === storedOrgId)
+        ? orgs.find((org: Organization) => org.id === storedOrgId) || orgs[0]
         : orgs[0];
 
       if (selectedOrg) {

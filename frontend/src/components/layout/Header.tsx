@@ -98,7 +98,7 @@ export function Header({ className = '' }: HeaderProps) {
             </div>
 
             {/* Organization Switcher */}
-            <div className="hidden lg:block ml-4 xl:ml-8">
+            <div className="ml-3 sm:ml-4 xl:ml-8">
               <OrganizationSwitcher />
             </div>
 
