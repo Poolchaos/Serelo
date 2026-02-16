@@ -451,10 +451,18 @@ async def publish_post_to_wordpress(
             extensions=["extra", "codehilite", "toc", "nl2br"]
         )
 
-        # Strip leading H1 from content — WordPress renders its own title
-        # from the separate 'title' field, so including H1 causes duplication
+        # Strip leading heading if it duplicates the post title
+        # WordPress renders its own title from the 'title' field, so a heading
+        # with the same text (whether H1 or H2) causes visible duplication
         import re
-        content = re.sub(r'^\s*<h1[^>]*>.*?</h1>\s*', '', content, count=1, flags=re.DOTALL)
+        post_title = post_doc.get("title", "").strip()
+        if post_title:
+            # Match any leading h1-h3 whose text matches the post title
+            heading_pattern = re.compile(
+                r'^\s*<h[1-3][^>]*>\s*' + re.escape(post_title) + r'\s*</h[1-3]>\s*',
+                re.IGNORECASE | re.DOTALL
+            )
+            content = heading_pattern.sub('', content, count=1)
 
         # Auto-detect SEO plugin if not yet known
         detected_plugin = connection.seo_plugin if hasattr(connection, 'seo_plugin') else None
@@ -526,6 +534,10 @@ async def publish_post_to_wordpress(
         seo_slug = None
         seo_excerpt = None
         canonical_url = None
+        rankmath_seo = None  # Separate dict for Rank Math API
+        seo_title = ""
+        seo_desc = ""
+        focus_kw = ""
         if post_doc.get("seoMetadata"):
             seo_data = post_doc["seoMetadata"]
             seo_title = seo_data.get("seoTitle", post_doc.get("title", ""))
@@ -538,13 +550,14 @@ async def publish_post_to_wordpress(
             # Use detected_plugin from auto-detection above
 
             if detected_plugin == "rankmath":
-                seo_meta = {
-                    "rank_math_title": seo_title,
-                    "rank_math_description": seo_desc,
-                    "rank_math_focus_keyword": focus_kw,
+                # Rank Math ignores standard WP meta — use its own API after post creation
+                rankmath_seo = {
+                    "title": seo_title,
+                    "description": seo_desc,
+                    "focus_keyword": focus_kw,
+                    "canonical_url": canonical_url or "",
                 }
-                if canonical_url:
-                    seo_meta["rank_math_canonical_url"] = canonical_url
+                # Don't set seo_meta — Rank Math REST API handles it separately
             elif detected_plugin == "aioseo":
                 seo_meta = {
                     "_aioseo_title": seo_title,
@@ -627,6 +640,17 @@ async def publish_post_to_wordpress(
                 publish_record.model_dump(by_alias=True, exclude={"id"})
             )
             record_id = str(result.inserted_id)
+
+        # Set Rank Math SEO metadata via its dedicated REST API
+        # (standard WP post meta doesn't work for Rank Math)
+        if rankmath_seo and wp_result.get("id"):
+            await wp_service.set_rankmath_meta(
+                wp_post_id=wp_result["id"],
+                title=rankmath_seo.get("title", ""),
+                description=rankmath_seo.get("description", ""),
+                focus_keyword=rankmath_seo.get("focus_keyword", ""),
+                canonical_url=rankmath_seo.get("canonical_url", ""),
+            )
 
         logger.info(
             f"Published post {post_id} to WordPress: "
