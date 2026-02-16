@@ -12,6 +12,7 @@ import { Loader2, Lock, Mail } from 'lucide-react';
 import { authService } from '../services/authService';
 import { AuthLayout } from '../components/auth';
 import { Banner, FormField } from '../components/common';
+import { AccessibleButton } from '../components/AccessibleButton';
 
 export function ForgotPasswordPage() {
   // === STATE ===
@@ -74,7 +75,7 @@ export function ForgotPasswordPage() {
                 setSent(false);
                 setEmail('');
               }}
-              className="btn btn-outline w-full"
+              className="w-full px-4 py-3 text-sm font-semibold rounded-lg border border-gray-300 text-gray-700 hover:bg-gray-50 transition-colors"
               aria-label="Try a different email address"
             >
               Try Different Email
@@ -82,15 +83,15 @@ export function ForgotPasswordPage() {
 
             <Link
               to="/login"
-              className="btn btn-primary w-full text-center bg-primary-600 hover:bg-primary-700 dark:bg-primary-700 dark:hover:bg-primary-600 focus:ring-primary-500 text-white"
+              className="w-full px-4 py-3 text-sm font-semibold text-center rounded-lg bg-primary-600 hover:bg-primary-700 text-white transition-colors"
             >
               Back to Login
             </Link>
           </div>
 
           {/* Security note */}
-          <div className="mt-6 pt-6 border-t border-gray-200 dark:border-gray-700">
-            <p className="flex items-center justify-center gap-2 text-xs text-gray-500 dark:text-gray-400">
+          <div className="mt-6 pt-6 border-t border-gray-200">
+            <p className="flex items-center justify-center gap-2 text-xs text-gray-500">
               <Lock className="h-3 w-3" />
               <span>Reset links expire after 1 hour for security</span>
             </p>
@@ -133,10 +134,12 @@ export function ForgotPasswordPage() {
         )}
 
         {/* Submit button */}
-        <button
+        <AccessibleButton
           type="submit"
+          variant="primary"
+          size="lg"
           disabled={loading}
-          className="btn btn-primary w-full text-base font-semibold bg-primary-600 hover:bg-primary-700 dark:bg-primary-700 dark:hover:bg-primary-600 focus:ring-primary-500 text-white"
+          className="w-full"
         >
           {loading ? (
             <div className="flex items-center justify-center gap-2">
@@ -146,16 +149,16 @@ export function ForgotPasswordPage() {
           ) : (
             'Send Reset Link'
           )}
-        </button>
+        </AccessibleButton>
       </form>
 
       {/* Login link */}
       <div className="mt-6 text-center">
-        <p className="text-sm text-gray-600 dark:text-gray-400">
+        <p className="text-sm text-gray-500">
           Remember your password?{' '}
           <Link
             to="/login"
-            className="font-semibold text-primary-600 dark:text-primary-400 hover:text-primary-700 dark:hover:text-primary-300 transition-colors"
+            className="font-semibold text-primary-600 hover:text-primary-700 transition-colors"
           >
             Back to Login
           </Link>
@@ -163,8 +166,8 @@ export function ForgotPasswordPage() {
       </div>
 
       {/* Security note */}
-      <div className="mt-6 pt-6 border-t border-gray-200 dark:border-gray-700">
-        <p className="flex items-center justify-center gap-2 text-xs text-gray-500 dark:text-gray-400">
+      <div className="mt-6 pt-6 border-t border-gray-200">
+        <p className="flex items-center justify-center gap-2 text-xs text-gray-500">
           <Lock className="h-3 w-3" />
           <span>Reset links expire after 1 hour for security</span>
         </p>

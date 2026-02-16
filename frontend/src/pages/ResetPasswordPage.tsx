@@ -12,6 +12,7 @@ import { Loader2, Lock } from 'lucide-react';
 import { authService } from '../services/authService';
 import { AuthLayout, PasswordStrengthMeter } from '../components/auth';
 import { Banner, FormField } from '../components/common';
+import { AccessibleButton } from '../components/AccessibleButton';
 
 export function ResetPasswordPage() {
   // === STATE ===
@@ -104,7 +105,7 @@ export function ResetPasswordPage() {
           actions={
             <Link
               to="/forgot-password"
-              className="btn btn-primary bg-primary-600 hover:bg-primary-700 dark:bg-primary-700 dark:hover:bg-primary-600 focus:ring-primary-500 text-white"
+              className="inline-block px-4 py-2.5 text-sm font-semibold rounded-lg bg-primary-600 hover:bg-primary-700 text-white transition-colors"
             >
               Request New Reset Link
             </Link>
@@ -192,10 +193,12 @@ export function ResetPasswordPage() {
         )}
 
         {/* Submit button */}
-        <button
+        <AccessibleButton
           type="submit"
+          variant="primary"
+          size="lg"
           disabled={loading}
-          className="btn btn-primary w-full text-base font-semibold bg-primary-600 hover:bg-primary-700 dark:bg-primary-700 dark:hover:bg-primary-600 focus:ring-primary-500 text-white"
+          className="w-full"
         >
           {loading ? (
             <div className="flex items-center justify-center gap-2">
@@ -205,15 +208,15 @@ export function ResetPasswordPage() {
           ) : (
             'Reset Password'
           )}
-        </button>
+        </AccessibleButton>
       </form>
 
       {/* Login link */}
-      <p className="mt-6 text-center text-sm text-gray-600 dark:text-gray-400">
+      <p className="mt-6 text-center text-sm text-gray-500">
         Remember your password?{' '}
         <Link
           to="/login"
-          className="font-semibold text-primary-600 dark:text-primary-400 hover:text-primary-700 dark:hover:text-primary-300 transition-colors"
+          className="font-semibold text-primary-600 hover:text-primary-700 transition-colors"
         >
           Back to Login
         </Link>

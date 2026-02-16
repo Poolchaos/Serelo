@@ -386,11 +386,11 @@ export function RegisterPage() {
       </form>
 
       {/* Login link */}
-      <p className="mt-6 text-center text-sm text-gray-600">
+      <p className="mt-6 text-center text-sm text-gray-500">
         Already have an account?{' '}
         <Link
           to="/login"
-          className="font-semibold text-primary-600 hover:text-primary-700 transition-colors min-h-[44px] inline-flex items-center py-3 px-2"
+          className="font-semibold text-primary-600 hover:text-primary-700 transition-colors"
           aria-label="Login to your account"
         >
           Sign in
