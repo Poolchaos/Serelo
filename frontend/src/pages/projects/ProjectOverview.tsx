@@ -7,7 +7,7 @@
  */
 
 import { Link, useOutletContext } from 'react-router-dom';
-import { Sparkles, Table, Link2, FolderOpen, FileText, TrendingUp } from 'lucide-react';
+import { Sparkles, Table, Link2, FolderOpen, FileText, TrendingUp, ArrowRight } from 'lucide-react';
 import { ProjectContextType } from './ProjectLayout';
 
 /**
@@ -155,18 +155,20 @@ export function ProjectOverview() {
             <h2 className="text-lg font-bold text-gray-900">Recent Posts</h2>
             <Link
               to={`/projects/${project.id}/posts`}
-              className="text-sm text-blue-600 hover:text-blue-700 font-medium"
+              className="btn btn-secondary flex items-center gap-1.5 text-sm px-3 py-1.5"
             >
-              View all →
+              View all
+              <ArrowRight className="w-4 h-4" />
             </Link>
           </div>
           <div className="space-y-3">
             {recentPosts.map((post) => (
-              <div
+              <Link
                 key={post.id}
-                className="p-4 border border-gray-200 rounded-lg hover:border-gray-300 hover:shadow-sm transition-all"
+                to={`/posts/${post.id}`}
+                className="block p-4 border border-gray-200 rounded-lg hover:border-primary-300 hover:shadow-sm transition-all cursor-pointer"
               >
-                <h3 className="font-semibold text-gray-900 mb-1">{post.title}</h3>
+                <h3 className="font-semibold text-gray-900 mb-1 hover:text-primary-700">{post.title}</h3>
                 <div className="flex items-center gap-4 text-sm text-gray-500">
                   <span>{post.wordCount?.toLocaleString() || 0} words</span>
                   <span>•</span>
@@ -186,7 +188,7 @@ export function ProjectOverview() {
                     </>
                   )}
                 </div>
-              </div>
+              </Link>
             ))}
           </div>
         </div>

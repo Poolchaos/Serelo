@@ -8,25 +8,7 @@
 
 import { useState, useEffect, useRef } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
-import ReactMarkdown from 'react-markdown';
-import jsPDF from 'jspdf';
-import { Document, Paragraph, TextRun, HeadingLevel, Packer } from 'docx';
-import {
-  Copy,
-  Check,
-  Download,
-  ChevronDown,
-  FileText,
-  Globe,
-  FileCode,
-  Code2,
-  ArrowLeft,
-  FileType,
-  FileSpreadsheet,
-  Send,
-  History,
-  RefreshCw,
-} from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
 import { postService, Post } from '../services/postService';
 import PublisherModal, { PublishData } from '../components/social/PublisherModal';
 import PublishToWordPressModal from '../components/wordpress/PublishToWordPressModal';
@@ -42,13 +24,26 @@ import { BriefFirstBanner } from '../components/posts/BriefFirstBanner';
 import { GenerationConfigDisplay } from '../components/posts/GenerationConfigDisplay';
 import { RegeneratePostModal } from '../components/posts/RegeneratePostModal';
 import { LinkHealthPanel } from '../components/posts/LinkHealthPanel';
-import { BrokenLinkIndicator } from '../components/posts/BrokenLinkIndicator';
-import { PostLinkHealth, LinkValidationResult } from '../services/linkService';
+import { PostActionSidebar } from '../components/posts/PostActionSidebar';
+import { PostContentViewer } from '../components/posts/PostContentViewer';
+import { PostTitleCard } from '../components/posts/PostTitleCard';
+import { PostLinkHealth } from '../services/linkService';
 import { useTextSelection } from '../hooks/useTextSelection';
 import { useFeatureAccess, Feature } from '../hooks/useFeatureAccess';
 import { useUserPlan } from '../hooks/useUserPlan';
 import { UpgradePrompt } from '../components/common/UpgradePrompt';
 import { GenerationLoader } from '../components/common/GenerationLoader';
+import { Layout } from '../components/layout/Layout';
+import {
+  copyContent,
+  copyPlainText,
+  downloadMarkdown,
+  downloadHTML,
+  downloadTXT,
+  copyHTML,
+  downloadPDF,
+  downloadDOCX,
+} from '../utils/postExportUtils';
 import toast from 'react-hot-toast';
 import { logger } from '../utils/logger';
 
@@ -293,415 +288,32 @@ export function PostDetailPage() {
   };
 
   const handleCopyContent = () => {
-    if (post && post.bodyMd) {
-      navigator.clipboard.writeText(post.bodyMd);
+    if (post && copyContent(post)) {
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     }
   };
 
-  const handleDownloadMarkdown = () => {
-    if (post && post.bodyMd) {
-      const blob = new Blob([post.bodyMd], { type: 'text/markdown' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `${post.slug || 'post'}.md`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
-    }
-  };
+  const handleDownloadMarkdown = () => { if (post) downloadMarkdown(post); };
+  const handleDownloadHTML = () => { if (post) downloadHTML(post); };
+  const handleDownloadTXT = () => { if (post) downloadTXT(post); };
 
-  const handleDownloadHTML = () => {
-    if (post && post.bodyMd) {
-      // Convert markdown to basic HTML
-      const htmlContent = `<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>${post.title || 'Untitled Post'}</title>
-    <meta name="description" content="${post.metaDescription || ''}">
-    ${post.keywords ? `<meta name="keywords" content="${post.keywords.join(', ')}">` : ''}
-    <style>
-        body {
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-            line-height: 1.6;
-            max-width: 800px;
-            margin: 0 auto;
-            padding: 2rem;
-            color: #333;
-        }
-        h1, h2, h3 { margin-top: 2rem; margin-bottom: 1rem; }
-        h1 { font-size: 2.5rem; }
-        h2 { font-size: 2rem; }
-        h3 { font-size: 1.5rem; }
-        p { margin-bottom: 1rem; }
-        code { background: #f4f4f4; padding: 0.2rem 0.4rem; border-radius: 3px; }
-        pre { background: #f4f4f4; padding: 1rem; border-radius: 5px; overflow-x: auto; }
-    </style>
-</head>
-<body>
-    <article>
-        <h1>${post.title || 'Untitled Post'}</h1>
-        <div class="content">
-${post.bodyMd.split('\n').map(line => {
-  if (line.startsWith('# ')) return `<h1>${line.substring(2)}</h1>`;
-  if (line.startsWith('## ')) return `<h2>${line.substring(3)}</h2>`;
-  if (line.startsWith('### ')) return `<h3>${line.substring(4)}</h3>`;
-  if (line.trim() === '') return '<br>';
-  return `<p>${line}</p>`;
-}).join('\n')}
-        </div>
-    </article>
-</body>
-</html>`;
-
-      const blob = new Blob([htmlContent], { type: 'text/html' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `${post.slug || 'post'}.html`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
-    }
-  };
-
-  const handleDownloadTXT = () => {
-    if (post && post.bodyMd) {
-      // Strip markdown formatting for plain text
-      const plainText = post.bodyMd
-        .replace(/^#{1,6}\s+/gm, '') // Remove markdown headers
-        .replace(/\*\*/g, '') // Remove bold
-        .replace(/\*/g, '') // Remove italic
-        .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1') // Remove links, keep text
-        .replace(/`/g, ''); // Remove code backticks
-
-      const blob = new Blob([plainText], { type: 'text/plain' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `${post.slug || 'post'}.txt`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
+  const handleCopyPlainText = () => {
+    if (post && copyPlainText(post)) {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
     }
   };
 
   const handleCopyHTML = () => {
-    if (post && post.bodyMd) {
-      // Simple markdown to HTML conversion for copying
-      const htmlContent = post.bodyMd
-        .split('\n')
-        .map(line => {
-          if (line.startsWith('# ')) return `<h1>${line.substring(2)}</h1>`;
-          if (line.startsWith('## ')) return `<h2>${line.substring(3)}</h2>`;
-          if (line.startsWith('### ')) return `<h3>${line.substring(4)}</h3>`;
-          if (line.trim() === '') return '';
-          return `<p>${line}</p>`;
-        })
-        .join('\n');
-
-      navigator.clipboard.writeText(htmlContent);
+    if (post && copyHTML(post)) {
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     }
   };
 
-  const handleDownloadPDF = () => {
-    if (!post || !post.bodyMd) return;
-
-    const doc = new jsPDF();
-    const pageWidth = doc.internal.pageSize.getWidth();
-    const pageHeight = doc.internal.pageSize.getHeight();
-    const margin = 20;
-    const maxLineWidth = pageWidth - (margin * 2);
-    let yPosition = margin;
-
-    // Helper function to add text with word wrapping
-    const addText = (text: string, fontSize: number, fontStyle: 'normal' | 'bold' = 'normal', lineHeight: number = 7) => {
-      doc.setFontSize(fontSize);
-      doc.setFont('helvetica', fontStyle);
-
-      const lines = doc.splitTextToSize(text, maxLineWidth);
-
-      for (const line of lines) {
-        // Check if we need a new page
-        if (yPosition + lineHeight > pageHeight - margin) {
-          doc.addPage();
-          yPosition = margin;
-        }
-
-        doc.text(line, margin, yPosition);
-        yPosition += lineHeight;
-      }
-    };
-
-    // Add title
-    addText(post.title || 'Untitled Post', 20, 'bold', 10);
-    yPosition += 5;
-
-    // Add metadata
-    doc.setFontSize(10);
-    doc.setTextColor(100, 100, 100);
-    doc.text(`Created: ${new Date(post.createdAt).toLocaleDateString()}`, margin, yPosition);
-    yPosition += 6;
-
-    if (post.wordCount > 0) {
-      doc.text(`Word Count: ${post.wordCount}`, margin, yPosition);
-      yPosition += 6;
-    }
-
-    if (post.metaDescription) {
-      doc.text('Description:', margin, yPosition);
-      yPosition += 5;
-      doc.setTextColor(80, 80, 80);
-      addText(post.metaDescription, 9, 'normal', 5);
-      yPosition += 5;
-    }
-
-    // Add separator
-    yPosition += 5;
-    doc.setDrawColor(200, 200, 200);
-    doc.line(margin, yPosition, pageWidth - margin, yPosition);
-    yPosition += 10;
-
-    // Reset text color for content
-    doc.setTextColor(0, 0, 0);
-
-    // Process markdown content
-    const lines = post.bodyMd.split('\n');
-
-    for (const line of lines) {
-      if (line.trim() === '') {
-        yPosition += 4;
-        continue;
-      }
-
-      // Headers
-      if (line.startsWith('### ')) {
-        yPosition += 5;
-        addText(line.substring(4), 14, 'bold', 8);
-        yPosition += 2;
-      } else if (line.startsWith('## ')) {
-        yPosition += 7;
-        addText(line.substring(3), 16, 'bold', 9);
-        yPosition += 3;
-      } else if (line.startsWith('# ')) {
-        yPosition += 10;
-        addText(line.substring(2), 18, 'bold', 10);
-        yPosition += 5;
-      } else {
-        // Regular paragraph text
-        // Strip markdown formatting for PDF
-        const cleanText = line
-          .replace(/\*\*([^*]+)\*\*/g, '$1') // Remove bold
-          .replace(/\*([^*]+)\*/g, '$1') // Remove italic
-          .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1') // Remove links, keep text
-          .replace(/`([^`]+)`/g, '$1'); // Remove code backticks
-
-        addText(cleanText, 11, 'normal', 6);
-      }
-    }
-
-    // Save the PDF
-    doc.save(`${post.slug || 'post'}.pdf`);
-  };
-
-  const handleDownloadDOCX = async () => {
-    if (!post || !post.bodyMd) return;
-
-    const children: Paragraph[] = [];
-
-    // Add title
-    children.push(
-      new Paragraph({
-        text: post.title || 'Untitled Post',
-        heading: HeadingLevel.HEADING_1,
-        spacing: { after: 200 }
-      })
-    );
-
-    // Add metadata
-    const metadataText = [
-      `Created: ${new Date(post.createdAt).toLocaleDateString()}`,
-      post.wordCount > 0 ? `Word Count: ${post.wordCount}` : null,
-    ].filter(Boolean).join(' | ');
-
-    children.push(
-      new Paragraph({
-        children: [
-          new TextRun({
-            text: metadataText,
-            size: 20,
-            color: '666666'
-          })
-        ],
-        spacing: { after: 100 }
-      })
-    );
-
-    // Add meta description if exists
-    if (post.metaDescription) {
-      children.push(
-        new Paragraph({
-          children: [
-            new TextRun({
-              text: 'Description: ',
-              bold: true,
-              size: 22
-            }),
-            new TextRun({
-              text: post.metaDescription,
-              size: 22,
-              color: '555555'
-            })
-          ],
-          spacing: { after: 200 }
-        })
-      );
-    }
-
-    // Add separator (empty paragraph with border)
-    children.push(
-      new Paragraph({
-        text: '',
-        spacing: { after: 200 },
-        border: {
-          bottom: {
-            color: 'CCCCCC',
-            space: 1,
-            style: 'single',
-            size: 6
-          }
-        }
-      })
-    );
-
-    // Process markdown content
-    const lines = post.bodyMd.split('\n');
-
-    for (const line of lines) {
-      if (line.trim() === '') {
-        children.push(new Paragraph({ text: '' }));
-        continue;
-      }
-
-      // Headers
-      if (line.startsWith('### ')) {
-        children.push(
-          new Paragraph({
-            text: line.substring(4),
-            heading: HeadingLevel.HEADING_3,
-            spacing: { before: 200, after: 100 }
-          })
-        );
-      } else if (line.startsWith('## ')) {
-        children.push(
-          new Paragraph({
-            text: line.substring(3),
-            heading: HeadingLevel.HEADING_2,
-            spacing: { before: 300, after: 150 }
-          })
-        );
-      } else if (line.startsWith('# ')) {
-        children.push(
-          new Paragraph({
-            text: line.substring(2),
-            heading: HeadingLevel.HEADING_1,
-            spacing: { before: 400, after: 200 }
-          })
-        );
-      } else {
-        // Regular paragraph - handle bold and italic markdown
-        const textRuns: TextRun[] = [];
-        let remainingText = line;
-
-        // Simple parser for bold (**text**) and italic (*text*)
-        while (remainingText.length > 0) {
-          const boldMatch = remainingText.match(/\*\*([^*]+)\*\*/);
-          const italicMatch = remainingText.match(/(?<!\*)\*(?!\*)([^*]+)\*(?!\*)/);
-          const linkMatch = remainingText.match(/\[([^\]]+)\]\([^)]+\)/);
-          const codeMatch = remainingText.match(/`([^`]+)`/);
-
-          // Find the earliest match
-          const matches = [
-            { type: 'bold', match: boldMatch, index: boldMatch?.index ?? Infinity },
-            { type: 'italic', match: italicMatch, index: italicMatch?.index ?? Infinity },
-            { type: 'link', match: linkMatch, index: linkMatch?.index ?? Infinity },
-            { type: 'code', match: codeMatch, index: codeMatch?.index ?? Infinity }
-          ];
-
-          const earliest = matches.reduce((prev, curr) =>
-            curr.index < prev.index ? curr : prev
-          );
-
-          if (earliest.index === Infinity) {
-            // No more special formatting
-            if (remainingText.length > 0) {
-              textRuns.push(new TextRun({ text: remainingText }));
-            }
-            break;
-          }
-
-          // Add text before the match
-          if (earliest.index > 0) {
-            textRuns.push(new TextRun({ text: remainingText.substring(0, earliest.index) }));
-          }
-
-          // Add formatted text
-          if (earliest.type === 'bold' && earliest.match) {
-            textRuns.push(new TextRun({ text: earliest.match[1], bold: true }));
-            remainingText = remainingText.substring(earliest.index + earliest.match[0].length);
-          } else if (earliest.type === 'italic' && earliest.match) {
-            textRuns.push(new TextRun({ text: earliest.match[1], italics: true }));
-            remainingText = remainingText.substring(earliest.index + earliest.match[0].length);
-          } else if (earliest.type === 'link' && earliest.match) {
-            textRuns.push(new TextRun({ text: earliest.match[1], color: '0000FF', underline: {} }));
-            remainingText = remainingText.substring(earliest.index + earliest.match[0].length);
-          } else if (earliest.type === 'code' && earliest.match) {
-            textRuns.push(new TextRun({
-              text: earliest.match[1],
-              font: 'Courier New',
-              shading: { fill: 'F4F4F4' }
-            }));
-            remainingText = remainingText.substring(earliest.index + earliest.match[0].length);
-          }
-        }
-
-        children.push(
-          new Paragraph({
-            children: textRuns.length > 0 ? textRuns : [new TextRun({ text: line })],
-            spacing: { after: 120 }
-          })
-        );
-      }
-    }
-
-    // Create document
-    const doc = new Document({
-      sections: [{
-        properties: {},
-        children: children
-      }]
-    });
-
-    // Generate and download
-    const blob = await Packer.toBlob(doc);
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `${post.slug || 'post'}.docx`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
-  };
+  const handleDownloadPDF = () => { if (post) downloadPDF(post); };
+  const handleDownloadDOCX = async () => { if (post) await downloadDOCX(post); };
 
   const handlePublish = async (publishData: PublishData) => {
     try {
@@ -807,267 +419,54 @@ ${post.bodyMd.split('\n').map(line => {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-neutral-50 dark:bg-neutral-900 flex items-center justify-center">
-        <p className="text-neutral-600 dark:text-neutral-400">Loading post...</p>
-      </div>
+      <Layout showBreadcrumbs={false}>
+        <div className="flex items-center justify-center py-32">
+          <p className="text-neutral-600 dark:text-neutral-400">Loading post...</p>
+        </div>
+      </Layout>
     );
   }
 
   if (error || !post) {
     return (
-      <div className="min-h-screen bg-neutral-50 dark:bg-neutral-900 flex items-center justify-center">
-        <div className="text-center">
-          <p className="error-text mb-4">{error || 'Post not found'}</p>
-          <Link to="/dashboard" className="btn btn-primary flex items-center justify-center gap-2">
-            <ArrowLeft className="w-4 h-4" />
-            Back to Dashboard
-          </Link>
+      <Layout showBreadcrumbs={false}>
+        <div className="flex items-center justify-center py-32">
+          <div className="text-center">
+            <p className="error-text mb-4">{error || 'Post not found'}</p>
+            <Link to="/dashboard" className="btn btn-primary flex items-center justify-center gap-2">
+              <ArrowLeft className="w-4 h-4" />
+              Back to Dashboard
+            </Link>
+          </div>
         </div>
-      </div>
+      </Layout>
     );
   }
 
   return (
-    <div className="min-h-screen bg-neutral-50 dark:bg-neutral-900">
-      {/* Navigation Bar */}
-      <nav className="bg-white dark:bg-neutral-800 shadow-sm border-b border-neutral-200 dark:border-neutral-700">
-        <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
-          <div className="flex justify-between h-14 sm:h-16">
-            <div className="flex items-center min-w-0">
-              <Link to={`/projects/${post.projectId}`} className="text-primary-600 hover:text-primary-700 dark:text-primary-400 dark:hover:text-primary-300 mr-2 sm:mr-4 flex items-center gap-1 sm:gap-2 flex-shrink-0">
-                <ArrowLeft className="w-4 h-4" />
-                <span className="hidden sm:inline">Back to Project</span>
-                <span className="sm:hidden text-sm">Back</span>
-              </Link>
-              <h1 className="text-base sm:text-xl font-bold text-neutral-900 dark:text-white truncate">Post Details</h1>
-            </div>
-            <div className="flex items-center gap-1 sm:gap-2 md:gap-3">
-              {/* View Mode Toggle - Hidden on mobile and tablet */}
-              <div className="hidden lg:flex rounded-lg border border-neutral-300 dark:border-neutral-600 overflow-hidden">
-                <button
-                  onClick={() => setViewMode('rendered')}
-                  className={`px-3 py-1.5 text-sm font-medium transition-colors ${
-                    viewMode === 'rendered'
-                      ? 'bg-primary-600 text-white dark:bg-primary-500'
-                      : 'bg-white dark:bg-neutral-700 text-neutral-700 dark:text-neutral-200 hover:bg-neutral-50 dark:hover:bg-neutral-600'
-                  }`}
-                >
-                  Rendered
-                </button>
-                <button
-                  onClick={() => setViewMode('markdown')}
-                  className={`px-3 py-1.5 text-sm font-medium transition-colors ${
-                    viewMode === 'markdown'
-                      ? 'bg-primary-600 text-white dark:bg-primary-500'
-                      : 'bg-white dark:bg-neutral-700 text-neutral-700 dark:text-neutral-200 hover:bg-neutral-50 dark:hover:bg-neutral-600'
-                  }`}
-                >
-                  Markdown
-                </button>
-              </div>
-
-              {/* Publish Button */}
-              <button
-                onClick={() => setShowPublisherModal(true)}
-                className="btn btn-primary flex items-center gap-1.5 text-sm px-2.5 py-1.5 sm:px-3 sm:py-2"
-                title="Publish to social media"
-              >
-                <Send className="w-4 h-4" />
-                <span className="hidden md:inline">Publish</span>
-              </button>
-
-              {/* WordPress Publish Button */}
-              <button
-                onClick={() => setShowWordPressModal(true)}
-                className="btn btn-secondary flex items-center gap-1.5 text-sm px-2.5 py-1.5 sm:px-3 sm:py-2"
-                title="Publish to WordPress"
-                data-testid="wordpress-publish-button"
-              >
-                <Globe className="w-4 h-4" />
-                <span className="hidden md:inline">WordPress</span>
-              </button>
-
-              {/* Regenerate Button - Shows upgrade prompt for FREE users */}
-              {post.generationConfig && (
-                <button
-                  onClick={() => setShowRegenerateModal(true)}
-                  className="hidden lg:flex btn btn-secondary items-center gap-1.5 text-sm px-3 py-2"
-                  title="Regenerate with modified settings"
-                >
-                  <RefreshCw className="w-4 h-4" />
-                  Regenerate
-                </button>
-              )}
-
-              {/* Version History Button - Shows upgrade prompt for FREE users */}
-              <button
-                data-testid="versions-button"
-                onClick={() => setShowVersionHistory(true)}
-                className="hidden sm:flex btn btn-secondary items-center gap-1.5 text-sm px-2.5 py-1.5 sm:px-3 sm:py-2"
-                title="View version history"
-                aria-label="View version history"
-              >
-                <History className="w-4 h-4" />
-                <span className="hidden md:inline">Versions</span>
-              </button>
-
-              {/* Export Dropdown */}
-              <div className="relative group">
-                <button className="btn btn-primary flex items-center gap-1.5 text-sm px-2.5 py-1.5 sm:px-3 sm:py-2">
-                  <Download className="w-4 h-4" />
-                  <span className="hidden sm:inline">Export</span>
-                  <ChevronDown className="w-3 h-3 sm:w-4 sm:h-4" />
-                </button>
-
-                {/* Dropdown Menu */}
-                <div className="absolute right-0 mt-2 w-56 bg-white dark:bg-neutral-800 rounded-lg shadow-lg border border-neutral-200 dark:border-neutral-700 opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200 z-10">
-                  <div className="py-2">
-                    <button
-                      onClick={handleDownloadMarkdown}
-                      className="w-full text-left px-4 py-2 hover:bg-neutral-100 dark:hover:bg-neutral-700 flex items-center gap-3"
-                    >
-                      <FileText className="w-5 h-5 text-neutral-600 dark:text-neutral-400" />
-                      <div>
-                        <div className="font-medium text-neutral-900 dark:text-white">Markdown (.md)</div>
-                        <div className="text-xs text-neutral-500 dark:text-neutral-400">GitHub, Dev.to, etc.</div>
-                      </div>
-                    </button>
-
-                    <button
-                      onClick={handleDownloadHTML}
-                      className="w-full text-left px-4 py-2 hover:bg-neutral-100 dark:hover:bg-neutral-700 flex items-center gap-3"
-                    >
-                      <Globe className="w-5 h-5 text-neutral-600 dark:text-neutral-400" />
-                      <div>
-                        <div className="font-medium text-neutral-900 dark:text-white">HTML (.html)</div>
-                        <div className="text-xs text-neutral-500 dark:text-neutral-400">Standalone webpage</div>
-                      </div>
-                    </button>
-
-                    <button
-                      onClick={handleDownloadTXT}
-                      className="w-full text-left px-4 py-2 hover:bg-neutral-100 dark:hover:bg-neutral-700 flex items-center gap-3"
-                    >
-                      <FileCode className="w-5 h-5 text-neutral-600 dark:text-neutral-400" />
-                      <div>
-                        <div className="font-medium text-neutral-900 dark:text-white">Plain Text (.txt)</div>
-                        <div className="text-xs text-neutral-500 dark:text-neutral-400">No formatting</div>
-                      </div>
-                    </button>
-
-                    <div className="border-t border-neutral-200 dark:border-neutral-700 my-2"></div>
-
-                    <button
-                      onClick={handleCopyHTML}
-                      className="w-full text-left px-4 py-2 hover:bg-neutral-100 dark:hover:bg-neutral-700 flex items-center gap-3"
-                    >
-                      <Code2 className="w-5 h-5 text-neutral-600 dark:text-neutral-400" />
-                      <div>
-                        <div className="font-medium text-neutral-900 dark:text-white">Copy as HTML</div>
-                        <div className="text-xs text-neutral-500 dark:text-neutral-400">For rich editors</div>
-                      </div>
-                    </button>
-
-                    <div className="border-t border-neutral-200 dark:border-neutral-700 my-2"></div>
-
-                    <button
-                      onClick={handleDownloadPDF}
-                      className="w-full text-left px-4 py-2 hover:bg-neutral-100 dark:hover:bg-neutral-700 flex items-center gap-3"
-                    >
-                      <FileType className="w-5 h-5 text-neutral-600 dark:text-neutral-400" />
-                      <div>
-                        <div className="font-medium text-neutral-900 dark:text-white">PDF (.pdf)</div>
-                        <div className="text-xs text-neutral-500 dark:text-neutral-400">Portable document</div>
-                      </div>
-                    </button>
-
-                    <button
-                      onClick={handleDownloadDOCX}
-                      className="w-full text-left px-4 py-2 hover:bg-neutral-100 dark:hover:bg-neutral-700 flex items-center gap-3"
-                    >
-                      <FileSpreadsheet className="w-5 h-5 text-neutral-600 dark:text-neutral-400" />
-                      <div>
-                        <div className="font-medium text-neutral-900 dark:text-white">Word (.docx)</div>
-                        <div className="text-xs text-neutral-500 dark:text-neutral-400">Microsoft Word</div>
-                      </div>
-                    </button>
-
-                    <div className="border-t border-neutral-200 dark:border-neutral-700 my-2"></div>
-
-                    <div className="px-4 py-2">
-                      <div className="text-xs text-neutral-400 dark:text-neutral-500 mb-1">Coming Soon:</div>
-                      <div className="text-xs text-neutral-500 dark:text-neutral-400 space-y-1">
-                        <div>• Publish to WordPress</div>
-                        <div>• Cross-post to Medium</div>
-                        <div>• Share to LinkedIn</div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </nav>
-
-      <main className="max-w-5xl mx-auto py-8 sm:px-6 lg:px-8">
-        <div className="px-4 sm:px-0 space-y-8">
-          {/* Post Title and Metadata */}
-          <div className="bg-white dark:bg-neutral-800 shadow-sm rounded-lg border border-neutral-200 dark:border-neutral-700 p-8">
-            <h1 className="text-4xl font-bold text-neutral-900 dark:text-white mb-6 leading-tight">
-              {post.title || 'Untitled Post'}
-            </h1>
-
-            {/* Metadata */}
-            <div className="flex flex-wrap gap-3 mb-6">
-              <span className="px-3 py-1.5 bg-primary-100 dark:bg-primary-900/30 text-primary-700 dark:text-primary-300 rounded-full text-sm font-medium">
-                {post.status}
-              </span>
-              <span className="px-3 py-1.5 bg-neutral-100 dark:bg-neutral-700 text-neutral-700 dark:text-neutral-300 rounded-full text-sm font-medium">
-                {new Date(post.createdAt).toLocaleDateString('en-US', {
-                  year: 'numeric',
-                  month: 'long',
-                  day: 'numeric'
-                })}
-              </span>
-              {post.wordCount > 0 && (
-                <span className="px-3 py-1.5 bg-success-100 dark:bg-success-900/30 text-success-700 dark:text-success-300 rounded-full text-sm font-medium">
-                  {post.wordCount.toLocaleString()} words · {Math.ceil(post.wordCount / 200)} min read
-                </span>
-              )}
-            </div>
-
-            {/* Meta Description */}
-            {post.metaDescription && (
-              <div className="mb-6 p-4 bg-info-50 dark:bg-info-900/20 border-l-4 border-info-500 dark:border-info-400 rounded">
-                <h3 className="font-semibold text-neutral-900 dark:text-white mb-2 text-sm uppercase tracking-wide">
-                  Meta Description
-                </h3>
-                <p className="text-neutral-700 dark:text-neutral-300 leading-relaxed">{post.metaDescription}</p>
-              </div>
-            )}
-
-            {/* Keywords */}
-            {post.keywords && post.keywords.length > 0 && (
-              <div>
-                <h3 className="font-semibold text-neutral-900 dark:text-white mb-3 text-sm uppercase tracking-wide">
-                  Keywords
-                </h3>
-                <div className="flex flex-wrap gap-2">
-                  {post.keywords.map((keyword, index) => (
-                    <span
-                      key={index}
-                      className="px-3 py-1 bg-neutral-100 dark:bg-neutral-700 text-neutral-700 dark:text-neutral-300 rounded-full text-sm font-medium hover:bg-neutral-200 dark:hover:bg-neutral-600 transition-colors"
-                    >
-                      {keyword}
-                    </span>
-                  ))}
-                </div>
-              </div>
+    <Layout
+      showBreadcrumbs
+      customBreadcrumbs={[
+        { label: 'Dashboard', path: '/dashboard' },
+        { label: 'Project', path: `/projects/${post.projectId}` },
+        { label: post.title || 'Post', current: true },
+      ]}
+    >
+      <div className="flex gap-8">
+        {/* Main content */}
+        <div className="flex-1 min-w-0 space-y-8">
+          {/* Mobile action bar (visible below lg) */}
+          <div className="lg:hidden flex flex-wrap items-center gap-2">
+            <button onClick={() => setShowPublisherModal(true)} className="btn btn-primary text-sm px-3 py-1.5">Publish</button>
+            <button onClick={() => setShowWordPressModal(true)} className="btn btn-secondary text-sm px-3 py-1.5" data-testid="wordpress-publish-button">WordPress</button>
+            <button onClick={() => setShowVersionHistory(true)} className="btn btn-secondary text-sm px-3 py-1.5" data-testid="versions-button">Versions</button>
+            {post.generationConfig && (
+              <button onClick={() => setShowRegenerateModal(true)} className="btn btn-secondary text-sm px-3 py-1.5">Regenerate</button>
             )}
           </div>
 
-          {/* SEO Metadata Editor */}
+          <PostTitleCard post={post} />
+
           <SEOMetadataEditor
             postId={post.id}
             postTitle={post.title || ''}
@@ -1075,12 +474,10 @@ ${post.bodyMd.split('\n').map(line => {
             onUpdate={loadPost}
           />
 
-          {/* Brief-First Banner (S3-01: Show when content not source-grounded) */}
           {post.sourceGrounded === false && (
             <BriefFirstBanner topic={post.generationConfig?.topic} />
           )}
 
-          {/* Needs Input Banner (Sprint 2: Source-grounded generation) */}
           {post.needsInput && post.needsInput.length > 0 && (
             <NeedsInputBanner
               markers={post.needsInput}
@@ -1090,189 +487,51 @@ ${post.bodyMd.split('\n').map(line => {
             />
           )}
 
-          {/* Generation Config Display (Post Regeneration Phase 1) */}
           {post.generationConfig && (
             <GenerationConfigDisplay config={post.generationConfig} />
           )}
 
-          {/* Post Content */}
-          <div
-            ref={contentRef}
-            data-testid="post-content"
-            className="bg-white dark:bg-neutral-800 shadow-sm rounded-lg border border-neutral-200 dark:border-neutral-700 p-8 md:p-12 relative"
-          >
-            {/* Copy Button - Top Right Corner */}
-            <button
-              onClick={handleCopyContent}
-              className="absolute top-4 right-4 flex items-center gap-2 px-3 py-2 bg-white dark:bg-neutral-700 border border-neutral-300 dark:border-neutral-600 rounded-md hover:bg-neutral-50 dark:hover:bg-neutral-600 transition-colors shadow-sm"
-              title="Copy content as markdown"
-            >
-              {copied ? (
-                <>
-                  <Check className="w-4 h-4 text-green-600 dark:text-green-400" />
-                  <span className="text-sm font-medium text-green-600 dark:text-green-400">Copied!</span>
-                </>
-              ) : (
-                <>
-                  <Copy className="w-4 h-4 text-neutral-600 dark:text-neutral-400" />
-                  <span className="text-sm font-medium text-neutral-700 dark:text-neutral-300">Copy</span>
-                </>
-              )}
-            </button>
+          <PostContentViewer
+            bodyMd={post.bodyMd || ''}
+            viewMode={viewMode}
+            onViewModeChange={setViewMode}
+            copied={copied}
+            onCopyMarkdown={handleCopyContent}
+            onCopyPlainText={handleCopyPlainText}
+            onCopyHTML={handleCopyHTML}
+            contentRef={contentRef as React.RefObject<HTMLDivElement>}
+            linkHealth={linkHealth}
+          />
 
-            {viewMode === 'rendered' ? (
-              <div className="prose prose-slate dark:prose-invert max-w-none">
-                <ReactMarkdown
-                  components={{
-                    h1: ({ children }) => (
-                      <h1 className="text-3xl font-bold mt-8 mb-4 text-neutral-900 dark:text-white border-b border-neutral-200 dark:border-neutral-700 pb-2">
-                        {children}
-                      </h1>
-                    ),
-                    h2: ({ children }) => (
-                      <h2 className="text-2xl font-bold mt-8 mb-4 text-neutral-900 dark:text-white">
-                        {children}
-                      </h2>
-                    ),
-                    h3: ({ children }) => (
-                      <h3 className="text-xl font-semibold mt-6 mb-3 text-neutral-800 dark:text-neutral-200">
-                        {children}
-                      </h3>
-                    ),
-                    h4: ({ children }) => (
-                      <h4 className="text-lg font-semibold mt-4 mb-2 text-neutral-800 dark:text-neutral-200">
-                        {children}
-                      </h4>
-                    ),
-                    p: ({ children }) => (
-                      <p className="mb-4 text-neutral-700 dark:text-neutral-300 leading-relaxed text-lg">
-                        {children}
-                      </p>
-                    ),
-                    ul: ({ children }) => (
-                      <ul className="list-disc pl-6 mb-6 space-y-2 text-neutral-700 dark:text-neutral-300 text-lg">
-                        {children}
-                      </ul>
-                    ),
-                    ol: ({ children }) => (
-                      <ol className="list-decimal pl-6 mb-6 space-y-2 text-neutral-700 dark:text-neutral-300 text-lg">
-                        {children}
-                      </ol>
-                    ),
-                    li: ({ children }) => (
-                      <li className="leading-relaxed">{children}</li>
-                    ),
-                    strong: ({ children }) => (
-                      <strong className="font-semibold text-neutral-900 dark:text-white">{children}</strong>
-                    ),
-                    em: ({ children }) => (
-                      <em className="italic text-neutral-800 dark:text-neutral-200">{children}</em>
-                    ),
-                    code: ({ children, className }) => {
-                      // Inline code only (no className means inline)
-                      if (!className) {
-                        return (
-                          <code className="bg-primary-50 dark:bg-primary-900/30 text-primary-700 dark:text-primary-300 px-2 py-0.5 rounded text-base font-mono">
-                            {children}
-                          </code>
-                        );
-                      }
-                      // This is part of a code block, render without styling (pre handles it)
-                      return <code className={className}>{children}</code>;
-                    },
-                    pre: ({ children }) => (
-                      <pre className="bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-700 p-4 rounded-lg my-6 overflow-x-auto">
-                        <code className="text-sm text-neutral-800 dark:text-neutral-200 font-mono block">
-                          {children}
-                        </code>
-                      </pre>
-                    ),
-                    blockquote: ({ children }) => (
-                      <blockquote className="border-l-4 border-primary-500 dark:border-primary-400 bg-primary-50 dark:bg-primary-900/20 pl-4 pr-4 py-3 my-6 italic text-neutral-700 dark:text-neutral-300">
-                        {children}
-                      </blockquote>
-                    ),
-                    a: ({ href, children }) => {
-                      // Check if this link is broken
-                      const brokenLink = linkHealth?.validationResults?.find(
-                        (r: LinkValidationResult) => r.url === href && !r.valid
-                      );
-                      const isBroken = !!brokenLink;
-
-                      return (
-                        <span className="inline">
-                          <a
-                            href={href}
-                            className={`font-medium underline ${
-                              isBroken
-                                ? 'text-red-600 dark:text-red-400 decoration-wavy decoration-red-500'
-                                : 'text-primary-600 dark:text-primary-400 hover:text-primary-800 dark:hover:text-primary-300'
-                            }`}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            aria-invalid={isBroken || undefined}
-                            aria-describedby={isBroken ? `link-error-${href?.replace(/[^a-zA-Z0-9]/g, '-')}` : undefined}
-                          >
-                            {children}
-                          </a>
-                          {isBroken && (
-                            <BrokenLinkIndicator
-                              url={href || ''}
-                              error={brokenLink?.errorMessage}
-                              statusCode={brokenLink?.statusCode}
-                              id={`link-error-${href?.replace(/[^a-zA-Z0-9]/g, '-')}`}
-                            />
-                          )}
-                        </span>
-                      );
-                    },
-                    hr: () => (
-                      <hr className="my-8 border-t border-neutral-300 dark:border-neutral-700" />
-                    ),
-                  }}
-                >
-                  {post.bodyMd || 'No content available'}
-                </ReactMarkdown>
-              </div>
-            ) : (
-              <div className="bg-neutral-50 dark:bg-neutral-900 p-6 rounded-lg border border-neutral-200 dark:border-neutral-700">
-                <pre className="text-sm text-neutral-800 dark:text-neutral-200 whitespace-pre-wrap font-mono leading-relaxed">
-                  {post.bodyMd || 'No content available'}
-                </pre>
-              </div>
-            )}
-          </div>
-
-          {/* Needs Input Markers List (Sprint 2: Source-grounded generation) */}
           {post.needsInput && post.needsInput.length > 0 && (
-            <NeedsInputList
-              markers={post.needsInput}
-              onResolve={handleResolveMarker}
-            />
+            <NeedsInputList markers={post.needsInput} onResolve={handleResolveMarker} />
           )}
 
-          {/* SEO Analysis Section */}
           <div className="space-y-4">
-            <SEOAnalysisPanel
-              postId={postId!}
-              initialAnalysis={null}
-            />
-
-            <PremiumSEOAuditButton
-              postId={postId!}
-              onUpgradeClick={() => navigate('/billing')}
-            />
+            <SEOAnalysisPanel postId={postId!} initialAnalysis={null} />
+            <PremiumSEOAuditButton postId={postId!} onUpgradeClick={() => navigate('/billing')} />
           </div>
 
-          {/* Link Health Panel */}
-          <LinkHealthPanel
-            postId={postId!}
-            onHealthChange={setLinkHealth}
-          />
+          <LinkHealthPanel postId={postId!} onHealthChange={setLinkHealth} />
         </div>
-      </main>
 
-      {/* Publisher Modal */}
+        {/* Right sidebar — actions */}
+        <PostActionSidebar
+          post={post}
+          onPublish={() => setShowPublisherModal(true)}
+          onWordPress={() => setShowWordPressModal(true)}
+          onRegenerate={() => setShowRegenerateModal(true)}
+          onVersionHistory={() => setShowVersionHistory(true)}
+          onDownloadMarkdown={handleDownloadMarkdown}
+          onDownloadHTML={handleDownloadHTML}
+          onDownloadTXT={handleDownloadTXT}
+          onCopyHTML={handleCopyHTML}
+          onDownloadPDF={handleDownloadPDF}
+          onDownloadDOCX={handleDownloadDOCX}
+        />
+      </div>
+
+      {/* ── Modals / Overlays ── */}
       <PublisherModal
         isOpen={showPublisherModal}
         onClose={() => setShowPublisherModal(false)}
@@ -1281,18 +540,14 @@ ${post.bodyMd.split('\n').map(line => {
         onPublish={handlePublish}
       />
 
-      {/* WordPress Publish Modal */}
       <PublishToWordPressModal
         isOpen={showWordPressModal}
         onClose={() => setShowWordPressModal(false)}
         postId={postId!}
         postTitle={post.title || 'Untitled Post'}
-        onSuccess={() => {
-          toast.success('Published to WordPress successfully!');
-        }}
+        onSuccess={() => toast.success('Published to WordPress successfully!')}
       />
 
-      {/* Magic Edit Toolbar */}
       {postId && post && (
         <MagicEditToolbar
           selection={selection}
@@ -1303,7 +558,6 @@ ${post.bodyMd.split('\n').map(line => {
         />
       )}
 
-      {/* Version History Panel/Upgrade Prompt */}
       {postId && (
         canRegenerate ? (
           <VersionHistoryPanel
@@ -1345,7 +599,6 @@ ${post.bodyMd.split('\n').map(line => {
         )
       )}
 
-      {/* Regenerate Post Modal/Upgrade Prompt */}
       {post.generationConfig && (
         canRegenerate ? (
           <RegeneratePostModal
@@ -1386,7 +639,6 @@ ${post.bodyMd.split('\n').map(line => {
         )
       )}
 
-      {/* Regeneration Loader */}
       <GenerationLoader
         isOpen={regenerating}
         progress={regenerationProgress}
@@ -1402,6 +654,6 @@ ${post.bodyMd.split('\n').map(line => {
         title="Regenerating Post"
         subtitle="Creating a new version with your updated settings"
       />
-    </div>
+    </Layout>
   );
 }
