@@ -317,6 +317,60 @@ class WordPressService:
             logger.warning(f"Failed to find/create category '{name}': {e}")
             return None
 
+    async def set_rankmath_meta(
+        self,
+        wp_post_id: int,
+        title: str = "",
+        description: str = "",
+        focus_keyword: str = "",
+        canonical_url: str = "",
+    ) -> bool:
+        """Set Rank Math SEO metadata on a WordPress post via Rank Math REST API.
+
+        Uses /rankmath/v1/updateMeta endpoint which is the correct way to set
+        Rank Math data (standard WP post meta field does not work for Rank Math).
+
+        Args:
+            wp_post_id: WordPress post ID
+            title: SEO title
+            description: Meta description
+            focus_keyword: Focus keyword for Rank Math analysis
+            canonical_url: Optional canonical URL
+
+        Returns:
+            True if successful, False otherwise
+        """
+        try:
+            meta = {}
+            if title:
+                meta["rank_math_title"] = title
+            if description:
+                meta["rank_math_description"] = description
+            if focus_keyword:
+                meta["rank_math_focus_keyword"] = focus_keyword
+            if canonical_url:
+                meta["rank_math_canonical_url"] = canonical_url
+
+            if not meta:
+                return True
+
+            async with httpx.AsyncClient(timeout=self.timeout) as client:
+                response = await client.post(
+                    f"{self.connection.site_url}/wp-json/rankmath/v1/updateMeta",
+                    headers=self.headers,
+                    json={
+                        "objectType": "post",
+                        "objectID": wp_post_id,
+                        "meta": meta
+                    }
+                )
+                response.raise_for_status()
+                logger.info(f"Set Rank Math meta on post {wp_post_id}: {list(meta.keys())}")
+                return True
+        except Exception as e:
+            logger.warning(f"Failed to set Rank Math meta on post {wp_post_id}: {e}")
+            return False
+
     async def upload_media(
         self,
         image_data: bytes,
