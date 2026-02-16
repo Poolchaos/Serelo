@@ -234,6 +234,16 @@ export function useUserPlan(): UserPlanData {
     return () => clearInterval(interval);
   }, [user, fetchUsage]);
 
+  // Listen for subscription changes (e.g. after payment verification)
+  useEffect(() => {
+    const handleSubscriptionUpdate = () => {
+      log.info('Subscription updated event received, refetching plan data');
+      refetch();
+    };
+    window.addEventListener('subscription-updated', handleSubscriptionUpdate);
+    return () => window.removeEventListener('subscription-updated', handleSubscriptionUpdate);
+  }, [refetch]);
+
   return {
     subscription,
     usage,

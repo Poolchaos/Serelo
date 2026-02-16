@@ -38,9 +38,14 @@ export function BillingSuccessPage() {
       if (response.ok) {
         setVerificationStatus('success');
         toast.success('Payment successful! Your subscription has been activated.');
+        // Notify other components (e.g. Header) to refresh plan data
+        window.dispatchEvent(new Event('subscription-updated'));
       } else {
         const errorData = await response.json().catch(() => ({}));
-        const errorMessage = errorData.detail || 'Payment verification failed';
+        const detail = errorData.detail;
+        const errorMessage = typeof detail === 'string'
+          ? detail
+          : (detail?.message || 'Payment verification failed');
         setVerificationStatus('failed');
         toast.error(errorMessage);
       }

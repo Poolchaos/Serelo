@@ -520,7 +520,7 @@ async def verify_payment(
                 "$set": {
                     "status": PaymentStatus.SUCCESS,
                     "paid_at": datetime.utcnow(),
-                    "paystack_transaction_id": paystack_data.get("id"),
+                    "paystack_transaction_id": str(paystack_data["id"]) if paystack_data.get("id") is not None else None,
                     "gateway_response": paystack_data.get("gateway_response"),
                     "updated_at": datetime.utcnow()
                 }
@@ -1554,7 +1554,7 @@ async def _handle_payment_success(payment_data: dict):
                     status=PaymentStatus.SUCCESS,
                     plan_type=existing_subscription["plan_type"],
                     paystack_reference=reference,
-                    paystack_transaction_id=payment_data.get("id"),
+                    paystack_transaction_id=str(payment_data["id"]) if payment_data.get("id") is not None else None,
                     paystack_customer_code=customer_code,
                     payment_method=payment_data.get("channel"),
                     gateway_response=payment_data.get("gateway_response"),
@@ -1611,7 +1611,7 @@ async def _handle_payment_success(payment_data: dict):
                 "$set": {
                     "status": PaymentStatus.SUCCESS,
                     "paid_at": datetime.utcnow(),
-                    "paystack_transaction_id": payment_data.get("id"),
+                    "paystack_transaction_id": str(payment_data["id"]) if payment_data.get("id") is not None else None,
                     "gateway_response": payment_data.get("gateway_response"),
                     "payment_method": payment_data.get("channel"),
                     "paystack_customer_code": customer_code,

@@ -3,7 +3,7 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Optional, Any
 
-from pydantic import BaseModel, Field, GetCoreSchemaHandler
+from pydantic import BaseModel, Field, GetCoreSchemaHandler, field_validator
 from pydantic_core import core_schema
 from bson import ObjectId
 
@@ -91,6 +91,14 @@ class PaymentTransaction(BaseModel):
     paystack_reference: Optional[str] = None
     paystack_transaction_id: Optional[str] = None
     paystack_customer_code: Optional[str] = None
+
+    @field_validator('paystack_transaction_id', mode='before')
+    @classmethod
+    def coerce_transaction_id_to_str(cls, v):
+        """Paystack returns transaction ID as int; coerce to str for consistency."""
+        if v is not None:
+            return str(v)
+        return v
 
     # Payment metadata
     payment_method: Optional[str] = None
