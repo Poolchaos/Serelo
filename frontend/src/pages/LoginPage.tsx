@@ -124,7 +124,7 @@ export function LoginPage() {
       <OAuthDivider />
 
       {/* Login Form */}
-      <form onSubmit={handleSubmit} className="space-y-5 mt-6" data-testid="login-form">
+      <form onSubmit={handleSubmit} className="space-y-4 mt-6" data-testid="login-form">
         <FormField
           id="email"
           label="Email Address"
@@ -152,10 +152,10 @@ export function LoginPage() {
         />
 
         {/* Forgot password link */}
-        <div className="flex justify-end">
+        <div className="flex justify-end -mt-1">
           <Link
             to="/forgot-password"
-            className="text-sm font-medium text-primary-600 hover:text-primary-700 transition-colors min-h-[44px] inline-flex items-center py-3 px-2"
+            className="text-sm font-medium text-primary-600 hover:text-primary-700 transition-colors"
             aria-label="Reset your password"
           >
             Forgot password?
@@ -179,7 +179,7 @@ export function LoginPage() {
           variant="primary"
           size="lg"
           disabled={loading}
-          className="w-full"
+          className="w-full !mt-6"
         >
           {loading ? (
             <div className="flex items-center justify-center gap-2">
@@ -193,11 +193,11 @@ export function LoginPage() {
       </form>
 
       {/* Register link */}
-      <p className="mt-6 text-center text-sm text-gray-600">
+      <p className="mt-6 text-center text-sm text-gray-500">
         Don't have an account?{' '}
         <Link
           to="/register"
-          className="font-semibold text-primary-600 hover:text-primary-700 transition-colors min-h-[44px] inline-flex items-center py-3 px-2"
+          className="font-semibold text-primary-600 hover:text-primary-700 transition-colors"
           aria-label="Create a new account"
         >
           Create one now

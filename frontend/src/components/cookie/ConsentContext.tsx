@@ -226,27 +226,27 @@ export function CookieBanner() {
 
   return (
     <div data-testid="cookie-banner" className="fixed bottom-0 inset-x-0 z-50">
-      <div className="max-w-5xl mx-auto m-4 p-4 rounded-lg shadow-lg border bg-white">
-        <div className="flex flex-col md:flex-row items-start md:items-center gap-4">
-          <div className="text-sm text-gray-800">
-            We use cookies to run Serelo and improve your experience. Non‑essential cookies are disabled by default. You can change your choices anytime.
+      <div className="max-w-5xl mx-auto m-4 p-4 sm:p-5 rounded-xl shadow-lg border border-gray-200 bg-white">
+        <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4">
+          <p className="text-sm text-gray-700 leading-relaxed flex-1">
+            We use cookies to run Serelo and improve your experience. Non‑essential cookies are disabled by default. You can change your choices anytime.{' '}
             <button
               onClick={openSettings}
-              className="ml-2 text-blue-700 underline underline-offset-2 hover:text-blue-800"
+              className="text-primary-600 underline underline-offset-2 hover:text-primary-700 font-medium"
             >
               Manage settings
             </button>
-          </div>
-          <div className="ml-auto flex gap-2">
+          </p>
+          <div className="flex gap-2 shrink-0">
             <button
               onClick={rejectAll}
-              className="px-3 py-2 text-sm rounded border border-gray-300 text-gray-700 hover:bg-gray-50"
+              className="whitespace-nowrap px-4 py-2.5 text-sm font-medium rounded-lg border border-gray-300 text-gray-700 hover:bg-gray-50 transition-colors"
             >
               Reject all
             </button>
             <button
               onClick={acceptAll}
-              className="px-3 py-2 text-sm rounded bg-blue-600 text-white hover:bg-blue-700"
+              className="whitespace-nowrap px-4 py-2.5 text-sm font-medium rounded-lg bg-primary-600 text-white hover:bg-primary-700 transition-colors shadow-sm"
             >
               Accept all
             </button>
