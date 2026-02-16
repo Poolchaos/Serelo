@@ -180,7 +180,7 @@ export function SEOAnalysisPanel({
           <button
             onClick={handleEditKeywords}
             disabled={isAnalyzing}
-            className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
+            className="px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
           >
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
@@ -192,7 +192,7 @@ export function SEOAnalysisPanel({
 
       {/* Keyword Editor */}
       {showKeywordEditor && (
-        <div className="mb-6 p-4 bg-blue-50 rounded-lg">
+        <div className="mb-6 p-4 bg-primary-50 rounded-lg">
           <label className="block text-sm font-medium text-gray-700 mb-2">
             Target Keyword
           </label>
@@ -211,8 +211,8 @@ export function SEOAnalysisPanel({
                     onClick={() => handleSuggestedKeyword(keyword)}
                     className={`px-3 py-1 rounded-full text-sm transition-colors ${
                       targetKeyword === keyword
-                        ? 'bg-blue-600 text-white'
-                        : 'bg-white border border-blue-300 text-blue-700 hover:bg-blue-100'
+                        ? 'bg-primary-600 text-white'
+                        : 'bg-white border border-primary-300 text-primary-700 hover:bg-primary-100'
                     }`}
                   >
                     {keyword}
@@ -228,13 +228,13 @@ export function SEOAnalysisPanel({
               value={targetKeyword}
               onChange={(e) => setTargetKeyword(e.target.value)}
               placeholder="e.g., content marketing strategy"
-              className="flex-1 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              className="flex-1 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
               disabled={isAnalyzing}
             />
             <button
               onClick={handleRunAnalysis}
               disabled={isAnalyzing || !targetKeyword.trim()}
-              className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 flex items-center gap-2"
+              className="px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 disabled:opacity-50 flex items-center gap-2"
             >
               {isAnalyzing ? (
                 <>
@@ -322,8 +322,8 @@ export function SEOAnalysisPanel({
 
           {/* Recommendations */}
           {analysis.recommendations.length > 0 && (
-            <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
-              <h4 className="font-semibold text-blue-900 mb-2 flex items-center gap-2">
+            <div className="bg-primary-50 border border-primary-200 rounded-lg p-4">
+              <h4 className="font-semibold text-primary-900 mb-2 flex items-center gap-2">
                 <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
                   <path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clipRule="evenodd" />
                 </svg>
@@ -331,7 +331,7 @@ export function SEOAnalysisPanel({
               </h4>
               <ul className="space-y-2">
                 {analysis.recommendations.map((rec, idx) => (
-                  <li key={idx} className="text-sm text-blue-800">{rec}</li>
+                  <li key={idx} className="text-sm text-primary-800">{rec}</li>
                 ))}
               </ul>
             </div>
@@ -388,7 +388,7 @@ export function SEOAnalysisPanel({
       {/* Loading State */}
       {isLoading && (
         <div className="text-center py-12">
-          <svg className="animate-spin h-8 w-8 mx-auto text-blue-600" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+          <svg className="animate-spin h-8 w-8 mx-auto text-primary-600" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
             <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
             <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
           </svg>

@@ -39,6 +39,7 @@ if ACTIVE_VERSION == "v1_0":
     from .v1_0.outline import get_outline_prompt
     from .v1_0.section import get_section_prompt
     from .v1_0.metadata import get_metadata_prompt
+    from .v1_0.refinement import get_refinement_prompt
 # Future versions can be added here:
 # elif ACTIVE_VERSION == "v1_1":
 #     from .v1_1.system import SYSTEM_PROMPT
@@ -72,5 +73,6 @@ __all__ = [
     "get_outline_prompt",
     "get_section_prompt",
     "get_metadata_prompt",
+    "get_refinement_prompt",
     "get_active_version",
 ]

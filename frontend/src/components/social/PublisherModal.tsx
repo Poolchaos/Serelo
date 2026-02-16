@@ -312,7 +312,7 @@ const PublisherModal: React.FC<PublisherModalProps> = ({
                     onClick={() => setViewMode('accounts')}
                     className={`flex-1 px-4 py-2 text-sm font-medium border-b-2 transition-colors ${
                       viewMode === 'accounts'
-                        ? 'border-blue-600 text-blue-600'
+                        ? 'border-primary-600 text-primary-600'
                         : 'border-transparent text-gray-600 hover:text-gray-900 hover:border-gray-300'
                     }`}
                   >
@@ -326,7 +326,7 @@ const PublisherModal: React.FC<PublisherModalProps> = ({
                       onClick={() => setViewMode('profiles')}
                       className={`flex-1 px-4 py-2 text-sm font-medium border-b-2 transition-colors ${
                         viewMode === 'profiles'
-                          ? 'border-blue-600 text-blue-600'
+                          ? 'border-primary-600 text-primary-600'
                           : 'border-transparent text-gray-600 hover:text-gray-900 hover:border-gray-300'
                       }`}
                     >
@@ -350,7 +350,7 @@ const PublisherModal: React.FC<PublisherModalProps> = ({
                           type="checkbox"
                           checked={selectedAccountIds.includes(account.id)}
                           onChange={() => handleAccountToggle(account.id)}
-                          className="w-4 h-4 text-blue-600 rounded focus:ring-blue-500"
+                          className="w-4 h-4 text-primary-600 rounded focus:ring-primary-500"
                         />
                         {account.profile_image_url && (
                           <img
@@ -381,7 +381,7 @@ const PublisherModal: React.FC<PublisherModalProps> = ({
                         <select
                           value={selectedProfileId}
                           onChange={(e) => handleProfileChange(e.target.value)}
-                          className="w-full px-4 py-2 pr-10 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent appearance-none"
+                          className="w-full px-4 py-2 pr-10 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent appearance-none"
                         >
                           <option value="">Choose a profile...</option>
                           {profiles.map((profile) => (
@@ -399,8 +399,8 @@ const PublisherModal: React.FC<PublisherModalProps> = ({
 
                 {/* Selected Accounts Summary */}
                 {selectedAccounts.length > 0 && (
-                  <div className="mt-4 p-4 bg-blue-50 rounded-lg">
-                    <div className="flex items-center gap-2 text-sm text-blue-800 mb-2">
+                  <div className="mt-4 p-4 bg-primary-50 rounded-lg">
+                    <div className="flex items-center gap-2 text-sm text-primary-800 mb-2">
                       <Users className="w-4 h-4" />
                       <span className="font-medium">
                         Publishing to {selectedAccounts.length} account
@@ -436,16 +436,16 @@ const PublisherModal: React.FC<PublisherModalProps> = ({
 
             <div className="space-y-3">
               {/* Publish Now */}
-              <label className="flex items-start gap-3 p-4 border-2 border-gray-200 rounded-lg cursor-pointer hover:border-blue-300 transition-colors">
+              <label className="flex items-start gap-3 p-4 border-2 border-gray-200 rounded-lg cursor-pointer hover:border-primary-300 transition-colors">
                 <input
                   type="radio"
                   checked={publishNow}
                   onChange={() => setPublishNow(true)}
-                  className="mt-1 w-4 h-4 text-blue-600 focus:ring-blue-500"
+                  className="mt-1 w-4 h-4 text-primary-600 focus:ring-primary-500"
                 />
                 <div className="flex-1">
                   <div className="flex items-center gap-2 font-medium text-gray-900">
-                    <Send className="w-5 h-5 text-blue-600" />
+                    <Send className="w-5 h-5 text-primary-600" />
                     Publish Now
                   </div>
                   <p className="text-sm text-gray-600 mt-1">
@@ -455,12 +455,12 @@ const PublisherModal: React.FC<PublisherModalProps> = ({
               </label>
 
               {/* Schedule for Later */}
-              <label className="flex items-start gap-3 p-4 border-2 border-gray-200 rounded-lg cursor-pointer hover:border-blue-300 transition-colors">
+              <label className="flex items-start gap-3 p-4 border-2 border-gray-200 rounded-lg cursor-pointer hover:border-primary-300 transition-colors">
                 <input
                   type="radio"
                   checked={!publishNow}
                   onChange={() => setPublishNow(false)}
-                  className="mt-1 w-4 h-4 text-blue-600 focus:ring-blue-500"
+                  className="mt-1 w-4 h-4 text-primary-600 focus:ring-primary-500"
                 />
                 <div className="flex-1">
                   <div className="flex items-center gap-2 font-medium text-gray-900">
@@ -482,7 +482,7 @@ const PublisherModal: React.FC<PublisherModalProps> = ({
                           value={scheduleDate}
                           onChange={(e) => setScheduleDate(e.target.value)}
                           min={new Date().toISOString().split('T')[0]}
-                          className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                          className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
                         />
                       </div>
                       <div>
@@ -493,7 +493,7 @@ const PublisherModal: React.FC<PublisherModalProps> = ({
                           type="time"
                           value={scheduleTime}
                           onChange={(e) => setScheduleTime(e.target.value)}
-                          className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                          className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
                         />
                       </div>
                     </div>
@@ -516,7 +516,7 @@ const PublisherModal: React.FC<PublisherModalProps> = ({
           <button
             onClick={handlePublish}
             disabled={loading || selectedAccountIds.length === 0}
-            className="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
+            className="px-6 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
           >
             {loading ? (
               <>

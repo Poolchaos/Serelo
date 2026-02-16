@@ -323,12 +323,22 @@ export function ProjectDetailPage() {
       // No polling - SSE events will update progress and completion!
       log.debug('Post generation started', { jobId: response.jobId });
 
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Failed to generate post');
-      setGenerating(false);
-      setProgress(0);
-      setProgressMessage('');
-      setGenerationStartTime(null);
+    } catch (err: unknown) {
+      // Handle 409 — an existing generation is already in progress
+      const axiosErr = err as { response?: { status?: number; data?: { detail?: { jobId?: string } } } };
+      if (axiosErr?.response?.status === 409 && axiosErr.response.data?.detail?.jobId) {
+        const existingJobId = axiosErr.response.data.detail.jobId;
+        setActiveJobId(existingJobId);
+        setProgress(0);
+        setProgressMessage('Resuming existing generation...');
+        toast.success('A generation is already in progress — resuming tracking', { duration: 3000 });
+      } else {
+        toast.error(err instanceof Error ? err.message : 'Failed to generate post');
+        setGenerating(false);
+        setProgress(0);
+        setProgressMessage('');
+        setGenerationStartTime(null);
+      }
     }
   };
 

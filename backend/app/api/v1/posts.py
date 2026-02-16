@@ -138,14 +138,22 @@ async def create_post_generation(
                 logger.warning(f"Blocking generation: job {active_job['_id']} is still active (age: {job_age.total_seconds():.1f}s < 600s)")
                 raise HTTPException(
                     status_code=status.HTTP_409_CONFLICT,
-                    detail=f"A post is already being generated for this project. Job ID: {str(active_job['_id'])}, Age: {job_age.total_seconds():.0f}s"
+                    detail={
+                        "message": "A post is already being generated for this project.",
+                        "jobId": str(active_job['_id']),
+                        "age": int(job_age.total_seconds()),
+                    }
                 )
         else:
             # No createdAt field - shouldn't happen, but treat as active
             logger.error(f"Job {active_job['_id']} has no createdAt field - treating as active. Status: {active_job['status']}")
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
-                detail=f"A post is already being generated for this project. Job ID: {str(active_job['_id'])} (no timestamp)"
+                detail={
+                    "message": "A post is already being generated for this project.",
+                    "jobId": str(active_job['_id']),
+                    "age": 0,
+                }
             )
 
     # Validate voice preset
@@ -2719,7 +2727,7 @@ async def get_post_seo_analysis(
 
     return {
         "postId": post_id,
-        "internalAnalysis": post.get("internalSeoAnalysis"),
+        "analysis": post.get("internalSeoAnalysis"),
         "premiumAudit": post.get("premiumSeoAudit")
     }
 
