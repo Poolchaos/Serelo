@@ -2094,25 +2094,19 @@ def generate_post(
 
                 post_title = outline["h1"]
 
-                # Use the LLM-generated focusKeyword as target keyword (much better
-                # than extract_keywords_from_title which just picks first words).
-                # Fall back to extraction only if focusKeyword is empty/missing.
-                focus_kw = metadata_result.get("focus_keyword", "").strip()
-                if focus_kw:
-                    seo_target_keyword = focus_kw
-                    logger.info(f"Using LLM-generated focus keyword: '{seo_target_keyword}'")
-                else:
-                    seo_suggested_keywords = extract_keywords_from_title(post_title)
-                    seo_target_keyword = seo_suggested_keywords[0] if seo_suggested_keywords else post_title
-                    logger.info(f"Using extracted keyword (no focus keyword): '{seo_target_keyword}'")
+                # Use short extracted keywords for density analysis (these
+                # are 1-2 word phrases that actually appear in the body text).
+                # The LLM focusKeyword is great for SEO meta tags but too long
+                # for density measurement (e.g. "skills before AI disrupts career"
+                # won't appear verbatim in the body → score 0).
+                seo_suggested_keywords = extract_keywords_from_title(post_title)
+                seo_target_keyword = seo_suggested_keywords[0] if seo_suggested_keywords else post_title
+                logger.info(f"Using extracted keyword for density: '{seo_target_keyword}' from title: '{post_title}'")
 
-                # Build suggested keywords for user reference:
-                # Start with the focusKeyword (best), then add title-extracted ones
-                extracted_kws = extract_keywords_from_title(post_title)
-                seo_suggested_keywords = []
-                if focus_kw and focus_kw.lower() not in [k.lower() for k in extracted_kws]:
-                    seo_suggested_keywords.append(focus_kw)
-                seo_suggested_keywords.extend(extracted_kws)
+                # Include the LLM focusKeyword in suggestions for the user
+                focus_kw = metadata_result.get("focus_keyword", "").strip()
+                if focus_kw and focus_kw.lower() not in [k.lower() for k in seo_suggested_keywords]:
+                    seo_suggested_keywords.insert(0, focus_kw)
 
                 analyzer = get_seo_analyzer()
                 seo_analysis_result = analyzer.analyze(
