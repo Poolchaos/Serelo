@@ -457,7 +457,7 @@ export function PostDetailPage() {
         <div className="flex-1 min-w-0 space-y-8">
           {/* Mobile action bar (visible below lg) */}
           <div className="lg:hidden flex flex-wrap items-center gap-2">
-            <button onClick={() => setShowPublisherModal(true)} className="btn btn-primary text-sm px-3 py-1.5">Publish</button>
+            <button onClick={() => setShowPublisherModal(true)} className="btn btn-primary text-sm px-3 py-1.5">Social Media</button>
             <button onClick={() => setShowWordPressModal(true)} className="btn btn-secondary text-sm px-3 py-1.5" data-testid="wordpress-publish-button">WordPress</button>
             <button onClick={() => setShowVersionHistory(true)} className="btn btn-secondary text-sm px-3 py-1.5" data-testid="versions-button">Versions</button>
             {post.generationConfig && (

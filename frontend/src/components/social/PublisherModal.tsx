@@ -30,6 +30,7 @@ import {
   socialMediaService
 } from '../../services/socialMediaService';
 import { Skeleton } from '../common/Skeleton';
+import { stripMarkdownForSocial } from '../../utils/postExportUtils';
 import { logger } from '../../utils/logger';
 
 const log = logger.child({ component: 'PublisherModal' });
@@ -57,6 +58,8 @@ const PublisherModal: React.FC<PublisherModalProps> = ({
   postTitle,
   onPublish,
 }) => {
+  // Strip markdown for social media platforms (LinkedIn, Facebook, etc. don't render markdown)
+  const socialContent = React.useMemo(() => stripMarkdownForSocial(content), [content]);
   const [connectedAccounts, setConnectedAccounts] = useState<ConnectedAccount[]>([]);
   const [profiles, setProfiles] = useState<PublishingProfile[]>([]);
   const [viewMode, setViewMode] = useState<'accounts' | 'profiles'>('accounts');
@@ -179,7 +182,7 @@ const PublisherModal: React.FC<PublisherModalProps> = ({
       setLoading(true);
 
       const publishData: PublishData = {
-        content,
+        content: socialContent,
         profileId: selectedProfileId || undefined,
         accountIds: selectedAccountIds,
         publishNow,
@@ -233,13 +236,17 @@ const PublisherModal: React.FC<PublisherModalProps> = ({
           {/* Content Preview */}
           <div>
             <h3 className="text-lg font-semibold text-gray-900 mb-3">Content Preview</h3>
+            <p className="text-xs text-gray-500 mb-2 flex items-center gap-1">
+              <span className="inline-block w-2 h-2 bg-green-500 rounded-full"></span>
+              Formatted for social media — markdown has been removed
+            </p>
             <div className="bg-gray-50 rounded-lg p-4 max-h-64 overflow-y-auto">
               <pre className="whitespace-pre-wrap text-sm text-gray-700 font-sans">
-                {content}
+                {socialContent}
               </pre>
             </div>
             <p className="text-sm text-gray-500 mt-2">
-              {content.length} characters
+              {socialContent.length} characters
             </p>
           </div>
 

@@ -21,6 +21,38 @@ function downloadBlob(blob: Blob, filename: string) {
   URL.revokeObjectURL(url);
 }
 
+/**
+ * Strip markdown formatting for social media platforms.
+ * Removes headings, bold/italic markers, links, code blocks, images, etc.
+ * Platforms like LinkedIn and Facebook do not render markdown.
+ */
+export function stripMarkdownForSocial(markdown: string): string {
+  return markdown
+    // Remove code blocks (``` ... ```)
+    .replace(/```[\s\S]*?```/g, '')
+    // Remove headings – keep text
+    .replace(/^#{1,6}\s+/gm, '')
+    // Remove images ![alt](url)
+    .replace(/!\[([^\]]*)\]\([^)]+\)/g, '')
+    // Convert links [text](url) → text
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+    // Remove bold **text** / __text__
+    .replace(/\*\*([^*]+)\*\*/g, '$1')
+    .replace(/__([^_]+)__/g, '$1')
+    // Remove italic *text* / _text_
+    .replace(/\*([^*]+)\*/g, '$1')
+    .replace(/(?<![\w])_([^_]+)_(?![\w])/g, '$1')
+    // Remove inline code
+    .replace(/`([^`]+)`/g, '$1')
+    // Convert bullet lists to • 
+    .replace(/^[\s]*[-*+]\s+/gm, '• ')
+    // Remove horizontal rules
+    .replace(/^[-*_]{3,}$/gm, '')
+    // Collapse 3+ blank lines to 2
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
 /** Copy content as raw markdown. Returns `true` on success. */
 export function copyContent(post: Post): boolean {
   if (!post.bodyMd) return false;

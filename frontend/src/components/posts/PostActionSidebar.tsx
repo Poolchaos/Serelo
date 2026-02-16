@@ -10,6 +10,7 @@ import { useState } from 'react';
 import {
   Send,
   Globe,
+  Share2,
   RefreshCw,
   History,
   Download,
@@ -50,6 +51,7 @@ export function PostActionSidebar({
   onDownloadDOCX,
 }: PostActionSidebarProps) {
   const [exportOpen, setExportOpen] = useState(false);
+  const [publishOpen, setPublishOpen] = useState(false);
 
   return (
     <aside className="hidden lg:block w-56 flex-shrink-0">
@@ -60,24 +62,49 @@ export function PostActionSidebar({
             Actions
           </h3>
 
-          <button
-            onClick={onPublish}
-            className="w-full btn btn-primary flex items-center gap-2 text-sm px-3 py-2 justify-center"
-            title="Publish to social media"
-          >
-            <Send className="w-4 h-4" />
-            Publish
-          </button>
+          {/* Unified Publish dropdown */}
+          <div className="relative">
+            <button
+              onClick={() => setPublishOpen(!publishOpen)}
+              className="w-full btn btn-primary flex items-center gap-2 text-sm px-3 py-2 justify-center"
+              title="Publish your post"
+            >
+              <Send className="w-4 h-4" />
+              Publish
+              <ChevronDown className={`w-3 h-3 transition-transform ${publishOpen ? 'rotate-180' : ''}`} />
+            </button>
 
-          <button
-            onClick={onWordPress}
-            className="w-full btn btn-secondary flex items-center gap-2 text-sm px-3 py-2 justify-center"
-            title="Publish to WordPress"
-            data-testid="wordpress-publish-button"
-          >
-            <Globe className="w-4 h-4" />
-            WordPress
-          </button>
+            {publishOpen && (
+              <>
+                {/* Backdrop */}
+                <div className="fixed inset-0 z-10" onClick={() => setPublishOpen(false)} />
+                <div className="absolute left-0 right-0 mt-1 bg-white dark:bg-neutral-800 rounded-lg border border-neutral-200 dark:border-neutral-700 shadow-lg z-20 overflow-hidden">
+                  <button
+                    onClick={() => { setPublishOpen(false); onPublish(); }}
+                    className="w-full text-left px-3 py-2.5 hover:bg-neutral-100 dark:hover:bg-neutral-700 flex items-center gap-2.5 transition-colors"
+                  >
+                    <Share2 className="w-4 h-4 text-primary-600" />
+                    <div>
+                      <div className="text-sm font-medium text-neutral-900 dark:text-white">Social Media</div>
+                      <div className="text-xs text-neutral-500 dark:text-neutral-400">LinkedIn, Facebook, etc.</div>
+                    </div>
+                  </button>
+                  <div className="border-t border-neutral-200 dark:border-neutral-700" />
+                  <button
+                    onClick={() => { setPublishOpen(false); onWordPress(); }}
+                    className="w-full text-left px-3 py-2.5 hover:bg-neutral-100 dark:hover:bg-neutral-700 flex items-center gap-2.5 transition-colors"
+                    data-testid="wordpress-publish-button"
+                  >
+                    <Globe className="w-4 h-4 text-primary-600" />
+                    <div>
+                      <div className="text-sm font-medium text-neutral-900 dark:text-white">WordPress</div>
+                      <div className="text-xs text-neutral-500 dark:text-neutral-400">Blog or website</div>
+                    </div>
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
 
           {post.generationConfig && (
             <button
