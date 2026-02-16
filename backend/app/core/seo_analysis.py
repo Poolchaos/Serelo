@@ -220,10 +220,10 @@ class SEOAnalyzer:
 
         # Calculate overall score (weighted average)
         overall_score = (
-            readability_score * 0.30 +
-            keyword_score * 0.25 +
+            readability_score * 0.25 +
+            keyword_score * 0.35 +
             structure_score * 0.25 +
-            length_score * 0.20
+            length_score * 0.15
         )
 
         # Generate recommendations
@@ -578,12 +578,12 @@ class SEOAnalyzer:
         # Readability recommendations
         if flesch_score < 60:
             recommendations.append(
-                "🎯 Improve readability: Use shorter sentences and simpler words. "
+                "Improve readability: Use shorter sentences and simpler words. "
                 "Target reading level: 8th-9th grade."
             )
         elif flesch_score > 80:
             recommendations.append(
-                "📚 Consider adding more depth: Your content is very simple. "
+                "Consider adding more depth: Your content is very simple. "
                 "Add technical details or examples for credibility."
             )
 
@@ -591,29 +591,29 @@ class SEOAnalyzer:
         if target_keyword:
             if not keyword_metrics["in_title"]:
                 warnings.append(
-                    f"⚠️ Target keyword '{target_keyword}' is missing from the title. "
+                    f"Target keyword '{target_keyword}' is missing from the title. "
                     "This is critical for SEO."
                 )
 
             if not keyword_metrics["in_first_para"]:
                 recommendations.append(
-                    f"💡 Add '{target_keyword}' to the first paragraph for better keyword prominence."
+                    f"Add '{target_keyword}' to the first paragraph for better keyword prominence."
                 )
 
             if keyword_metrics["in_headings"] == 0:
                 recommendations.append(
-                    f"📌 Include '{target_keyword}' in at least one H2 or H3 heading."
+                    f"Include '{target_keyword}' in at least one H2 or H3 heading."
                 )
 
             density = keyword_metrics["density"]
             if density < 0.5:
                 recommendations.append(
-                    f"🔍 Keyword density is low ({density:.2f}%). "
+                    f"Keyword density is low ({density:.2f}%). "
                     f"Consider using '{target_keyword}' {2-keyword_metrics['count']} more times naturally."
                 )
             elif density > 2.5:
                 warnings.append(
-                    f"⚠️ Keyword density is high ({density:.2f}%). "
+                    f"Keyword density is high ({density:.2f}%). "
                     "Reduce keyword usage to avoid appearing spammy."
                 )
 
@@ -623,32 +623,32 @@ class SEOAnalyzer:
 
         if word_count > 500 and h2_count == 0:
             warnings.append(
-                "⚠️ No H2 headings found. Add clear section headings to improve structure."
+                "No H2 headings found. Add clear section headings to improve structure."
             )
         elif word_count > 500 and h2_count == 1:
             recommendations.append(
-                "📝 Add 1-2 more H2 headings to break content into logical sections."
+                "Add 1-2 more H2 headings to break content into logical sections."
             )
 
         if heading_count.get("h1", 0) > 1:
             warnings.append(
-                "⚠️ Multiple H1 headings detected. Use only one H1 (usually the title)."
+                "Multiple H1 headings detected. Use only one H1 (usually the title)."
             )
 
         # Length recommendations
         if word_count < 300:
             warnings.append(
-                f"⚠️ Content is too short ({word_count} words). "
+                f"Content is too short ({word_count} words). "
                 "Aim for at least 600 words for better SEO."
             )
         elif word_count < 600:
             recommendations.append(
-                f"📏 Content length is {word_count} words. "
+                f"Content length is {word_count} words. "
                 "Consider expanding to 800-1000 words for better depth."
             )
         elif word_count > 3000:
             recommendations.append(
-                "📚 Very long content (3000+ words). "
+                "Very long content (3000+ words). "
                 "Consider breaking into a series or adding a table of contents."
             )
 
@@ -656,7 +656,7 @@ class SEOAnalyzer:
         avg_sentence_length = word_count / sentence_count if sentence_count > 0 else 0
         if avg_sentence_length > 25:
             recommendations.append(
-                "✂️ Average sentence length is high. Break long sentences for better readability."
+                "Average sentence length is high. Break long sentences for better readability."
             )
 
         # Paragraph density
@@ -664,13 +664,13 @@ class SEOAnalyzer:
             words_per_para = word_count / paragraph_count
             if words_per_para > 300:
                 recommendations.append(
-                    "📄 Paragraphs are too long. Break them up for better scannability."
+                    "Paragraphs are too long. Break them up for better scannability."
                 )
 
         # If everything looks good
         if not recommendations and not warnings:
             recommendations.append(
-                "✅ Excellent! Your content follows SEO best practices."
+                "Excellent! Your content follows SEO best practices."
             )
 
         return recommendations, warnings
