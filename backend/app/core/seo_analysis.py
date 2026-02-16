@@ -220,10 +220,10 @@ class SEOAnalyzer:
 
         # Calculate overall score (weighted average)
         overall_score = (
-            readability_score * 0.25 +
-            keyword_score * 0.35 +
+            readability_score * 0.30 +
+            keyword_score * 0.25 +
             structure_score * 0.25 +
-            length_score * 0.15
+            length_score * 0.20
         )
 
         # Generate recommendations
@@ -395,7 +395,10 @@ class SEOAnalyzer:
 
         Target: 60-80 (Standard to Fairly Easy) = optimal
         Above 80 = may be too simple
-        Below 60 = may be too complex
+        Below 60 = may be too complex (but B2B content naturally scores 30-50)
+
+        Uses 1.0x penalty per point below 60 (softened for professional/B2B content
+        which inherently uses multi-syllable domain vocabulary).
         """
         if 60 <= flesch_score <= 80:
             # Optimal range
@@ -405,9 +408,9 @@ class SEOAnalyzer:
             excess = flesch_score - 80
             return max(80.0, 100.0 - (excess * 0.5))
         else:
-            # Too complex - linear penalty
+            # Too complex - linear penalty (1.0x, softened for B2B content)
             deficit = 60 - flesch_score
-            return max(0.0, 100.0 - (deficit * 1.5))
+            return max(0.0, 100.0 - (deficit * 1.0))
 
     def _calculate_structure_score(
         self, heading_count: Dict[str, int], paragraph_count: int, word_count: int

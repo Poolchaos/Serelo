@@ -44,7 +44,7 @@ export function stripMarkdownForSocial(markdown: string): string {
     .replace(/(?<![\w])_([^_]+)_(?![\w])/g, '$1')
     // Remove inline code
     .replace(/`([^`]+)`/g, '$1')
-    // Convert bullet lists to • 
+    // Convert bullet lists to •
     .replace(/^[\s]*[-*+]\s+/gm, '• ')
     // Remove horizontal rules
     .replace(/^[-*_]{3,}$/gm, '')

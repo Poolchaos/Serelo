@@ -18,6 +18,7 @@ from .system import SYSTEM_PROMPT
 from .outline import get_outline_prompt
 from .section import get_section_prompt
 from .metadata import get_metadata_prompt
+from .refinement import get_refinement_prompt
 
 __all__ = [
     "SYSTEM_PROMPT",

@@ -290,7 +290,7 @@ Follow these instructions precisely while maintaining the structure and requirem
 
     # Voice-specific section drafting guidance
     voice_section_guidance = {
-        "Professional": "Maintain formal tone throughout. Use third-person. Include data/statistics. Structure: claim → evidence → implication.",
+        "Professional": "Clear, authoritative tone. Use third-person. Include data/statistics where available. Keep sentences to 15-20 words. Use plain language — replace jargon with simpler alternatives ('use' not 'utilize', 'help' not 'facilitate'). One idea per sentence.",
         "Casual": "Write like talking to a friend. Use 'you' frequently. Include relatable examples. Ask rhetorical questions. Keep paragraphs short (2-3 sentences).",
         "Witty": "Start with a clever hook or wordplay. Include 1-2 pop culture references or puns. Balance humor with substance. Don't force jokes—be naturally playful.",
         "Technical": "Include code snippets or technical examples. Use precise terminology. Add 'Note:' or 'Important:' callouts for key technical points. Assume expert-level audience.",
@@ -324,6 +324,13 @@ Follow these instructions precisely while maintaining the structure and requirem
 **Level**: {heading_level}
 **Voice**: {voice}
 **Word Budget**: {words_range} words (STRICT LIMIT - do not exceed)
+
+**READABILITY GUIDELINES**:
+- Keep sentences to 15-20 words on average. Avoid sentences over 25 words.
+- Use active voice: "The team built X" not "X was built by the team"
+- One idea per sentence. Split compound sentences into two.
+- Keep paragraphs to 2-4 sentences
+- Use plain language where possible, but domain-specific terms are fine when they add precision
 
 {sources_section}
 {source_grounding_section}

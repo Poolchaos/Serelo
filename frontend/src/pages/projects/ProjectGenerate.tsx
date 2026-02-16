@@ -339,9 +339,20 @@ export function ProjectGenerate() {
       setActiveJobId(response.jobId);
 
       // Don't reset form yet - wait for completion
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Failed to generate post');
-      resetGenerationState();
+    } catch (err: unknown) {
+      // Handle 409 — an existing generation is already in progress
+      const axiosErr = err as { response?: { status?: number; data?: { detail?: { jobId?: string; message?: string } } } };
+      if (axiosErr?.response?.status === 409 && axiosErr.response.data?.detail?.jobId) {
+        const existingJobId = axiosErr.response.data.detail.jobId;
+        setActiveJobId(existingJobId);
+        // Keep generating=true — the SSE listener will pick up events
+        setProgress(0);
+        setProgressMessage('Resuming existing generation...');
+        toast.success('A generation is already in progress — resuming tracking', { duration: 3000 });
+      } else {
+        toast.error(err instanceof Error ? err.message : 'Failed to generate post');
+        resetGenerationState();
+      }
     }
   };
 
