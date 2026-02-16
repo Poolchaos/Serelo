@@ -41,6 +41,7 @@ export interface SEOMetadata {
   metaDescription?: string;
   urlSlug?: string;
   focusKeyword?: string;
+  canonicalUrl?: string;                 // Full canonical URL
   ogJson?: Record<string, string>;      // Open Graph metadata
   twitterJson?: Record<string, string>; // Twitter Card metadata
   schemaJson?: Record<string, unknown>; // Schema.org JSON-LD

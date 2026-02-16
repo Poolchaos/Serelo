@@ -41,6 +41,9 @@ import { NeedsInputList } from '../components/posts/NeedsInputList';
 import { BriefFirstBanner } from '../components/posts/BriefFirstBanner';
 import { GenerationConfigDisplay } from '../components/posts/GenerationConfigDisplay';
 import { RegeneratePostModal } from '../components/posts/RegeneratePostModal';
+import { LinkHealthPanel } from '../components/posts/LinkHealthPanel';
+import { BrokenLinkIndicator } from '../components/posts/BrokenLinkIndicator';
+import { PostLinkHealth, LinkValidationResult } from '../services/linkService';
 import { useTextSelection } from '../hooks/useTextSelection';
 import { useFeatureAccess, Feature } from '../hooks/useFeatureAccess';
 import { useUserPlan } from '../hooks/useUserPlan';
@@ -72,6 +75,9 @@ export function PostDetailPage() {
   const [regenerationProgress, setRegenerationProgress] = useState(0);
   const [regenerationMessage, setRegenerationMessage] = useState('');
   const [regenerationStartTime, setRegenerationStartTime] = useState<Date | null>(null);
+
+  // Link health state
+  const [linkHealth, setLinkHealth] = useState<PostLinkHealth | null>(null);
 
   // Magic Edit integration
   const contentRef = useRef<HTMLDivElement>(null);
@@ -1186,16 +1192,40 @@ ${post.bodyMd.split('\n').map(line => {
                         {children}
                       </blockquote>
                     ),
-                    a: ({ href, children }) => (
-                      <a
-                        href={href}
-                        className="text-primary-600 dark:text-primary-400 hover:text-primary-800 dark:hover:text-primary-300 underline font-medium"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                      >
-                        {children}
-                      </a>
-                    ),
+                    a: ({ href, children }) => {
+                      // Check if this link is broken
+                      const brokenLink = linkHealth?.validationResults?.find(
+                        (r: LinkValidationResult) => r.url === href && !r.valid
+                      );
+                      const isBroken = !!brokenLink;
+
+                      return (
+                        <span className="inline">
+                          <a
+                            href={href}
+                            className={`font-medium underline ${
+                              isBroken
+                                ? 'text-red-600 dark:text-red-400 decoration-wavy decoration-red-500'
+                                : 'text-primary-600 dark:text-primary-400 hover:text-primary-800 dark:hover:text-primary-300'
+                            }`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            aria-invalid={isBroken || undefined}
+                            aria-describedby={isBroken ? `link-error-${href?.replace(/[^a-zA-Z0-9]/g, '-')}` : undefined}
+                          >
+                            {children}
+                          </a>
+                          {isBroken && (
+                            <BrokenLinkIndicator
+                              url={href || ''}
+                              error={brokenLink?.errorMessage}
+                              statusCode={brokenLink?.statusCode}
+                              id={`link-error-${href?.replace(/[^a-zA-Z0-9]/g, '-')}`}
+                            />
+                          )}
+                        </span>
+                      );
+                    },
                     hr: () => (
                       <hr className="my-8 border-t border-neutral-300 dark:border-neutral-700" />
                     ),
@@ -1233,6 +1263,12 @@ ${post.bodyMd.split('\n').map(line => {
               onUpgradeClick={() => navigate('/billing')}
             />
           </div>
+
+          {/* Link Health Panel */}
+          <LinkHealthPanel
+            postId={postId!}
+            onHealthChange={setLinkHealth}
+          />
         </div>
       </main>
 
