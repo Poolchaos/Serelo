@@ -451,6 +451,76 @@ async def publish_post_to_wordpress(
             extensions=["extra", "codehilite", "toc", "nl2br"]
         )
 
+        # Strip leading H1 from content — WordPress renders its own title
+        # from the separate 'title' field, so including H1 causes duplication
+        import re
+        content = re.sub(r'^\s*<h1[^>]*>.*?</h1>\s*', '', content, count=1, flags=re.DOTALL)
+
+        # Auto-detect SEO plugin if not yet known
+        detected_plugin = connection.seo_plugin if hasattr(connection, 'seo_plugin') else None
+        if not detected_plugin:
+            try:
+                test_result = await wp_service.test_connection()
+                detected_plugin = test_result.get("seo_plugin")
+                if detected_plugin:
+                    logger.info(f"Auto-detected SEO plugin at publish time: {detected_plugin}")
+                    # Persist for future publishes
+                    await connections_collection.update_one(
+                        {"_id": ObjectId(publish_data.connection_id)},
+                        {"$set": {"seo_plugin": detected_plugin}}
+                    )
+            except Exception as e:
+                logger.warning(f"Failed to auto-detect SEO plugin: {e}")
+
+        # Auto-generate tags from post keywords if user didn't select any
+        auto_tags = publish_data.tags or []
+        if not auto_tags:
+            tag_sources = []
+            # Use focus keyword
+            if post_doc.get("seoMetadata", {}).get("focusKeyword"):
+                tag_sources.append(post_doc["seoMetadata"]["focusKeyword"])
+            # Use post topic
+            if post_doc.get("topic"):
+                tag_sources.append(post_doc["topic"])
+            # Extract tags from content block headings
+            for block in post_doc.get("contentBlocks", []):
+                heading = block.get("heading", "")
+                if heading and len(heading.split()) <= 5:
+                    tag_sources.append(heading)
+
+            # Deduplicate and limit to 5 tags
+            seen = set()
+            unique_tags = []
+            for tag in tag_sources:
+                tag_lower = tag.strip().lower()
+                if tag_lower and tag_lower not in seen and len(tag_lower) > 2:
+                    seen.add(tag_lower)
+                    unique_tags.append(tag.strip())
+                if len(unique_tags) >= 5:
+                    break
+
+            # Create tags in WordPress
+            for tag_name in unique_tags:
+                tag_id = await wp_service.find_or_create_tag(tag_name)
+                if tag_id:
+                    auto_tags.append(tag_id)
+
+            if auto_tags:
+                logger.info(f"Auto-generated {len(auto_tags)} WordPress tags from post metadata")
+
+        # Auto-generate category from post topic if user didn't select any
+        auto_categories = publish_data.categories or []
+        if not auto_categories and post_doc.get("topic"):
+            # Use the post topic as a category
+            topic = post_doc["topic"]
+            # Extract a clean category name (first 3-4 meaningful words)
+            topic_words = topic.split()
+            category_name = " ".join(topic_words[:4]) if len(topic_words) > 4 else topic
+            cat_id = await wp_service.find_or_create_category(category_name)
+            if cat_id:
+                auto_categories.append(cat_id)
+                logger.info(f"Auto-created WordPress category from topic: {category_name}")
+
         # Prepare SEO metadata based on detected plugin
         seo_meta = {}
         seo_slug = None
@@ -465,8 +535,7 @@ async def publish_post_to_wordpress(
             seo_excerpt = seo_desc  # Use meta description as WordPress excerpt
             canonical_url = seo_data.get("canonicalUrl")
 
-            # Detect which SEO plugin to target
-            detected_plugin = connection.seo_plugin if hasattr(connection, 'seo_plugin') else None
+            # Use detected_plugin from auto-detection above
 
             if detected_plugin == "rankmath":
                 seo_meta = {
@@ -503,8 +572,8 @@ async def publish_post_to_wordpress(
                 status=publish_data.status,
                 excerpt=seo_excerpt,
                 slug=seo_slug,
-                categories=publish_data.categories,
-                tags=publish_data.tags,
+                categories=auto_categories or None,
+                tags=auto_tags or None,
                 featured_media=publish_data.featured_image_id,
                 meta=seo_meta if seo_meta else None
             )
@@ -516,9 +585,9 @@ async def publish_post_to_wordpress(
                     "$set": {
                         "wp_status": publish_data.status,
                         "last_updated_at": datetime.utcnow(),
-                        "categories": publish_data.categories,
+                        "categories": auto_categories,
                         "featured_image_id": publish_data.featured_image_id,
-                        "tags": publish_data.tags,
+                        "tags": auto_tags,
                         "error_message": None
                     }
                 }
@@ -534,8 +603,8 @@ async def publish_post_to_wordpress(
                 status=publish_data.status,
                 excerpt=seo_excerpt,
                 slug=seo_slug,
-                categories=publish_data.categories,
-                tags=publish_data.tags,
+                categories=auto_categories or None,
+                tags=auto_tags or None,
                 featured_media=publish_data.featured_image_id,
                 meta=seo_meta if seo_meta else None
             )

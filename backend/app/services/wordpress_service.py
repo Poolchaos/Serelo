@@ -136,6 +136,26 @@ class WordPressService:
                     # Find wp/v2 namespace
                     wp_version = "wp/v2" if "wp/v2" in namespaces else None
 
+                # Detect SEO plugin from registered REST namespaces
+                seo_plugin = None
+                if isinstance(namespaces, list):
+                    for ns in namespaces:
+                        ns_lower = str(ns).lower()
+                        if "rankmath" in ns_lower or "rank-math" in ns_lower:
+                            seo_plugin = "rankmath"
+                            break
+                        elif "yoast" in ns_lower:
+                            seo_plugin = "yoast"
+                            break
+                        elif "aioseo" in ns_lower:
+                            seo_plugin = "aioseo"
+                            break
+
+                if seo_plugin:
+                    logger.info(f"Detected SEO plugin: {seo_plugin}")
+                else:
+                    logger.info("No SEO plugin detected via REST namespaces")
+
                 return {
                     "status": "connected",
                     "wp_version": wp_version,
@@ -143,6 +163,7 @@ class WordPressService:
                     "wp_user_name": user_data.get("name"),
                     "wp_user_roles": user_data.get("roles", []),
                     "site_name": root_data.get("name", self.connection.site_url),
+                    "seo_plugin": seo_plugin,
                     "tested_at": datetime.utcnow().isoformat()
                 }
 
@@ -217,6 +238,84 @@ class WordPressService:
         except Exception as e:
             logger.error(f"Failed to fetch WordPress tags: {e}")
             raise WordPressAPIError(f"Failed to fetch tags: {str(e)}") from e
+
+    async def find_or_create_tag(self, name: str) -> int:
+        """Find an existing tag by name, or create it if it doesn't exist.
+
+        Args:
+            name: Tag name
+
+        Returns:
+            WordPress tag ID
+        """
+        try:
+            async with httpx.AsyncClient(timeout=self.timeout) as client:
+                # Search for existing tag
+                response = await client.get(
+                    f"{self.base_url}/tags",
+                    headers=self.headers,
+                    params={"search": name, "per_page": 10}
+                )
+                response.raise_for_status()
+                tags = response.json()
+
+                # Check for exact name match (case-insensitive)
+                for tag in tags:
+                    if tag["name"].lower() == name.lower():
+                        return tag["id"]
+
+                # Create new tag
+                response = await client.post(
+                    f"{self.base_url}/tags",
+                    headers=self.headers,
+                    json={"name": name}
+                )
+                response.raise_for_status()
+                new_tag = response.json()
+                logger.info(f"Created WordPress tag: {new_tag['name']} (ID: {new_tag['id']})")
+                return new_tag["id"]
+        except Exception as e:
+            logger.warning(f"Failed to find/create tag '{name}': {e}")
+            return None
+
+    async def find_or_create_category(self, name: str) -> int:
+        """Find an existing category by name, or create it if it doesn't exist.
+
+        Args:
+            name: Category name
+
+        Returns:
+            WordPress category ID
+        """
+        try:
+            async with httpx.AsyncClient(timeout=self.timeout) as client:
+                # Search for existing category
+                response = await client.get(
+                    f"{self.base_url}/categories",
+                    headers=self.headers,
+                    params={"search": name, "per_page": 10}
+                )
+                response.raise_for_status()
+                categories = response.json()
+
+                # Check for exact name match (case-insensitive)
+                for cat in categories:
+                    if cat["name"].lower() == name.lower():
+                        return cat["id"]
+
+                # Create new category
+                response = await client.post(
+                    f"{self.base_url}/categories",
+                    headers=self.headers,
+                    json={"name": name}
+                )
+                response.raise_for_status()
+                new_cat = response.json()
+                logger.info(f"Created WordPress category: {new_cat['name']} (ID: {new_cat['id']})")
+                return new_cat["id"]
+        except Exception as e:
+            logger.warning(f"Failed to find/create category '{name}': {e}")
+            return None
 
     async def upload_media(
         self,
