@@ -123,6 +123,7 @@ def generate_schema_article(
     publisher_logo: Optional[str] = None,
     word_count: Optional[int] = None,
     keywords: Optional[list] = None,
+    canonical_url: Optional[str] = None,
 ) -> Dict[str, Any]:
     """
     Generate Schema.org Article JSON-LD for rich search results.
@@ -138,6 +139,7 @@ def generate_schema_article(
         publisher_logo: Publisher logo URL
         word_count: Article word count
         keywords: List of keywords/tags
+        canonical_url: Canonical URL for the article
 
     Returns:
         Dict representing JSON-LD structured data for <script type="application/ld+json">
@@ -153,6 +155,13 @@ def generate_schema_article(
         "headline": title[:110] if len(title) > 110 else title,
         "description": description[:300] if len(description) > 300 else description,
     }
+
+    if canonical_url:
+        schema["url"] = canonical_url
+        schema["mainEntityOfPage"] = {
+            "@type": "WebPage",
+            "@id": canonical_url,
+        }
 
     if author_name:
         schema["author"] = {
@@ -196,6 +205,7 @@ def generate_social_metadata(
     title: str,
     description: str,
     url_slug: Optional[str] = None,
+    canonical_url: Optional[str] = None,
     image_url: Optional[str] = None,
     author_name: Optional[str] = None,
     date_published: Optional[str] = None,
@@ -213,6 +223,7 @@ def generate_social_metadata(
         title: Post title
         description: Meta description
         url_slug: URL path/slug
+        canonical_url: Full canonical URL (takes precedence over url_slug for og:url)
         image_url: Featured image URL
         author_name: Author's name
         date_published: ISO 8601 publication date
@@ -224,13 +235,16 @@ def generate_social_metadata(
         twitter_creator: @handle for author
 
     Returns:
-        Dict with 'og', 'twitter', and 'schema' keys
+        Dict with 'og', 'twitter', 'schema', and 'canonical' keys
     """
+    # Use canonical_url if provided, otherwise fall back to url_slug
+    og_url = canonical_url or url_slug
+
     return {
         "og": generate_open_graph(
             title=title,
             description=description,
-            url_slug=url_slug,
+            url_slug=og_url,
             site_name=site_name,
             image_url=image_url,
         ),
@@ -251,5 +265,7 @@ def generate_social_metadata(
             publisher_name=site_name,
             word_count=word_count,
             keywords=keywords,
+            canonical_url=canonical_url,
         ),
+        "canonical": canonical_url,
     }

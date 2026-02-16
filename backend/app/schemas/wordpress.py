@@ -91,6 +91,10 @@ class WordPressPublishRequest(BaseModel):
     )
     categories: Optional[List[int]] = Field(None, description="WordPress category IDs")
     tags: Optional[List[int]] = Field(None, description="WordPress tag IDs")
+    featured_image_id: Optional[int] = Field(
+        None,
+        description="WordPress media ID for featured image"
+    )
     update_existing: bool = Field(
         False,
         description="If true and post was previously published, update existing post"

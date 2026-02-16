@@ -146,6 +146,54 @@ class LinkService {
     );
     return response.data;
   }
+
+  /**
+   * Validate all links in a post's content
+   */
+  async validatePostLinks(
+    postId: string,
+    forceRecheck: boolean = false
+  ): Promise<PostLinkHealth> {
+    const params = forceRecheck ? '?force_recheck=true' : '';
+    const response = await apiClient.post<PostLinkHealth>(
+      `/posts/${postId}/validate-links${params}`
+    );
+    return response.data;
+  }
+
+  /**
+   * Get cached link health for a post
+   */
+  async getPostLinkHealth(postId: string): Promise<PostLinkHealth> {
+    const response = await apiClient.get<PostLinkHealth>(
+      `/posts/${postId}/link-health`
+    );
+    return response.data;
+  }
+}
+
+// Link validation result interface
+export interface LinkValidationResult {
+  url: string;
+  anchorText: string;
+  position: number;
+  valid: boolean;
+  statusCode?: number;
+  effectiveUrl?: string;
+  errorMessage?: string;
+  validatedAt: string;
+  isExternal: boolean;
+}
+
+// Post link health summary interface
+export interface PostLinkHealth {
+  totalLinks: number;
+  validLinks: number;
+  brokenLinks: number;
+  uncheckedLinks: number;
+  lastValidated: string | null;
+  validationResults: LinkValidationResult[];
+  notValidatedYet?: boolean;
 }
 
 // Export singleton instance

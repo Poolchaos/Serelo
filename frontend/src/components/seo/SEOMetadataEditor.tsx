@@ -95,6 +95,7 @@ export function SEOMetadataEditor({
     metaDescription: currentMetadata?.metaDescription || '',
     urlSlug: currentMetadata?.urlSlug || '',
     focusKeyword: currentMetadata?.focusKeyword || '',
+    canonicalUrl: currentMetadata?.canonicalUrl || '',
   });
 
   useEffect(() => {
@@ -103,6 +104,7 @@ export function SEOMetadataEditor({
       metaDescription: currentMetadata?.metaDescription || '',
       urlSlug: currentMetadata?.urlSlug || '',
       focusKeyword: currentMetadata?.focusKeyword || '',
+      canonicalUrl: currentMetadata?.canonicalUrl || '',
     });
   }, [currentMetadata, postTitle]);
 
@@ -128,6 +130,7 @@ export function SEOMetadataEditor({
       metaDescription: currentMetadata?.metaDescription || '',
       urlSlug: currentMetadata?.urlSlug || '',
       focusKeyword: currentMetadata?.focusKeyword || '',
+      canonicalUrl: currentMetadata?.canonicalUrl || '',
     });
     setIsEditing(false);
   };
@@ -184,6 +187,14 @@ export function SEOMetadataEditor({
                 {formData.focusKeyword || <span className="text-neutral-400 italic">Not set</span>}
               </p>
             </div>
+          </div>
+          <div>
+            <label className="text-xs font-medium text-neutral-500 dark:text-neutral-400 uppercase tracking-wide">
+              Canonical URL
+            </label>
+            <p className="text-neutral-900 dark:text-white mt-1 font-mono text-sm break-all">
+              {formData.canonicalUrl || <span className="text-neutral-400 italic">Auto-generated</span>}
+            </p>
           </div>
 
           {/* SERP Preview */}
@@ -320,6 +331,23 @@ export function SEOMetadataEditor({
               className="w-full px-3 py-2 border border-neutral-300 dark:border-neutral-600 rounded-md bg-white dark:bg-neutral-700 text-neutral-900 dark:text-white focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
             />
           </div>
+        </div>
+
+        {/* Canonical URL */}
+        <div>
+          <label className="text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-1 block">
+            Canonical URL
+          </label>
+          <input
+            type="url"
+            value={formData.canonicalUrl || ''}
+            onChange={(e) => setFormData({ ...formData, canonicalUrl: e.target.value })}
+            placeholder="https://example.com/your-post (leave empty for auto)"
+            className="w-full px-3 py-2 border border-neutral-300 dark:border-neutral-600 rounded-md bg-white dark:bg-neutral-700 text-neutral-900 dark:text-white font-mono text-sm focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
+          />
+          <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-1">
+            Set a custom canonical URL to prevent duplicate content issues. Leave empty for automatic generation.
+          </p>
         </div>
 
         {/* Live SERP Preview */}

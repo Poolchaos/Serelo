@@ -600,12 +600,14 @@ def _transform_post_doc(post: dict) -> PostResponse:
         sm = post["seoMetadata"]
         title = sm.get("seoTitle") or post.get("title", "")
         description = sm.get("metaDescription", "")
+        canonical = sm.get("canonicalUrl")  # May be stored if set manually
 
         # Generate OG, Twitter, and Schema.org metadata
         social_meta = generate_social_metadata(
             title=title,
             description=description,
             url_slug=sm.get("urlSlug"),
+            canonical_url=canonical,
             word_count=post.get("wordCount"),
             keywords=post.get("keywords"),
             date_published=post.get("createdAt").isoformat() if post.get("createdAt") else None,
@@ -617,6 +619,7 @@ def _transform_post_doc(post: dict) -> PostResponse:
             meta_description=sm.get("metaDescription"),
             url_slug=sm.get("urlSlug"),
             focus_keyword=sm.get("focusKeyword"),
+            canonical_url=social_meta.get("canonical"),
             og_json=social_meta["og"],
             twitter_json=social_meta["twitter"],
             schema_json=social_meta["schema"],
@@ -2718,6 +2721,131 @@ async def get_post_seo_analysis(
         "postId": post_id,
         "internalAnalysis": post.get("internalSeoAnalysis"),
         "premiumAudit": post.get("premiumSeoAudit")
+    }
+
+
+# ============================================================================
+# Link Validation Endpoints
+# ============================================================================
+
+@router.post("/{post_id}/validate-links", response_model=dict)
+@limiter.limit("10/minute")
+async def validate_post_links(
+    request: Request,
+    post_id: str,
+    force_recheck: bool = Query(False, description="Bypass cache and re-validate all links"),
+    current_user: dict = Depends(get_current_user),
+    db: Any = Depends(get_database),
+):
+    """
+    Validate all links in a post's content.
+
+    Extracts URLs from the post body, validates each one, and returns
+    a health summary with details on broken links. Results are cached
+    for 7 days unless force_recheck is True.
+
+    Returns:
+        - totalLinks: Number of links found
+        - validLinks: Links that returned 2xx status
+        - brokenLinks: Links with errors (4xx, 5xx, timeout)
+        - validationResults: Detailed results per link
+    """
+    from app.services.post_link_validation import PostLinkValidationService
+
+    user_id = current_user["_id"]
+
+    # Validate post ID format
+    try:
+        post_oid = ObjectId(post_id)
+    except Exception:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid post ID format"
+        )
+
+    # Verify post ownership
+    post = await db.posts.find_one({
+        "_id": post_oid,
+        "userId": user_id
+    }, {"_id": 1})
+
+    if not post:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Post not found or access denied"
+        )
+
+    # Run validation
+    validation_service = PostLinkValidationService(db)
+
+    try:
+        health = await validation_service.validate_post_links(
+            post_id,
+            force_recheck=force_recheck
+        )
+        return health.to_dict()
+    except ValueError as e:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=str(e)
+        )
+    except Exception as e:
+        logger.error(f"Link validation failed for post {post_id}: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to validate links"
+        )
+
+
+@router.get("/{post_id}/link-health", response_model=dict)
+async def get_post_link_health(
+    post_id: str,
+    current_user: dict = Depends(get_current_user),
+    db: Any = Depends(get_database),
+):
+    """
+    Get cached link health status for a post.
+
+    Returns the most recent link validation results without
+    re-validating. Use POST /validate-links to trigger new validation.
+    """
+    from app.services.post_link_validation import PostLinkValidationService
+
+    user_id = current_user["_id"]
+
+    # Validate post ID format
+    try:
+        post_oid = ObjectId(post_id)
+    except Exception:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid post ID format"
+        )
+
+    # Verify post ownership
+    post = await db.posts.find_one({
+        "_id": post_oid,
+        "userId": user_id
+    }, {"_id": 1, "linkHealth": 1})
+
+    if not post:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Post not found or access denied"
+        )
+
+    # Return cached health or empty result
+    if "linkHealth" in post and post["linkHealth"]:
+        return post["linkHealth"]
+
+    return {
+        "totalLinks": 0,
+        "validLinks": 0,
+        "brokenLinks": 0,
+        "uncheckedLinks": 0,
+        "lastValidated": None,
+        "validationResults": [],
+        "notValidatedYet": True
     }
 
 

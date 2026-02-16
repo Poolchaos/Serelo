@@ -130,6 +130,7 @@ class SEOMetadataResponse(BaseModel):
     meta_description: Optional[str] = Field(default=None, alias="metaDescription")
     url_slug: Optional[str] = Field(default=None, alias="urlSlug")
     focus_keyword: Optional[str] = Field(default=None, alias="focusKeyword")
+    canonical_url: Optional[str] = Field(default=None, alias="canonicalUrl")  # Full canonical URL
     og_json: Optional[dict] = Field(default=None, alias="ogJson")  # Open Graph metadata
     twitter_json: Optional[dict] = Field(default=None, alias="twitterJson")  # Twitter Card metadata
     schema_json: Optional[dict] = Field(default=None, alias="schemaJson")  # Schema.org JSON-LD

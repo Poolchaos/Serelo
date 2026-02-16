@@ -455,6 +455,7 @@ async def publish_post_to_wordpress(
         seo_meta = {}
         seo_slug = None
         seo_excerpt = None
+        canonical_url = None
         if post_doc.get("seoMetadata"):
             seo_data = post_doc["seoMetadata"]
             seo_title = seo_data.get("seoTitle", post_doc.get("title", ""))
@@ -462,6 +463,7 @@ async def publish_post_to_wordpress(
             focus_kw = seo_data.get("focusKeyword", "")
             seo_slug = seo_data.get("urlSlug")
             seo_excerpt = seo_desc  # Use meta description as WordPress excerpt
+            canonical_url = seo_data.get("canonicalUrl")
 
             # Detect which SEO plugin to target
             detected_plugin = connection.seo_plugin if hasattr(connection, 'seo_plugin') else None
@@ -472,12 +474,16 @@ async def publish_post_to_wordpress(
                     "rank_math_description": seo_desc,
                     "rank_math_focus_keyword": focus_kw,
                 }
+                if canonical_url:
+                    seo_meta["rank_math_canonical_url"] = canonical_url
             elif detected_plugin == "aioseo":
                 seo_meta = {
                     "_aioseo_title": seo_title,
                     "_aioseo_description": seo_desc,
                     "_aioseo_keywords": focus_kw,
                 }
+                if canonical_url:
+                    seo_meta["_aioseo_canonical_url"] = canonical_url
             else:
                 # Default to Yoast (most common)
                 seo_meta = {
@@ -485,6 +491,8 @@ async def publish_post_to_wordpress(
                     "_yoast_wpseo_metadesc": seo_desc,
                     "_yoast_wpseo_focuskw": focus_kw,
                 }
+                if canonical_url:
+                    seo_meta["_yoast_wpseo_canonical"] = canonical_url
 
         if existing_record and publish_data.update_existing:
             # Update existing WordPress post
@@ -497,6 +505,7 @@ async def publish_post_to_wordpress(
                 slug=seo_slug,
                 categories=publish_data.categories,
                 tags=publish_data.tags,
+                featured_media=publish_data.featured_image_id,
                 meta=seo_meta if seo_meta else None
             )
 
@@ -508,6 +517,7 @@ async def publish_post_to_wordpress(
                         "wp_status": publish_data.status,
                         "last_updated_at": datetime.utcnow(),
                         "categories": publish_data.categories,
+                        "featured_image_id": publish_data.featured_image_id,
                         "tags": publish_data.tags,
                         "error_message": None
                     }
@@ -526,6 +536,7 @@ async def publish_post_to_wordpress(
                 slug=seo_slug,
                 categories=publish_data.categories,
                 tags=publish_data.tags,
+                featured_media=publish_data.featured_image_id,
                 meta=seo_meta if seo_meta else None
             )
 
@@ -539,7 +550,8 @@ async def publish_post_to_wordpress(
                 wp_post_url=wp_result["link"],
                 wp_status=publish_data.status,
                 categories=publish_data.categories,
-                tags=publish_data.tags
+                tags=publish_data.tags,
+                featured_image_id=publish_data.featured_image_id
             )
 
             result = await publish_records_collection.insert_one(
