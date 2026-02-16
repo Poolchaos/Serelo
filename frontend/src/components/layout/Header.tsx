@@ -91,9 +91,9 @@ export function Header({ className = '' }: HeaderProps) {
           {/* Logo and Navigation */}
           <div className="flex items-center min-w-0 flex-1">
             <div className="flex-shrink-0">
-              <Link to="/dashboard" className="flex flex-col">
-                <span className="text-base font-bold text-gray-900 leading-tight">{siteConfig.companyName}</span>
-                <span className="text-xs text-blue-600 font-medium leading-tight">{siteConfig.productName}</span>
+              <Link to="/dashboard" className="flex items-center gap-2">
+                <img src="/images/logo.svg" alt="" className="h-8 w-8" aria-hidden="true" />
+                <span className="text-xl font-bold text-gray-900 tracking-tight">{siteConfig.productName}</span>
               </Link>
             </div>
 
