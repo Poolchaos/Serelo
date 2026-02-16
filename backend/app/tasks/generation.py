@@ -1923,204 +1923,10 @@ def generate_post(
             f"Decision: {output_moderation_result.decision}"
         )
 
-        # ═══════════════════════════════════════════════════════════════════
-        # SEO QUALITY REFINEMENT: Auto-refine if SEO score < 80
-        # Runs SEO analysis early, and if the score is below threshold,
-        # sends content back to LLM with specific issues to fix.
-        # Up to 2 refinement attempts. Keeps the best-scoring version.
-        # ═══════════════════════════════════════════════════════════════════
-        seo_analysis_result = None  # Will be reused by auto-SEO block later
+        # SEO analysis variables — populated by auto-SEO block after save
+        seo_analysis_result = None
         seo_target_keyword = None
         seo_suggested_keywords = None
-
-        SEO_QUALITY_THRESHOLD = 80
-        MAX_REFINEMENT_ATTEMPTS = 2
-
-        try:
-            from app.core.seo_analysis import get_seo_analyzer, extract_keywords_from_title
-            from app.prompts import get_refinement_prompt
-
-            post_title = outline["h1"]
-            seo_suggested_keywords = extract_keywords_from_title(post_title)
-            seo_target_keyword = seo_suggested_keywords[0] if seo_suggested_keywords else post_title
-
-            analyzer = get_seo_analyzer()
-            seo_analysis_result = analyzer.analyze(
-                content=final_body_md,
-                title=post_title,
-                target_keyword=seo_target_keyword
-            )
-
-            logger.info(
-                f"Initial SEO score: {seo_analysis_result.overall_score:.1f}/100 "
-                f"(readability: {seo_analysis_result.readability_score:.1f}, "
-                f"keywords: {seo_analysis_result.keyword_score:.1f}, "
-                f"density: {seo_analysis_result.keyword_density:.2f}%)"
-            )
-
-            if seo_analysis_result.overall_score < SEO_QUALITY_THRESHOLD:
-                _add_job_log(
-                    job_id,
-                    f"⚠ SEO score {seo_analysis_result.overall_score:.0f}/100 below threshold ({SEO_QUALITY_THRESHOLD}). "
-                    f"Starting auto-refinement..."
-                )
-
-                best_score = seo_analysis_result.overall_score
-                best_content = final_body_md
-                best_analysis = seo_analysis_result
-
-                for attempt in range(1, MAX_REFINEMENT_ATTEMPTS + 1):
-                    logger.info(f"SEO refinement attempt {attempt}/{MAX_REFINEMENT_ATTEMPTS}...")
-
-                    _publish_event_sync(
-                        user_id=user_id,
-                        job_id=job_id,
-                        event_type="job_update",
-                        status="processing",
-                        progress=0.92 + (attempt * 0.01),
-                        message=f"Refining content for SEO quality (attempt {attempt}/{MAX_REFINEMENT_ATTEMPTS})..."
-                    )
-                    _update_job(job_id, {
-                        "progress": 92 + attempt,
-                        "logs": [f"Refining for SEO quality (attempt {attempt}/{MAX_REFINEMENT_ATTEMPTS})..."]
-                    })
-
-                    # Build targeted refinement prompt from specific issues
-                    refinement_prompt = get_refinement_prompt(
-                        content=best_content,
-                        title=post_title,
-                        target_keyword=seo_target_keyword,
-                        overall_score=best_analysis.overall_score,
-                        readability_score=best_analysis.readability_score,
-                        keyword_score=best_analysis.keyword_score,
-                        keyword_density=best_analysis.keyword_density,
-                        reading_level=best_analysis.reading_level,
-                        recommendations=best_analysis.recommendations,
-                        warnings=best_analysis.warnings,
-                        voice=voice,
-                    )
-
-                    system = get_system_prompt()
-                    messages = [
-                        LLMMessage(role="system", content=system),
-                        LLMMessage(role="user", content=refinement_prompt),
-                    ]
-
-                    loop = asyncio.new_event_loop()
-                    asyncio.set_event_loop(loop)
-                    try:
-                        refinement_response = loop.run_until_complete(
-                            fallback_service.generate_with_fallback(
-                                messages,
-                                temperature=0.3,  # Low temperature for precise refinement
-                            )
-                        )
-                    finally:
-                        loop.close()
-
-                    refined_content = refinement_response.content.strip()
-
-                    # Strip code fences if LLM wrapped the response
-                    if refined_content.startswith("```markdown"):
-                        refined_content = refined_content[len("```markdown"):].strip()
-                    if refined_content.startswith("```"):
-                        refined_content = refined_content[3:].strip()
-                    if refined_content.endswith("```"):
-                        refined_content = refined_content[:-3].strip()
-
-                    # Track refinement tokens
-                    total_prompt_tokens += refinement_response.prompt_tokens
-                    total_completion_tokens += refinement_response.completion_tokens
-
-                    # Re-analyze the refined content
-                    refined_analysis = analyzer.analyze(
-                        content=refined_content,
-                        title=post_title,
-                        target_keyword=seo_target_keyword
-                    )
-
-                    logger.info(
-                        f"Refinement attempt {attempt} score: {refined_analysis.overall_score:.1f}/100 "
-                        f"(was {best_score:.1f})"
-                    )
-
-                    # Keep the better version
-                    if refined_analysis.overall_score > best_score:
-                        best_score = refined_analysis.overall_score
-                        best_content = refined_content
-                        best_analysis = refined_analysis
-                        _add_job_log(
-                            job_id,
-                            f"✓ Refinement {attempt}: SEO score improved to {best_score:.0f}/100"
-                        )
-                    else:
-                        _add_job_log(
-                            job_id,
-                            f"⚠ Refinement {attempt}: No improvement ({refined_analysis.overall_score:.0f}/100). Keeping previous version."
-                        )
-
-                    # Stop early if we've crossed the threshold
-                    if best_score >= SEO_QUALITY_THRESHOLD:
-                        logger.info(f"SEO score {best_score:.1f} meets threshold. Stopping refinement.")
-                        break
-
-                # Apply the best refined version if it improved
-                if best_content != final_body_md:
-                    final_body_md = best_content
-                    seo_analysis_result = best_analysis
-
-                    # Rebuild content_blocks from refined markdown
-                    # Parse sections by headings
-                    import re
-                    refined_blocks = []
-                    lines = final_body_md.split('\n')
-                    current_heading = outline["h1"]
-                    current_level = 1
-                    current_lines = []
-
-                    for line in lines:
-                        heading_match = re.match(r'^(#{1,3})\s+(.+)$', line)
-                        if heading_match:
-                            # Save previous block
-                            if current_lines:
-                                block_content = '\n'.join(current_lines).strip()
-                                refined_blocks.append({
-                                    "heading": current_heading,
-                                    "level": current_level,
-                                    "content": block_content,
-                                    "wordCount": len(block_content.split()),
-                                })
-                                current_lines = []
-                            current_level = len(heading_match.group(1))
-                            current_heading = heading_match.group(2).strip()
-                        else:
-                            current_lines.append(line)
-
-                    # Save last block
-                    if current_lines:
-                        block_content = '\n'.join(current_lines).strip()
-                        refined_blocks.append({
-                            "heading": current_heading,
-                            "level": current_level,
-                            "content": block_content,
-                            "wordCount": len(block_content.split()),
-                        })
-
-                    if refined_blocks:
-                        content_blocks = refined_blocks
-                        total_words = sum(b["wordCount"] for b in content_blocks)
-
-                    logger.info(
-                        f"SEO refinement complete: {seo_analysis_result.overall_score:.1f}/100 "
-                        f"(improved from initial score). Words: {total_words}"
-                    )
-                else:
-                    logger.info("No refinement improvement. Keeping original content.")
-
-        except Exception as e:
-            # Don't fail generation if SEO refinement fails — it's an enhancement
-            logger.error(f"SEO refinement failed for post {post_id}: {e}", exc_info=True)
-            _add_job_log(job_id, f"⚠ SEO refinement skipped: {str(e)[:100]}")
 
         # ═══════════════════════════════════════════════════════════════════
         # [NEEDS_INPUT] DETECTION (Sprint 2 - Source-Grounded Generation)
@@ -2164,7 +1970,7 @@ def generate_post(
                 logger.error(f"[NEEDS_INPUT] detection failed: {str(e)}", exc_info=True)
                 _add_job_log(job_id, f"⚠ Warning: Could not detect [NEEDS_INPUT] markers - {str(e)}")
 
-        # Recalculate token totals and cost (may have changed from SEO refinement)
+        # Recalculate token totals and cost
         total_tokens = total_prompt_tokens + total_completion_tokens
         estimated_cost = (
             (total_prompt_tokens / 1_000_000) * 5.0 +
@@ -2279,8 +2085,7 @@ def generate_post(
         # after successful generation (see the record_usage call further below)
 
         # ========== AUTO-RUN SEO ANALYSIS: Zero-friction UX ==========
-        # Reuse pre-computed analysis from refinement loop if available,
-        # otherwise run fresh analysis.
+        # Run fresh SEO analysis on the generated content.
         try:
             if seo_analysis_result is None:
                 from app.core.seo_analysis import get_seo_analyzer, extract_keywords_from_title
@@ -2288,8 +2093,26 @@ def generate_post(
                 logger.info(f"Auto-running SEO analysis for post {post_id}...")
 
                 post_title = outline["h1"]
-                seo_suggested_keywords = extract_keywords_from_title(post_title)
-                seo_target_keyword = seo_suggested_keywords[0] if seo_suggested_keywords else post_title
+
+                # Use the LLM-generated focusKeyword as target keyword (much better
+                # than extract_keywords_from_title which just picks first words).
+                # Fall back to extraction only if focusKeyword is empty/missing.
+                focus_kw = metadata_result.get("focus_keyword", "").strip()
+                if focus_kw:
+                    seo_target_keyword = focus_kw
+                    logger.info(f"Using LLM-generated focus keyword: '{seo_target_keyword}'")
+                else:
+                    seo_suggested_keywords = extract_keywords_from_title(post_title)
+                    seo_target_keyword = seo_suggested_keywords[0] if seo_suggested_keywords else post_title
+                    logger.info(f"Using extracted keyword (no focus keyword): '{seo_target_keyword}'")
+
+                # Build suggested keywords for user reference:
+                # Start with the focusKeyword (best), then add title-extracted ones
+                extracted_kws = extract_keywords_from_title(post_title)
+                seo_suggested_keywords = []
+                if focus_kw and focus_kw.lower() not in [k.lower() for k in extracted_kws]:
+                    seo_suggested_keywords.append(focus_kw)
+                seo_suggested_keywords.extend(extracted_kws)
 
                 analyzer = get_seo_analyzer()
                 seo_analysis_result = analyzer.analyze(
