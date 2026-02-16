@@ -9,7 +9,7 @@
 import { useState, useEffect } from 'react';
 import { useOutletContext, useParams, useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
-import { Sparkles, Loader2, Lightbulb, Lock, FileText, X, Clock } from 'lucide-react';
+import { Sparkles, Loader2, Lightbulb, Lock, FileText, X, Clock, AlertTriangle } from 'lucide-react';
 import { postService, Post } from '../../services/postService';
 import { jobService } from '../../services/jobService';
 import { linkService } from '../../services/linkService';
@@ -127,6 +127,15 @@ export function ProjectGenerate() {
   // Success modal state
   const [showSuccessModal, setShowSuccessModal] = useState(false);
   const [generatedPost, setGeneratedPost] = useState<Post | null>(null);
+
+  // Quota exceeded modal state
+  const [showQuotaModal, setShowQuotaModal] = useState(false);
+  const [quotaDetail, setQuotaDetail] = useState<{
+    message: string;
+    remaining?: number;
+    limit?: number;
+    code?: string;
+  } | null>(null);
 
   // Internal links count
   const [internalLinksCount, setInternalLinksCount] = useState(0);
@@ -340,15 +349,32 @@ export function ProjectGenerate() {
 
       // Don't reset form yet - wait for completion
     } catch (err: unknown) {
-      // Handle 409 — an existing generation is already in progress
-      const axiosErr = err as { response?: { status?: number; data?: { detail?: { jobId?: string; message?: string } } } };
-      if (axiosErr?.response?.status === 409 && axiosErr.response.data?.detail?.jobId) {
-        const existingJobId = axiosErr.response.data.detail.jobId;
-        setActiveJobId(existingJobId);
-        // Keep generating=true — the SSE listener will pick up events
-        setProgress(0);
-        setProgressMessage('Resuming existing generation...');
-        toast.success('A generation is already in progress — resuming tracking', { duration: 3000 });
+      const axiosErr = err as { response?: { status?: number; data?: { detail?: { jobId?: string; message?: string; code?: string; remaining?: number; limit?: number; upgrade_url?: string } | string } } };
+
+      if (axiosErr?.response?.status === 409 && axiosErr.response.data?.detail) {
+        // Handle 409 — an existing generation is already in progress
+        const detail = axiosErr.response.data.detail as { jobId?: string };
+        if (detail.jobId) {
+          setActiveJobId(detail.jobId);
+          setProgress(0);
+          setProgressMessage('Resuming existing generation...');
+          toast.success('A generation is already in progress \u2014 resuming tracking', { duration: 3000 });
+          return;
+        }
+      }
+
+      if (axiosErr?.response?.status === 402) {
+        // Handle 402 — quota/payment required with a proper modal
+        const detail = axiosErr.response.data?.detail;
+        const parsed = typeof detail === 'object' ? detail : { message: typeof detail === 'string' ? detail : 'Usage limit reached' };
+        setQuotaDetail({
+          message: parsed?.message || 'You have reached your usage limit for this billing period.',
+          remaining: parsed?.remaining,
+          limit: parsed?.limit,
+          code: parsed?.code,
+        });
+        setShowQuotaModal(true);
+        resetGenerationState();
       } else {
         toast.error(err instanceof Error ? err.message : 'Failed to generate post');
         resetGenerationState();
@@ -834,6 +860,69 @@ export function ProjectGenerate() {
         onClose={() => setShowTemplateSelector(false)}
         onSelect={handleTemplateSelect}
       />
+
+      {/* Quota Exceeded Modal */}
+      {showQuotaModal && quotaDetail && (
+        <>
+          <div className="fixed inset-0 bg-black/50 z-40" onClick={() => setShowQuotaModal(false)} />
+          <div className="fixed inset-0 flex items-center justify-center z-50 p-4">
+            <div className="bg-white rounded-xl shadow-2xl max-w-md w-full p-6">
+              <div className="text-center">
+                <div className="mx-auto flex items-center justify-center h-14 w-14 rounded-full bg-amber-100 mb-4">
+                  <AlertTriangle className="h-7 w-7 text-amber-600" />
+                </div>
+
+                <h3 className="text-lg font-semibold text-gray-900 mb-2">
+                  {quotaDetail.code === 'SUBSCRIPTION_INACTIVE'
+                    ? 'Subscription Inactive'
+                    : quotaDetail.code === 'BILLING_CYCLE_EXPIRED'
+                      ? 'Billing Cycle Expired'
+                      : 'Word Limit Reached'}
+                </h3>
+
+                <p className="text-gray-600 mb-4">
+                  {quotaDetail.message}
+                </p>
+
+                {quotaDetail.limit !== undefined && quotaDetail.remaining !== undefined && (
+                  <div className="bg-gray-50 rounded-lg p-4 mb-4">
+                    <div className="flex justify-between text-sm mb-2">
+                      <span className="text-gray-500">Words used</span>
+                      <span className="font-medium text-gray-900">
+                        {(quotaDetail.limit - quotaDetail.remaining).toLocaleString()} / {quotaDetail.limit.toLocaleString()}
+                      </span>
+                    </div>
+                    <div className="w-full bg-gray-200 rounded-full h-2">
+                      <div
+                        className="bg-red-500 h-2 rounded-full transition-all"
+                        style={{ width: `${Math.min(100, ((quotaDetail.limit - quotaDetail.remaining) / quotaDetail.limit) * 100)}%` }}
+                      />
+                    </div>
+                    <p className="text-xs text-gray-500 mt-2">
+                      {quotaDetail.remaining.toLocaleString()} words remaining this period
+                    </p>
+                  </div>
+                )}
+
+                <div className="flex gap-3">
+                  <a
+                    href="/billing"
+                    className="flex-1 bg-primary-600 hover:bg-primary-700 text-white text-center py-2.5 px-4 rounded-lg font-medium transition-colors"
+                  >
+                    Upgrade Plan
+                  </a>
+                  <button
+                    onClick={() => setShowQuotaModal(false)}
+                    className="flex-1 bg-gray-100 hover:bg-gray-200 text-gray-700 py-2.5 px-4 rounded-lg font-medium transition-colors"
+                  >
+                    Close
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </>
+      )}
     </div>
   );
 }
