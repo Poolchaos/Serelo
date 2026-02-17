@@ -48,24 +48,25 @@
 ## Feature Wording Fixes
 
 ### 4. Brand Voice Presets Mislabeled — P1
-- **Status**: [ ] Not Started
+- **Status**: [x] Complete
 - **Risk**: Plans advertise "1 / 3 / unlimited brand voice presets" implying user-created saved voices. Reality: 11 system presets (4 free, 7 advanced). No user-created brand voice feature exists.
 - **What Exists**: `VoicePreset` enum in `backend/app/core/voices.py` with 11 presets. Plan gating controls which presets are accessible (FREE=4 basic, STARTER+=all 11).
-- **Fix**: Reword plan features to match reality: "4 voice styles" (Free/Starter), "11 voice styles" (Pro+), "All voice styles" (Business+). Honest wording, no false implication of user-created presets.
-- **Files**: `backend/app/models/billing.py`, `backend/setup_pricing.py`, `backend/seed_plans.py`
-- **Completed**: —
+- **Fix**: Reworded plan features: FREE → "4 voice styles", STARTER+ → "All 11 voice styles". 16 replacements across 3 files. Added 3 wording validation tests.
+- **Files**: `backend/app/models/billing.py`, `backend/setup_pricing.py`, `backend/seed_plans.py`, `backend/tests/test_plan_enforcement_p0.py`
+- **Test**: 32/32 tests passing (`test_plan_enforcement_p0.py` — 29 P0 + 3 wording)
+- **Completed**: `97bd378` — 2026-02-17
 
 ---
 
 ## Frontend Gaps
 
 ### 5. Analytics Dashboard Disconnected — P2
-- **Status**: [ ] Not Started
+- **Status**: [x] Complete
 - **Risk**: Backend `/analytics/usage` returns real quota/usage data (30-day history, projections, fair-use status). Frontend shows client-side audit logs instead — completely disconnected.
 - **What Exists**: Backend: `backend/app/api/v1/analytics.py` (3 endpoints). Frontend: `AnalyticsDashboard.tsx` shows in-app event logs, not API data.
-- **Fix**: Wire the frontend analytics page to call `GET /api/v1/analytics/usage` and render real usage data (word usage over time, quota remaining, projections).
-- **Files**: `frontend/src/components/AnalyticsDashboard.tsx` or new page, `frontend/src/services/` (new analytics service)
-- **Completed**: —
+- **Fix**: Complete rewrite of `AnalyticsDashboard.tsx` — now calls `GET /api/v1/analytics/usage` and renders 3 tabs: Overview (quota gauges, projections), 30-Day History (bar chart), Fair Use (status, percentile, multiplier). New typed API client `usageAnalyticsService.ts`. Loading skeleton, error state with retry, refresh button.
+- **Files**: `frontend/src/components/AnalyticsDashboard.tsx`, `frontend/src/services/usageAnalyticsService.ts`, `frontend/src/pages/AnalyticsPage.tsx`
+- **Completed**: `97bd378` — 2026-02-17
 
 ---
 
@@ -108,3 +109,5 @@
 | 1 | WordPress site limit enforced | `c1f3a3f` | 2026-02-17 |
 | 2 | Team member limit enforced | `c1f3a3f` | 2026-02-17 |
 | 3 | White-label access fixed for PRO+ | `c1f3a3f` | 2026-02-17 |
+| 4 | Brand voice presets reworded to voice styles | `97bd378` | 2026-02-17 |
+| 5 | Analytics dashboard wired to backend API | `97bd378` | 2026-02-17 |
