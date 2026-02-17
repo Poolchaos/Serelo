@@ -63,7 +63,9 @@ PLAN_METADATA = {
         "features": [
             "10,000 words free (lifetime)",
             "Basic AI content generation",
-            "1 brand voice",
+            "1 brand voice preset",
+            "Core system templates",
+            "Markdown export",
             "Community support"
         ],
         "is_popular": False
@@ -73,12 +75,13 @@ PLAN_METADATA = {
         "max_users": 1,
         "features": [
             "75,000 words per month (~50 posts)",
-            "AI social post generation",
-            "1 brand voice",
-            "Basic analytics",
-            "20+ content templates",
-            "Email support",
-            "Save 60% vs hiring writers"
+            "AI content & social post generation",
+            "1 brand voice preset",
+            "20+ system templates + 5 custom",
+            "Bulk CSV generation (up to 100 posts)",
+            "WordPress publishing (5 sites)",
+            "HTML & ZIP export",
+            "Email support"
         ],
         "is_popular": True
     },
@@ -88,13 +91,14 @@ PLAN_METADATA = {
         "features": [
             "300,000 words per month (~150 posts)",
             "Advanced AI content generation",
-            "3 brand voices",
-            "Priority support",
-            "Advanced analytics dashboard",
-            "Social media scheduling",
-            "Chrome extension",
-            "API access",
-            "46% cheaper than competitors"
+            "3 brand voice presets",
+            "25 custom templates",
+            "Bulk generation (up to 500 posts)",
+            "Social media publishing & scheduling",
+            "WordPress publishing (20 sites)",
+            "Usage analytics",
+            "White-label exports",
+            "Priority support"
         ],
         "is_popular": False
     },
@@ -104,14 +108,14 @@ PLAN_METADATA = {
         "features": [
             "1,000,000 words per month (~500 posts)",
             "Up to 5 team members",
-            "Unlimited brand voices",
-            "Team collaboration tools",
-            "Advanced approval workflows",
-            "Dedicated account manager",
-            "White-label options",
-            "Full API access",
-            "Priority phone + email support",
-            "Cost-effective per team member"
+            "Unlimited brand voice presets",
+            "100 custom templates",
+            "Bulk generation (up to 1,000 posts)",
+            "Social media publishing & scheduling",
+            "Unlimited WordPress sites",
+            "Usage analytics",
+            "White-label exports",
+            "Priority support"
         ],
         "is_popular": False
     },
@@ -121,14 +125,13 @@ PLAN_METADATA = {
         "features": [
             "Unlimited words",
             "Unlimited team members",
-            "Unlimited brand voices",
-            "SSO/SAML authentication",
-            "Custom AI model training",
-            "Advanced security & compliance",
+            "Unlimited brand voice presets",
+            "Unlimited custom templates",
+            "White-label branding & custom domain",
+            "Client management & isolated workspaces",
+            "Advanced usage analytics",
             "Dedicated Customer Success Manager",
-            "Custom integrations & API",
-            "99.9% uptime SLA",
-            "4-hour response time guarantee"
+            "Priority support"
         ],
         "is_popular": False
     }

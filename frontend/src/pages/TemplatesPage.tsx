@@ -53,8 +53,13 @@ export function TemplatesPage() {
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [templateToDelete, setTemplateToDelete] = useState<Template | null>(null);
 
+  // Template quota state
+  const [personalTemplateCount, setPersonalTemplateCount] = useState(0);
+  const [templateLimit, setTemplateLimit] = useState(0);
+
   // Check if user can create templates (STARTER+ plans)
   const canCreateTemplates = subscription?.plan_type !== 'free' && subscription?.plan_type !== undefined;
+  const isAtTemplateLimit = templateLimit !== -1 && personalTemplateCount >= templateLimit && canCreateTemplates;
 
   useEffect(() => {
     document.title = 'Content Templates - Serelo';
@@ -73,6 +78,13 @@ export function TemplatesPage() {
     try {
       const response = await templateService.getTemplates({ pageSize: 100 });
       setTemplates(response.items);  // Changed from response.templates to response.items
+      // Update template quota info
+      if (response.personal_template_count !== undefined) {
+        setPersonalTemplateCount(response.personal_template_count);
+      }
+      if (response.template_limit !== undefined) {
+        setTemplateLimit(response.template_limit);
+      }
     } catch (err) {
       setError('Failed to load templates. Please try again.');
       log.error('Error loading templates', { error: err });
@@ -129,6 +141,7 @@ export function TemplatesPage() {
     if (editorMode === 'create') {
       const newTemplate = await templateService.createTemplate(data as CreateTemplateData);
       setTemplates((prev) => [...(prev || []), newTemplate]);
+      setPersonalTemplateCount((prev) => prev + 1);
     } else if (editingTemplate) {
       const updated = await templateService.updateTemplate(editingTemplate._id, data as UpdateTemplateData);
       setTemplates((prev) => prev?.map((t) => (t._id === updated._id ? updated : t)) || []);
@@ -150,6 +163,9 @@ export function TemplatesPage() {
     try {
       await templateService.deleteTemplate(templateToDelete._id);
       setTemplates((prev) => prev?.filter((t) => t._id !== templateToDelete._id) || []);
+      if (templateToDelete.type === 'personal') {
+        setPersonalTemplateCount((prev) => Math.max(0, prev - 1));
+      }
     } catch (err) {
       setAlertMessage('Failed to delete template. Please try again.');
       log.error('Error deleting template', { error: err, templateId: templateToDelete._id });
@@ -170,30 +186,59 @@ export function TemplatesPage() {
             </p>
           </div>
 
-          {canCreateTemplates ? (
-            <AccessibleButton
-              onClick={handleCreateTemplate}
-              variant="primary"
-              size="md"
-            >
-              <svg className="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
-              </svg>
-              Create Template
-            </AccessibleButton>
-          ) : (
-            <AccessibleButton
-              onClick={() => navigate('/billing')}
-              variant="primary"
-              size="md"
-              className="bg-gradient-to-r from-primary-500 to-purple-600 hover:from-primary-600 hover:to-purple-700"
-            >
-              <svg className="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
-              </svg>
-              Upgrade to Create Templates
-            </AccessibleButton>
-          )}
+          <div className="flex items-center gap-3">
+            {/* Template quota badge */}
+            {canCreateTemplates && templateLimit !== 0 && (
+              <span className={`text-xs font-medium px-2.5 py-1 rounded-full ${
+                isAtTemplateLimit
+                  ? 'bg-red-100 text-red-700'
+                  : 'bg-gray-100 text-gray-600'
+              }`}>
+                {templateLimit === -1
+                  ? `${personalTemplateCount} custom`
+                  : `${personalTemplateCount} / ${templateLimit} custom`}
+              </span>
+            )}
+
+            {canCreateTemplates ? (
+              isAtTemplateLimit ? (
+                <AccessibleButton
+                  onClick={() => navigate('/billing')}
+                  variant="primary"
+                  size="md"
+                  className="bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-600 hover:to-orange-700"
+                >
+                  <svg className="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
+                  </svg>
+                  Upgrade for More Templates
+                </AccessibleButton>
+              ) : (
+                <AccessibleButton
+                  onClick={handleCreateTemplate}
+                  variant="primary"
+                  size="md"
+                >
+                  <svg className="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
+                  </svg>
+                  Create Template
+                </AccessibleButton>
+              )
+            ) : (
+              <AccessibleButton
+                onClick={() => navigate('/billing')}
+                variant="primary"
+                size="md"
+                className="bg-gradient-to-r from-primary-500 to-purple-600 hover:from-primary-600 hover:to-purple-700"
+              >
+                <svg className="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
+                </svg>
+                Upgrade to Create Templates
+              </AccessibleButton>
+            )}
+          </div>
         </div>
 
         {/* Filters */}

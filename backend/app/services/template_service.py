@@ -24,6 +24,7 @@ from app.schemas.template import (
     TemplateVariable
 )
 from app.schemas.billing import PlanType
+from app.core.plan_gating import get_template_limit
 
 
 class TemplateService:
@@ -45,7 +46,7 @@ class TemplateService:
         STARTER+: All system templates + their personal templates
         """
         db = get_database()
-        query = {"isDeleted": False}
+        query = {"isDeleted": {"$ne": True}}
 
         # Build query based on plan
         if user_plan == PlanType.FREE:
@@ -95,7 +96,7 @@ class TemplateService:
 
         template = await db.templates.find_one({
             "_id": ObjectId(template_id),
-            "isDeleted": False
+            "isDeleted": {"$ne": True}
         })
 
         if not template:
@@ -133,11 +134,26 @@ class TemplateService:
                 detail="Upgrade to Starter plan to create custom templates"
             )
 
+        # Check template limit for plan
+        template_limit = get_template_limit(user_plan)
+        if template_limit != -1:  # -1 means unlimited
+            current_count = await db.templates.count_documents({
+                "userId": user_id,
+                "type": "personal",
+                "isDeleted": {"$ne": True}
+            })
+            if current_count >= template_limit:
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail=f"You've reached your plan's limit of {template_limit} custom templates. "
+                           f"Upgrade your plan to create more."
+                )
+
         # Check for duplicate name (per user)
         existing = await db.templates.find_one({
             "userId": user_id,
             "name": template_data.name,
-            "isDeleted": False
+            "isDeleted": {"$ne": True}
         })
 
         if existing:
@@ -192,7 +208,7 @@ class TemplateService:
         # Get existing template
         template = await db.templates.find_one({
             "_id": ObjectId(template_id),
-            "isDeleted": False
+            "isDeleted": {"$ne": True}
         })
 
         if not template:
@@ -220,7 +236,7 @@ class TemplateService:
             existing = await db.templates.find_one({
                 "userId": user_id,
                 "name": updates.name,
-                "isDeleted": False,
+                "isDeleted": {"$ne": True},
                 "_id": {"$ne": ObjectId(template_id)}
             })
 
@@ -276,7 +292,7 @@ class TemplateService:
         # Get existing template
         template = await db.templates.find_one({
             "_id": ObjectId(template_id),
-            "isDeleted": False
+            "isDeleted": {"$ne": True}
         })
 
         if not template:

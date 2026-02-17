@@ -69,6 +69,9 @@ class TestPlanGating:
         # Mock no existing template
         mock_db.templates.find_one.return_value = None
 
+        # Mock count_documents for template limit check
+        mock_db.templates.count_documents.return_value = 0
+
         # Mock insert result
         template_id = ObjectId()
         mock_result = MagicMock()
@@ -422,6 +425,7 @@ class TestDuplicatePrevention:
 
         # First call: no existing template
         mock_db.templates.find_one.return_value = None
+        mock_db.templates.count_documents.return_value = 0
         template_id = ObjectId()
         mock_result = MagicMock()
         mock_result.inserted_id = template_id
@@ -438,6 +442,7 @@ class TestDuplicatePrevention:
 
             # Second call: existing template found (duplicate)
             mock_db.templates.find_one.return_value = {"name": "My Template"}
+            mock_db.templates.count_documents.return_value = 1
 
             with pytest.raises(Exception) as exc_info:
                 await TemplateService.create_template(
@@ -467,6 +472,7 @@ class TestDuplicatePrevention:
 
         # No existing template for either user
         mock_db.templates.find_one.return_value = None
+        mock_db.templates.count_documents.return_value = 0
 
         template_id1 = ObjectId()
         template_id2 = ObjectId()

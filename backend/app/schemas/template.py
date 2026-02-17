@@ -153,6 +153,9 @@ class TemplateListResponse(BaseModel):
     page: int
     pageSize: int
     hasMore: bool
+    # Template quota info
+    personal_template_count: int = Field(0, description="Number of personal templates the user has")
+    template_limit: int = Field(0, description="Max custom templates allowed by plan (-1 for unlimited)")
 
 
 class ApplyTemplateRequest(BaseModel):

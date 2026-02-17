@@ -14,7 +14,8 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from motor.motor_asyncio import AsyncIOMotorDatabase
 
 from app.api.v1.users import get_current_user
-from app.core.plan_gating import requires_feature, Feature
+from app.core.plan_gating import require_feature, Feature
+from app.core.feature_utils import get_user_plan
 from app.db.mongodb import get_database
 from app.schemas.template import (
     TemplateCreate,
@@ -76,7 +77,7 @@ async def list_templates(
     **STARTER+ users**: Can see all system templates + their custom templates
     """
     user_id = current_user["_id"]
-    user_plan = current_user.get("plan_type", "free")
+    user_plan = await get_user_plan(current_user, db)
 
     # Build query
     query = {}
@@ -108,7 +109,7 @@ async def list_templates(
 
     # STARTER+ users: System templates + user's personal templates
     system_query = {**query, "type": "system", "is_active": True}
-    user_query = {**query, "userId": user_id, "is_active": True}
+    user_query = {**query, "userId": str(user_id), "is_active": {"$ne": False}, "isDeleted": {"$ne": True}}
 
     # Calculate pagination
     skip = (page - 1) * page_size
@@ -162,7 +163,7 @@ async def get_template(
 
 
 @router.post("", response_model=TemplateResponse, status_code=status.HTTP_201_CREATED)
-@requires_feature(Feature.CUSTOM_TEMPLATES)  # STARTER+ only
+@require_feature(Feature.CUSTOM_TEMPLATES)  # STARTER+ only
 async def create_template(
     template: TemplateCreate,
     current_user: dict = Depends(get_current_user),
@@ -177,8 +178,9 @@ async def create_template(
 
     # Check for duplicate name (per user)
     existing = await db.templates.find_one({
-        "userId": user_id,
-        "name": template.name
+        "userId": str(user_id),
+        "name": template.name,
+        "isDeleted": {"$ne": True}
     })
 
     if existing:
@@ -190,7 +192,7 @@ async def create_template(
     # Create template document
     now = datetime.utcnow()
     template_doc = {
-        "userId": user_id,
+        "userId": str(user_id),
         "name": template.name,
         "description": template.description,
         "category": template.category,
@@ -213,7 +215,7 @@ async def create_template(
 
 
 @router.put("/{template_id}", response_model=TemplateResponse)
-@requires_feature(Feature.CUSTOM_TEMPLATES)  # STARTER+ only
+@require_feature(Feature.CUSTOM_TEMPLATES)  # STARTER+ only
 async def update_template(
     template_id: str,
     template_update: TemplateUpdate,
@@ -260,8 +262,9 @@ async def update_template(
         # Check for duplicate name
         duplicate = await db.templates.find_one({
             "_id": {"$ne": ObjectId(template_id)},
-            "userId": user_id,
-            "name": template_update.name
+            "userId": str(user_id),
+            "name": template_update.name,
+            "isDeleted": {"$ne": True}
         })
         if duplicate:
             raise HTTPException(
@@ -297,7 +300,7 @@ async def update_template(
 
 
 @router.delete("/{template_id}", status_code=status.HTTP_204_NO_CONTENT)
-@requires_feature(Feature.CUSTOM_TEMPLATES)  # STARTER+ only
+@require_feature(Feature.CUSTOM_TEMPLATES)  # STARTER+ only
 async def delete_template(
     template_id: str,
     current_user: dict = Depends(get_current_user),
