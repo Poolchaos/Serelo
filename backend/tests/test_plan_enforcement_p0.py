@@ -266,3 +266,34 @@ class TestInvitationEnforcement:
         """ENTERPRISE (-1 unlimited users) should never block invitations."""
         limit = get_max_users_for_plan(PlanType.ENTERPRISE)
         assert limit == -1, "Enterprise should have unlimited users"
+
+
+# ========== Brand Voice Wording Tests ==========
+
+
+class TestBrandVoiceWording:
+    """Test that plan features use correct voice style wording (not 'brand voice preset')."""
+
+    def test_no_plan_mentions_brand_voice_preset(self):
+        """No plan should use the misleading 'brand voice preset' wording."""
+        for plan_type, plan_def in PLAN_DEFINITIONS.items():
+            features = plan_def.get("features", [])
+            for feature in features:
+                assert "brand voice preset" not in feature.lower(), (
+                    f"Plan {plan_type.value} still uses 'brand voice preset': {feature}"
+                )
+
+    def test_free_plan_shows_4_voice_styles(self):
+        """FREE plan should advertise '4 voice styles'."""
+        features = PLAN_DEFINITIONS[PlanType.FREE]["features"]
+        assert any("4 voice styles" in f for f in features), (
+            f"FREE plan should mention '4 voice styles', got: {features}"
+        )
+
+    def test_paid_plans_show_all_11_voice_styles(self):
+        """Paid plans (STARTER+) should advertise 'All 11 voice styles'."""
+        for plan_type in [PlanType.STARTER, PlanType.PRO, PlanType.BUSINESS, PlanType.AGENCY, PlanType.ENTERPRISE]:
+            features = PLAN_DEFINITIONS[plan_type]["features"]
+            assert any("All 11 voice styles" in f for f in features), (
+                f"{plan_type.value} plan should mention 'All 11 voice styles', got: {features}"
+            )
