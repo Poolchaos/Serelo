@@ -14,7 +14,7 @@ from fastapi import APIRouter, Depends, Query, status
 from fastapi.responses import JSONResponse
 
 from app.api.v1.users import get_current_user
-from app.core.plan_gating import require_feature, Feature
+from app.core.plan_gating import require_feature, Feature, get_template_limit
 from app.schemas.template import (
     TemplateCreate,
     TemplateUpdate,
@@ -24,21 +24,11 @@ from app.schemas.template import (
 from app.services.template_service import TemplateService
 from app.schemas.billing import PlanType
 from app.db.mongodb import get_database
+from app.core.feature_utils import get_user_plan as resolve_user_plan
 from bson import ObjectId
 
 
 router = APIRouter(prefix="/templates", tags=["templates"])
-
-
-async def get_user_plan(user_id: str) -> PlanType:
-    """Get user's plan type from their subscription"""
-    db = get_database()
-    subscription = await db.subscriptions.find_one({"user_id": ObjectId(user_id)})
-
-    if not subscription or subscription.get("status") != "active":
-        return PlanType.FREE
-
-    return PlanType(subscription.get("plan_type", "free"))
 
 
 def template_to_response(template: dict) -> TemplateResponse:
@@ -87,7 +77,7 @@ async def list_templates(
     tag_list = [t.strip() for t in tags.split(",")] if tags else None
 
     # Get user's plan from subscription
-    user_plan = await get_user_plan(str(current_user["_id"]))
+    user_plan = await resolve_user_plan(current_user)
 
     # Get templates from service
     templates, total = await TemplateService.list_templates(
@@ -102,12 +92,24 @@ async def list_templates(
     # Convert to response models
     items = [template_to_response(t) for t in templates]
 
+    # Count user's personal templates for quota display
+    from app.db.mongodb import get_database
+    db = get_database()
+    personal_count = await db.templates.count_documents({
+        "userId": str(current_user["_id"]),
+        "type": "personal",
+        "isDeleted": {"$ne": True}
+    })
+    template_limit = get_template_limit(user_plan)
+
     return TemplateListResponse(
         items=items,
         total=total,
         page=page,
         pageSize=page_size,
-        hasMore=(page * page_size) < total
+        hasMore=(page * page_size) < total,
+        personal_template_count=personal_count,
+        template_limit=template_limit
     )
 
 
@@ -128,7 +130,7 @@ async def get_template(
     - `403`: Trying to access another user's personal template
     """
     # Get user's plan from subscription
-    user_plan = await get_user_plan(str(current_user["_id"]))
+    user_plan = await resolve_user_plan(current_user)
 
     template = await TemplateService.get_template(
         template_id=template_id,
@@ -193,7 +195,7 @@ async def create_template(
     """
     # Use user_plan from decorator if provided, otherwise get it
     if user_plan is None:
-        user_plan = await get_user_plan(str(current_user["_id"]))
+        user_plan = await resolve_user_plan(current_user)
 
     template = await TemplateService.create_template(
         user_id=str(current_user["_id"]),
@@ -244,7 +246,7 @@ async def update_template(
     """
     # Use user_plan from decorator if provided, otherwise get it
     if user_plan is None:
-        user_plan = await get_user_plan(str(current_user["_id"]))
+        user_plan = await resolve_user_plan(current_user)
 
     template = await TemplateService.update_template(
         template_id=template_id,
@@ -282,7 +284,7 @@ async def delete_template(
     """
     # Use user_plan from decorator if provided, otherwise get it
     if user_plan is None:
-        user_plan = await get_user_plan(str(current_user["_id"]))
+        user_plan = await resolve_user_plan(current_user)
 
     await TemplateService.delete_template(
         template_id=template_id,

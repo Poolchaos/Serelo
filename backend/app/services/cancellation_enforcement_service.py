@@ -823,32 +823,36 @@ class CancellationEnforcementService:
         features_by_plan = {
             PlanType.STARTER: [
                 "Bulk generation (CSV uploads)",
-                "Up to 5 connected social accounts",
-                "Higher post limits (250 posts/month)",
-                "Priority support"
+                "Custom templates (up to 5)",
+                "WordPress publishing",
+                "HTML & ZIP export",
+                "Email support"
             ],
             PlanType.PRO: [
-                "Bulk generation (CSV uploads)",
-                "Up to 10 connected social accounts",
-                "Unlimited post generation",
-                "Advanced AI features",
-                "Priority support",
-                "Analytics and insights"
+                "Bulk generation (up to 500 posts)",
+                "Custom templates (up to 25)",
+                "Social media publishing & scheduling",
+                "WordPress publishing (20 sites)",
+                "Usage analytics",
+                "White-label exports",
+                "Priority support"
             ],
             PlanType.BUSINESS: [
-                "Bulk generation (CSV uploads)",
-                "Unlimited connected social accounts",
-                "Unlimited post generation",
-                "Advanced AI features",
-                "Team collaboration",
-                "White-label options",
-                "Dedicated support"
+                "Bulk generation (up to 1,000 posts)",
+                "Custom templates (up to 100)",
+                "Team collaboration (10 users)",
+                "Social media publishing & scheduling",
+                "Unlimited WordPress sites",
+                "Usage analytics",
+                "White-label exports",
+                "Priority support"
             ],
             PlanType.ENTERPRISE: [
                 "Everything in Business plan",
-                "Custom integrations",
-                "Dedicated account manager",
-                "SLA guarantees"
+                "Unlimited custom templates",
+                "White-label branding & custom domain",
+                "Client management & isolated workspaces",
+                "Dedicated Customer Success Manager"
             ]
         }
 

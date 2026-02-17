@@ -22,7 +22,9 @@ PLANS = [
         "features": [
             "10,000 words free (lifetime)",
             "Basic AI content generation",
-            "1 brand voice",
+            "1 brand voice preset",
+            "Core system templates",
+            "Markdown export",
             "Community support"
         ],
         "is_popular": False,
@@ -38,12 +40,13 @@ PLANS = [
         "max_users": 1,
         "features": [
             "75,000 words per month (~50 posts)",
-            "AI social post generation",
-            "1 brand voice",
-            "Basic analytics",
-            "20+ content templates",
-            "Email support",
-            "Save 60% vs hiring writers"
+            "AI content & social post generation",
+            "1 brand voice preset",
+            "20+ system templates + 5 custom",
+            "Bulk CSV generation (up to 100 posts)",
+            "WordPress publishing (5 sites)",
+            "HTML & ZIP export",
+            "Email support"
         ],
         "is_popular": True,
         "is_active": True
@@ -59,13 +62,14 @@ PLANS = [
         "features": [
             "300,000 words per month (~150 posts)",
             "Advanced AI content generation",
-            "3 brand voices",
-            "Priority support",
-            "Advanced analytics dashboard",
-            "Social media scheduling",
-            "Chrome extension",
-            "API access",
-            "46% cheaper than competitors"
+            "3 brand voice presets",
+            "25 custom templates",
+            "Bulk generation (up to 500 posts)",
+            "Social media publishing & scheduling",
+            "WordPress publishing (20 sites)",
+            "Usage analytics",
+            "White-label exports",
+            "Priority support"
         ],
         "is_popular": False,
         "is_active": True
@@ -80,13 +84,15 @@ PLANS = [
         "max_users": 5,
         "features": [
             "600,000 words per month (~200+ posts)",
-            "Unlimited brand voices",
-            "Team collaboration (5 users)",
-            "White-label options",
-            "Priority support",
-            "Custom integrations",
-            "Dedicated account manager",
-            "ROI: 12x vs traditional content"
+            "Unlimited brand voice presets",
+            "100 custom templates",
+            "Team collaboration (up to 5 users)",
+            "Bulk generation (up to 1,000 posts)",
+            "Social media publishing & scheduling",
+            "Unlimited WordPress sites",
+            "Usage analytics",
+            "White-label exports",
+            "Priority support"
         ],
         "is_popular": False,
         "is_active": True
@@ -101,14 +107,14 @@ PLANS = [
         "max_users": -1,  # Unlimited
         "features": [
             "Unlimited words & posts",
-            "Unlimited brand voices",
+            "Unlimited brand voice presets",
+            "Unlimited custom templates",
             "Unlimited team members",
-            "Custom AI model training",
-            "White-label solution",
-            "24/7 priority support",
-            "Custom integrations",
-            "Dedicated account manager",
-            "SLA guarantees"
+            "White-label branding & custom domain",
+            "Client management & isolated workspaces",
+            "Advanced usage analytics",
+            "Dedicated Customer Success Manager",
+            "Priority support"
         ],
         "is_popular": False,
         "is_active": True

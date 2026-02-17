@@ -74,6 +74,8 @@ export interface TemplateListResponse {
   page: number;
   pageSize: number;
   hasMore: boolean;
+  personal_template_count: number;  // User's current personal template count
+  template_limit: number;           // Plan's max custom templates (-1 = unlimited)
 }
 
 export interface TemplateFilters {

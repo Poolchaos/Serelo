@@ -153,12 +153,14 @@ PLAN_DEFINITIONS = {
         "max_words_per_post": 1500,
         "max_users": 1,
         "max_wordpress_sites": 0,  # No WordPress integration on free
+        "max_custom_templates": 0,  # No custom templates on free
         "features": [
             "10,000 words free (lifetime)",
             "Basic AI content generation",
-            "1 brand voice",
-            "Community support",
-            "Core templates"
+            "1 brand voice preset",
+            "Core system templates",
+            "Markdown export",
+            "Community support"
         ],
         "paystack_plan_code": None,  # No recurring billing for free
     },
@@ -171,14 +173,16 @@ PLAN_DEFINITIONS = {
         "max_words_per_post": 3000,
         "max_users": 1,
         "max_wordpress_sites": 5,
+        "max_custom_templates": 5,  # 5 custom templates
         "features": [
             "75,000 words per month (~50 posts)",
-            "AI social post generation",
-            "1 brand voice",
-            "Basic analytics",
-            "20+ content templates",
-            "Email support",
-            "Save 60% vs hiring writers"
+            "AI content & social post generation",
+            "1 brand voice preset",
+            "20+ system templates + 5 custom",
+            "Bulk CSV generation (up to 100 posts)",
+            "WordPress publishing (5 sites)",
+            "HTML & ZIP export",
+            "Email support"
         ],
         "paystack_plan_code": "PLN_wji3yk722495nu4",
         "is_popular": True,
@@ -192,16 +196,18 @@ PLAN_DEFINITIONS = {
         "max_words_per_post": 5000,
         "max_users": 5,
         "max_wordpress_sites": 20,
+        "max_custom_templates": 25,  # 25 custom templates
         "features": [
             "300,000 words per month (~150 posts)",
             "Advanced AI content generation",
-            "3 brand voices",
-            "Priority support",
-            "Advanced analytics dashboard",
-            "Social media scheduling",
-            "Chrome extension",
-            "API access",
-            "46% cheaper than competitors"
+            "3 brand voice presets",
+            "25 custom templates",
+            "Bulk generation (up to 500 posts)",
+            "Social media publishing & scheduling",
+            "WordPress publishing (20 sites)",
+            "Usage analytics",
+            "White-label exports",
+            "Priority support"
         ],
         "paystack_plan_code": "PLN_0204dphkwgu6umd",
     },
@@ -214,15 +220,18 @@ PLAN_DEFINITIONS = {
         "max_words_per_post": 5000,
         "max_users": 10,
         "max_wordpress_sites": 10,
+        "max_custom_templates": 100,  # 100 custom templates
         "features": [
             "600,000 words per month (~200+ posts)",
-            "Unlimited brand voices",
-            "Team collaboration (10 users)",
-            "White-label options",
-            "Priority support",
-            "Custom integrations",
-            "Dedicated account manager",
-            "ROI: 12x vs traditional content"
+            "Unlimited brand voice presets",
+            "100 custom templates",
+            "Team collaboration (up to 10 users)",
+            "Bulk generation (up to 1,000 posts)",
+            "Social media publishing & scheduling",
+            "Unlimited WordPress sites",
+            "Usage analytics",
+            "White-label exports",
+            "Priority support"
         ],
         "paystack_plan_code": "PLN_business_001",
     },
@@ -235,19 +244,18 @@ PLAN_DEFINITIONS = {
         "max_words_per_post": 10000,
         "max_users": 20,
         "max_wordpress_sites": -1,  # Unlimited WordPress sites
+        "max_custom_templates": 200,  # 200 custom templates
         "white_label_enabled": True,  # Enable white-label features
         "features": [
             "1,000,000 words per month",
-            "Unlimited brand voices",
-            "White-label branding",
-            "Custom logo & colors",
-            "Custom domain",
-            "Client management dashboard",
-            "Isolated client workspaces",
-            "Advanced approval workflows",
-            "Dedicated account manager",
-            "Full API access",
-            "Priority phone + email support"
+            "Unlimited brand voice presets",
+            "200 custom templates",
+            "White-label branding & custom domain",
+            "Client management & isolated workspaces",
+            "Team collaboration (up to 20 users)",
+            "Unlimited WordPress sites",
+            "Usage analytics",
+            "Priority email support"
         ],
         "paystack_plan_code": "PLN_agency_001",
     },
@@ -260,19 +268,18 @@ PLAN_DEFINITIONS = {
         "max_words_per_post": 20000,
         "max_users": -1,  # Unlimited
         "max_wordpress_sites": -1,  # Unlimited
+        "max_custom_templates": -1,  # Unlimited custom templates
         "features": [
             "Unlimited words and posts",
-            "Unlimited brand voices",
+            "Unlimited brand voice presets",
+            "Unlimited custom templates",
             "Unlimited team members",
-            "Custom AI model training",
-            "White-label + custom branding",
-            "SOC 2 Type II compliance",
-            "SSO/SAML authentication",
+            "White-label branding & custom domain",
+            "Client management & isolated workspaces",
+            "Unlimited WordPress sites",
+            "Advanced usage analytics",
             "Dedicated Customer Success Manager",
-            "Custom integrations & API",
-            "99.9% uptime SLA",
-            "1-hour response time guarantee",
-            "On-premise deployment option"
+            "Priority support"
         ],
         "paystack_plan_code": None,  # Contact sales for enterprise
         "contact_sales": True,

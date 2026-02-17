@@ -93,6 +93,17 @@ BULK_GENERATION_LIMITS: dict[PlanType, int] = {
 }
 
 
+# Plan-based custom template limits
+TEMPLATE_LIMITS: dict[PlanType, int] = {
+    PlanType.FREE: 0,       # No custom templates on free
+    PlanType.STARTER: 5,    # 5 custom templates
+    PlanType.PRO: 25,       # 25 custom templates
+    PlanType.BUSINESS: 100, # 100 custom templates
+    PlanType.AGENCY: 200,   # 200 custom templates
+    PlanType.ENTERPRISE: -1,  # Unlimited
+}
+
+
 # Plan-based rate limits (posts per hour)
 RATE_LIMITS: dict[PlanType, int] = {
     PlanType.FREE: 5,
@@ -148,6 +159,19 @@ def get_rate_limit(user_plan: PlanType) -> int:
         Posts per hour allowed
     """
     return RATE_LIMITS.get(user_plan, 5)  # Default to most restrictive
+
+
+def get_template_limit(user_plan: PlanType) -> int:
+    """
+    Get the maximum number of custom templates allowed for a user's plan.
+
+    Args:
+        user_plan: User's current subscription plan
+
+    Returns:
+        Maximum custom templates allowed (-1 for unlimited)
+    """
+    return TEMPLATE_LIMITS.get(user_plan, 0)
 
 
 def require_feature(feature: Feature):

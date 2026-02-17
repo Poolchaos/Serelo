@@ -15,6 +15,7 @@
 
 import { useState, useEffect } from 'react';
 import { Loader2 } from 'lucide-react';
+import { toast } from 'react-hot-toast';
 import type {
   TemplateCategory,
   VariableType,
@@ -190,7 +191,8 @@ export function TemplateEditorModal({
       // Modal will be closed by parent component after state update
     } catch (err) {
       const error = err as { response?: { data?: { detail?: string } } };
-      setError(error.response?.data?.detail || 'Failed to save template. Please try again.');
+      const message = error.response?.data?.detail || 'Failed to save template. Please try again.';
+      toast.error(message);
       log.error('Error saving template', { error: err });
     } finally {
       setIsSaving(false);

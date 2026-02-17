@@ -670,6 +670,7 @@ async def seed_system_templates():
                             "type": "system",
                             "userId": None,
                             "is_active": True,
+                            "isDeleted": False,
                             "updatedAt": now,
                             "version": existing.get("version", 1) + 1
                         }
@@ -684,6 +685,7 @@ async def seed_system_templates():
                     "type": "system",
                     "userId": None,
                     "is_active": True,
+                    "isDeleted": False,
                     "usageCount": 0,
                     "version": 1,
                     "createdAt": now,
