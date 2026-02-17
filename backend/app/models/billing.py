@@ -157,7 +157,7 @@ PLAN_DEFINITIONS = {
         "features": [
             "10,000 words free (lifetime)",
             "Basic AI content generation",
-            "1 brand voice preset",
+            "4 voice styles",
             "Core system templates",
             "Markdown export",
             "Community support"
@@ -177,7 +177,7 @@ PLAN_DEFINITIONS = {
         "features": [
             "75,000 words per month (~50 posts)",
             "AI content & social post generation",
-            "1 brand voice preset",
+            "All 11 voice styles",
             "20+ system templates + 5 custom",
             "Bulk CSV generation (up to 100 posts)",
             "WordPress publishing (5 sites)",
@@ -200,7 +200,7 @@ PLAN_DEFINITIONS = {
         "features": [
             "300,000 words per month (~150 posts)",
             "Advanced AI content generation",
-            "3 brand voice presets",
+            "All 11 voice styles",
             "25 custom templates",
             "Bulk generation (up to 500 posts)",
             "Social media publishing & scheduling",
@@ -223,7 +223,7 @@ PLAN_DEFINITIONS = {
         "max_custom_templates": 100,  # 100 custom templates
         "features": [
             "600,000 words per month (~200+ posts)",
-            "Unlimited brand voice presets",
+            "All 11 voice styles",
             "100 custom templates",
             "Team collaboration (up to 10 users)",
             "Bulk generation (up to 1,000 posts)",
@@ -248,7 +248,7 @@ PLAN_DEFINITIONS = {
         "white_label_enabled": True,  # Enable white-label features
         "features": [
             "1,000,000 words per month",
-            "Unlimited brand voice presets",
+            "All 11 voice styles",
             "200 custom templates",
             "White-label branding & custom domain",
             "Client management & isolated workspaces",
@@ -271,7 +271,7 @@ PLAN_DEFINITIONS = {
         "max_custom_templates": -1,  # Unlimited custom templates
         "features": [
             "Unlimited words and posts",
-            "Unlimited brand voice presets",
+            "All 11 voice styles",
             "Unlimited custom templates",
             "Unlimited team members",
             "White-label branding & custom domain",

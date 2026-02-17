@@ -63,7 +63,7 @@ PLAN_METADATA = {
         "features": [
             "10,000 words free (lifetime)",
             "Basic AI content generation",
-            "1 brand voice preset",
+            "4 voice styles",
             "Core system templates",
             "Markdown export",
             "Community support"
@@ -76,7 +76,7 @@ PLAN_METADATA = {
         "features": [
             "75,000 words per month (~50 posts)",
             "AI content & social post generation",
-            "1 brand voice preset",
+            "All 11 voice styles",
             "20+ system templates + 5 custom",
             "Bulk CSV generation (up to 100 posts)",
             "WordPress publishing (5 sites)",
@@ -91,7 +91,7 @@ PLAN_METADATA = {
         "features": [
             "300,000 words per month (~150 posts)",
             "Advanced AI content generation",
-            "3 brand voice presets",
+            "All 11 voice styles",
             "25 custom templates",
             "Bulk generation (up to 500 posts)",
             "Social media publishing & scheduling",
@@ -108,7 +108,7 @@ PLAN_METADATA = {
         "features": [
             "1,000,000 words per month (~500 posts)",
             "Up to 5 team members",
-            "Unlimited brand voice presets",
+            "All 11 voice styles",
             "100 custom templates",
             "Bulk generation (up to 1,000 posts)",
             "Social media publishing & scheduling",
@@ -125,7 +125,7 @@ PLAN_METADATA = {
         "features": [
             "Unlimited words",
             "Unlimited team members",
-            "Unlimited brand voice presets",
+            "All 11 voice styles",
             "Unlimited custom templates",
             "White-label branding & custom domain",
             "Client management & isolated workspaces",

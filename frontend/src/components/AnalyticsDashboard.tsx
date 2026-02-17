@@ -6,120 +6,166 @@
  * ARTEMIS INNOVATIONS (PTY) LTD.
  */
 
-import React, { useState, useEffect, useMemo } from 'react';
-import { auditLogger, LogEvent, LogFilter, LogMetrics, LogLevel, EventCategory } from '../services/auditLogger';
-import { AccessibleButton, AccessibleSelect, AccessibleInput } from './accessibility';
+import React, { useState, useEffect, useCallback } from 'react';
+import { AccessibleButton } from './accessibility';
+import {
+  getUsageAnalytics,
+  type UsageAnalytics,
+  type UsageDataPoint,
+} from '../services/usageAnalyticsService';
 
 export interface AnalyticsDashboardProps {
   showRealTime?: boolean;
   maxEvents?: number;
 }
 
-export const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({
-  showRealTime = true,
-  maxEvents = 1000,
-}) => {
-  const [logs, setLogs] = useState<LogEvent[]>([]);
-  const [metrics, setMetrics] = useState<LogMetrics | null>(null);
-  const [filter, setFilter] = useState<LogFilter>({});
-  const [searchTerm, setSearchTerm] = useState('');
-  const [selectedTab, setSelectedTab] = useState<'overview' | 'logs' | 'metrics' | 'export'>('overview');
-  const [refreshInterval, setRefreshInterval] = useState<number>(5000);
+type TabId = 'overview' | 'history' | 'fairuse';
 
-  // Load and refresh logs
+/**
+ * Format a number with commas for display.
+ */
+function formatNumber(n: number): string {
+  return n.toLocaleString();
+}
+
+/**
+ * Render a simple horizontal bar chart row.
+ */
+function BarRow({ label, value, maxValue }: { label: string; value: number; maxValue: number }) {
+  const pct = maxValue > 0 ? Math.min(100, (value / maxValue) * 100) : 0;
+  return (
+    <div className="flex items-center gap-2 text-sm">
+      <span className="w-20 text-gray-500 shrink-0">{label}</span>
+      <div className="flex-1 bg-gray-100 rounded h-4 overflow-hidden">
+        <div
+          className="h-full bg-blue-500 rounded transition-all"
+          style={{ width: `${pct}%` }}
+        />
+      </div>
+      <span className="w-16 text-right font-medium">{formatNumber(value)}</span>
+    </div>
+  );
+}
+
+/**
+ * Quota gauge component — shows usage progress against limit.
+ */
+function QuotaGauge({ used, limit, label }: { used: number; limit: number; label: string }) {
+  const isUnlimited = limit === -1;
+  const pct = isUnlimited ? 0 : limit > 0 ? Math.min(100, (used / limit) * 100) : 0;
+
+  let colorClass = 'text-green-600';
+  let bgClass = 'bg-green-500';
+  if (pct > 90) { colorClass = 'text-red-600'; bgClass = 'bg-red-500'; }
+  else if (pct > 70) { colorClass = 'text-yellow-600'; bgClass = 'bg-yellow-500'; }
+
+  return (
+    <div className="bg-white border rounded-lg p-4 text-center">
+      <p className="text-xs text-gray-500 uppercase tracking-wide mb-2">{label}</p>
+      <p className={`text-2xl font-bold ${colorClass}`}>
+        {formatNumber(used)}
+      </p>
+      <p className="text-sm text-gray-400">
+        {isUnlimited ? 'Unlimited' : `of ${formatNumber(limit)}`}
+      </p>
+      {!isUnlimited && (
+        <div className="mt-2 w-full bg-gray-100 rounded h-2 overflow-hidden">
+          <div className={`h-full rounded transition-all ${bgClass}`} style={{ width: `${pct}%` }} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+export const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = () => {
+  const [analytics, setAnalytics] = useState<UsageAnalytics | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [selectedTab, setSelectedTab] = useState<TabId>('overview');
+
+  const fetchData = useCallback(async () => {
+    try {
+      setLoading(true);
+      setError(null);
+      const data = await getUsageAnalytics();
+      setAnalytics(data);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Failed to load analytics';
+      setError(msg);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
-    const loadLogs = () => {
-      const filteredLogs = auditLogger.getLogs(filter);
-      setLogs(filteredLogs.slice(0, maxEvents));
-      setMetrics(auditLogger.getMetrics(filter));
-    };
+    fetchData();
+  }, [fetchData]);
 
-    loadLogs();
+  // ========== Loading / Error states ==========
 
-    let interval: NodeJS.Timeout | undefined;
-    if (showRealTime && refreshInterval > 0) {
-      interval = setInterval(loadLogs, refreshInterval);
-    }
-
-    return () => {
-      if (interval) {
-        clearInterval(interval);
-      }
-    };
-  }, [filter, maxEvents, showRealTime, refreshInterval]);
-
-  // Memoized filtered logs for search
-  const searchFilteredLogs = useMemo(() => {
-    if (!searchTerm) return logs;
-
-    const searchLower = searchTerm.toLowerCase();
-    return logs.filter(log =>
-      log.message.toLowerCase().includes(searchLower) ||
-      log.action.toLowerCase().includes(searchLower) ||
-      log.category.toLowerCase().includes(searchLower) ||
-      JSON.stringify(log.metadata || {}).toLowerCase().includes(searchLower)
+  if (loading && !analytics) {
+    return (
+      <div className="bg-white rounded-lg shadow-lg p-6">
+        <div className="animate-pulse space-y-4">
+          <div className="h-6 bg-gray-200 rounded w-1/3" />
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="h-24 bg-gray-200 rounded" />
+            <div className="h-24 bg-gray-200 rounded" />
+            <div className="h-24 bg-gray-200 rounded" />
+          </div>
+          <div className="h-48 bg-gray-200 rounded" />
+        </div>
+      </div>
     );
-  }, [logs, searchTerm]);
+  }
 
-  const handleFilterChange = (key: keyof LogFilter, value: unknown) => {
-    setFilter(prev => ({
-      ...prev,
-      [key]: value,
-    }));
-  };
+  if (error) {
+    return (
+      <div className="bg-white rounded-lg shadow-lg p-6">
+        <h2 className="text-2xl font-bold text-gray-900 mb-2">Usage Analytics</h2>
+        <div className="bg-red-50 border border-red-200 rounded-lg p-4">
+          <p className="text-red-700">{error}</p>
+          <AccessibleButton variant="outline" onClick={fetchData} className="mt-3">
+            Retry
+          </AccessibleButton>
+        </div>
+      </div>
+    );
+  }
 
-  const clearFilters = () => {
-    setFilter({});
-    setSearchTerm('');
-  };
+  if (!analytics) return null;
 
-  const exportLogs = (format: 'json' | 'csv') => {
-    const data = format === 'json'
-      ? auditLogger.exportLogs(filter)
-      : auditLogger.exportLogsAsCSV(filter);
+  const { current_period, historical, projections, fair_use } = analytics;
 
-    const blob = new Blob([data], {
-      type: format === 'json' ? 'application/json' : 'text/csv'
-    });
+  // Calculate chart max for bar heights
+  const maxPosts = Math.max(1, ...historical.map((d: UsageDataPoint) => d.posts_generated));
 
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `audit-logs-${new Date().toISOString().split('T')[0]}.${format}`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
-  };
-
-  const clearAllLogs = () => {
-    if (confirm('Are you sure you want to clear all logs? This action cannot be undone.')) {
-      auditLogger.clearLogs();
-      setLogs([]);
-      setMetrics(null);
-    }
-  };
+  // ========== Render ==========
 
   return (
     <div className="bg-white rounded-lg shadow-lg p-6">
-      <div className="mb-6">
-        <h2 className="text-2xl font-bold text-gray-900 mb-2">Analytics Dashboard</h2>
-        <p className="text-gray-600">Monitor system activity, user interactions, and performance metrics.</p>
+      <div className="flex items-center justify-between mb-6">
+        <div>
+          <h2 className="text-2xl font-bold text-gray-900">Usage Analytics</h2>
+          <p className="text-gray-600">Your content generation usage and projections.</p>
+        </div>
+        <AccessibleButton variant="outline" size="sm" onClick={fetchData}>
+          Refresh
+        </AccessibleButton>
       </div>
 
       {/* Tab Navigation */}
       <div className="flex space-x-1 border-b border-gray-200 mb-6">
-        {[
-          { id: 'overview', label: 'Overview' },
-          { id: 'logs', label: 'Event Logs' },
-          { id: 'metrics', label: 'Metrics' },
-          { id: 'export', label: 'Export' },
-        ].map((tab) => (
+        {([
+          { id: 'overview' as TabId, label: 'Overview' },
+          { id: 'history' as TabId, label: '30-Day History' },
+          { id: 'fairuse' as TabId, label: 'Fair Use' },
+        ]).map((tab) => (
           <AccessibleButton
             key={tab.id}
             variant={selectedTab === tab.id ? 'primary' : 'ghost'}
             size="sm"
-            onClick={() => setSelectedTab(tab.id as typeof selectedTab)}
+            onClick={() => setSelectedTab(tab.id)}
             className="rounded-t-md rounded-b-none border-b-0"
           >
             {tab.label}
@@ -127,374 +173,136 @@ export const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({
         ))}
       </div>
 
-      {/* Overview Tab */}
+      {/* ========== Overview Tab ========== */}
       {selectedTab === 'overview' && (
         <div className="space-y-6">
-          {/* Quick Stats */}
-          {metrics && (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-              <div className="bg-blue-50 p-4 rounded-lg">
-                <h3 className="text-sm font-medium text-blue-700">Total Events</h3>
-                <p className="text-2xl font-bold text-blue-900">{metrics.totalEvents.toLocaleString()}</p>
-              </div>
-              <div className="bg-red-50 p-4 rounded-lg">
-                <h3 className="text-sm font-medium text-red-700">Error Rate</h3>
-                <p className="text-2xl font-bold text-red-900">{metrics.errorRate.toFixed(1)}%</p>
-              </div>
-              <div className="bg-green-50 p-4 rounded-lg">
-                <h3 className="text-sm font-medium text-green-700">Avg Response Time</h3>
-                <p className="text-2xl font-bold text-green-900">{metrics.avgResponseTime.toFixed(0)}ms</p>
-              </div>
-              <div className="bg-purple-50 p-4 rounded-lg">
-                <h3 className="text-sm font-medium text-purple-700">Unique Users</h3>
-                <p className="text-2xl font-bold text-purple-900">{metrics.uniqueUsers}</p>
-              </div>
+          {/* Quota Gauges */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <QuotaGauge
+              used={current_period.posts_generated}
+              limit={current_period.posts_limit}
+              label="Posts This Cycle"
+            />
+            <div className="bg-white border rounded-lg p-4 text-center">
+              <p className="text-xs text-gray-500 uppercase tracking-wide mb-2">Daily Average</p>
+              <p className="text-2xl font-bold text-blue-600">
+                {current_period.daily_average.toFixed(1)}
+              </p>
+              <p className="text-sm text-gray-400">posts / day</p>
             </div>
-          )}
-
-          {/* Charts */}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            {/* Events by Level */}
-            {metrics && (
-              <div className="bg-gray-50 p-4 rounded-lg">
-                <h3 className="text-lg font-semibold mb-4">Events by Level</h3>
-                <div className="space-y-2">
-                  {Object.entries(metrics.eventsByLevel).map(([level, count]) => (
-                    <div key={level} className="flex justify-between items-center">
-                      <span className={`px-2 py-1 rounded text-xs font-medium ${
-                        level === 'error' || level === 'critical' ? 'bg-red-100 text-red-800' :
-                        level === 'warn' ? 'bg-yellow-100 text-yellow-800' :
-                        level === 'info' ? 'bg-blue-100 text-blue-800' :
-                        'bg-gray-100 text-gray-800'
-                      }`}>
-                        {level.toUpperCase()}
-                      </span>
-                      <span className="font-medium">{count}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {/* Top Actions */}
-            {metrics && (
-              <div className="bg-gray-50 p-4 rounded-lg">
-                <h3 className="text-lg font-semibold mb-4">Top Actions</h3>
-                <div className="space-y-2">
-                  {metrics.topActions.slice(0, 8).map((action, index) => (
-                    <div key={action.action} className="flex justify-between items-center">
-                      <span className="text-sm text-gray-700 truncate">
-                        {index + 1}. {action.action.replace(/_/g, ' ')}
-                      </span>
-                      <span className="font-medium">{action.count}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
-
-          {/* Recent Events */}
-          <div>
-            <h3 className="text-lg font-semibold mb-4">Recent Events</h3>
-            <div className="space-y-2">
-              {logs.slice(0, 10).map((log) => (
-                <div
-                  key={log.id}
-                  className={`p-3 rounded border-l-4 ${
-                    log.level === 'error' || log.level === 'critical' ? 'border-red-500 bg-red-50' :
-                    log.level === 'warn' ? 'border-yellow-500 bg-yellow-50' :
-                    log.level === 'info' ? 'border-blue-500 bg-blue-50' :
-                    'border-gray-500 bg-gray-50'
-                  }`}
-                >
-                  <div className="flex justify-between items-start">
-                    <div className="flex-1">
-                      <div className="flex items-center space-x-2">
-                        <span className={`px-2 py-1 rounded text-xs font-medium ${
-                          log.level === 'error' || log.level === 'critical' ? 'bg-red-100 text-red-800' :
-                          log.level === 'warn' ? 'bg-yellow-100 text-yellow-800' :
-                          log.level === 'info' ? 'bg-blue-100 text-blue-800' :
-                          'bg-gray-100 text-gray-800'
-                        }`}>
-                          {log.level.toUpperCase()}
-                        </span>
-                        <span className="text-xs text-gray-500">{log.category}</span>
-                        <span className="text-xs text-gray-500">{log.action}</span>
-                      </div>
-                      <p className="mt-1 text-sm text-gray-800">{log.message}</p>
-                    </div>
-                    <span className="text-xs text-gray-500">
-                      {new Date(log.timestamp).toLocaleTimeString()}
-                    </span>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Logs Tab */}
-      {selectedTab === 'logs' && (
-        <div className="space-y-4">
-          {/* Filters */}
-          <div className="bg-gray-50 p-4 rounded-lg">
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-4">
-              <AccessibleSelect
-                label="Level"
-                hideLabel
-                options={[
-                  { value: '', label: 'All Levels' },
-                  { value: 'debug', label: 'Debug' },
-                  { value: 'info', label: 'Info' },
-                  { value: 'warn', label: 'Warning' },
-                  { value: 'error', label: 'Error' },
-                  { value: 'critical', label: 'Critical' },
-                ]}
-                value={filter.level?.[0] || ''}
-                onChange={(e) => handleFilterChange('level', e.target.value ? [e.target.value as LogLevel] : undefined)}
-              />
-
-              <AccessibleSelect
-                label="Category"
-                hideLabel
-                options={[
-                  { value: '', label: 'All Categories' },
-                  { value: 'auth', label: 'Authentication' },
-                  { value: 'content_generation', label: 'Content Generation' },
-                  { value: 'project_management', label: 'Projects' },
-                  { value: 'billing', label: 'Billing' },
-                  { value: 'system', label: 'System' },
-                  { value: 'security', label: 'Security' },
-                  { value: 'performance', label: 'Performance' },
-                  { value: 'user_interaction', label: 'User Interaction' },
-                  { value: 'api', label: 'API' },
-                  { value: 'error', label: 'Errors' },
-                ]}
-                value={filter.category?.[0] || ''}
-                onChange={(e) => handleFilterChange('category', e.target.value ? [e.target.value as EventCategory] : undefined)}
-              />
-
-              <AccessibleInput
-                label="Date From"
-                hideLabel
-                type="date"
-                value={filter.dateFrom?.split('T')[0] || ''}
-                onChange={(e) => handleFilterChange('dateFrom', e.target.value ? `${e.target.value}T00:00:00.000Z` : undefined)}
-              />
-
-              <AccessibleInput
-                label="Date To"
-                hideLabel
-                type="date"
-                value={filter.dateTo?.split('T')[0] || ''}
-                onChange={(e) => handleFilterChange('dateTo', e.target.value ? `${e.target.value}T23:59:59.999Z` : undefined)}
-              />
-            </div>
-
-            <div className="flex items-center justify-between">
-              <AccessibleInput
-                label="Search logs"
-                hideLabel
-                placeholder="Search logs..."
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                className="flex-1 mr-4"
-              />
-              <AccessibleButton variant="outline" onClick={clearFilters}>
-                Clear Filters
-              </AccessibleButton>
+            <div className="bg-white border rounded-lg p-4 text-center">
+              <p className="text-xs text-gray-500 uppercase tracking-wide mb-2">Days Remaining</p>
+              <p className="text-2xl font-bold text-gray-900">
+                {current_period.days_remaining !== null ? current_period.days_remaining : '\u2014'}
+              </p>
+              <p className="text-sm text-gray-400">in billing cycle</p>
             </div>
           </div>
 
-          {/* Logs Table */}
-          <div className="overflow-x-auto">
-            <table className="min-w-full divide-y divide-gray-200">
-              <thead className="bg-gray-50">
-                <tr>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Time
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Level
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Category
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Action
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Message
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    User
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="bg-white divide-y divide-gray-200">
-                {searchFilteredLogs.map((log) => (
-                  <tr
-                    key={log.id}
-                    className={
-                      log.level === 'error' || log.level === 'critical' ? 'bg-red-50' :
-                      log.level === 'warn' ? 'bg-yellow-50' :
-                      ''
-                    }
-                  >
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                      {new Date(log.timestamp).toLocaleString()}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <span className={`px-2 py-1 rounded text-xs font-medium ${
-                        log.level === 'error' || log.level === 'critical' ? 'bg-red-100 text-red-800' :
-                        log.level === 'warn' ? 'bg-yellow-100 text-yellow-800' :
-                        log.level === 'info' ? 'bg-blue-100 text-blue-800' :
-                        'bg-gray-100 text-gray-800'
-                      }`}>
-                        {log.level.toUpperCase()}
-                      </span>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                      {log.category.replace(/_/g, ' ')}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                      {log.action.replace(/_/g, ' ')}
-                    </td>
-                    <td className="px-6 py-4 text-sm text-gray-900 max-w-md truncate">
-                      {log.message}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                      {log.userId || '-'}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-
-            {searchFilteredLogs.length === 0 && (
-              <div className="text-center py-8 text-gray-500">
-                No logs found matching the current filters.
-              </div>
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* Metrics Tab */}
-      {selectedTab === 'metrics' && metrics && (
-        <div className="space-y-6">
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            {/* Events by Category */}
-            <div className="bg-gray-50 p-4 rounded-lg">
-              <h3 className="text-lg font-semibold mb-4">Events by Category</h3>
-              <div className="space-y-3">
-                {Object.entries(metrics.eventsByCategory).map(([category, count]) => (
-                  <div key={category} className="flex justify-between items-center">
-                    <span className="text-sm text-gray-700">{category.replace(/_/g, ' ')}</span>
-                    <div className="flex items-center space-x-2">
-                      <div
-                        className="h-2 bg-blue-500 rounded"
-                        style={{ width: `${Math.max(20, (count / metrics.totalEvents) * 200)}px` }}
-                      />
-                      <span className="text-sm font-medium w-12 text-right">{count}</span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {/* System Health */}
-            <div className="bg-gray-50 p-4 rounded-lg">
-              <h3 className="text-lg font-semibold mb-4">System Health</h3>
-              <div className="space-y-4">
-                <div className="flex justify-between">
-                  <span className="text-sm text-gray-700">Error Rate</span>
-                  <span className={`font-medium ${
-                    metrics.errorRate > 5 ? 'text-red-600' :
-                    metrics.errorRate > 2 ? 'text-yellow-600' :
-                    'text-green-600'
-                  }`}>
-                    {metrics.errorRate.toFixed(2)}%
-                  </span>
-                </div>
-
-                <div className="flex justify-between">
-                  <span className="text-sm text-gray-700">Avg Response Time</span>
-                  <span className={`font-medium ${
-                    metrics.avgResponseTime > 1000 ? 'text-red-600' :
-                    metrics.avgResponseTime > 500 ? 'text-yellow-600' :
-                    'text-green-600'
-                  }`}>
-                    {metrics.avgResponseTime.toFixed(0)}ms
-                  </span>
-                </div>
-
-                <div className="flex justify-between">
-                  <span className="text-sm text-gray-700">Total Events</span>
-                  <span className="font-medium">{metrics.totalEvents.toLocaleString()}</span>
-                </div>
-
-                <div className="flex justify-between">
-                  <span className="text-sm text-gray-700">Unique Users</span>
-                  <span className="font-medium">{metrics.uniqueUsers}</span>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Export Tab */}
-      {selectedTab === 'export' && (
-        <div className="space-y-6">
-          <div className="bg-gray-50 p-4 rounded-lg">
-            <h3 className="text-lg font-semibold mb-4">Export Options</h3>
-            <div className="space-y-4">
-              <div className="flex items-center space-x-4">
-                <AccessibleButton
-                  variant="outline"
-                  onClick={() => exportLogs('json')}
-                >
-                  Export as JSON
-                </AccessibleButton>
-                <AccessibleButton
-                  variant="outline"
-                  onClick={() => exportLogs('csv')}
-                >
-                  Export as CSV
-                </AccessibleButton>
-              </div>
-
-              <div className="border-t pt-4">
-                <h4 className="font-medium text-gray-900 mb-2">Refresh Settings</h4>
-                <AccessibleSelect
-                  label="Auto-refresh interval"
-                  options={[
-                    { value: '0', label: 'Disabled' },
-                    { value: '1000', label: '1 second' },
-                    { value: '5000', label: '5 seconds' },
-                    { value: '10000', label: '10 seconds' },
-                    { value: '30000', label: '30 seconds' },
-                  ]}
-                  value={refreshInterval.toString()}
-                  onChange={(e) => setRefreshInterval(parseInt(e.target.value))}
-                />
-              </div>
-
-              <div className="border-t pt-4">
-                <h4 className="font-medium text-gray-900 mb-2">Danger Zone</h4>
-                <AccessibleButton
-                  variant="danger"
-                  onClick={clearAllLogs}
-                >
-                  Clear All Logs
-                </AccessibleButton>
-                <p className="text-sm text-gray-600 mt-2">
-                  This will permanently delete all audit logs. This action cannot be undone.
+          {/* Projections */}
+          <div className="bg-gray-50 rounded-lg p-4">
+            <h3 className="text-lg font-semibold mb-3">End-of-Cycle Projections</h3>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <p className="text-sm text-gray-500">Projected Posts</p>
+                <p className="text-xl font-bold">
+                  {formatNumber(projections.projected_posts_end_of_cycle)}
                 </p>
               </div>
+              <div>
+                <p className="text-sm text-gray-500">On Track for Limit?</p>
+                <p className="text-xl font-bold">
+                  {projections.on_track_for_limit === null
+                    ? '\u2014'
+                    : projections.on_track_for_limit
+                    ? <span className="text-green-600">Yes &mdash; within limit</span>
+                    : <span className="text-red-600">No &mdash; exceeding limit</span>}
+                </p>
+              </div>
+            </div>
+          </div>
+
+          {/* Billing Period */}
+          {current_period.billing_cycle_start && (
+            <p className="text-xs text-gray-400">
+              Billing period: {new Date(current_period.billing_cycle_start).toLocaleDateString()} &mdash;{' '}
+              {current_period.billing_cycle_end
+                ? new Date(current_period.billing_cycle_end).toLocaleDateString()
+                : 'Ongoing'}
+            </p>
+          )}
+        </div>
+      )}
+
+      {/* ========== History Tab ========== */}
+      {selectedTab === 'history' && (
+        <div className="space-y-4">
+          <h3 className="text-lg font-semibold">Posts Generated &mdash; Last 30 Days</h3>
+
+          {historical.length === 0 ? (
+            <p className="text-gray-500 text-center py-8">No usage data yet. Generate some content to see your history.</p>
+          ) : (
+            <div className="space-y-1">
+              {historical.map((point: UsageDataPoint) => (
+                <BarRow
+                  key={point.date}
+                  label={point.date.slice(5)}
+                  value={point.posts_generated}
+                  maxValue={maxPosts}
+                />
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* ========== Fair Use Tab ========== */}
+      {selectedTab === 'fairuse' && (
+        <div className="space-y-6">
+          {/* Status Badge */}
+          <div className={`rounded-lg p-4 ${
+            fair_use.status === 'normal' ? 'bg-green-50 border border-green-200' :
+            fair_use.status === 'elevated' ? 'bg-yellow-50 border border-yellow-200' :
+            fair_use.status === 'warning' ? 'bg-orange-50 border border-orange-200' :
+            'bg-red-50 border border-red-200'
+          }`}>
+            <div className="flex items-center gap-2 mb-1">
+              <span className={`inline-block px-2 py-1 rounded text-xs font-bold uppercase ${
+                fair_use.status === 'normal' ? 'bg-green-200 text-green-800' :
+                fair_use.status === 'elevated' ? 'bg-yellow-200 text-yellow-800' :
+                fair_use.status === 'warning' ? 'bg-orange-200 text-orange-800' :
+                'bg-red-200 text-red-800'
+              }`}>
+                {fair_use.status}
+              </span>
+              {fair_use.is_throttled && (
+                <span className="inline-block px-2 py-1 bg-red-600 text-white rounded text-xs font-bold uppercase">
+                  Throttled
+                </span>
+              )}
+            </div>
+            {fair_use.message && (
+              <p className="text-sm mt-1">{fair_use.message}</p>
+            )}
+          </div>
+
+          {/* Statistics */}
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="bg-white border rounded-lg p-4">
+              <p className="text-xs text-gray-500 uppercase">Your Posts</p>
+              <p className="text-xl font-bold">{formatNumber(fair_use.posts_generated)}</p>
+            </div>
+            <div className="bg-white border rounded-lg p-4">
+              <p className="text-xs text-gray-500 uppercase">Tier Median</p>
+              <p className="text-xl font-bold">{fair_use.median_for_tier.toFixed(0)}</p>
+            </div>
+            <div className="bg-white border rounded-lg p-4">
+              <p className="text-xs text-gray-500 uppercase">Your Percentile</p>
+              <p className="text-xl font-bold">P{fair_use.percentile}</p>
+            </div>
+            <div className="bg-white border rounded-lg p-4">
+              <p className="text-xs text-gray-500 uppercase">Usage Multiplier</p>
+              <p className="text-xl font-bold">{fair_use.multiplier.toFixed(1)}x</p>
             </div>
           </div>
         </div>

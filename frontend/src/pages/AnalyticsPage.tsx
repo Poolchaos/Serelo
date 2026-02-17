@@ -21,14 +21,11 @@ export const AnalyticsPage: React.FC = () => {
   return (
     <AppLayout>
       <PageHeader
-        title="Analytics & Audit Logs"
-        description="Monitor system activity, user interactions, and performance metrics."
+        title="Usage Analytics"
+        description="Track your content generation usage, quotas, and projections."
       />
 
-      <AnalyticsDashboard
-        showRealTime={true}
-        maxEvents={1000}
-      />
+      <AnalyticsDashboard />
     </AppLayout>
   );
 };
