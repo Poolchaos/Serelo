@@ -16,7 +16,9 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from app.api.v1.users import get_current_user
 from app.core.config import settings
 from app.core.encryption import get_encryption_service
+from app.core.feature_utils import get_user_plan
 from app.db.mongodb import get_database
+from app.models.billing import get_max_wordpress_sites_for_plan
 from app.models.wordpress import (
     WordPressConnection,
     WordPressConnectionStatus,
@@ -84,6 +86,20 @@ async def create_wordpress_connection(
             status_code=status.HTTP_409_CONFLICT,
             detail="Connection already exists for this WordPress site"
         )
+
+    # Enforce per-plan WordPress site limit
+    user_plan = await get_user_plan(current_user, db)
+    max_sites = get_max_wordpress_sites_for_plan(user_plan)
+    if max_sites != -1:  # -1 means unlimited
+        current_count = await connections_collection.count_documents(
+            {"user_id": ObjectId(current_user["_id"])}
+        )
+        if current_count >= max_sites:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=f"Your {user_plan.value} plan allows {max_sites} WordPress site(s). "
+                       f"Upgrade your plan to connect more sites."
+            )
 
     # Encrypt the application password before storing
     try:
