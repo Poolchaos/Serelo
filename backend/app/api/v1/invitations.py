@@ -13,13 +13,16 @@ from pydantic import BaseModel, Field, EmailStr
 
 from app.api.v1.users import get_current_user
 from app.api.dependencies.rbac import require_owner, require_member
+from app.core.feature_utils import get_user_plan
 from app.db.mongodb import get_database
-from app.services.organization_service import OrganizationService
-from app.services.email_service import EmailService
+from app.models.billing import get_max_users_for_plan
 from app.models.organization import (
+    InvitationStatus,
     OrganizationMemberRole,
     OrganizationInvitationResponse,
 )
+from app.services.organization_service import OrganizationService
+from app.services.email_service import EmailService
 
 router = APIRouter(prefix="/organizations", tags=["Invitations"])
 
@@ -91,6 +94,22 @@ async def create_invitation(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail="Organization not found"
             )
+
+        # Enforce per-plan team member limit
+        user_plan = await get_user_plan(current_user, db)
+        max_users = get_max_users_for_plan(user_plan)
+        if max_users != -1:  # -1 means unlimited
+            members = await org_service.list_members(ObjectId(org_id))
+            pending_invitations = await org_service.list_invitations(
+                ObjectId(org_id), status=InvitationStatus.PENDING
+            )
+            total_seats = len(members) + len(pending_invitations)
+            if total_seats >= max_users:
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail=f"Your {user_plan.value} plan allows {max_users} team member(s). "
+                           f"Upgrade your plan to invite more members."
+                )
 
         # Create invitation
         invitation = await org_service.create_invitation(

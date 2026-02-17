@@ -26,8 +26,8 @@ from app.models.user import User
 class OrganizationService:
     """Service for managing organizations and memberships."""
 
-    def __init__(self):
-        self.db = get_database()
+    def __init__(self, db=None):
+        self.db = db if db is not None else get_database()
 
     # ========== Organization CRUD ==========
 
