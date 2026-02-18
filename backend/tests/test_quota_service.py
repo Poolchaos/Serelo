@@ -238,9 +238,9 @@ class TestQuotaService:
 
         assert result is True
 
-        # Verify posts_remaining decreased
+        # Verify postsGenerated increased
         subscription = await db.subscriptions.find_one({"_id": subscription_id})
-        assert subscription["posts_remaining"] == 45  # Was 50, now 45
+        assert subscription["postsGenerated"] == 15  # Was 10, now 10 + 5 = 15
 
     @pytest.mark.asyncio
     async def test_deduct_quota_atomic_check(self, db, test_user_no_quota):

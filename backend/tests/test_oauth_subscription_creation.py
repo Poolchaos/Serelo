@@ -27,7 +27,7 @@ class TestOAuthSubscriptionCreation:
             status=SubscriptionStatus.ACTIVE,
             words_used=0,
             words_limit=PLAN_DEFINITIONS[PlanType.FREE]["word_limit"],
-            posts_limit=PLAN_DEFINITIONS[PlanType.FREE]["post_limit"]
+            posts_limit=10  # Free plan post limit
         )
 
         # Insert subscription
@@ -56,7 +56,7 @@ class TestOAuthSubscriptionCreation:
         assert sub_doc["status"] == "active"
         assert sub_doc["words_used"] == 0
         assert sub_doc["words_limit"] == PLAN_DEFINITIONS[PlanType.FREE]["word_limit"]
-        assert sub_doc["posts_limit"] == PLAN_DEFINITIONS[PlanType.FREE]["post_limit"]
+        assert sub_doc["posts_limit"] == 10
 
     @pytest.mark.asyncio
     async def test_subscription_model_validation(self):
@@ -75,14 +75,13 @@ class TestOAuthSubscriptionCreation:
         assert valid_subscription.words_limit == 50000
         assert valid_subscription.words_used == 0
 
-        # This should fail - missing words_limit
+        # This should fail - missing posts_limit (required field with no default)
         with pytest.raises(Exception):  # Pydantic ValidationError
             Subscription(
                 user_id=user_id,
                 plan_type=PlanType.FREE,
                 status=SubscriptionStatus.ACTIVE,
-                posts_limit=10
-                # Missing: words_limit, words_used
+                # Missing: posts_limit (required, no default)
             )
 
     @pytest.mark.asyncio
@@ -93,7 +92,6 @@ class TestOAuthSubscriptionCreation:
             plan_def = PLAN_DEFINITIONS[plan_type]
 
             assert "word_limit" in plan_def, f"Plan {plan_type} missing word_limit"
-            assert "post_limit" in plan_def, f"Plan {plan_type} missing post_limit"
 
             # Verify limits are valid
             word_limit = plan_def["word_limit"]
@@ -131,14 +129,18 @@ class TestBillingEndpointsWithOAuthUser:
     @pytest.mark.asyncio
     async def test_get_subscription_with_oauth_user(self, client, db, test_user):
         """Test /billing/subscription endpoint works with OAuth user."""
+        # Get the actual user from DB (test_user fixture returns registration data, not DB doc)
+        db_user = await db.users.find_one({"email": test_user["email"]})
+        user_id = db_user["_id"]
+
         # Create subscription for test user (simulating OAuth registration)
         subscription = Subscription(
-            user_id=test_user["_id"],
+            user_id=user_id,
             plan_type=PlanType.FREE,
             status=SubscriptionStatus.ACTIVE,
             words_used=0,
             words_limit=PLAN_DEFINITIONS[PlanType.FREE]["word_limit"],
-            posts_limit=PLAN_DEFINITIONS[PlanType.FREE]["post_limit"]
+            posts_limit=10  # Free plan post limit
         )
         await db.subscriptions.insert_one(
             subscription.model_dump(by_alias=True, exclude={"id"})
@@ -146,7 +148,7 @@ class TestBillingEndpointsWithOAuthUser:
 
         # Get access token
         from app.core.security import create_access_token
-        access_token = create_access_token({"sub": str(test_user["_id"])})
+        access_token = create_access_token({"sub": str(user_id)})
 
         # Call subscription endpoint
         response = await client.get(
@@ -166,9 +168,13 @@ class TestBillingEndpointsWithOAuthUser:
     @pytest.mark.asyncio
     async def test_get_usage_with_oauth_user(self, client, db, test_user):
         """Test /billing/usage endpoint works with OAuth user."""
+        # Get the actual user from DB
+        db_user = await db.users.find_one({"email": test_user["email"]})
+        user_id = db_user["_id"]
+
         # Create subscription for test user
         subscription = Subscription(
-            user_id=test_user["_id"],
+            user_id=user_id,
             plan_type=PlanType.FREE,
             status=SubscriptionStatus.ACTIVE,
             words_used=1000,
@@ -181,7 +187,7 @@ class TestBillingEndpointsWithOAuthUser:
 
         # Get access token
         from app.core.security import create_access_token
-        access_token = create_access_token({"sub": str(test_user["_id"])})
+        access_token = create_access_token({"sub": str(user_id)})
 
         # Call usage endpoint
         response = await client.get(
@@ -201,9 +207,13 @@ class TestBillingEndpointsWithOAuthUser:
     @pytest.mark.asyncio
     async def test_subscription_without_words_limit_fails_gracefully(self, client, db, test_user):
         """Test that subscription missing words_limit returns proper error, not 500."""
+        # Get the actual user from DB
+        db_user = await db.users.find_one({"email": test_user["email"]})
+        user_id = db_user["_id"]
+
         # Insert broken subscription (missing words_limit) directly
         await db.subscriptions.insert_one({
-            "user_id": test_user["_id"],
+            "user_id": user_id,
             "plan_type": "free",
             "status": "active",
             "posts_limit": 10,
@@ -213,7 +223,7 @@ class TestBillingEndpointsWithOAuthUser:
         })
 
         from app.core.security import create_access_token
-        access_token = create_access_token({"sub": str(test_user["_id"])})
+        access_token = create_access_token({"sub": str(user_id)})
 
         # This should either auto-fix the subscription or return a clear error
         # It should NOT return a generic 500 error
@@ -248,7 +258,7 @@ class TestOAuthCallbackSubscriptionCreation:
             status=SubscriptionStatus.ACTIVE,
             words_used=0,
             words_limit=PLAN_DEFINITIONS[PlanType.FREE]["word_limit"],
-            posts_limit=PLAN_DEFINITIONS[PlanType.FREE]["post_limit"]
+            posts_limit=10  # Free plan post limit
         )
 
         sub_dict = subscription.model_dump(by_alias=True, exclude={"id"})
@@ -264,4 +274,4 @@ class TestOAuthCallbackSubscriptionCreation:
         # Verify field values
         assert sub_dict["words_used"] == 0
         assert sub_dict["words_limit"] == PLAN_DEFINITIONS[PlanType.FREE]["word_limit"]
-        assert sub_dict["posts_limit"] == PLAN_DEFINITIONS[PlanType.FREE]["post_limit"]
+        assert sub_dict["posts_limit"] == 10

@@ -925,7 +925,7 @@ async def regenerate_post(
     """
     user_id = current_user["_id"]
 
-    # Check if user has an active subscription that is cancelled (cancel_at_period_end)
+    # Check if user has an active subscription that is soft-cancelled (cancel_at_period_end)
     # This allows graceful degradation for users who cancelled but still have time left
     subscription = await db.subscriptions.find_one({
         "user_id": user_id,
@@ -944,6 +944,26 @@ async def regenerate_post(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="Your subscription is cancelled. Post regeneration is no longer available. Please reactivate your subscription to continue using this feature."
             )
+
+    # Check for hard-cancelled subscriptions (status: "cancelled")
+    if not subscription:
+        cancelled_sub = await db.subscriptions.find_one({
+            "user_id": user_id,
+            "status": "cancelled"
+        })
+        if cancelled_sub:
+            next_billing_date = cancelled_sub.get("next_billing_date")
+            if next_billing_date:
+                end_date = next_billing_date.strftime("%B %d, %Y") if isinstance(next_billing_date, datetime) else str(next_billing_date)
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail=f"Your subscription is cancelled and will end on {end_date}. Post regeneration is no longer available. Please reactivate your subscription to continue using this feature."
+                )
+            else:
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail="Your subscription is cancelled. Post regeneration is no longer available. Please reactivate your subscription to continue using this feature."
+                )
 
     # Get user's subscription plan
     user_plan = await get_user_plan(current_user, db)

@@ -51,7 +51,7 @@ async def test_get_profile_success(authenticated_client, test_db):
         "sourceId": source_id,
         "title": "Test Post",
         "content": "Test content",
-        "status": "completed",
+        "status": "generated",
         "created_at": datetime.utcnow()
     })
 
@@ -107,7 +107,7 @@ async def test_get_profile_excludes_deleted_posts(authenticated_client, test_db)
         "projectId": project_id,
         "title": "Active Post",
         "content": "Test",
-        "status": "completed",
+        "status": "generated",
         "created_at": datetime.utcnow()
     })
 
@@ -117,7 +117,7 @@ async def test_get_profile_excludes_deleted_posts(authenticated_client, test_db)
         "projectId": project_id,
         "title": "Deleted Post",
         "content": "Test",
-        "status": "completed",
+        "status": "generated",
         "deletedAt": datetime.utcnow(),
         "created_at": datetime.utcnow()
     })
