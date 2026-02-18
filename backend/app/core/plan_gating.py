@@ -39,6 +39,7 @@ class Feature(str, Enum):
     BULK_GENERATION = "bulk_generation"
     WORDPRESS_PUBLISHING = "wordpress_publishing"
     CUSTOM_TEMPLATES = "custom_templates"
+    CUSTOM_PROMPT_TEMPLATES = "custom_prompt_templates"
     POST_REGENERATION = "post_regeneration"
     ADVANCED_SEO_ANALYSIS = "advanced_seo_analysis"
     HTML_EXPORT = "html_export"
@@ -67,6 +68,7 @@ FEATURE_PLANS: dict[Feature, List[PlanType]] = {
     Feature.BULK_GENERATION: [PlanType.STARTER, PlanType.PRO, PlanType.BUSINESS, PlanType.ENTERPRISE],
     Feature.WORDPRESS_PUBLISHING: [PlanType.STARTER, PlanType.PRO, PlanType.BUSINESS, PlanType.ENTERPRISE],
     Feature.CUSTOM_TEMPLATES: [PlanType.STARTER, PlanType.PRO, PlanType.BUSINESS, PlanType.ENTERPRISE],
+    Feature.CUSTOM_PROMPT_TEMPLATES: [PlanType.STARTER, PlanType.PRO, PlanType.BUSINESS, PlanType.ENTERPRISE],
     Feature.POST_REGENERATION: [PlanType.STARTER, PlanType.PRO, PlanType.BUSINESS, PlanType.ENTERPRISE],
     Feature.ADVANCED_SEO_ANALYSIS: [PlanType.STARTER, PlanType.PRO, PlanType.BUSINESS, PlanType.ENTERPRISE],
     Feature.HTML_EXPORT: [PlanType.STARTER, PlanType.PRO, PlanType.BUSINESS, PlanType.ENTERPRISE],
@@ -100,6 +102,17 @@ TEMPLATE_LIMITS: dict[PlanType, int] = {
     PlanType.PRO: 25,       # 25 custom templates
     PlanType.BUSINESS: 100, # 100 custom templates
     PlanType.AGENCY: 200,   # 200 custom templates
+    PlanType.ENTERPRISE: -1,  # Unlimited
+}
+
+
+# Plan-based prompt template limits (mirrors TEMPLATE_LIMITS)
+PROMPT_TEMPLATE_LIMITS: dict[PlanType, int] = {
+    PlanType.FREE: 0,       # No prompt templates on free
+    PlanType.STARTER: 5,    # 5 prompt templates
+    PlanType.PRO: 25,       # 25 prompt templates
+    PlanType.BUSINESS: 100, # 100 prompt templates
+    PlanType.AGENCY: 200,   # 200 prompt templates
     PlanType.ENTERPRISE: -1,  # Unlimited
 }
 
@@ -174,6 +187,19 @@ def get_template_limit(user_plan: PlanType) -> int:
     return TEMPLATE_LIMITS.get(user_plan, 0)
 
 
+def get_prompt_template_limit(user_plan: PlanType) -> int:
+    """
+    Get the maximum number of prompt templates allowed for a user's plan.
+
+    Args:
+        user_plan: User's current subscription plan
+
+    Returns:
+        Maximum prompt templates allowed (-1 for unlimited)
+    """
+    return PROMPT_TEMPLATE_LIMITS.get(user_plan, 0)
+
+
 def require_feature(feature: Feature):
     """
     Decorator to gate API endpoints by feature access.
@@ -214,8 +240,13 @@ def require_feature(feature: Feature):
             from app.core.feature_utils import get_user_plan
             user_plan = await get_user_plan(current_user, kwargs.get("db"))
 
+            # Admin users bypass all plan gating
+            user_role = getattr(current_user, 'role', None) or (current_user.get('role') if hasattr(current_user, 'get') else None)
+            role_str = user_role.value if hasattr(user_role, 'value') else str(user_role) if user_role else ''
+            is_admin = role_str.lower() == 'admin'
+
             # Check feature access
-            if not has_feature_access(user_plan, feature):
+            if not is_admin and not has_feature_access(user_plan, feature):
                 raise HTTPException(
                     status_code=status.HTTP_403_FORBIDDEN,
                     detail=f"This feature requires a higher plan tier. Please upgrade to access {feature.value.replace('_', ' ')}."

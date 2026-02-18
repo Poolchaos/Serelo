@@ -125,6 +125,8 @@ class PromptTemplateListResponse(BaseModel):
     total: int = Field(..., description="Total count")
     skip: int = Field(..., description="Number of records skipped")
     limit: int = Field(..., description="Maximum records returned")
+    prompt_template_count: int = Field(0, description="User's current prompt template count")
+    prompt_template_limit: int = Field(0, description="User's plan limit for prompt templates (-1 = unlimited)")
 
 
 class RenderTemplateRequest(BaseModel):

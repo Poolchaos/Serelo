@@ -8,10 +8,25 @@
 import pytest
 import pytest_asyncio
 from bson import ObjectId
+from datetime import datetime, timedelta
 from httpx import AsyncClient
 from typing import AsyncGenerator
 
 from app.main import app
+from app.db.mongodb import get_database
+
+
+async def _create_subscription(user_id: str, plan_type: str = "starter"):
+    """Helper to create an active subscription for a test user."""
+    db = get_database()
+    await db.subscriptions.insert_one({
+        "user_id": ObjectId(user_id),
+        "plan_type": plan_type,
+        "status": "active",
+        "created_at": datetime.utcnow(),
+        "current_period_start": datetime.utcnow(),
+        "current_period_end": datetime.utcnow() + timedelta(days=30),
+    })
 
 
 @pytest_asyncio.fixture
@@ -64,6 +79,9 @@ async def auth_client_with_user_data(test_db, redis) -> AsyncGenerator[tuple[Asy
         assert me_response.status_code == 200
         user_info = me_response.json()
 
+        # Create a STARTER subscription so the user can create prompt templates
+        await _create_subscription(user_info["id"], "starter")
+
         user_data = {"user": user_info}
 
         yield ac, user_data
@@ -111,6 +129,9 @@ async def second_user_client(test_db, redis) -> AsyncGenerator[tuple[AsyncClient
         me_response = await client.get("/api/v1/users/me")
         assert me_response.status_code == 200
         user_info = me_response.json()
+
+        # Create a STARTER subscription so the user can create prompt templates
+        await _create_subscription(user_info["id"], "starter")
 
         user_data = {"user": user_info}
 
@@ -757,3 +778,189 @@ async def test_render_template_increments_usage_count(authenticated_client):
     final_count = get_response.json()["usage_count"]
 
     assert final_count == initial_count + 3
+
+
+# ============================================================
+# Plan Gating Tests
+# ============================================================
+
+
+@pytest.mark.asyncio
+async def test_free_user_cannot_create_prompt_template(test_db, redis):
+    """FREE plan users should be blocked from creating prompt templates."""
+    import uuid
+
+    unique_email = f"test-free-{uuid.uuid4().hex[:8]}@example.com"
+    ac = AsyncClient(app=app, base_url="http://test")
+
+    try:
+        # Register and login — no subscription => defaults to FREE
+        await ac.post(
+            "/api/v1/auth/register",
+            json={
+                "email": unique_email,
+                "password": "SecurePass123!",
+                "first_name": "Free",
+                "last_name": "User",
+                "accepted_terms": True,
+            },
+        )
+        login_resp = await ac.post(
+            "/api/v1/auth/login",
+            json={"email": unique_email, "password": "SecurePass123!"},
+        )
+        ac.headers["Authorization"] = f"Bearer {login_resp.json()['access_token']}"
+
+        response = await ac.post(
+            "/api/v1/prompt-templates",
+            json={
+                "name": "Should Fail",
+                "description": "Free user attempt",
+                "template_text": "Hello {{name}}",
+                "variables": [{"name": "name", "label": "Name", "type": "text", "required": True}],
+                "scope": "user",
+            },
+        )
+        assert response.status_code == 403
+        assert "upgrade" in response.json()["detail"].lower()
+    finally:
+        await ac.aclose()
+
+
+@pytest.mark.asyncio
+async def test_starter_user_prompt_template_limit_enforcement(test_db, redis):
+    """STARTER plan users should be limited to 5 prompt templates."""
+    import uuid
+
+    unique_email = f"test-limit-{uuid.uuid4().hex[:8]}@example.com"
+    ac = AsyncClient(app=app, base_url="http://test")
+
+    try:
+        await ac.post(
+            "/api/v1/auth/register",
+            json={
+                "email": unique_email,
+                "password": "SecurePass123!",
+                "first_name": "Starter",
+                "last_name": "User",
+                "accepted_terms": True,
+            },
+        )
+        login_resp = await ac.post(
+            "/api/v1/auth/login",
+            json={"email": unique_email, "password": "SecurePass123!"},
+        )
+        ac.headers["Authorization"] = f"Bearer {login_resp.json()['access_token']}"
+
+        me_resp = await ac.get("/api/v1/users/me")
+        user_id = me_resp.json()["id"]
+        await _create_subscription(user_id, "starter")
+
+        # Create 5 templates (the STARTER limit)
+        for i in range(5):
+            resp = await ac.post(
+                "/api/v1/prompt-templates",
+                json={
+                    "name": f"Template {i + 1}",
+                    "description": f"Template number {i + 1}",
+                    "template_text": f"Content {{{{var{i}}}}}",
+                    "variables": [{"name": f"var{i}", "label": f"Var {i}", "type": "text", "required": True}],
+                    "scope": "user",
+                },
+            )
+            assert resp.status_code == 201, f"Failed to create template {i + 1}: {resp.text}"
+
+        # 6th template should be rejected
+        resp = await ac.post(
+            "/api/v1/prompt-templates",
+            json={
+                "name": "Template 6 - Over Limit",
+                "description": "Should be rejected",
+                "template_text": "Content {{extra}}",
+                "variables": [{"name": "extra", "label": "Extra", "type": "text", "required": True}],
+                "scope": "user",
+            },
+        )
+        assert resp.status_code == 403
+        assert "limit" in resp.json()["detail"].lower()
+    finally:
+        await ac.aclose()
+
+
+@pytest.mark.asyncio
+async def test_list_response_includes_plan_limits(authenticated_client):
+    """List endpoint should return prompt_template_count and prompt_template_limit."""
+    client, _ = authenticated_client
+
+    # Create one template first
+    await client.post(
+        "/api/v1/prompt-templates",
+        json={
+            "name": "Limit Check",
+            "description": "Check limits in list",
+            "template_text": "Hello {{name}}",
+            "variables": [{"name": "name", "label": "Name", "type": "text", "required": True}],
+            "scope": "user",
+        },
+    )
+
+    response = await client.get("/api/v1/prompt-templates")
+    assert response.status_code == 200
+    data = response.json()
+
+    assert "prompt_template_count" in data
+    assert "prompt_template_limit" in data
+    assert data["prompt_template_count"] >= 1
+    assert data["prompt_template_limit"] == 5  # STARTER limit
+
+
+@pytest.mark.asyncio
+async def test_pro_user_has_higher_limit(test_db, redis):
+    """PRO plan users should have a limit of 25 prompt templates."""
+    import uuid
+
+    unique_email = f"test-pro-{uuid.uuid4().hex[:8]}@example.com"
+    ac = AsyncClient(app=app, base_url="http://test")
+
+    try:
+        await ac.post(
+            "/api/v1/auth/register",
+            json={
+                "email": unique_email,
+                "password": "SecurePass123!",
+                "first_name": "Pro",
+                "last_name": "User",
+                "accepted_terms": True,
+            },
+        )
+        login_resp = await ac.post(
+            "/api/v1/auth/login",
+            json={"email": unique_email, "password": "SecurePass123!"},
+        )
+        ac.headers["Authorization"] = f"Bearer {login_resp.json()['access_token']}"
+
+        me_resp = await ac.get("/api/v1/users/me")
+        user_id = me_resp.json()["id"]
+        await _create_subscription(user_id, "pro")
+
+        # PRO user should see limit of 25
+        response = await ac.get("/api/v1/prompt-templates")
+        assert response.status_code == 200
+        data = response.json()
+        assert data["prompt_template_limit"] == 25
+
+        # Should be able to create at least 6 (more than STARTER's 5)
+        for i in range(6):
+            resp = await ac.post(
+                "/api/v1/prompt-templates",
+                json={
+                    "name": f"Pro Template {i + 1}",
+                    "description": f"Pro template {i + 1}",
+                    "template_text": f"Pro {{{{var{i}}}}}",
+                    "variables": [{"name": f"var{i}", "label": f"Var {i}", "type": "text", "required": True}],
+                    "scope": "user",
+                },
+            )
+            assert resp.status_code == 201, f"PRO user should create 6+ templates but failed at {i + 1}: {resp.text}"
+    finally:
+        await ac.aclose()

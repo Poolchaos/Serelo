@@ -99,6 +99,7 @@ Not demo blockers, but needed before a trial user hits them.
 - Starter: 15 articles/month, Professional: 60 articles/month, Agency: unlimited
 - **Soft limit at 80%:** Show a warning banner in the app ("You've used 12 of 15 articles this month. Upgrade to Professional for 60 articles.")
 - At limit: show upgrade prompt, NOT an error. Don't break the user's flow.
+- ✅ **Prompt Template plan gating:** Mirror Template limits — FREE=0, STARTER=5, PRO=25, BUSINESS=100, ENTERPRISE=unlimited. Enforced via `@require_feature` decorator + count check on create endpoint. List endpoint returns `prompt_template_count` / `prompt_template_limit`.
 
 ---
 
