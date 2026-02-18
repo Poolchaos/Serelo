@@ -265,7 +265,7 @@ export function Header({ className = '' }: HeaderProps) {
                         <div className="flex justify-between items-center">
                           <span className="text-sm text-gray-600">Usage</span>
                           <span className={`text-sm ${getUsageColor()}`}>
-                            {usage.words_used.toLocaleString()}/{usage.words_limit === -1 ? '∞' : usage.words_limit.toLocaleString()} characters
+                            {usage.words_used.toLocaleString()}/{usage.words_limit === -1 ? '∞' : usage.words_limit.toLocaleString()} words
                           </span>
                         </div>
                         <div className="mt-1 w-full h-2 bg-gray-200 rounded-full overflow-hidden">
@@ -369,7 +369,7 @@ export function Header({ className = '' }: HeaderProps) {
             </h3>
             <p className="text-gray-600 mb-4">
               You're approaching your usage limit. Upgrade to {formatPlanName(upgradeRecommendation.plan_type)}
-              for {upgradeRecommendation.word_limit.toLocaleString()} characters per month.
+              for {upgradeRecommendation.word_limit.toLocaleString()} words per month.
             </p>
             <div className="flex space-x-3">
               <Link

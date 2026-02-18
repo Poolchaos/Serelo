@@ -347,7 +347,7 @@ export function OrganizationBillingPage() {
           <Card>
             <div className="p-6">
               <div className="flex items-center justify-between mb-4">
-                <h3 className="text-sm font-medium text-gray-500">Character Usage</h3>
+                <h3 className="text-sm font-medium text-gray-500">Word Usage</h3>
                 <TrendingUp className="h-5 w-5 text-blue-500" />
               </div>
               {usage ? (
@@ -356,7 +356,7 @@ export function OrganizationBillingPage() {
                     {usage.words_used.toLocaleString()}
                   </p>
                   <p className="text-sm text-gray-600 mt-1">
-                    of {usage.words_limit === -1 ? 'unlimited' : usage.words_limit.toLocaleString()} characters
+                    of {usage.words_limit === -1 ? 'unlimited' : usage.words_limit.toLocaleString()} words
                   </p>
                   {usage.words_limit !== -1 && (
                     <div className="mt-4">
