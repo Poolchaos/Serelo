@@ -156,7 +156,7 @@ class TestPromptParsingQuality:
         # Mock LLM response
         mock_response = LLMResponse(
             content='{"h1": "Test Title", "sections": []}',
-            model="gpt-4o-2024-05-13",
+            model="gpt-4o",
             provider="openai",
             prompt_tokens=100,
             completion_tokens=50,
@@ -325,7 +325,7 @@ class TestPromptParsingQuality:
         mock_provider = AsyncMock()
         mock_provider.generate.return_value = LLMResponse(
             content=json.dumps(valid_outline),
-            model="gpt-4o-2024-05-13",
+            model="gpt-4o",
             provider="openai",
             prompt_tokens=100,
             completion_tokens=50,
@@ -392,7 +392,7 @@ class TestPromptParsingQuality:
         mock_provider = AsyncMock()
         mock_provider.generate.return_value = LLMResponse(
             content=json.dumps(valid_metadata),
-            model="gpt-4o-2024-05-13",
+            model="gpt-4o",
             provider="openai",
             prompt_tokens=100,
             completion_tokens=30,

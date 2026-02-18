@@ -40,13 +40,13 @@ async def test_anthropic_provider_basic_generation():
     """Test successful generation with Anthropic provider (mocked)."""
     provider = AnthropicProvider(
         api_key="test-api-key",
-        default_model="claude-3-5-sonnet-20241022"
+        default_model="claude-sonnet-4-6"
     )
 
     # Mock the Anthropic client response
     mock_response = MagicMock()
     mock_response.content = [MagicMock(text="This is a Claude response.")]
-    mock_response.model = "claude-3-5-sonnet-20241022"
+    mock_response.model = "claude-sonnet-4-6"
     mock_response.usage = MagicMock(
         input_tokens=50,
         output_tokens=10,
@@ -65,7 +65,7 @@ async def test_anthropic_provider_basic_generation():
         # Verify response structure
         assert isinstance(response, LLMResponse)
         assert response.content == "This is a Claude response."
-        assert response.model == "claude-3-5-sonnet-20241022"
+        assert response.model == "claude-sonnet-4-6"
         assert response.prompt_tokens == 50
         assert response.completion_tokens == 10
         assert response.total_tokens == 60
@@ -74,7 +74,7 @@ async def test_anthropic_provider_basic_generation():
         # Verify API was called with correct parameters
         mock_create.assert_called_once()
         call_kwargs = mock_create.call_args[1]
-        assert call_kwargs["model"] == "claude-3-5-sonnet-20241022"
+        assert call_kwargs["model"] == "claude-sonnet-4-6"
         assert call_kwargs["temperature"] == 0.7
         assert call_kwargs["system"] == "You are a helpful assistant."
         assert len(call_kwargs["messages"]) == 1  # Only user message in conversation
@@ -85,7 +85,7 @@ async def test_anthropic_provider_needs_input_detection():
     """Test detection of NEEDS_INPUT signal in Anthropic response."""
     provider = AnthropicProvider(
         api_key="test-api-key",
-        default_model="claude-3-5-sonnet-20241022"
+        default_model="claude-sonnet-4-6"
     )
 
     # Mock Anthropic response with NEEDS_INPUT signal
@@ -117,7 +117,7 @@ async def test_anthropic_provider_rate_limit_error():
     """Test Anthropic rate limit error handling."""
     provider = AnthropicProvider(
         api_key="test-api-key",
-        default_model="claude-3-5-sonnet-20241022"
+        default_model="claude-sonnet-4-6"
     )
 
     # Mock rate limit error with required parameters
@@ -149,12 +149,12 @@ async def test_anthropic_cost_estimation():
     """Test cost estimation for Anthropic Claude."""
     provider = AnthropicProvider(
         api_key="test-api-key",
-        default_model="claude-3-5-sonnet-20241022"
+        default_model="claude-sonnet-4-6"
     )
 
     mock_response = MagicMock()
     mock_response.content = [MagicMock(text="Test response.")]
-    mock_response.model = "claude-3-5-sonnet-20241022"
+    mock_response.model = "claude-sonnet-4-6"
     mock_response.usage = MagicMock(
         input_tokens=1000,  # 1000 tokens
         output_tokens=2000,  # 2000 tokens
@@ -166,7 +166,7 @@ async def test_anthropic_cost_estimation():
         messages = [LLMMessage(role="user", content="Test")]
         response = await provider.generate(messages)
 
-        # Claude 3.5 Sonnet: $3/1M input, $15/1M output
+        # Claude Sonnet 4.6: $3/1M input, $15/1M output
         # Expected: (1000/1M * 3) + (2000/1M * 15) = 0.003 + 0.03 = 0.033
         assert abs(response.cost_estimate - 0.033) < 0.0001
 
@@ -181,7 +181,7 @@ async def test_google_provider_basic_generation():
     """Test successful generation with Google provider (mocked)."""
     provider = GoogleProvider(
         api_key="test-api-key",
-        default_model="gemini-1.5-pro"
+        default_model="gemini-2.0-flash"
     )
 
     # Mock the Google client response
@@ -214,7 +214,7 @@ async def test_google_provider_basic_generation():
         # Verify response structure
         assert isinstance(response, LLMResponse)
         assert response.content == "This is a Gemini response."
-        assert response.model == "gemini-1.5-pro"
+        assert response.model == "gemini-2.0-flash"
         assert response.prompt_tokens == 50
         assert response.completion_tokens == 10
         assert response.total_tokens == 60
@@ -226,7 +226,7 @@ async def test_google_provider_needs_input_detection():
     """Test detection of NEEDS_INPUT signal in Google response."""
     provider = GoogleProvider(
         api_key="test-api-key",
-        default_model="gemini-1.5-pro"
+        default_model="gemini-2.0-flash"
     )
 
     # Mock Google response with NEEDS_INPUT signal
@@ -262,7 +262,7 @@ async def test_google_cost_estimation():
     """Test cost estimation for Google Gemini."""
     provider = GoogleProvider(
         api_key="test-api-key",
-        default_model="gemini-1.5-pro"
+        default_model="gemini-2.0-flash"
     )
 
     mock_response = MagicMock()
@@ -287,9 +287,9 @@ async def test_google_cost_estimation():
         messages = [LLMMessage(role="user", content="Test")]
         response = await provider.generate(messages)
 
-        # Gemini 1.5 Pro: $1.25/1M input, $7/1M output
-        # Expected: (1000/1M * 1.25) + (2000/1M * 7) = 0.00125 + 0.014 = 0.01525
-        assert abs(response.cost_estimate - 0.01525) < 0.0001
+        # Gemini 2.0 Flash: $0.10/1M input, $0.40/1M output (Feb 2026)
+        # Expected: (1000/1M * 0.10) + (2000/1M * 0.40) = 0.0001 + 0.0008 = 0.0009
+        assert abs(response.cost_estimate - 0.0009) < 0.0001
 
 
 # ======================================================================================
@@ -303,7 +303,7 @@ def test_factory_creates_anthropic_provider():
         provider = get_llm_provider("anthropic")
         assert isinstance(provider, AnthropicProvider)
         assert provider.provider_name == "anthropic"
-        assert provider.default_model == "claude-3-5-sonnet-20241022"
+        assert provider.default_model == "claude-sonnet-4-6"
 
 
 def test_factory_creates_google_provider():
@@ -312,7 +312,7 @@ def test_factory_creates_google_provider():
         provider = get_llm_provider("google")
         assert isinstance(provider, GoogleProvider)
         assert provider.provider_name == "google"
-        assert provider.default_model == "gemini-1.5-pro"
+        assert provider.default_model == "gemini-2.0-flash"
 
 
 def test_factory_respects_env_default_model():

@@ -65,7 +65,7 @@ class LLMResponse:
 
     Attributes:
         content: Generated text from the LLM
-        model: Model identifier (e.g., "gpt-4o-2024-05-13")
+        model: Model identifier (e.g., "gpt-4o")
         prompt_tokens: Tokens consumed by input messages
         completion_tokens: Tokens generated in response
         total_tokens: prompt_tokens + completion_tokens
@@ -84,30 +84,30 @@ class LLMResponse:
         """
         Estimate API cost based on token usage.
 
-        Uses rough pricing (accurate as of Jan 2025):
-        - GPT-4o: $5/1M input tokens, $15/1M output tokens
-        - Claude 3.5 Sonnet: $3/1M input, $15/1M output
-        - Gemini 1.5 Pro: $1.25/1M input (<128k context), $7/1M output
+        Uses current pricing (accurate as of Feb 2026):
+        - GPT-4o: $2.50/1M input tokens, $10/1M output tokens
+        - Claude Sonnet 4.6: $3/1M input, $15/1M output
+        - Gemini 2.0 Flash: $0.10/1M input, $0.40/1M output
 
         Returns:
             Estimated cost in USD
         """
         if "gpt-4o" in self.model.lower():
-            input_cost = (self.prompt_tokens / 1_000_000) * 5.0
-            output_cost = (self.completion_tokens / 1_000_000) * 15.0
+            input_cost = (self.prompt_tokens / 1_000_000) * 2.5
+            output_cost = (self.completion_tokens / 1_000_000) * 10.0
             return input_cost + output_cost
-        elif "claude-3-5-sonnet" in self.model.lower():
+        elif "claude" in self.model.lower():
             input_cost = (self.prompt_tokens / 1_000_000) * 3.0
             output_cost = (self.completion_tokens / 1_000_000) * 15.0
             return input_cost + output_cost
-        elif "gemini-1.5-pro" in self.model.lower():
-            input_cost = (self.prompt_tokens / 1_000_000) * 1.25
-            output_cost = (self.completion_tokens / 1_000_000) * 7.0
+        elif "gemini" in self.model.lower():
+            input_cost = (self.prompt_tokens / 1_000_000) * 0.10
+            output_cost = (self.completion_tokens / 1_000_000) * 0.40
             return input_cost + output_cost
         else:
             # Unknown model, use GPT-4o pricing as default
-            input_cost = (self.prompt_tokens / 1_000_000) * 5.0
-            output_cost = (self.completion_tokens / 1_000_000) * 15.0
+            input_cost = (self.prompt_tokens / 1_000_000) * 2.5
+            output_cost = (self.completion_tokens / 1_000_000) * 10.0
             return input_cost + output_cost
 
 

@@ -37,11 +37,11 @@ class Settings(BaseSettings):
 
     # LLM Provider Configuration (Multi-provider support)
     OPENAI_API_KEY: str = ""  # Primary provider (required)
-    OPENAI_DEFAULT_MODEL: str = "gpt-4o-2024-05-13"
+    OPENAI_DEFAULT_MODEL: str = "gpt-4o"
     ANTHROPIC_API_KEY: str = ""  # Fallback provider (optional but recommended)
-    ANTHROPIC_DEFAULT_MODEL: str = "claude-3-5-sonnet-20241022"
+    ANTHROPIC_DEFAULT_MODEL: str = "claude-sonnet-4-6"
     GOOGLE_API_KEY: str = ""  # Secondary fallback (optional)
-    GOOGLE_DEFAULT_MODEL: str = "gemini-1.5-pro"
+    GOOGLE_DEFAULT_MODEL: str = "gemini-2.0-flash"
     LLM_PROVIDER: str = "openai"  # Primary provider
     LLM_PROVIDER_FALLBACK_CHAIN: str = "openai,anthropic,google"  # Comma-separated fallback order
 

@@ -134,8 +134,8 @@ class ModelPricingService:
             "gpt-4o": ModelPricing(
                 provider="openai",
                 model="gpt-4o",
-                input_rate=5.0,   # $5 per 1M input tokens
-                output_rate=15.0,  # $15 per 1M output tokens
+                input_rate=2.50,   # $2.50 per 1M input tokens (updated Feb 2026)
+                output_rate=10.0,  # $10 per 1M output tokens (updated Feb 2026)
                 context_window=128000
             ),
             "gpt-4o-mini": ModelPricing(
@@ -144,6 +144,13 @@ class ModelPricingService:
                 input_rate=0.15,   # $0.15 per 1M input tokens
                 output_rate=0.60,  # $0.60 per 1M output tokens
                 context_window=128000
+            ),
+            "gpt-4.1": ModelPricing(
+                provider="openai",
+                model="gpt-4.1",
+                input_rate=2.0,    # $2 per 1M input tokens
+                output_rate=8.0,   # $8 per 1M output tokens
+                context_window=1047576
             ),
             "gpt-3.5-turbo": ModelPricing(
                 provider="openai",
@@ -154,10 +161,17 @@ class ModelPricingService:
             ),
 
             # Anthropic Models
+            "claude-sonnet-4-6": ModelPricing(
+                provider="anthropic",
+                model="claude-sonnet-4-6",
+                input_rate=3.0,    # $3 per 1M input tokens
+                output_rate=15.0,  # $15 per 1M output tokens
+                context_window=200000
+            ),
             "claude-3-5-sonnet": ModelPricing(
                 provider="anthropic",
                 model="claude-3-5-sonnet-20241022",
-                input_rate=3.0,    # $3 per 1M input tokens
+                input_rate=3.0,    # $3 per 1M input tokens (legacy, deprecated)
                 output_rate=15.0,  # $15 per 1M output tokens
                 context_window=200000
             ),
@@ -177,10 +191,17 @@ class ModelPricingService:
             ),
 
             # Google Models
+            "gemini-2.0-flash": ModelPricing(
+                provider="google",
+                model="gemini-2.0-flash",
+                input_rate=0.10,   # $0.10 per 1M input tokens (updated Feb 2026)
+                output_rate=0.40,  # $0.40 per 1M output tokens (updated Feb 2026)
+                context_window=1000000  # 1M tokens
+            ),
             "gemini-1.5-pro": ModelPricing(
                 provider="google",
                 model="gemini-1.5-pro",
-                input_rate=1.25,   # $1.25 per 1M input tokens (<128k context)
+                input_rate=1.25,   # $1.25 per 1M input tokens (legacy, may be sunset)
                 output_rate=7.0,   # $7 per 1M output tokens
                 context_window=2000000  # 2M tokens
             ),
@@ -332,7 +353,7 @@ class ModelPricingService:
         """
         if models is None:
             # Default comparison: Main model from each provider
-            models = ["gpt-4o", "claude-3-5-sonnet", "gemini-1.5-pro"]
+            models = ["gpt-4o", "claude-sonnet-4-6", "gemini-2.0-flash"]
 
         results = {}
 
@@ -379,8 +400,8 @@ class ModelPricingService:
         # Get main model for each provider
         provider_models = {
             "openai": "gpt-4o",
-            "anthropic": "claude-3-5-sonnet",
-            "google": "gemini-1.5-pro"
+            "anthropic": "claude-sonnet-4-6",
+            "google": "gemini-2.0-flash"
         }
 
         models_to_compare = [

@@ -100,7 +100,7 @@ class ContentBlock(BaseModel):
 class AIProviderDetails(BaseModel):
     """Details about AI generation provider and usage."""
     provider: str  # "openai", "anthropic", etc.
-    model: str  # "gpt-4o-2024-05-13", etc.
+    model: str  # "gpt-4o", "claude-sonnet-4-6", etc.
     prompt_version: str = Field(alias="promptVersion")  # "v1_0", etc.
     total_tokens: int = Field(default=0, alias="totalTokens")
     prompt_tokens: int = Field(default=0, alias="promptTokens")

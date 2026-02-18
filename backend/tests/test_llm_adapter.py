@@ -33,7 +33,7 @@ async def test_openai_provider_basic_generation():
     """Test successful generation with OpenAI provider (mocked)."""
     provider = OpenAIProvider(
         api_key="test-api-key",
-        default_model="gpt-4o-2024-05-13"
+        default_model="gpt-4o"
     )
 
     # Mock the OpenAI client response
@@ -41,7 +41,7 @@ async def test_openai_provider_basic_generation():
     mock_completion.choices = [
         MagicMock(message=MagicMock(content="This is a test response."))
     ]
-    mock_completion.model = "gpt-4o-2024-05-13"
+    mock_completion.model = "gpt-4o"
     mock_completion.usage = MagicMock(
         prompt_tokens=50,
         completion_tokens=10,
@@ -61,7 +61,7 @@ async def test_openai_provider_basic_generation():
         # Verify response structure
         assert isinstance(response, LLMResponse)
         assert response.content == "This is a test response."
-        assert response.model == "gpt-4o-2024-05-13"
+        assert response.model == "gpt-4o"
         assert response.prompt_tokens == 50
         assert response.completion_tokens == 10
         assert response.total_tokens == 60
@@ -70,7 +70,7 @@ async def test_openai_provider_basic_generation():
         # Verify API was called with correct parameters
         mock_create.assert_called_once()
         call_kwargs = mock_create.call_args[1]
-        assert call_kwargs["model"] == "gpt-4o-2024-05-13"
+        assert call_kwargs["model"] == "gpt-4o"
         assert call_kwargs["temperature"] == 0.7
         assert len(call_kwargs["messages"]) == 2
 
@@ -80,7 +80,7 @@ async def test_openai_provider_needs_input_detection():
     """Test detection of NEEDS_INPUT signal in OpenAI response (insufficient source content)."""
     provider = OpenAIProvider(
         api_key="test-api-key",
-        default_model="gpt-4o-2024-05-13"
+        default_model="gpt-4o"
     )
 
     # Mock OpenAI response with NEEDS_INPUT signal
@@ -120,7 +120,7 @@ async def test_openai_provider_rate_limit_error():
 
     provider = OpenAIProvider(
         api_key="test-api-key",
-        default_model="gpt-4o-2024-05-13"
+        default_model="gpt-4o"
     )
 
     # Create mock response for rate limit error
@@ -156,7 +156,7 @@ async def test_openai_provider_api_error():
 
     provider = OpenAIProvider(
         api_key="test-api-key",
-        default_model="gpt-4o-2024-05-13"
+        default_model="gpt-4o"
     )
 
     # Create mock request for API error
@@ -189,7 +189,7 @@ async def test_openai_provider_validation_error_missing_content():
     """Test validation error when response is missing content."""
     provider = OpenAIProvider(
         api_key="test-api-key",
-        default_model="gpt-4o-2024-05-13"
+        default_model="gpt-4o"
     )
 
     # Mock response with None content
@@ -197,7 +197,7 @@ async def test_openai_provider_validation_error_missing_content():
     mock_completion.choices = [
         MagicMock(message=MagicMock(content=None))  # Invalid: content is None
     ]
-    mock_completion.model = "gpt-4o-2024-05-13"
+    mock_completion.model = "gpt-4o"
     mock_completion.usage = MagicMock(
         prompt_tokens=50,
         completion_tokens=10,
@@ -224,13 +224,13 @@ async def test_openai_provider_validation_error_missing_choices():
     """Test validation error when response is missing choices array."""
     provider = OpenAIProvider(
         api_key="test-api-key",
-        default_model="gpt-4o-2024-05-13"
+        default_model="gpt-4o"
     )
 
     # Mock response with empty choices
     mock_completion = MagicMock()
     mock_completion.choices = []  # Invalid: empty choices
-    mock_completion.model = "gpt-4o-2024-05-13"
+    mock_completion.model = "gpt-4o"
     mock_completion.usage = MagicMock(
         prompt_tokens=50,
         completion_tokens=10,
@@ -257,14 +257,14 @@ async def test_openai_provider_custom_temperature():
     """Test that custom temperature settings are passed to API."""
     provider = OpenAIProvider(
         api_key="test-api-key",
-        default_model="gpt-4o-2024-05-13"
+        default_model="gpt-4o"
     )
 
     mock_completion = MagicMock()
     mock_completion.choices = [
         MagicMock(message=MagicMock(content="Test response"))
     ]
-    mock_completion.model = "gpt-4o-2024-05-13"
+    mock_completion.model = "gpt-4o"
     mock_completion.usage = MagicMock(
         prompt_tokens=50,
         completion_tokens=10,
@@ -292,14 +292,14 @@ async def test_openai_provider_cost_estimation():
     """Test cost estimation for GPT-4o responses."""
     provider = OpenAIProvider(
         api_key="test-api-key",
-        default_model="gpt-4o-2024-05-13"
+        default_model="gpt-4o"
     )
 
     mock_completion = MagicMock()
     mock_completion.choices = [
         MagicMock(message=MagicMock(content="Test response"))
     ]
-    mock_completion.model = "gpt-4o-2024-05-13"
+    mock_completion.model = "gpt-4o"
     mock_completion.usage = MagicMock(
         prompt_tokens=1000,  # 1K input tokens
         completion_tokens=500,  # 500 output tokens
@@ -315,9 +315,9 @@ async def test_openai_provider_cost_estimation():
 
         response = await provider.generate(messages)
 
-        # GPT-4o pricing: $5/1M input, $15/1M output
-        # Expected: (1000/1M * $5) + (500/1M * $15) = $0.005 + $0.0075 = $0.0125
-        assert response.cost_estimate == pytest.approx(0.0125, rel=1e-6)
+        # GPT-4o pricing: $2.50/1M input, $10/1M output (Feb 2026)
+        # Expected: (1000/1M * $2.50) + (500/1M * $10) = $0.0025 + $0.005 = $0.0075
+        assert response.cost_estimate == pytest.approx(0.0075, rel=1e-6)
 
 
 def test_llm_message_to_openai_format():
@@ -346,14 +346,14 @@ def test_factory_get_openai_provider():
     # Mock environment variables
     with patch.dict(os.environ, {
         "OPENAI_API_KEY": "test-api-key",
-        "OPENAI_DEFAULT_MODEL": "gpt-4o-2024-05-13",
+        "OPENAI_DEFAULT_MODEL": "gpt-4o",
         "LLM_PROVIDER": "openai",
     }):
         provider = get_llm_provider()
 
         assert isinstance(provider, OpenAIProvider)
         assert provider.provider_name == "openai"
-        assert provider.default_model == "gpt-4o-2024-05-13"
+        assert provider.default_model == "gpt-4o"
 
 
 def test_factory_missing_api_key():
