@@ -693,7 +693,9 @@ _audit_log_service: Optional[AuditLogService] = None
 
 def get_audit_log_service() -> AuditLogService:
     """
-    Get the singleton audit log service instance
+    Get the singleton audit log service instance.
+
+    Works in both FastAPI (shared DB connection) and Celery (standalone connection) contexts.
 
     Returns:
         AuditLogService instance
@@ -701,9 +703,19 @@ def get_audit_log_service() -> AuditLogService:
     global _audit_log_service
 
     if _audit_log_service is None:
-        # Import here to avoid circular dependency
-        from app.db.mongodb import get_database
-        db = get_database()
+        try:
+            # Try the shared FastAPI database connection first
+            from app.db.mongodb import get_database
+            db = get_database()
+        except RuntimeError:
+            # Celery worker context — no shared DB. Create a standalone connection.
+            from app.core.config import settings
+            client = AsyncIOMotorClient(
+                settings.MONGODB_URL,
+                serverSelectionTimeoutMS=5000
+            )
+            db = client[settings.MONGODB_DB_NAME]
+            logger.info("Audit log service initialized with standalone MongoDB connection (Celery context)")
         _audit_log_service = AuditLogService(db)
 
     return _audit_log_service
