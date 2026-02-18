@@ -1842,10 +1842,10 @@ def generate_post(
             metadata_tokens["completion"]
         )
 
-        # Estimate cost (using GPT-4o pricing: $5/1M input, $15/1M output)
+        # Estimate cost (using GPT-4o pricing: $2.50/1M input, $10/1M output)
         estimated_cost = (
-            (total_prompt_tokens / 1_000_000) * 5.0 +
-            (total_completion_tokens / 1_000_000) * 15.0
+            (total_prompt_tokens / 1_000_000) * 2.5 +
+            (total_completion_tokens / 1_000_000) * 10.0
         )
 
         total_words = sum(block["wordCount"] for block in content_blocks)

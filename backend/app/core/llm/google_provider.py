@@ -18,13 +18,13 @@ Key Features:
 
 Configuration (from environment variables):
 - GOOGLE_API_KEY: API authentication key
-- GOOGLE_DEFAULT_MODEL: Model identifier (default: gemini-1.5-pro)
+- GOOGLE_DEFAULT_MODEL: Model identifier (default: gemini-2.0-flash)
 
-Gemini 1.5 Pro Characteristics:
-- Context window: 2M tokens (largest available)
+Gemini 2.0 Flash Characteristics:
+- Context window: 1M tokens
 - Output limit: 8k tokens
-- Pricing: $1.25/1M input tokens (<128k), $7/1M output tokens
-- Best for: Very long documents, multi-document analysis, RAG applications
+- Pricing: $0.10/1M input tokens, $0.40/1M output tokens
+- Best for: Fast generation, cost-efficient fallback, long documents
 """
 
 import logging
@@ -45,7 +45,7 @@ logger = logging.getLogger(__name__)
 
 class GoogleProvider(BaseLLMProvider):
     """
-    Google Gemini 1.5 Pro provider implementation.
+    Google Gemini 2.0 Flash provider implementation.
 
     Provides production-ready integration with Google's Gemini API:
     - Async I/O for non-blocking operations
@@ -56,7 +56,7 @@ class GoogleProvider(BaseLLMProvider):
     Example:
         provider = GoogleProvider(
             api_key=os.getenv("GOOGLE_API_KEY"),
-            default_model="gemini-1.5-pro"
+            default_model="gemini-2.0-flash"
         )
 
         messages = [
@@ -76,7 +76,7 @@ class GoogleProvider(BaseLLMProvider):
     def __init__(
         self,
         api_key: str,
-        default_model: str = "gemini-1.5-pro",
+        default_model: str = "gemini-2.0-flash",
     ):
         """
         Initialize Google provider with API credentials.

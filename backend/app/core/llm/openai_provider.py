@@ -18,7 +18,7 @@ Key Features:
 
 Configuration (from environment variables):
 - OPENAI_API_KEY: API authentication key
-- OPENAI_DEFAULT_MODEL: Model identifier (default: gpt-4o-2024-05-13)
+- OPENAI_DEFAULT_MODEL: Model identifier (default: gpt-4o)
 """
 
 import logging
@@ -49,7 +49,7 @@ class OpenAIProvider(BaseLLMProvider):
     Example:
         provider = OpenAIProvider(
             api_key=os.getenv("OPENAI_API_KEY"),
-            default_model="gpt-4o-2024-05-13"
+            default_model="gpt-4o"
         )
 
         messages = [
@@ -66,7 +66,7 @@ class OpenAIProvider(BaseLLMProvider):
         print(f"Cost: ${response.cost_estimate:.4f}")
     """
 
-    def __init__(self, api_key: str, default_model: str = "gpt-4o-2024-05-13"):
+    def __init__(self, api_key: str, default_model: str = "gpt-4o"):
         """
         Initialize OpenAI provider with API credentials.
 

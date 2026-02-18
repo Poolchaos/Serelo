@@ -54,7 +54,7 @@ def get_llm_provider(
 
     Creates provider instances with configuration from environment variables:
     - OPENAI_API_KEY: OpenAI API key
-    - OPENAI_DEFAULT_MODEL: Model identifier (default: gpt-4o-2024-05-13)
+    - OPENAI_DEFAULT_MODEL: Model identifier (default: gpt-4o)
     - LLM_PROVIDER: Default provider to use (default: openai)
 
     Args:
@@ -93,7 +93,7 @@ def get_llm_provider(
 
         default_model = os.getenv(
             "OPENAI_DEFAULT_MODEL",
-            "gpt-4o-2024-05-13",  # Latest stable GPT-4o model as of Jan 2025
+            "gpt-4o",  # GPT-4o latest alias ($2.50/$10 per MTok as of Feb 2026)
         )
 
         return OpenAIProvider(api_key=api_key, default_model=default_model)
@@ -109,7 +109,7 @@ def get_llm_provider(
 
         default_model = os.getenv(
             "ANTHROPIC_DEFAULT_MODEL",
-            "claude-3-5-sonnet-20241022",  # Latest Claude 3.5 Sonnet as of Jan 2025
+            "claude-sonnet-4-6",  # Claude Sonnet 4.6 ($3/$15 per MTok as of Feb 2026)
         )
 
         return AnthropicProvider(api_key=api_key, default_model=default_model)
@@ -125,7 +125,7 @@ def get_llm_provider(
 
         default_model = os.getenv(
             "GOOGLE_DEFAULT_MODEL",
-            "gemini-1.5-pro",  # Latest Gemini 1.5 Pro as of Jan 2025
+            "gemini-2.0-flash",  # Gemini 2.0 Flash ($0.10/$0.40 per MTok as of Feb 2026)
         )
 
         return GoogleProvider(api_key=api_key, default_model=default_model)

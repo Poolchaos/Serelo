@@ -40,7 +40,7 @@ async def test_anthropic_provider_basic_generation():
     """Test successful generation with Anthropic provider (mocked)."""
     provider = AnthropicProvider(
         api_key="test-anthropic-key",
-        default_model="claude-3-5-sonnet-20241022"
+        default_model="claude-sonnet-4-6"
     )
 
     # Mock the Anthropic client response
@@ -48,7 +48,7 @@ async def test_anthropic_provider_basic_generation():
     mock_response.content = [
         MagicMock(text="This is a Claude test response.")
     ]
-    mock_response.model = "claude-3-5-sonnet-20241022"
+    mock_response.model = "claude-sonnet-4-6"
     mock_response.usage = MagicMock(
         input_tokens=60,
         output_tokens=12,
@@ -67,7 +67,7 @@ async def test_anthropic_provider_basic_generation():
         # Verify response structure
         assert isinstance(response, LLMResponse)
         assert response.content == "This is a Claude test response."
-        assert response.model == "claude-3-5-sonnet-20241022"
+        assert response.model == "claude-sonnet-4-6"
         assert response.prompt_tokens == 60
         assert response.completion_tokens == 12
         assert response.total_tokens == 72
@@ -80,7 +80,7 @@ async def test_anthropic_provider_basic_generation():
         # Verify API was called with correct parameters
         mock_create.assert_called_once()
         call_kwargs = mock_create.call_args[1]
-        assert call_kwargs["model"] == "claude-3-5-sonnet-20241022"
+        assert call_kwargs["model"] == "claude-sonnet-4-6"
         assert call_kwargs["temperature"] == 0.7
         assert call_kwargs["system"] == "You are a helpful assistant."
         assert len(call_kwargs["messages"]) == 1  # User message only (system separate)
@@ -91,12 +91,12 @@ async def test_anthropic_provider_system_message_handling():
     """Test that system messages are properly separated in Anthropic format."""
     provider = AnthropicProvider(
         api_key="test-anthropic-key",
-        default_model="claude-3-5-sonnet-20241022"
+        default_model="claude-sonnet-4-6"
     )
 
     mock_response = MagicMock()
     mock_response.content = [MagicMock(text="Response")]
-    mock_response.model = "claude-3-5-sonnet-20241022"
+    mock_response.model = "claude-sonnet-4-6"
     mock_response.usage = MagicMock(input_tokens=50, output_tokens=10)
 
     with patch.object(provider.client.messages, "create", new_callable=AsyncMock) as mock_create:
@@ -123,7 +123,7 @@ async def test_anthropic_provider_needs_input_detection():
     """Test detection of NEEDS_INPUT signal in Anthropic response."""
     provider = AnthropicProvider(
         api_key="test-anthropic-key",
-        default_model="claude-3-5-sonnet-20241022"
+        default_model="claude-sonnet-4-6"
     )
 
     mock_response = MagicMock()
@@ -148,13 +148,19 @@ async def test_anthropic_provider_rate_limit_error():
     """Test Anthropic rate limit error handling."""
     provider = AnthropicProvider(
         api_key="test-anthropic-key",
-        default_model="claude-3-5-sonnet-20241022"
+        default_model="claude-sonnet-4-6"
     )
 
     from anthropic import RateLimitError
 
-    mock_error = RateLimitError("Rate limit exceeded")
-    mock_error.response = MagicMock(headers={"retry-after": "60"})
+    mock_response = MagicMock()
+    mock_response.status_code = 429
+    mock_response.headers = {"retry-after": "60"}
+    mock_error = RateLimitError(
+        "Rate limit exceeded",
+        response=mock_response,
+        body={"error": {"message": "Rate limit exceeded"}}
+    )
 
     with patch.object(provider.client.messages, "create", new_callable=AsyncMock) as mock_create:
         mock_create.side_effect = mock_error
@@ -173,7 +179,7 @@ async def test_anthropic_provider_validation_error():
     """Test Anthropic validation error for empty response."""
     provider = AnthropicProvider(
         api_key="test-anthropic-key",
-        default_model="claude-3-5-sonnet-20241022"
+        default_model="claude-sonnet-4-6"
     )
 
     mock_response = MagicMock()
@@ -201,7 +207,7 @@ async def test_google_provider_basic_generation():
     """Test successful generation with Google provider (mocked)."""
     provider = GoogleProvider(
         api_key="test-google-key",
-        default_model="gemini-1.5-pro"
+        default_model="gemini-2.0-flash"
     )
 
     # Mock the Gemini response
@@ -230,14 +236,14 @@ async def test_google_provider_basic_generation():
         # Verify response structure
         assert isinstance(response, LLMResponse)
         assert response.content == "This is a Gemini test response."
-        assert response.model == "gemini-1.5-pro"
+        assert response.model == "gemini-2.0-flash"
         assert response.prompt_tokens == 55
         assert response.completion_tokens == 11
         assert response.total_tokens == 66
         assert response.provider == "google"
 
-        # Verify cost estimation (Gemini: $1.25/1M input, $7/1M output)
-        expected_cost = (55 / 1_000_000) * 1.25 + (11 / 1_000_000) * 7.0
+        # Verify cost estimation (Gemini 2.0 Flash: $0.10/1M input, $0.40/1M output, Feb 2026)
+        expected_cost = (55 / 1_000_000) * 0.10 + (11 / 1_000_000) * 0.40
         assert abs(response.cost_estimate - expected_cost) < 0.0001
 
 
@@ -246,7 +252,7 @@ async def test_google_provider_system_message_prepending():
     """Test that system messages are prepended to first user message for Gemini."""
     provider = GoogleProvider(
         api_key="test-google-key",
-        default_model="gemini-1.5-pro"
+        default_model="gemini-2.0-flash"
     )
 
     mock_response = MagicMock()
@@ -282,7 +288,7 @@ async def test_google_provider_needs_input_detection():
     """Test detection of NEEDS_INPUT signal in Google response."""
     provider = GoogleProvider(
         api_key="test-google-key",
-        default_model="gemini-1.5-pro"
+        default_model="gemini-2.0-flash"
     )
 
     mock_response = MagicMock()
@@ -315,7 +321,7 @@ async def test_google_provider_rate_limit_error():
     """Test Google rate limit error handling."""
     provider = GoogleProvider(
         api_key="test-google-key",
-        default_model="gemini-1.5-pro"
+        default_model="gemini-2.0-flash"
     )
 
     from google.api_core import exceptions as google_exceptions
@@ -338,7 +344,7 @@ async def test_google_provider_validation_error():
     """Test Google validation error for empty response."""
     provider = GoogleProvider(
         api_key="test-google-key",
-        default_model="gemini-1.5-pro"
+        default_model="gemini-2.0-flash"
     )
 
     mock_response = MagicMock()
@@ -369,7 +375,7 @@ def test_factory_anthropic_provider():
         provider = get_llm_provider("anthropic")
         assert isinstance(provider, AnthropicProvider)
         assert provider.provider_name == "anthropic"
-        assert provider.default_model == "claude-3-5-sonnet-20241022"
+        assert provider.default_model == "claude-sonnet-4-6"
 
 
 def test_factory_google_provider():
@@ -378,7 +384,7 @@ def test_factory_google_provider():
         provider = get_llm_provider("google")
         assert isinstance(provider, GoogleProvider)
         assert provider.provider_name == "google"
-        assert provider.default_model == "gemini-1.5-pro"
+        assert provider.default_model == "gemini-2.0-flash"
 
 
 def test_factory_missing_anthropic_key():
@@ -414,7 +420,7 @@ def test_cost_estimation_comparison():
 
     openai_response = LLMResponse(
         content="test",
-        model="gpt-4o-2024-05-13",
+        model="gpt-4o",
         prompt_tokens=1000,
         completion_tokens=500,
         total_tokens=1500,
@@ -423,7 +429,7 @@ def test_cost_estimation_comparison():
 
     anthropic_response = LLMResponse(
         content="test",
-        model="claude-3-5-sonnet-20241022",
+        model="claude-sonnet-4-6",
         prompt_tokens=1000,
         completion_tokens=500,
         total_tokens=1500,
@@ -432,21 +438,21 @@ def test_cost_estimation_comparison():
 
     google_response = LLMResponse(
         content="test",
-        model="gemini-1.5-pro",
+        model="gemini-2.0-flash",
         prompt_tokens=1000,
         completion_tokens=500,
         total_tokens=1500,
         provider="google",
     )
 
-    # Expected costs (per 1M tokens):
-    # OpenAI: $5 input + $15 output = ($5 * 0.001) + ($15 * 0.0005) = $0.005 + $0.0075 = $0.0125
-    # Anthropic: $3 input + $15 output = ($3 * 0.001) + ($15 * 0.0005) = $0.003 + $0.0075 = $0.0105
-    # Google: $1.25 input + $7 output = ($1.25 * 0.001) + ($7 * 0.0005) = $0.00125 + $0.0035 = $0.00475
+    # Expected costs (per 1M tokens, Feb 2026 pricing):
+    # OpenAI GPT-4o: $2.50 input + $10 output = ($2.50 * 0.001) + ($10 * 0.0005) = $0.0025 + $0.005 = $0.0075
+    # Anthropic Claude: $3 input + $15 output = ($3 * 0.001) + ($15 * 0.0005) = $0.003 + $0.0075 = $0.0105
+    # Google Gemini 2.0 Flash: $0.10 input + $0.40 output = ($0.10 * 0.001) + ($0.40 * 0.0005) = $0.0001 + $0.0002 = $0.0003
 
-    assert abs(openai_response.cost_estimate - 0.0125) < 0.0001
+    assert abs(openai_response.cost_estimate - 0.0075) < 0.0001
     assert abs(anthropic_response.cost_estimate - 0.0105) < 0.0001
-    assert abs(google_response.cost_estimate - 0.00475) < 0.0001
+    assert abs(google_response.cost_estimate - 0.0003) < 0.0001
 
-    # Verify cost ordering: Google < Anthropic < OpenAI
-    assert google_response.cost_estimate < anthropic_response.cost_estimate < openai_response.cost_estimate
+    # Verify cost ordering: Google < OpenAI < Anthropic (Feb 2026 pricing)
+    assert google_response.cost_estimate < openai_response.cost_estimate < anthropic_response.cost_estimate

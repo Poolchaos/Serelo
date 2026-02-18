@@ -18,13 +18,13 @@ Key Features:
 
 Configuration (from environment variables):
 - ANTHROPIC_API_KEY: API authentication key
-- ANTHROPIC_DEFAULT_MODEL: Model identifier (default: claude-3-5-sonnet-20241022)
+- ANTHROPIC_DEFAULT_MODEL: Model identifier (default: claude-sonnet-4-6)
 
-Claude 3.5 Sonnet Characteristics:
-- Context window: 200k tokens
-- Output limit: 8k tokens
+Claude Sonnet 4.6 Characteristics:
+- Context window: 200k tokens (1M with beta header)
+- Output limit: 64k tokens
 - Pricing: $3/1M input tokens, $15/1M output tokens
-- Best for: Long-form content, nuanced writing, complex analysis
+- Best for: Long-form content, nuanced writing, complex analysis, coding
 """
 
 import logging
@@ -43,7 +43,7 @@ logger = logging.getLogger(__name__)
 
 class AnthropicProvider(BaseLLMProvider):
     """
-    Anthropic Claude 3.5 Sonnet provider implementation.
+    Anthropic Claude Sonnet 4.6 provider implementation.
 
     Provides production-ready integration with Anthropic's Messages API:
     - Async I/O for non-blocking operations
@@ -54,7 +54,7 @@ class AnthropicProvider(BaseLLMProvider):
     Example:
         provider = AnthropicProvider(
             api_key=os.getenv("ANTHROPIC_API_KEY"),
-            default_model="claude-3-5-sonnet-20241022"
+            default_model="claude-sonnet-4-6"
         )
 
         messages = [
@@ -74,7 +74,7 @@ class AnthropicProvider(BaseLLMProvider):
     def __init__(
         self,
         api_key: str,
-        default_model: str = "claude-3-5-sonnet-20241022",
+        default_model: str = "claude-sonnet-4-6",
     ):
         """
         Initialize Anthropic provider with API credentials.
