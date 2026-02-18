@@ -278,7 +278,7 @@ export function DashboardPage() {
                 </svg>
               </div>
               <div className="ml-4">
-                <p className="text-sm font-medium text-gray-500">Characters Used</p>
+                <p className="text-sm font-medium text-gray-500">Words Used</p>
                 <p className="text-2xl font-bold text-gray-900">
                   {(usage?.words_used ?? 0).toLocaleString()}
                 </p>
@@ -297,7 +297,7 @@ export function DashboardPage() {
                 </svg>
               </div>
               <div className="ml-4">
-                <p className="text-sm font-medium text-gray-500">Total Characters</p>
+                <p className="text-sm font-medium text-gray-500">Total Words</p>
                 <p className="text-2xl font-bold text-gray-900">
                   {stats?.totals.word_count ? (stats.totals.word_count / 1000).toFixed(1) + 'K' : '0'}
                 </p>
