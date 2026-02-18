@@ -12,6 +12,7 @@ from bson import ObjectId
 from pydantic import ValidationError as PydanticValidationError
 
 from app.core.dependencies import get_current_user, require_admin
+from app.core.plan_gating import require_feature, Feature, get_prompt_template_limit
 from app.models.user import User
 from app.schemas.prompt_template import (
     PromptTemplateCreate,
@@ -75,12 +76,16 @@ async def _get_user_organization_id(current_user: User) -> Optional[str]:
     summary="Create a new prompt template",
     responses={
         401: {"description": "Unauthorized - authentication required"},
+        403: {"description": "Forbidden - plan limit reached or feature not available"},
         409: {"description": "Conflict - template name already exists in scope"}
     }
 )
+@require_feature(Feature.CUSTOM_PROMPT_TEMPLATES)
 async def create_template(
     request: PromptTemplateCreate,
-    current_user: Annotated[User, Depends(get_current_user)]
+    current_user: Annotated[User, Depends(get_current_user)],
+    db=Depends(get_database),
+    user_plan=None  # Injected by @require_feature
 ) -> PromptTemplateResponse:
     """Create a new prompt template.
 
@@ -98,6 +103,23 @@ async def create_template(
     """
     user_id = str(current_user.id)
     organization_id = None
+
+    # Check prompt template count limit for user's plan
+    if request.scope == PromptTemplateScope.USER:
+        pt_limit = get_prompt_template_limit(user_plan)
+        if pt_limit != -1:  # -1 means unlimited
+            db_conn = get_database()
+            current_count = await db_conn.prompt_templates.count_documents({
+                "userId": ObjectId(user_id),
+                "scope": "user",
+                "is_active": True
+            })
+            if current_count >= pt_limit:
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail=f"You've reached your plan's limit of {pt_limit} prompt templates. "
+                           f"Upgrade your plan to create more."
+                )
 
     # Validate scope and get organization_id
     if request.scope == PromptTemplateScope.ORGANIZATION:
@@ -186,6 +208,7 @@ async def create_template(
 )
 async def list_templates(
     current_user: Annotated[User, Depends(get_current_user)],
+    db=Depends(get_database),
     scope: Optional[PromptTemplateScope] = Query(None, description="Filter by scope"),
     llm_provider: Optional[LLMProvider] = Query(None, description="Filter by LLM provider"),
     tags: Optional[str] = Query(None, description="Filter by tags (comma-separated)"),
@@ -229,11 +252,25 @@ async def list_templates(
         limit=limit
     )
 
+    # Get user's prompt template count and plan limit
+    from app.core.feature_utils import get_user_plan
+    user_plan = await get_user_plan(current_user, db)
+    pt_limit = get_prompt_template_limit(user_plan)
+
+    db_conn = get_database()
+    pt_count = await db_conn.prompt_templates.count_documents({
+        "userId": ObjectId(user_id),
+        "scope": "user",
+        "is_active": True
+    })
+
     return PromptTemplateListResponse(
         templates=[_to_response(t) for t in templates],
         total=total,
         skip=skip,
-        limit=limit
+        limit=limit,
+        prompt_template_count=pt_count,
+        prompt_template_limit=pt_limit
     )
 
 

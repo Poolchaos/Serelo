@@ -31,7 +31,14 @@ async def get_user_plan(current_user: dict, db: Any = None) -> PlanType:
     Returns:
         PlanType enum value
     """
-    user_id = current_user.get("_id")
+    # Support both dict and Pydantic model for current_user
+    if hasattr(current_user, 'get'):
+        user_id = current_user.get("_id")
+    elif hasattr(current_user, 'id'):
+        user_id = current_user.id
+    else:
+        user_id = None
+
     if not user_id:
         return PlanType.FREE
 
