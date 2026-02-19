@@ -91,6 +91,9 @@ class AuditEventType(str, Enum):
     FAIR_USE_THROTTLED = "fair_use_throttled"
     FAIR_USE_SPIKE_DETECTED = "fair_use_spike_detected"
 
+    # Source Management
+    SOURCE_DELETED = "source_deleted"
+
 
 class AuditAction(str, Enum):
     """Actions taken during audit events"""

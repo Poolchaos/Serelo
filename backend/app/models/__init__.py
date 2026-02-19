@@ -13,12 +13,15 @@ from app.models.organization import (
     AuditLog,
     OrganizationMemberRole,
     InvitationStatus,
-    AuditAction,
+    OrgAuditAction,
     OrganizationResponse,
     OrganizationMemberResponse,
     OrganizationInvitationResponse,
     AuditLogResponse,
 )
+
+# Backward-compatible alias
+AuditAction = OrgAuditAction
 
 __all__ = [
     "Organization",
@@ -27,6 +30,7 @@ __all__ = [
     "AuditLog",
     "OrganizationMemberRole",
     "InvitationStatus",
+    "OrgAuditAction",
     "AuditAction",
     "OrganizationResponse",
     "OrganizationMemberResponse",

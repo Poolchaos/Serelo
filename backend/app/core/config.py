@@ -6,6 +6,7 @@
 
 """Application configuration and settings management."""
 from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic import model_validator
 
 
 class Settings(BaseSettings):
@@ -89,6 +90,18 @@ class Settings(BaseSettings):
     # Used for encrypting sensitive data at rest (OAuth tokens, WordPress passwords, etc.)
     # Generate with: python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
     ENCRYPTION_KEY: str = ""  # Base64-encoded Fernet key
+
+    @model_validator(mode="after")
+    def _reject_default_s3_creds_in_production(self) -> "Settings":
+        """Reject insecure default S3 credentials in production."""
+        if self.ENVIRONMENT == "production":
+            if self.S3_ACCESS_KEY == "minioadmin" or self.S3_SECRET_KEY == "minioadmin":
+                raise ValueError(
+                    "SECURITY: S3_ACCESS_KEY / S3_SECRET_KEY must not use default "
+                    "'minioadmin' credentials in production. Set proper credentials "
+                    "via environment variables."
+                )
+        return self
 
     model_config = SettingsConfigDict(
         env_file="../.env",  # Look in project root

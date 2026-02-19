@@ -1579,6 +1579,10 @@ def generate_post(
                     logger.warning(f"RAG source context sanitized: {_info}")
                     _add_job_log(job_id, f"Security: Source context sanitized for safety")
 
+                # ── RT-13 FIX: Scrub PII before sending to LLM providers ──
+                from app.core.pii_redaction import scrub_pii_for_llm
+                source_context_text = scrub_pii_for_llm(source_context_text)
+
                 source_tokens_used = source_context["token_count"]
                 source_truncated = source_context["truncated"]
                 source_filenames = source_context.get("source_filenames", [])

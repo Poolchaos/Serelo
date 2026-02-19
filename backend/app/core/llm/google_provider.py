@@ -134,7 +134,7 @@ class GoogleProvider(BaseLLMProvider):
         """
         model_to_use = model or self.default_model
 
-        # Gemini handles system messages differently - prepend to first user message
+        # Gemini handles system messages via the system_instruction parameter
         system_content = None
         conversation_messages = []
 
@@ -153,21 +153,17 @@ class GoogleProvider(BaseLLMProvider):
                     "parts": [msg.content]
                 })
 
-        # If we have system content, prepend it to the first user message
-        if system_content and conversation_messages:
-            if conversation_messages[0]["role"] == "user":
-                conversation_messages[0]["parts"][0] = (
-                    f"{system_content}\n\n{conversation_messages[0]['parts'][0]}"
-                )
-
         logger.debug(
             f"Google generate request: model={model_to_use}, "
             f"temperature={temperature}, messages={len(conversation_messages)}"
         )
 
         try:
-            # Create model instance
-            model_instance = genai.GenerativeModel(model_to_use)
+            # Create model instance with system instruction if present
+            model_kwargs = {"model_name": model_to_use}
+            if system_content:
+                model_kwargs["system_instruction"] = system_content
+            model_instance = genai.GenerativeModel(**model_kwargs)
 
             # Configure generation parameters
             generation_config = {

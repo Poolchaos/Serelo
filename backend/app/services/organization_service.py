@@ -18,7 +18,7 @@ from app.models.organization import (
     AuditLog,
     OrganizationMemberRole,
     InvitationStatus,
-    AuditAction,
+    OrgAuditAction as AuditAction,
 )
 from app.models.user import User
 

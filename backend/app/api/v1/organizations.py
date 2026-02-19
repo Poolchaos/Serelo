@@ -672,7 +672,7 @@ async def get_audit_log(
     Raises:
         HTTPException: If invalid filters provided (400)
     """
-    from app.models.organization import AuditAction
+    from app.models.organization import OrgAuditAction
 
     org_service = OrganizationService()
 
@@ -687,7 +687,7 @@ async def get_audit_log(
     action_filter = None
     if action:
         try:
-            action_filter = AuditAction(action.lower())
+            action_filter = OrgAuditAction(action.lower())
         except ValueError:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
