@@ -251,7 +251,8 @@ class KnowledgeGraphService:
         self,
         entities: List[Entity],
         relationships: List[Relationship],
-        project_id: str
+        project_id: str,
+        user_id: str = None
     ) -> Dict[str, int]:
         """
         Store knowledge graph in MongoDB.
@@ -260,6 +261,7 @@ class KnowledgeGraphService:
             entities: Entities to store
             relationships: Relationships to store
             project_id: Project ID
+            user_id: Owner user ID (RT-07: required for tenant isolation)
 
         Returns:
             Summary of stored items
@@ -270,8 +272,19 @@ class KnowledgeGraphService:
             # Upsert entities
             entities_upserted = 0
             for entity in entities:
+                # RT-07: include user_id in filter and stored document
+                entity_filter = {"entity_id": entity.entity_id, "metadata.project_id": project_id}
+                set_on_insert = {
+                    "entity_id": entity.entity_id,
+                    "metadata": entity.metadata,
+                    "created_at": entity.created_at
+                }
+                if user_id:
+                    entity_filter["user_id"] = user_id
+                    set_on_insert["user_id"] = user_id
+
                 result = await db.knowledge_graph_entities.update_one(
-                    {"entity_id": entity.entity_id, "metadata.project_id": project_id},
+                    entity_filter,
                     {
                         "$set": {
                             "name": entity.name,
@@ -283,11 +296,7 @@ class KnowledgeGraphService:
                             "aliases": {"$each": entity.aliases}
                         },
                         "$inc": {"mentions": entity.mentions},
-                        "$setOnInsert": {
-                            "entity_id": entity.entity_id,
-                            "metadata": entity.metadata,
-                            "created_at": entity.created_at
-                        }
+                        "$setOnInsert": set_on_insert
                     },
                     upsert=True
                 )
@@ -297,8 +306,18 @@ class KnowledgeGraphService:
             # Upsert relationships
             relationships_upserted = 0
             for rel in relationships:
+                # RT-07: include user_id in filter and stored document
+                rel_filter = {"relationship_id": rel.relationship_id}
+                rel_set_on_insert = {
+                    "relationship_id": rel.relationship_id,
+                    "created_at": rel.created_at
+                }
+                if user_id:
+                    rel_filter["user_id"] = user_id
+                    rel_set_on_insert["user_id"] = user_id
+
                 result = await db.knowledge_graph_relationships.update_one(
-                    {"relationship_id": rel.relationship_id},
+                    rel_filter,
                     {
                         "$set": {
                             "source_entity_id": rel.source_entity_id,
@@ -310,10 +329,7 @@ class KnowledgeGraphService:
                         "$addToSet": {
                             "documents": {"$each": rel.documents}
                         },
-                        "$setOnInsert": {
-                            "relationship_id": rel.relationship_id,
-                            "created_at": rel.created_at
-                        }
+                        "$setOnInsert": rel_set_on_insert
                     },
                     upsert=True
                 )
@@ -337,7 +353,8 @@ class KnowledgeGraphService:
     async def get_related_entities(
         self,
         entity_id: str,
-        max_depth: int = 2
+        max_depth: int = 2,
+        user_id: str = None
     ) -> Dict[str, Any]:
         """
         Get entities related to a given entity (breadth-first search).
@@ -345,6 +362,7 @@ class KnowledgeGraphService:
         Args:
             entity_id: Starting entity ID
             max_depth: Maximum relationship depth
+            user_id: Owner user ID (RT-07: required for tenant isolation)
 
         Returns:
             Dictionary with entities and relationships
@@ -362,13 +380,17 @@ class KnowledgeGraphService:
                 if not current_level:
                     break
 
-                # Find relationships from current level
-                cursor = db.knowledge_graph_relationships.find({
+                # Find relationships from current level (RT-07: scoped to user)
+                rel_query = {
                     "$or": [
                         {"source_entity_id": {"$in": current_level}},
                         {"target_entity_id": {"$in": current_level}}
                     ]
-                })
+                }
+                if user_id:
+                    rel_query["user_id"] = user_id
+
+                cursor = db.knowledge_graph_relationships.find(rel_query)
 
                 relationships = await cursor.to_list(length=None)
                 next_level = []
@@ -384,11 +406,15 @@ class KnowledgeGraphService:
 
                 current_level = next_level
 
-            # Fetch all related entities
+            # Fetch all related entities (RT-07: scoped to user)
             if visited_entities:
-                cursor = db.knowledge_graph_entities.find({
+                entity_query = {
                     "entity_id": {"$in": list(visited_entities)}
-                })
+                }
+                if user_id:
+                    entity_query["user_id"] = user_id
+
+                cursor = db.knowledge_graph_entities.find(entity_query)
                 related_entities = await cursor.to_list(length=None)
 
             logger.info(
@@ -411,7 +437,8 @@ class KnowledgeGraphService:
         query: str,
         base_context: str,
         project_id: str,
-        max_entities: int = 5
+        max_entities: int = 5,
+        user_id: str = None
     ) -> str:
         """
         Enrich context with knowledge graph information.
@@ -421,6 +448,7 @@ class KnowledgeGraphService:
             base_context: Base context from RAG
             project_id: Project ID
             max_entities: Maximum entities to include
+            user_id: Owner user ID (RT-07: required for tenant isolation)
 
         Returns:
             Enriched context
@@ -434,11 +462,15 @@ class KnowledgeGraphService:
             if not words:
                 return base_context
 
-            # Find matching entities
-            cursor = db.knowledge_graph_entities.find({
+            # Find matching entities (RT-07: scoped to user)
+            entity_query = {
                 "name": {"$in": words},
                 "metadata.project_id": project_id
-            }).limit(max_entities)
+            }
+            if user_id:
+                entity_query["user_id"] = user_id
+
+            cursor = db.knowledge_graph_entities.find(entity_query).limit(max_entities)
 
             entities = await cursor.to_list(length=None)
 
@@ -452,8 +484,10 @@ class KnowledgeGraphService:
                 enrichment += f"### {entity['name']} ({entity['type']})\n"
                 enrichment += f"Mentions: {entity.get('mentions', 0)}\n"
 
-                # Get relationships
-                rels = await self.get_related_entities(entity['entity_id'], max_depth=1)
+                # Get relationships (RT-07: pass user_id for isolation)
+                rels = await self.get_related_entities(
+                    entity['entity_id'], max_depth=1, user_id=user_id
+                )
 
                 if rels['relationships']:
                     enrichment += "Relationships:\n"

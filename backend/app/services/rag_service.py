@@ -297,7 +297,8 @@ class RAGService:
         openai_client: Any,
         project_id: Optional[str] = None,
         max_tokens: int = 8000,
-        use_knowledge_graph: bool = True
+        use_knowledge_graph: bool = True,
+        user_id: Optional[str] = None
     ) -> Dict[str, Any]:
         """
         Advanced source context retrieval using hybrid search and knowledge graph.
@@ -401,7 +402,8 @@ class RAGService:
                         query=query,
                         base_context=combined_text,
                         project_id=project_id,
-                        max_entities=5
+                        max_entities=5,
+                        user_id=user_id,
                     )
                     logger.info("Context enriched with knowledge graph data")
                 except Exception as e:
