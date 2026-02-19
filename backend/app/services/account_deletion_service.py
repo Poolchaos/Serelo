@@ -301,6 +301,70 @@ class AccountDeletionService:
             if wp_result.deleted_count:
                 logger.info(f"Deleted {wp_result.deleted_count} WordPress connections")
 
+            # ── RT-09 FIX: Delete collections previously missed ──
+
+            # 8c. Delete user templates and prompt templates
+            templates_result = await self.db.templates.delete_many({"userId": user_oid})
+            deletion_summary["collections_affected"]["templates"] = templates_result.deleted_count
+
+            prompt_tpl_result = await self.db.prompt_templates.delete_many({"userId": user_oid})
+            deletion_summary["collections_affected"]["prompt_templates"] = prompt_tpl_result.deleted_count
+
+            # 8d. Delete knowledge graph data (user-scoped after RT-07)
+            kg_entities_result = await self.db.knowledge_graph_entities.delete_many({"user_id": user_id})
+            deletion_summary["collections_affected"]["knowledge_graph_entities"] = kg_entities_result.deleted_count
+
+            kg_rels_result = await self.db.knowledge_graph_relationships.delete_many({"user_id": user_id})
+            deletion_summary["collections_affected"]["knowledge_graph_relationships"] = kg_rels_result.deleted_count
+
+            # 8e. Delete internal links (scoped by project)
+            if project_ids:
+                links_result = await self.db.internal_links.delete_many({"projectId": {"$in": project_ids}})
+                deletion_summary["collections_affected"]["internal_links"] = links_result.deleted_count
+
+            # 8f. Delete publishing profiles and social accounts
+            pub_result = await self.db.publishing_profiles.delete_many({"user_id": user_oid})
+            deletion_summary["collections_affected"]["publishing_profiles"] = pub_result.deleted_count
+
+            social_acct_result = await self.db.social_accounts.delete_many({"userId": user_oid})
+            deletion_summary["collections_affected"]["social_accounts"] = social_acct_result.deleted_count
+
+            social_quota_result = await self.db.social_media_quotas.delete_many({"userId": user_oid})
+            deletion_summary["collections_affected"]["social_media_quotas"] = social_quota_result.deleted_count
+
+            # 8g. Delete quota records
+            quota_result = await self.db.quota.delete_many({"userId": user_oid})
+            deletion_summary["collections_affected"]["quota"] = quota_result.deleted_count
+
+            # 8h. Handle organizations: remove memberships, invitations, and
+            #     delete orgs where the user is the sole owner
+            await self.db.organization_members.delete_many({"userId": user_oid})
+            deletion_summary["collections_affected"]["organization_members"] = "cleaned"
+
+            user_email = user.get("email", "")
+            await self.db.organization_invitations.delete_many({
+                "$or": [
+                    {"email": user_email},
+                    {"invitedBy": user_oid},
+                ]
+            })
+            deletion_summary["collections_affected"]["organization_invitations"] = "cleaned"
+
+            # 8i. Delete white-label clients for user's owned organizations
+            owned_orgs = await self.db.organizations.find({"createdBy": user_oid}).to_list(None)
+            owned_org_ids = [o["_id"] for o in owned_orgs]
+            if owned_org_ids:
+                clients_result = await self.db.clients.delete_many({"organization_id": {"$in": owned_org_ids}})
+                deletion_summary["collections_affected"]["clients"] = clients_result.deleted_count
+            else:
+                deletion_summary["collections_affected"]["clients"] = 0
+
+            # Now delete the organizations themselves
+            orgs_result = await self.db.organizations.delete_many({"createdBy": user_oid})
+            deletion_summary["collections_affected"]["organizations"] = orgs_result.deleted_count
+
+            # ── End RT-09 additions ──
+
             # 9. Cancel subscriptions via Paystack API, then mark in DB (7-year retention for ZA law)
             active_subs = await self.db.subscriptions.find({
                 "userId": user_oid,
