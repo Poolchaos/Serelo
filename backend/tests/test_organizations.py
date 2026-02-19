@@ -22,7 +22,7 @@ from app.models.organization import (
     AuditLog,
     OrganizationMemberRole,
     InvitationStatus,
-    AuditAction,
+    OrgAuditAction as AuditAction,
 )
 from app.services.organization_service import OrganizationService
 

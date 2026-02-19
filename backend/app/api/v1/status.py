@@ -6,9 +6,10 @@ Provides real-time status of:
 - Database connectivity
 - Redis connectivity
 """
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 import logging
 
+from app.api.v1.users import get_current_user
 from app.db.redis_client import get_redis_client, check_redis_health
 from app.db.mongodb import get_database
 from app.services.circuit_breaker_service import get_circuit_breaker
@@ -19,7 +20,7 @@ router = APIRouter(prefix="/status", tags=["status"])
 
 
 @router.get("")
-async def get_system_status():
+async def get_system_status(current_user: dict = Depends(get_current_user)):
     """
     Get current system status.
 

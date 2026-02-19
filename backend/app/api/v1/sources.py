@@ -24,6 +24,7 @@ from app.schemas.source import (
     SourceUploadResponse,
     SourceUpdateRequest,
 )
+from app.services.audit_log_service import AuditLogService, AuditEventType, AuditAction
 from app.tasks.parsing import parse_document
 
 router = APIRouter(prefix="/sources", tags=["Sources"])
@@ -629,6 +630,18 @@ async def delete_source(
 
     # Delete from MongoDB
     await db.sources.delete_one({"_id": source_oid})
+
+    # Audit log the deletion
+    await AuditLogService.log_event(
+        event_type=AuditEventType.SOURCE_DELETED,
+        action=AuditAction.ALLOW,
+        user_id=str(current_user["_id"]),
+        details={
+            "source_id": source_id,
+            "filename": source.get("fileName", "unknown"),
+            "s3_key": source.get("s3Key", "unknown"),
+        },
+    )
 
     return SourceDeleteResponse(
         message=SOURCE_STRINGS["SOURCE_DELETED"],

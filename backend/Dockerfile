@@ -34,6 +34,10 @@ COPY startup.sh .
 # Make startup script executable
 RUN chmod +x startup.sh
 
+# RT-20: Run as non-root user for security
+RUN useradd -m -r appuser && chown -R appuser:appuser /app
+USER appuser
+
 # Expose port
 EXPOSE 8000
 
