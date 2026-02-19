@@ -304,12 +304,14 @@ async def extract_entities(
             document_id=request.document_id
         )
 
-        # Store in database
+        # Store in database (RT-07: pass user_id for tenant isolation)
+        user_id = str(current_user["_id"])
         if entities or relationships:
             result = await knowledge_graph_service.store_graph(
                 entities=entities,
                 relationships=relationships,
-                project_id=request.project_id
+                project_id=request.project_id,
+                user_id=user_id,
             )
 
             logger.info(
@@ -360,9 +362,12 @@ async def query_knowledge_graph(
     starting entity within the specified depth.
     """
     try:
+        # RT-07: scope query to current user
+        user_id = str(current_user["_id"])
         result = await knowledge_graph_service.get_related_entities(
             entity_id=request.entity_id,
-            max_depth=request.max_depth
+            max_depth=request.max_depth,
+            user_id=user_id,
         )
 
         return {
