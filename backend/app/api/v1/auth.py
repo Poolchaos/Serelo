@@ -74,7 +74,7 @@ async def register_user(request: Request, body: RegisterRequest, db=Depends(get_
 
         if not captcha_result.success:
             logger.warning(
-                f"Registration BLOCKED: CAPTCHA verification failed - {body.email} "
+                f"Registration BLOCKED: CAPTCHA verification failed - {redact_email(body.email)} "
                 f"(errors: {captcha_result.error_codes})"
             )
             raise HTTPException(
@@ -93,7 +93,7 @@ async def register_user(request: Request, body: RegisterRequest, db=Depends(get_
             password_service.validate_password(body.password, user_email=body.email)
         except PasswordValidationError as e:
             logger.warning(
-                f"Registration BLOCKED: Weak password - {body.email} "
+                f"Registration BLOCKED: Weak password - {redact_email(body.email)} "
                 f"(issues: {', '.join(e.issues)})"
             )
             raise HTTPException(
@@ -122,7 +122,7 @@ async def register_user(request: Request, body: RegisterRequest, db=Depends(get_
 
         if validation_result.should_block:
             logger.warning(
-                f"Registration BLOCKED: Disposable email detected - {body.email} "
+                f"Registration BLOCKED: Disposable email detected - {redact_email(body.email)} "
                 f"(domain: {validation_result.domain})"
             )
             raise HTTPException(
@@ -276,7 +276,7 @@ async def login_user(request: Request, body: LoginRequest, response: Response, d
 
         if not captcha_result.success:
             logger.warning(
-                f"Login BLOCKED: CAPTCHA verification failed - {body.email} "
+                f"Login BLOCKED: CAPTCHA verification failed - {redact_email(body.email)} "
                 f"(errors: {captcha_result.error_codes})"
             )
             # Record failed attempt (CAPTCHA failure counts toward lockout)

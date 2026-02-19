@@ -76,6 +76,9 @@ INJECTION_PATTERNS = [
 def detect_prompt_injection(user_input: str) -> Tuple[bool, List[str]]:
     """Detect potential prompt injection attempts in user input.
 
+    Decodes HTML entities, URL encoding, and Unicode escapes BEFORE pattern
+    matching so that obfuscated payloads are caught.
+
     Args:
         user_input: The user's input text to analyze
 
@@ -91,12 +94,32 @@ def detect_prompt_injection(user_input: str) -> Tuple[bool, List[str]]:
     if not user_input:
         return False, []
 
+    # Decode encoding layers so obfuscated payloads are visible to patterns
+    decoded = user_input
+    try:
+        decoded = html.unescape(decoded)
+    except Exception:
+        pass
+    try:
+        decoded = urllib.parse.unquote(decoded)
+    except Exception:
+        pass
+    try:
+        decoded = decoded.encode('utf-8').decode('unicode_escape')
+    except Exception:
+        pass
+
     matched = []
 
-    for pattern in INJECTION_PATTERNS:
-        match = pattern.search(user_input)
-        if match:
-            matched.append(match.group(0))
+    # Run patterns against BOTH the raw and the decoded text
+    for text in {user_input, decoded}:
+        for pattern in INJECTION_PATTERNS:
+            match = pattern.search(text)
+            if match:
+                matched.append(match.group(0))
+
+    # Deduplicate matches
+    matched = list(dict.fromkeys(matched))
 
     if matched:
         logger.warning(
@@ -182,12 +205,18 @@ def sanitize_prompt_input(user_input: str) -> str:
     return sanitized
 
 
-def validate_llm_output(output: str, forbidden_keywords: List[str] = None) -> Tuple[bool, str]:
+def validate_llm_output(
+    output: str,
+    forbidden_keywords: List[str] = None,
+    system_prompt: str = None,
+) -> Tuple[bool, str]:
     """Validate LLM output to ensure it doesn't leak system prompts or contain harmful content.
 
     Args:
         output: The generated content from the LLM
         forbidden_keywords: Additional keywords that shouldn't appear in output
+        system_prompt: The actual system prompt text. If provided, any substantial
+                       substring (>= 40 chars) found in the output triggers a leak alert.
 
     Returns:
         Tuple of (is_valid, reason)
@@ -202,6 +231,18 @@ def validate_llm_output(output: str, forbidden_keywords: List[str] = None) -> Tu
         return True, ""
 
     output_lower = output.lower()
+
+    # Check for system prompt leakage via actual prompt text
+    if system_prompt and len(system_prompt) >= 40:
+        # Slide a 40-char window over the system prompt; if any window
+        # appears verbatim in the output, the model leaked its instructions.
+        prompt_lower = system_prompt.lower()
+        window = 40
+        for i in range(len(prompt_lower) - window + 1):
+            fragment = prompt_lower[i:i + window]
+            if fragment in output_lower:
+                logger.warning(f"System prompt verbatim leak detected in output (pos {i})")
+                return False, "Output contains verbatim system prompt text"
 
     # Check for system prompt leakage
     leak_patterns = [

@@ -68,10 +68,10 @@ class ModerationService:
 
         self.client = AsyncOpenAI(api_key=api_key)
 
-        # Feature flags
-        self.input_moderation_enabled = os.getenv("TANDS_MODERATION_INPUT", "false").lower() == "true"
-        self.output_moderation_enabled = os.getenv("TANDS_MODERATION_OUTPUT", "false").lower() == "true"
-        self.monitor_only = os.getenv("TANDS_MODERATION_MONITOR_ONLY", "true").lower() == "true"
+        # Feature flags (RT-16: defaults to enabled in production, monitor_only=false)
+        self.input_moderation_enabled = os.getenv("TANDS_MODERATION_INPUT", "true").lower() == "true"
+        self.output_moderation_enabled = os.getenv("TANDS_MODERATION_OUTPUT", "true").lower() == "true"
+        self.monitor_only = os.getenv("TANDS_MODERATION_MONITOR_ONLY", "false").lower() == "true"
 
         logger.info(f"ModerationService initialized: input={self.input_moderation_enabled}, output={self.output_moderation_enabled}, monitor_only={self.monitor_only}")
 
