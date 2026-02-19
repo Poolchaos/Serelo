@@ -296,6 +296,7 @@ class PromptInjectionFilter:
         self.strict_mode = strict_mode
         self.blocked_count = 0
         self.sanitized_count = 0
+        self.source_sanitized_count = 0
 
     def filter_input(self, user_input: str) -> Tuple[bool, str, str]:
         """Filter user input for prompt injection.
@@ -336,4 +337,54 @@ class PromptInjectionFilter:
         return {
             "blocked": self.blocked_count,
             "sanitized": self.sanitized_count,
+            "source_sanitized": self.source_sanitized_count,
         }
+
+    def filter_source_content(self, source_text: str) -> Tuple[bool, str, str]:
+        """Filter source document content (parsedText) for prompt injection.
+
+        Unlike filter_input() which rejects in strict mode, source content
+        is always sanitized rather than rejected — we cannot discard an
+        entire user-uploaded document. Instead we neutralize any injection
+        patterns while preserving legitimate content.
+
+        Args:
+            source_text: Raw parsedText from an uploaded source document.
+
+        Returns:
+            Tuple of (allowed, sanitized_text, info_message)
+            - allowed: Always True (source content is sanitized, not rejected)
+            - sanitized_text: Content with injection patterns neutralized
+            - info_message: Description of what was found/cleaned
+        """
+        if not source_text:
+            return True, "", ""
+
+        # Detect injection patterns in the raw source content
+        is_injection, patterns = detect_prompt_injection(source_text)
+
+        if is_injection:
+            logger.warning(
+                f"Prompt injection detected in source content. "
+                f"Patterns: {patterns}. Sanitizing."
+            )
+
+        # Always sanitize source content (defense-in-depth)
+        sanitized = sanitize_prompt_input(source_text)
+
+        # After sanitization, verify injection patterns are neutralized
+        still_injected, remaining = detect_prompt_injection(sanitized)
+        if still_injected:
+            # Aggressive fallback: strip the specific matched pattern spans
+            for pattern in INJECTION_PATTERNS:
+                sanitized = pattern.sub("", sanitized)
+            # Re-normalize whitespace after removal
+            sanitized = re.sub(r'\s+', ' ', sanitized).strip()
+
+        info = ""
+        if is_injection:
+            self.source_sanitized_count += 1
+            info = f"Source content sanitized: {len(patterns)} injection pattern(s) neutralized"
+            logger.info(info)
+
+        return True, sanitized, info

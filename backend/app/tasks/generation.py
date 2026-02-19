@@ -341,12 +341,22 @@ def _get_source_content(source_ids: List[str]) -> List[Dict[str, str]]:
             "Please wait for parsing to complete before generating posts."
         )
 
-    # Prepare source content for LLM
+    # Prepare source content for LLM — with prompt injection scanning
+    from app.security.prompt_injection import PromptInjectionFilter
+
+    source_filter = PromptInjectionFilter(strict_mode=True)
     source_data = []
     for src in parsed_sources:
+        raw_text = src["parsedText"]
+        _allowed, safe_text, info = source_filter.filter_source_content(raw_text)
+        if info:
+            logger.warning(
+                f"Source '{src.get('fileName', 'Untitled')}' "
+                f"contained injection patterns — sanitized: {info}"
+            )
         source_data.append({
             "title": src.get("fileName", "Untitled"),
-            "content": src["parsedText"]
+            "content": safe_text,
         })
 
     logger.info(
@@ -1558,6 +1568,17 @@ def generate_post(
                     loop.close()
 
                 source_context_text = source_context["combined_text"]
+
+                # ── RT-01 FIX: Scan RAG context for prompt injection ──
+                from app.security.prompt_injection import PromptInjectionFilter as _RagFilter
+                _rag_filter = _RagFilter(strict_mode=True)
+                _allowed, source_context_text, _info = _rag_filter.filter_source_content(
+                    source_context_text
+                )
+                if _info:
+                    logger.warning(f"RAG source context sanitized: {_info}")
+                    _add_job_log(job_id, f"Security: Source context sanitized for safety")
+
                 source_tokens_used = source_context["token_count"]
                 source_truncated = source_context["truncated"]
                 source_filenames = source_context.get("source_filenames", [])
