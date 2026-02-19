@@ -1404,6 +1404,7 @@ async def oauth_callback(
             hashed_password=None,  # OAuth-only user
             social_connections=[social_connection],
             is_verified=True,  # Trust OAuth provider
+            tos_accepted_at=datetime.utcnow(),  # RT-11: Implicit acceptance via OAuth flow
             created_at=datetime.utcnow(),
             updated_at=datetime.utcnow()
         )
