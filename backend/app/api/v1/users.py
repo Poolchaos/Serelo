@@ -757,6 +757,106 @@ async def get_deletion_status(
 
 
 # ============================================================================
+# DATA EXPORT / PORTABILITY (GDPR Art. 20 / POPIA s. 23) — RT-10
+# ============================================================================
+
+@router.get("/me/export-data")
+async def export_user_data(
+    current_user: dict = Depends(get_current_user),
+    db=Depends(get_database),
+):
+    """
+    Export all user data in machine-readable JSON format.
+
+    Returns a comprehensive dump of the user's profile, projects, posts,
+    sources, templates, organizations, subscriptions, and connected accounts.
+    Required for GDPR Art. 20 (data portability) and POPIA s. 23.
+    """
+    from datetime import datetime
+    from bson import ObjectId
+
+    user_id = current_user["_id"]
+    user_oid = ObjectId(str(user_id)) if not isinstance(user_id, ObjectId) else user_id
+
+    def _serialize(doc):
+        """Convert MongoDB document to JSON-serializable dict."""
+        if doc is None:
+            return None
+        result = {}
+        for k, v in doc.items():
+            if isinstance(v, ObjectId):
+                result[k] = str(v)
+            elif isinstance(v, datetime):
+                result[k] = v.isoformat()
+            elif isinstance(v, dict):
+                result[k] = _serialize(v)
+            elif isinstance(v, list):
+                result[k] = [_serialize(i) if isinstance(i, dict) else str(i) if isinstance(i, ObjectId) else i for i in v]
+            else:
+                result[k] = v
+        return result
+
+    # Fetch user profile (exclude sensitive fields)
+    user_doc = await db.users.find_one({"_id": user_oid})
+    profile = _serialize(user_doc) if user_doc else {}
+    for field in ["password", "hashed_password", "password_hash"]:
+        profile.pop(field, None)
+
+    # Fetch user's projects
+    projects = await db.projects.find({"userId": user_oid}).to_list(None)
+    project_ids = [p["_id"] for p in projects]
+
+    # Fetch posts
+    posts = []
+    if project_ids:
+        posts = await db.posts.find({"projectId": {"$in": project_ids}}).to_list(None)
+
+    # Fetch sources (metadata only, not full parsed text)
+    sources = []
+    if project_ids:
+        sources_cursor = db.sources.find(
+            {"projectId": {"$in": project_ids}},
+            {"parsedText": 0}  # Exclude large text blobs
+        )
+        sources = await sources_cursor.to_list(None)
+
+    # Fetch other user data
+    templates = await db.templates.find({"userId": user_oid}).to_list(None)
+    prompt_templates = await db.prompt_templates.find({"userId": user_oid}).to_list(None)
+    connected_accounts = await db.connected_accounts.find(
+        {"userId": user_oid},
+        {"access_token": 0, "refresh_token": 0}  # Exclude tokens
+    ).to_list(None)
+    subscriptions = await db.subscriptions.find({"userId": user_oid}).to_list(None)
+    jobs = await db.jobs.find({"userId": user_oid}).to_list(None)
+
+    # Organizations where user is a member
+    memberships = await db.organization_members.find({"userId": user_oid}).to_list(None)
+    org_ids = [m.get("organizationId") for m in memberships if m.get("organizationId")]
+    organizations = []
+    if org_ids:
+        organizations = await db.organizations.find({"_id": {"$in": org_ids}}).to_list(None)
+
+    export_data = {
+        "export_date": datetime.utcnow().isoformat(),
+        "format_version": "1.0",
+        "profile": profile,
+        "projects": [_serialize(p) for p in projects],
+        "posts": [_serialize(p) for p in posts],
+        "sources": [_serialize(s) for s in sources],
+        "templates": [_serialize(t) for t in templates],
+        "prompt_templates": [_serialize(t) for t in prompt_templates],
+        "connected_accounts": [_serialize(a) for a in connected_accounts],
+        "subscriptions": [_serialize(s) for s in subscriptions],
+        "jobs": [_serialize(j) for j in jobs],
+        "organizations": [_serialize(o) for o in organizations],
+        "organization_memberships": [_serialize(m) for m in memberships],
+    }
+
+    return export_data
+
+
+# ============================================================================
 # CONSENT WITHDRAWAL (GDPR Art. 7(3) / POPIA s. 11(2)(b))
 # ============================================================================
 
