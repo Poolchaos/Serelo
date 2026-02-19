@@ -757,6 +757,87 @@ async def get_deletion_status(
 
 
 # ============================================================================
+# CONSENT WITHDRAWAL (GDPR Art. 7(3) / POPIA s. 11(2)(b))
+# ============================================================================
+
+@router.post("/me/withdraw-consent")
+async def withdraw_consent(
+    current_user: dict = Depends(get_current_user),
+    reason: Optional[str] = Body(None, embed=True),
+    confirm: bool = Body(..., embed=True),
+    db=Depends(get_database),
+):
+    """
+    Withdraw consent for data processing (GDPR Art. 7(3) / POPIA s. 11(2)(b)).
+
+    Withdrawal of consent must be as easy as giving consent. This endpoint:
+    1. Clears the tos_accepted_at field.
+    2. Records consent_withdrawn_at timestamp and optional reason.
+    3. Triggers account deactivation (schedules deletion via 30-day grace).
+    4. Logs an audit event.
+
+    Args:
+        reason: Optional reason for consent withdrawal.
+        confirm: Must be True to proceed — destructive operation.
+    """
+    if not confirm:
+        raise HTTPException(
+            status_code=400,
+            detail="Consent withdrawal requires explicit confirmation (confirm=True)."
+        )
+
+    from datetime import datetime
+
+    user_id = str(current_user["_id"])
+    now = datetime.utcnow()
+
+    # Update user record: clear consent, record withdrawal
+    await db.users.update_one(
+        {"_id": current_user["_id"]},
+        {
+            "$set": {
+                "tos_accepted_at": None,
+                "consent_withdrawn_at": now,
+                "consent_withdrawal_reason": reason,
+                "status": UserStatus.PENDING_DELETION,
+                "deletion_requested_at": now,
+                "deletion_reason": reason or "Consent withdrawn",
+                "updated_at": now,
+            }
+        }
+    )
+
+    # Log audit event
+    try:
+        from app.services.audit_log_service import AuditEventType
+        from app.services.audit_log_service import get_audit_service
+
+        audit_service = get_audit_service(db)
+        await audit_service.log_event(
+            event_type=AuditEventType.CONSENT_WITHDRAWN,
+            user_id=user_id,
+            details={
+                "reason": reason,
+                "tos_was_accepted_at": str(current_user.get("tos_accepted_at")),
+            },
+        )
+    except Exception:
+        # Audit logging is best-effort — don't fail the consent withdrawal
+        pass
+
+    return {
+        "consent_withdrawn": True,
+        "consent_withdrawn_at": now.isoformat(),
+        "status": "pending_deletion",
+        "message": (
+            "Your consent has been withdrawn. Your account has been scheduled "
+            "for deletion with a 30-day grace period. You may cancel this "
+            "within the grace period by contacting support."
+        ),
+    }
+
+
+# ============================================================================
 # Session Management Endpoints
 # ============================================================================
 

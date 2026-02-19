@@ -81,6 +81,7 @@ class AuditEventType(str, Enum):
     DATA_EXPORT_REQUESTED = "data_export_requested"
     DATA_DELETION_REQUESTED = "data_deletion_requested"
     DATA_DELETION_COMPLETED = "data_deletion_completed"
+    CONSENT_WITHDRAWN = "consent_withdrawn"
 
     # Fair Use Policy (Phase 4)
     FAIR_USE_WARNING_SENT = "fair_use_warning_sent"
