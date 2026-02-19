@@ -92,6 +92,8 @@ class User(BaseModel):
     deletion_reason: Optional[str] = None  # User-provided reason for deletion
     last_login_at: Optional[datetime] = None  # Track last login for inactivity cleanup
     tos_accepted_at: Optional[datetime] = None  # When user accepted Terms of Service
+    consent_withdrawn_at: Optional[datetime] = None  # When user withdrew consent (GDPR Art. 7(3))
+    consent_withdrawal_reason: Optional[str] = None  # User-provided reason for withdrawal
     created_at: datetime = Field(default_factory=datetime.utcnow)
     updated_at: datetime = Field(default_factory=datetime.utcnow)
 
