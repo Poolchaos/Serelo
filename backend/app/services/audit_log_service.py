@@ -27,6 +27,9 @@ Usage:
     )
 """
 
+import hashlib
+import hmac
+import json
 import logging
 from datetime import datetime, timedelta
 from typing import Optional, Dict, Any, List
@@ -134,8 +137,8 @@ class AuditLogEntry:
         self.ttl_expire_at = self.timestamp + timedelta(days=ttl_days)
 
     def to_dict(self) -> Dict[str, Any]:
-        """Convert to dictionary for MongoDB insertion"""
-        return {
+        """Convert to dictionary for MongoDB insertion with integrity hash."""
+        doc = {
             "event_type": self.event_type.value,
             "action": self.action.value,
             "user_id": self.user_id,
@@ -145,6 +148,36 @@ class AuditLogEntry:
             "timestamp": self.timestamp,
             "ttl_expire_at": self.ttl_expire_at
         }
+        # RT-12: Compute HMAC integrity hash for tamper detection
+        doc["integrity_hash"] = self._compute_integrity_hash(doc)
+        return doc
+
+    @staticmethod
+    def _compute_integrity_hash(doc: Dict[str, Any]) -> str:
+        """Compute HMAC-SHA256 over canonical audit entry fields.
+
+        Uses the application's SECRET_KEY as the HMAC key so that
+        an attacker who modifies a row but doesn't know the key will
+        produce an invalid hash.
+        """
+        secret = getattr(settings, "SECRET_KEY", "serelo-audit-key")
+        # Build canonical string from immutable fields
+        canonical = json.dumps(
+            {
+                "event_type": doc.get("event_type"),
+                "action": doc.get("action"),
+                "user_id": doc.get("user_id"),
+                "timestamp": doc["timestamp"].isoformat() if isinstance(doc.get("timestamp"), datetime) else str(doc.get("timestamp")),
+                "metadata": doc.get("metadata", {}),
+            },
+            sort_keys=True,
+            default=str,
+        )
+        return hmac.new(
+            secret.encode("utf-8"),
+            canonical.encode("utf-8"),
+            hashlib.sha256,
+        ).hexdigest()
 
 
 class AuditLogService:
@@ -279,7 +312,7 @@ class AuditLogService:
         )
 
         try:
-            # Insert into MongoDB
+            # Insert into MongoDB (integrity_hash is included via entry.to_dict())
             result = await self.collection.insert_one(entry.to_dict())
 
             # Log to application logs as well
