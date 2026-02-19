@@ -329,7 +329,9 @@ app.include_router(analytics.router, prefix="/api/v1")  # Usage analytics and fa
 app.include_router(white_label.router, prefix="/api/v1")  # White-label and client management (Phase 5)
 app.include_router(citations.router, prefix="/api/v1")  # Citation tracking and source attribution (Phase 6)
 app.include_router(advanced_rag.router, prefix="/api/v1")  # Advanced RAG: vector search, knowledge graph, semantic caching (Phase 7)
-app.include_router(test.router, prefix="/api/v1")  # Test utilities for E2E testing
+# RT-05 FIX: Only register test utilities in non-production environments
+if settings.ENVIRONMENT != "production":
+    app.include_router(test.router, prefix="/api/v1")  # Test utilities for E2E testing
 
 
 @app.get(
