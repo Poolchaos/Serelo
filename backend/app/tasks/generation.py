@@ -130,12 +130,15 @@ def _update_job(job_id: str, updates: dict):
     logger.debug(f"Job {job_id} updated: {updates}")
 
 
-def _update_post(post_id: str, updates: dict):
-    """Update post document in MongoDB."""
+def _update_post(post_id: str, updates: dict, user_id: str = None):
+    """Update post document in MongoDB with optional ownership check."""
     db = _get_mongo_db()
     updates["updatedAt"] = datetime.utcnow()
+    filter_query = {"_id": ObjectId(post_id)}
+    if user_id:
+        filter_query["userId"] = user_id
     db.posts.update_one(
-        {"_id": ObjectId(post_id)},
+        filter_query,
         {"$set": updates}
     )
     logger.debug(f"Post {post_id} updated: {updates}")

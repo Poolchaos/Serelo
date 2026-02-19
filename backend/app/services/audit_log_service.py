@@ -133,7 +133,7 @@ class AuditLogEntry:
         self.event_type = event_type
         self.action = action
         self.user_id = user_id
-        self.ip_address = ip_address
+        self.ip_address = self._hash_ip(ip_address) if ip_address else None
         self.user_agent = user_agent
         self.metadata = metadata or {}
         self.timestamp = timestamp or datetime.utcnow()
@@ -154,6 +154,17 @@ class AuditLogEntry:
         # RT-12: Compute HMAC integrity hash for tamper detection
         doc["integrity_hash"] = self._compute_integrity_hash(doc)
         return doc
+
+    @staticmethod
+    def _hash_ip(ip: str) -> str:
+        """RT-31: Hash IP address for GDPR compliance.
+
+        Uses HMAC-SHA256 with the JWT secret key so IPs can be correlated
+        across events but not reversed to the original address.
+        """
+        from app.core.config import settings
+        key = settings.JWT_SECRET_KEY.encode()
+        return hmac.new(key, ip.encode(), hashlib.sha256).hexdigest()[:16]
 
     @staticmethod
     def _compute_integrity_hash(doc: Dict[str, Any]) -> str:
