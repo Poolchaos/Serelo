@@ -22,7 +22,7 @@ class SourceUploadResponse(BaseModel):
     filename: str
     file_type: SourceType = Field(alias="contentType")  # Frontend expects contentType
     file_size: int = Field(alias="fileSize")
-    s3_key: str = Field(alias="s3Key")
+    s3_key: str = Field(alias="s3Key", exclude=True)  # RT-18: exclude from API responses
     status: SourceStatus = Field(alias="parseStatus")  # Frontend expects parseStatus
     created_at: datetime = Field(alias="uploadedAt")  # Frontend expects uploadedAt
 
@@ -52,7 +52,7 @@ class SourceResponse(BaseModel):
     filename: str
     file_type: SourceType = Field(alias="contentType")
     file_size: int = Field(alias="fileSize")
-    s3_key: str = Field(alias="s3Key")
+    s3_key: str = Field(alias="s3Key", exclude=True)  # RT-18: exclude from API responses
     status: SourceStatus = Field(alias="parseStatus")
     parsed_text: Optional[str] = Field(default=None, alias="parsedText")
     word_count: Optional[int] = Field(default=None, alias="wordCount")

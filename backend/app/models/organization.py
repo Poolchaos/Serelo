@@ -30,8 +30,13 @@ class InvitationStatus(str, Enum):
     REVOKED = "revoked"  # Owner revoked before acceptance
 
 
-class AuditAction(str, Enum):
-    """Types of auditable actions in an organization."""
+class OrgAuditAction(str, Enum):
+    """Types of auditable actions in an organization.
+
+    NOTE: This is distinct from ``AuditAction`` in ``audit_log_service.py``
+    which tracks Trust & Safety actions (ALLOW/BLOCK/MONITOR/FLAG/ERROR).
+    This enum tracks fine-grained organization-level activities.
+    """
     # Organization actions
     ORG_CREATED = "org.created"
     ORG_UPDATED = "org.updated"
@@ -264,7 +269,7 @@ class AuditLog(BaseModel):
     user_email: str = Field(..., alias="userEmail", description="Email of user (snapshot for history)")
 
     # Action details
-    action: AuditAction = Field(..., description="Type of action performed")
+    action: OrgAuditAction = Field(..., description="Type of action performed")
     resource_type: str = Field(..., alias="resourceType", description="Type of resource affected (e.g., 'project', 'member', 'post')")
     resource_id: Optional[str] = Field(default=None, alias="resourceId")  # ID of affected resource (if applicable)
     resource_name: Optional[str] = Field(default=None, alias="resourceName")  # Name/title of resource (for display)
@@ -409,7 +414,7 @@ class AuditLogResponse(BaseModel):
     id: str
     user_email: str
     user_name: Optional[str]  # Full name if available
-    action: AuditAction
+    action: OrgAuditAction
     resource_type: str
     resource_id: Optional[str]
     resource_name: Optional[str]

@@ -22,14 +22,14 @@ class CsrfSettings(BaseModel):
     Doppler, HashiCorp Vault, etc.) to manage this value.
     """
 
-    # Secret key for signing CSRF tokens (must match JWT secret for simplicity)
-    secret_key: str = os.getenv("JWT_SECRET_KEY", "your-secret-key-here")
+    # Secret key for signing CSRF tokens — RT-23: use settings instead of hardcoded fallback
+    secret_key: str = os.getenv("JWT_SECRET_KEY", "")
 
     # Cookie settings
     cookie_key: str = "fastapi-csrf-token"
     cookie_path: str = "/"
     cookie_domain: str | None = None
-    cookie_secure: bool = False  # Set to True in production with HTTPS
+    cookie_secure: bool = os.getenv("ENVIRONMENT", "development") == "production"  # RT-22: derive from env
     cookie_samesite: str = "lax"  # 'lax' allows navigation, 'strict' blocks all cross-site
 
     # Token settings

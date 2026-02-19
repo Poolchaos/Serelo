@@ -132,6 +132,26 @@ async def lifespan(app: FastAPI):
     except Exception as e:
         print(f"⚠️  Warning: Failed to create indexes: {e}")
 
+    # RT-26: Ensure data retention TTL indexes
+    print("🗑️  Ensuring data retention TTL indexes...")
+    try:
+        db = get_database()
+        # audit_logs: 90-day retention
+        await db.audit_logs.create_index(
+            "timestamp", expireAfterSeconds=90 * 24 * 3600, name="ttl_audit_90d"
+        )
+        # jobs: 30-day retention
+        await db.jobs.create_index(
+            "createdAt", expireAfterSeconds=30 * 24 * 3600, name="ttl_jobs_30d"
+        )
+        # link_checks: 7-day retention
+        await db.link_checks.create_index(
+            "checked_at", expireAfterSeconds=7 * 24 * 3600, name="ttl_links_7d"
+        )
+        print("✅ TTL indexes verified")
+    except Exception as e:
+        print(f"⚠️  Warning: Failed to create TTL indexes: {e}")
+
     # Initialize S3/MinIO bucket
     print("📦 Initializing S3/MinIO storage...")
     try:

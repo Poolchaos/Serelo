@@ -253,3 +253,37 @@ def sanitize_for_logging(obj: Any, context: str = "") -> str:
 # Convenience aliases
 redact_pii = sanitize_for_logging
 safe_log = sanitize_for_logging
+
+
+# ── PII scrubbing for LLM inputs (RT-13) ──
+
+# Patterns for common PII types found in user documents
+_EMAIL_RE = re.compile(
+    r'\b[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Z|a-z]{2,}\b'
+)
+_PHONE_RE = re.compile(
+    r'(?:\+?\d{1,3}[\s\-]?)?\(?\d{2,4}\)?[\s\-]?\d{3,4}[\s\-]?\d{3,4}\b'
+)
+_SA_ID_RE = re.compile(r'\b\d{13}\b')  # South African ID numbers (13 digits)
+
+
+def scrub_pii_for_llm(text: str) -> str:
+    """Replace common PII patterns in text before sending to external LLM providers.
+
+    This is a defense-in-depth measure to reduce the risk of leaking
+    personal data to third-party AI services.  It replaces emails,
+    phone numbers, and SA ID numbers with placeholder tokens.
+
+    Args:
+        text: Raw text that may contain PII.
+
+    Returns:
+        Text with PII patterns replaced by safe placeholders.
+    """
+    if not text:
+        return text
+    text = _EMAIL_RE.sub('[EMAIL_REDACTED]', text)
+    # SA ID before phone — 13-digit numbers are more specific
+    text = _SA_ID_RE.sub('[ID_REDACTED]', text)
+    text = _PHONE_RE.sub('[PHONE_REDACTED]', text)
+    return text
