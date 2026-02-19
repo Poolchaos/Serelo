@@ -128,29 +128,29 @@ async def vectorize_document(
     for semantic search.
     """
     try:
-        if not vector_db_service.pinecone_initialized:
-            raise HTTPException(
-                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-                detail="Vector database not initialized"
-            )
-
-        # Get document from MongoDB
+        # Get document from MongoDB — ownership check FIRST (Zero Trust)
         db = get_database()
         from bson import ObjectId
 
+        # RT-02 FIX: Enforce document ownership — filter by current user's ID
+        user_id = current_user["_id"]
         document = await db.sources.find_one({
             "_id": ObjectId(request.document_id),
+            "userId": ObjectId(user_id),
             "status": "parsed"
         })
 
         if not document:
             raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="Document not found or not parsed"
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Document not found, not parsed, or access denied"
             )
 
-        # Check user has access to project
-        # TODO: Add project permission check
+        if not vector_db_service.pinecone_initialized:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Vector database not initialized"
+            )
 
         text = document.get("parsedText", "")
         if not text:
@@ -171,7 +171,7 @@ async def vectorize_document(
                 "project_id": request.project_id,
                 "filename": document.get("filename", "Unknown"),
                 "file_type": document.get("fileType", "unknown"),
-                "user_id": str(current_user.id)
+                "user_id": str(current_user["_id"])
             },
             openai_client=openai_client,
             chunk_size=request.chunk_size,
@@ -210,7 +210,9 @@ async def hybrid_search(
         db = get_database()
         from bson import ObjectId
 
-        query_filter = {"status": "parsed"}
+        # RT-06 FIX: Always filter by current user's ID
+        user_id = current_user["_id"]
+        query_filter = {"status": "parsed", "userId": ObjectId(user_id)}
         if request.project_id:
             query_filter["projectId"] = ObjectId(request.project_id)
 
@@ -425,7 +427,19 @@ async def get_advanced_rag_stats(
     Get overall Advanced RAG statistics.
 
     Returns stats for vector DB, knowledge graph, and semantic cache.
+    Requires admin role.
     """
+    # RT-08 FIX: Only admins can view global platform stats
+    user_role = current_user.get("role", "user")
+    if isinstance(user_role, str):
+        is_admin = user_role.lower() == "admin"
+    else:
+        is_admin = getattr(user_role, "value", str(user_role)).lower() == "admin"
+    if not is_admin:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Admin privileges required to view global statistics"
+        )
     try:
         vector_stats = await vector_db_service.get_stats()
         cache_stats = await semantic_cache_service.get_stats()
