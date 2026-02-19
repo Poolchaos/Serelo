@@ -6,7 +6,9 @@
 
 """Link validation service for checking URL validity and caching results."""
 import asyncio
+import ipaddress
 import logging
+import socket
 from datetime import datetime, timedelta
 from typing import Dict, Optional, Tuple
 from urllib.parse import urlparse, urljoin
@@ -18,6 +20,13 @@ from motor.motor_asyncio import AsyncIOMotorDatabase
 from app.models.link_check import LinkCheck
 
 logger = logging.getLogger(__name__)
+
+# Docker internal service names that should be unreachable via user input
+_BLOCKED_HOSTNAMES = frozenset({
+    "redis", "mongodb", "mongo", "minio", "api", "web", "worker",
+    "celery", "flower", "rabbitmq", "postgres", "mysql", "elasticsearch",
+    "kibana", "grafana", "prometheus", "internal", "metadata",
+})
 
 
 class LinkValidationService:
@@ -100,6 +109,51 @@ class LinkValidationService:
 
         return url_results
 
+    def _is_ssrf_target(self, url: str) -> bool:
+        """Check if a URL targets a private, loopback, or internal address.
+
+        Resolves the hostname to an IP and checks against RFC 1918 / RFC 4193
+        private ranges, loopback, link-local, and known Docker service names.
+
+        Args:
+            url: The URL to check.
+
+        Returns:
+            True if the URL is an SSRF target that should be blocked.
+        """
+        try:
+            from urllib.parse import urlparse
+
+            parsed = urlparse(url)
+            hostname = parsed.hostname
+            if not hostname:
+                return True  # No hostname → block
+
+            # Block known Docker / internal service names
+            if hostname.lower() in _BLOCKED_HOSTNAMES:
+                return True
+
+            # Resolve hostname to IP(s)
+            try:
+                addr_infos = socket.getaddrinfo(hostname, None)
+            except socket.gaierror:
+                # Cannot resolve — allow (will fail at HTTP level anyway)
+                return False
+
+            for addr_info in addr_infos:
+                ip_str = addr_info[4][0]
+                try:
+                    ip = ipaddress.ip_address(ip_str)
+                except ValueError:
+                    continue
+                if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved:
+                    return True
+
+            return False
+        except Exception:
+            # On any parsing error, block to be safe
+            return True
+
     async def _check_url(self, url: str) -> Dict:
         """Perform actual URL checking.
 
@@ -118,6 +172,12 @@ class LinkValidationService:
             "error_message": None,
             "cached": False,
         }
+
+        # RT-04 FIX: Block SSRF attempts before making any HTTP request
+        if self._is_ssrf_target(url):
+            result["error_message"] = "SSRF blocked: URL targets a private or internal address"
+            logger.warning(f"SSRF attempt blocked: {url}")
+            return result
 
         try:
             # Check robots.txt first
@@ -145,6 +205,16 @@ class LinkValidationService:
                         logger.info(
                             f"URL redirected: {url} -> {result['effective_url']}"
                         )
+                        # RT-04: Also check redirect target for SSRF
+                        if self._is_ssrf_target(result["effective_url"]):
+                            result["valid"] = False
+                            result["error_message"] = (
+                                "SSRF blocked: redirect targets a private or internal address"
+                            )
+                            logger.warning(
+                                f"SSRF redirect blocked: {url} -> {result['effective_url']}"
+                            )
+                            return result
 
                     # Extract canonical URL from HTML if present
                     if response.status == 200 and "text/html" in response.headers.get(
