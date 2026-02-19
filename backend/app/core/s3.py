@@ -47,11 +47,24 @@ class S3Client:
         )
 
     async def ensure_bucket_exists(self) -> None:
-        """Create bucket if it doesn't exist."""
+        """Create bucket if it doesn't exist, with private access policy."""
+        import json
         try:
             exists = await self.client.bucket_exists(self.bucket_name)
             if not exists:
                 await self.client.make_bucket(self.bucket_name)
+                # RT-29: Set private bucket policy to deny anonymous access
+                private_policy = json.dumps({
+                    "Version": "2012-10-17",
+                    "Statement": [{
+                        "Sid": "DenyPublicAccess",
+                        "Effect": "Deny",
+                        "Principal": "*",
+                        "Action": ["s3:GetObject"],
+                        "Resource": [f"arn:aws:s3:::{self.bucket_name}/*"]
+                    }]
+                })
+                await self.client.set_bucket_policy(self.bucket_name, private_policy)
         except S3Error as e:
             raise Exception(f"Failed to create bucket: {str(e)}")
 

@@ -39,7 +39,16 @@ async def connect_to_redis() -> None:
         # Verify connection by pinging
         await _redis_client.ping()
 
-        print(f"✅ Connected to Redis: {settings.REDIS_URL}")
+        # RT-30: Mask password in Redis URL before logging
+        from urllib.parse import urlparse, urlunparse
+        _parsed = urlparse(settings.REDIS_URL)
+        if _parsed.password:
+            _masked = urlunparse(_parsed._replace(
+                netloc=f"{_parsed.username or ''}:****@{_parsed.hostname}:{_parsed.port or 6379}"
+            ))
+        else:
+            _masked = settings.REDIS_URL
+        print(f"✅ Connected to Redis: {_masked}")
     except (ConnectionError, TimeoutError) as e:
         print(f"❌ Failed to connect to Redis: {e}")
         raise
