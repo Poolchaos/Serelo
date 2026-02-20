@@ -10,7 +10,7 @@ Ensures tokens have correct expiration times and refresh works properly.
 
 import pytest
 from datetime import datetime, timedelta
-from jose import jwt
+import jwt
 from app.core.security import create_access_token, create_refresh_token, decode_token
 from app.core.config import settings
 

@@ -30,4 +30,30 @@ export default defineConfig({
       },
     },
   },
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          // Vendor chunks — split heavy dependencies
+          'vendor-react': ['react', 'react-dom', 'react-router-dom'],
+          'vendor-ui': ['react-hot-toast', 'react-icons'],
+          // Group pages for predictable chunk naming
+          'pages-auth': [
+            './src/pages/LoginPage',
+            './src/pages/RegisterPage',
+            './src/pages/VerifyEmailPage',
+            './src/pages/ForgotPasswordPage',
+            './src/pages/ResetPasswordPage',
+            './src/pages/OAuthCallbackPage',
+          ],
+          'pages-legal': [
+            './src/pages/legal/TermsOfServicePage',
+            './src/pages/legal/PrivacyPolicyPage',
+            './src/pages/legal/CookiePolicyPage',
+            './src/pages/legal/PaiaManualPage',
+          ],
+        },
+      },
+    },
+  },
 })

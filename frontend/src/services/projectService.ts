@@ -13,6 +13,9 @@
  */
 
 import apiClient from './apiClient';
+import { logger } from '../utils/logger';
+
+const log = logger.child({ component: 'ProjectService' });
 
 export interface Project {
   id: string;
@@ -66,10 +69,10 @@ class ProjectService {
    * Create a new project
    */
   async createProject(data: CreateProjectData): Promise<Project> {
-    console.log('[ProjectService] Creating project with data:', data);
+    log.debug('Creating project', { data });
     try {
       const response = await apiClient.post<Project>('/projects', data);
-      console.log('[ProjectService] Project created successfully:', response.data);
+      log.info('Project created successfully', { project: response.data });
       return response.data;
     } catch (error) {
       console.error('[ProjectService] Failed to create project:', error);

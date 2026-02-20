@@ -8,36 +8,7 @@
 
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { Toaster } from 'react-hot-toast';
-import { useEffect } from 'react';
-import { LoginPage } from './pages/LoginPage';
-import { RegisterPage } from './pages/RegisterPage';
-import { VerifyEmailPage } from './pages/VerifyEmailPage';
-import { ForgotPasswordPage } from './pages/ForgotPasswordPage';
-import { ResetPasswordPage } from './pages/ResetPasswordPage';
-import { DashboardPage } from './pages/DashboardPage';
-import { ProjectsPage } from './pages/ProjectsPage';
-import { PostDetailPage } from './pages/PostDetailPage';
-import { BillingPage } from './pages/BillingPage';
-import { BillingSuccessPage } from './pages/BillingSuccessPage';
-import { BillingCancelledPage } from './pages/BillingCancelledPage';
-import { ProfilePage } from './pages/ProfilePage';
-import { SocialAccountsPage } from './pages/SocialAccountsPage';
-import WordPressConnectionsPage from './pages/WordPressConnectionsPage';
-import { CalendarPage } from './pages/calendar/CalendarPage';
-import PublishingProfilesPage from './pages/PublishingProfilesPage';
-import { TemplatesPage } from './pages/TemplatesPage';
-import { PromptTemplatesPage } from './pages/PromptTemplatesPage';
-import { OAuthCallbackPage } from './pages/OAuthCallbackPage';
-import { TermsOfServicePage } from './pages/legal/TermsOfServicePage';
-import { PrivacyPolicyPage } from './pages/legal/PrivacyPolicyPage';
-import { CookiePolicyPage } from './pages/legal/CookiePolicyPage';
-import { PaiaManualPage } from './pages/legal/PaiaManualPage';
-import { HelpPage } from './pages/HelpPage';
-import { ContactPage } from './pages/ContactPage';
-import { CareersPage } from './pages/CareersPage';
-import { SecurityPage } from './pages/SecurityPage';
-import { SecurityPolicyPage } from './pages/security/SecurityPolicyPage';
-import { SecurityAcknowledgmentsPage } from './pages/security/SecurityAcknowledgmentsPage';
+import { useEffect, lazy, Suspense } from 'react';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { PublicRoute } from './components/PublicRoute';
 import { ErrorBoundary } from './components/common/ErrorBoundary';
@@ -49,21 +20,69 @@ import { useAccessibility } from './hooks/useAccessibility';
 import { useAuth } from './hooks/useAuth';
 import { ConsentProvider, CookieBanner, CookieSettingsModal } from './components/cookie/ConsentContext';
 
-// New project tab components
-import { ProjectLayout } from './pages/projects/ProjectLayout';
-import { ProjectOverview } from './pages/projects/ProjectOverview';
-import { ProjectGenerate } from './pages/projects/ProjectGenerate';
-import { ProjectSources } from './pages/projects/ProjectSources';
-import { ProjectPosts } from './pages/projects/ProjectPosts';
-import { ProjectBulk } from './pages/projects/ProjectBulk';
-import { ProjectLinks } from './pages/projects/ProjectLinks';
+// ============================================================================
+// ALPHA-02: React.lazy() code splitting — each page is a separate chunk
+// ============================================================================
+
+// Auth pages
+const LoginPage = lazy(() => import('./pages/LoginPage').then(m => ({ default: m.LoginPage })));
+const RegisterPage = lazy(() => import('./pages/RegisterPage').then(m => ({ default: m.RegisterPage })));
+const VerifyEmailPage = lazy(() => import('./pages/VerifyEmailPage').then(m => ({ default: m.VerifyEmailPage })));
+const ForgotPasswordPage = lazy(() => import('./pages/ForgotPasswordPage').then(m => ({ default: m.ForgotPasswordPage })));
+const ResetPasswordPage = lazy(() => import('./pages/ResetPasswordPage').then(m => ({ default: m.ResetPasswordPage })));
+const OAuthCallbackPage = lazy(() => import('./pages/OAuthCallbackPage').then(m => ({ default: m.OAuthCallbackPage })));
+
+// Core app pages
+const DashboardPage = lazy(() => import('./pages/DashboardPage').then(m => ({ default: m.DashboardPage })));
+const ProjectsPage = lazy(() => import('./pages/ProjectsPage').then(m => ({ default: m.ProjectsPage })));
+const PostDetailPage = lazy(() => import('./pages/PostDetailPage').then(m => ({ default: m.PostDetailPage })));
+const BillingPage = lazy(() => import('./pages/BillingPage').then(m => ({ default: m.BillingPage })));
+const BillingSuccessPage = lazy(() => import('./pages/BillingSuccessPage').then(m => ({ default: m.BillingSuccessPage })));
+const BillingCancelledPage = lazy(() => import('./pages/BillingCancelledPage').then(m => ({ default: m.BillingCancelledPage })));
+const ProfilePage = lazy(() => import('./pages/ProfilePage').then(m => ({ default: m.ProfilePage })));
+const SocialAccountsPage = lazy(() => import('./pages/SocialAccountsPage').then(m => ({ default: m.SocialAccountsPage })));
+const WordPressConnectionsPage = lazy(() => import('./pages/WordPressConnectionsPage'));
+const CalendarPage = lazy(() => import('./pages/calendar/CalendarPage').then(m => ({ default: m.CalendarPage })));
+const PublishingProfilesPage = lazy(() => import('./pages/PublishingProfilesPage'));
+const TemplatesPage = lazy(() => import('./pages/TemplatesPage').then(m => ({ default: m.TemplatesPage })));
+const PromptTemplatesPage = lazy(() => import('./pages/PromptTemplatesPage').then(m => ({ default: m.PromptTemplatesPage })));
+
+// Project tab components
+const ProjectLayout = lazy(() => import('./pages/projects/ProjectLayout').then(m => ({ default: m.ProjectLayout })));
+const ProjectOverview = lazy(() => import('./pages/projects/ProjectOverview').then(m => ({ default: m.ProjectOverview })));
+const ProjectGenerate = lazy(() => import('./pages/projects/ProjectGenerate').then(m => ({ default: m.ProjectGenerate })));
+const ProjectSources = lazy(() => import('./pages/projects/ProjectSources').then(m => ({ default: m.ProjectSources })));
+const ProjectPosts = lazy(() => import('./pages/projects/ProjectPosts').then(m => ({ default: m.ProjectPosts })));
+const ProjectBulk = lazy(() => import('./pages/projects/ProjectBulk').then(m => ({ default: m.ProjectBulk })));
+const ProjectLinks = lazy(() => import('./pages/projects/ProjectLinks').then(m => ({ default: m.ProjectLinks })));
 
 // Organization pages
-import OrganizationSettingsPage from './pages/organizations/OrganizationSettingsPage';
-import { OrganizationBillingPage } from './pages/OrganizationBillingPage';
-import MembersManagementPage from './pages/organizations/MembersManagementPage';
-import OrganizationActivityPage from './pages/organizations/OrganizationActivityPage';
-import InvitationAcceptancePage from './pages/InvitationAcceptancePage';
+const OrganizationSettingsPage = lazy(() => import('./pages/organizations/OrganizationSettingsPage'));
+const OrganizationBillingPage = lazy(() => import('./pages/OrganizationBillingPage').then(m => ({ default: m.OrganizationBillingPage })));
+const MembersManagementPage = lazy(() => import('./pages/organizations/MembersManagementPage'));
+const OrganizationActivityPage = lazy(() => import('./pages/organizations/OrganizationActivityPage'));
+const InvitationAcceptancePage = lazy(() => import('./pages/InvitationAcceptancePage'));
+
+// Legal / informational pages
+const TermsOfServicePage = lazy(() => import('./pages/legal/TermsOfServicePage').then(m => ({ default: m.TermsOfServicePage })));
+const PrivacyPolicyPage = lazy(() => import('./pages/legal/PrivacyPolicyPage').then(m => ({ default: m.PrivacyPolicyPage })));
+const CookiePolicyPage = lazy(() => import('./pages/legal/CookiePolicyPage').then(m => ({ default: m.CookiePolicyPage })));
+const PaiaManualPage = lazy(() => import('./pages/legal/PaiaManualPage').then(m => ({ default: m.PaiaManualPage })));
+const HelpPage = lazy(() => import('./pages/HelpPage').then(m => ({ default: m.HelpPage })));
+const ContactPage = lazy(() => import('./pages/ContactPage').then(m => ({ default: m.ContactPage })));
+const CareersPage = lazy(() => import('./pages/CareersPage').then(m => ({ default: m.CareersPage })));
+const SecurityPage = lazy(() => import('./pages/SecurityPage').then(m => ({ default: m.SecurityPage })));
+const SecurityPolicyPage = lazy(() => import('./pages/security/SecurityPolicyPage').then(m => ({ default: m.SecurityPolicyPage })));
+const SecurityAcknowledgmentsPage = lazy(() => import('./pages/security/SecurityAcknowledgmentsPage').then(m => ({ default: m.SecurityAcknowledgmentsPage })));
+
+// Loading fallback for Suspense boundaries
+function PageLoadingFallback() {
+  return (
+    <div className="flex items-center justify-center min-h-[60vh]" role="status" aria-label="Loading page">
+      <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary-600" />
+    </div>
+  );
+}
 
 // Root redirect component that uses auth context
 function RootRedirect() {
@@ -125,6 +144,7 @@ function App() {
                 },
               }}
             />
+            <Suspense fallback={<PageLoadingFallback />}>
             <Routes>
               {/* Public Routes - Redirect to dashboard if already authenticated */}
               <Route
@@ -413,6 +433,7 @@ function App() {
               {/* 404 Not Found */}
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
+            </Suspense>
           </div>
           <CookieBanner />
           <CookieSettingsModal />

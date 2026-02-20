@@ -16,8 +16,9 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status, Header
 from fastapi.responses import JSONResponse
 from motor.motor_asyncio import AsyncIOMotorDatabase
 
-from app.api.v1.users import get_current_user
+from app.api.deps import get_current_user
 from app.core.config import settings
+from app.core.rate_limit import limiter, RATE_LIMITS
 from app.db.mongodb import get_database
 from app.models.user import User, PyObjectId
 from app.models.billing import (
@@ -1639,6 +1640,14 @@ async def _handle_payment_success(payment_data: dict):
             }
         )
 
+        # EPSILON-05: Double-check no active subscription was created by a concurrent webhook
+        active_count = await subscriptions_collection.count_documents(
+            {"user_id": user_id, "status": SubscriptionStatus.ACTIVE}
+        )
+        if active_count > 0:
+            logger.warning(f"Race condition detected: {active_count} active subscriptions for user {user_id} after cancellation. Skipping duplicate creation.")
+            return
+
         # Create new subscription
         now = datetime.utcnow()
         billing_cycle_start = now
@@ -1733,19 +1742,43 @@ async def _handle_payment_failed(payment_data: dict):
 
         logger.warning(f"Processing failed payment for reference: {reference}, subscription: {subscription_code}")
 
-        # If this is a subscription renewal failure, mark subscription as cancelled
+        # If this is a subscription renewal failure, mark as PAST_DUE (grace period)
+        # EPSILON-06: Don't immediately cancel — give the user a retry window
         if subscription_code:
-            result = await subscriptions_collection.update_one(
-                {"paystack_subscription_code": subscription_code},
-                {
-                    "$set": {
-                        "status": SubscriptionStatus.CANCELLED,
-                        "cancelled_at": datetime.utcnow(),
-                        "cancellation_reason": "Payment failed",
-                        "updated_at": datetime.utcnow()
-                    }
-                }
+            # Check current status — only transition ACTIVE → PAST_DUE
+            existing = await subscriptions_collection.find_one(
+                {"paystack_subscription_code": subscription_code}
             )
+
+            if existing and existing.get("status") == SubscriptionStatus.ACTIVE:
+                result = await subscriptions_collection.update_one(
+                    {"paystack_subscription_code": subscription_code},
+                    {
+                        "$set": {
+                            "status": SubscriptionStatus.PAST_DUE,
+                            "payment_failed_at": datetime.utcnow(),
+                            "cancellation_reason": "Payment failed — grace period active",
+                            "updated_at": datetime.utcnow()
+                        }
+                    }
+                )
+                logger.info(f"Subscription moved to PAST_DUE (grace period): {subscription_code}")
+            elif existing and existing.get("status") == SubscriptionStatus.PAST_DUE.value:
+                # Second failure — now cancel
+                result = await subscriptions_collection.update_one(
+                    {"paystack_subscription_code": subscription_code},
+                    {
+                        "$set": {
+                            "status": SubscriptionStatus.CANCELLED,
+                            "cancelled_at": datetime.utcnow(),
+                            "cancellation_reason": "Payment failed after grace period",
+                            "updated_at": datetime.utcnow()
+                        }
+                    }
+                )
+                logger.info(f"Subscription CANCELLED after second payment failure: {subscription_code}")
+            else:
+                result = type('obj', (object,), {'modified_count': 0})()
 
             if result.modified_count > 0:
                 logger.info(f"✅ Subscription cancelled due to payment failure: {subscription_code}")

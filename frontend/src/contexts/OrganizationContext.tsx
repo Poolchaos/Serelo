@@ -1,6 +1,9 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import apiClient from '../services/apiClient';
 import { useAuth } from '../hooks/useAuth';
+import { logger } from '../utils/logger';
+
+const log = logger.child({ component: 'OrganizationContext' });
 
 interface Organization {
   id: string;
@@ -44,14 +47,14 @@ export const OrganizationProvider: React.FC<{ children: ReactNode }> = ({ childr
 
   const fetchOrganizations = async (selectOrgId?: string) => {
     try {
-      console.log('[OrganizationContext] Fetching organizations...');
+      log.debug('Fetching organizations...');
       setIsLoading(true);
       setError(null);
 
       const response = await apiClient.get('/organizations');
-      console.log('[OrganizationContext] API response:', response.data);
+      log.debug('API response', { data: response.data });
       const orgs = Array.isArray(response.data) ? response.data : (response.data.organizations || []);
-      console.log('[OrganizationContext] Organizations:', orgs);
+      log.debug('Organizations loaded', { count: orgs.length });
       setOrganizations(orgs);
 
       // Get stored organization ID or use first one, or use provided ID
@@ -107,11 +110,11 @@ export const OrganizationProvider: React.FC<{ children: ReactNode }> = ({ childr
   useEffect(() => {
     // Only fetch organizations when authentication is complete and user is authenticated
     if (!authLoading && isAuthenticated) {
-      console.log('[OrganizationContext] Authentication complete, fetching organizations');
+      log.info('Authentication complete, fetching organizations');
       fetchOrganizations();
     } else if (!authLoading && !isAuthenticated) {
       // Auth complete but not authenticated - reset state
-      console.log('[OrganizationContext] Not authenticated, resetting state');
+      log.debug('Not authenticated, resetting state');
       setOrganizations([]);
       setCurrentOrganization(null);
       setCurrentMembership(null);

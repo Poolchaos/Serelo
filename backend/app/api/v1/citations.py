@@ -10,7 +10,7 @@ from typing import Annotated, List, Optional
 from fastapi import APIRouter, Depends, HTTPException, status, Query
 from pydantic import BaseModel, Field
 
-from app.api.v1.users import get_current_user
+from app.api.deps import get_current_user
 from app.services.citation_service import citation_tracker, Citation, ContentWithCitations
 from app.db.mongodb import get_database
 from bson import ObjectId

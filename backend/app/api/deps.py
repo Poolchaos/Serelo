@@ -17,11 +17,19 @@ from app.models.user import UserRole
 
 security = HTTPBearer()
 
+# EPSILON-01: User statuses that are blocked from API access
+BLOCKED_STATUSES = {"pending_deletion", "deleted", "suspended"}
+# Endpoints that deleted/suspended users may still access
+DELETION_SAFE_PATHS = {"/api/v1/users/me/deletion-status", "/api/v1/users/me/cancel-deletion"}
+
 
 async def get_current_user(
     credentials: Annotated[HTTPAuthorizationCredentials, Depends(security)]
 ) -> dict:
     """Dependency to get current authenticated user from JWT token.
+
+    BETA-01: Single source of truth for auth — all routes import from here.
+    EPSILON-01: Checks user status (blocks deleted/suspended users).
 
     Args:
         credentials: HTTP Bearer token from Authorization header
@@ -30,7 +38,7 @@ async def get_current_user(
         User document from database
 
     Raises:
-        HTTPException: If token is invalid or user not found (401)
+        HTTPException: If token is invalid, user not found, or user blocked (401/403)
     """
     token = credentials.credentials
     payload = decode_token(token)
@@ -38,14 +46,14 @@ async def get_current_user(
     if not payload or payload.get("type") != "access":
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid or expired token",
+            detail={"code": "TOKEN_INVALID", "message": "Invalid or expired token"},
         )
 
     user_id = payload.get("sub")
     if not user_id:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Unauthorized",
+            detail={"code": "UNAUTHORIZED", "message": "Unauthorized"},
         )
 
     # Fetch user from database
@@ -55,7 +63,18 @@ async def get_current_user(
     if not user_doc:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="User not found",
+            detail={"code": "UNAUTHORIZED", "message": "User not found"},
+        )
+
+    # EPSILON-01: Block deleted, suspended, or pending-deletion users
+    user_status = user_doc.get("status", "active")
+    if user_status in BLOCKED_STATUSES:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={
+                "code": "ACCOUNT_BLOCKED",
+                "message": f"Account is {user_status}. Contact support for assistance.",
+            },
         )
 
     return user_doc

@@ -12,7 +12,7 @@ from fastapi import APIRouter, HTTPException, status, Depends
 from bson import ObjectId
 from pydantic import BaseModel, Field
 
-from app.api.v1.users import get_current_user
+from app.api.deps import get_current_user
 from app.api.dependencies.rbac import (
     require_member,
     require_editor,
@@ -560,6 +560,15 @@ async def remove_member(
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Cannot remove yourself from organization"
+        )
+
+    # EPSILON-07: Prevent removing the organization owner/creator
+    db = get_database()
+    org_doc = await db.organizations.find_one({"_id": ObjectId(org_id)})
+    if org_doc and str(org_doc.get("owner_id")) == user_id:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Cannot remove the organization owner. Transfer ownership first."
         )
 
     removed = await org_service.remove_member(

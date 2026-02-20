@@ -11,7 +11,7 @@ from typing import Annotated, Optional, List
 from fastapi import APIRouter, Depends, HTTPException, status, Query
 from pydantic import BaseModel, Field
 
-from app.api.v1.users import get_current_user
+from app.api.deps import get_current_user
 from app.services.fair_use_service import fair_use_service, FairUseStatus
 from app.services.usage_service import UsageService
 from app.db.mongodb import get_database

@@ -85,7 +85,9 @@ export function useEventSource() {
 
     // Construct SSE endpoint URL with token as query parameter
     // (EventSource doesn't support custom headers)
-    const url = `http://localhost:8000/api/v1/events?token=${token}`;
+    // ALPHA-01: Use relative URL (Vite proxy in dev, Nginx in prod)
+    const apiBase = import.meta.env.VITE_API_URL || '';
+    const url = `${apiBase}/api/v1/events?token=${token}`;
 
     log.info('Establishing SSE connection');
 

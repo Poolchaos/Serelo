@@ -70,8 +70,10 @@ export function ProjectPosts() {
 
       toast.loading('Preparing ZIP export...', { id: 'zip-export' });
 
+      // ALPHA-01: Use relative URL — proxied in dev, direct in prod
+      const apiBase = import.meta.env.VITE_API_URL || '';
       const response = await fetch(
-        `http://localhost:8000/api/v1/posts/projects/${projectId}/export?format=${format}`,
+        `${apiBase}/api/v1/posts/projects/${projectId}/export?format=${format}`,
         {
           method: 'GET',
           headers: { 'Authorization': `Bearer ${token}` },

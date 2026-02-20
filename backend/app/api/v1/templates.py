@@ -13,7 +13,7 @@ from bson import ObjectId
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from motor.motor_asyncio import AsyncIOMotorDatabase
 
-from app.api.v1.users import get_current_user
+from app.api.deps import get_current_user
 from app.core.plan_gating import require_feature, Feature
 from app.core.feature_utils import get_user_plan
 from app.db.mongodb import get_database
