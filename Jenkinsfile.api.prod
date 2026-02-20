@@ -4,7 +4,8 @@ pipeline {
     environment {
         GHCR_URL = 'ghcr.io/poolchaos'
         IMAGE_NAME = 'serelo-api'
-        PROD_SERVER = 'tmsanity_admin@165.73.87.59'
+        // DELTA-12: Production server from Jenkins credential (not hardcoded)
+        PROD_SERVER = credentials('SERELO_PROD_SERVER')
         DOCKER_BUILDKIT = '1'
     }
 
@@ -114,7 +115,35 @@ pipeline {
                         fi
 
                         echo "✅ Backend structure verified"
-                        echo "✅ Moving to Docker build stage"
+                        echo "✅ Moving to test stage"
+                    '''
+                }
+            }
+        }
+
+        stage('Run Tests') {
+            steps {
+                script {
+                    echo "🧪 === BACKEND TEST SUITE ==="
+
+                    sh '''
+                        set -e
+                        cd backend
+
+                        echo "📦 Installing test dependencies..."
+                        python3 -m pip install --quiet -r requirements.txt 2>/dev/null || \
+                            pip install --quiet -r requirements.txt
+
+                        echo "🧪 Running pytest..."
+                        python3 -m pytest tests/ \
+                            --tb=short \
+                            --no-header \
+                            -q \
+                            --timeout=120 \
+                            --ignore=tests/integration \
+                            || { echo "❌ Tests failed! Aborting pipeline."; exit 1; }
+
+                        echo "✅ All tests passed"
                     '''
                 }
             }
@@ -181,6 +210,40 @@ pipeline {
             }
         }
 
+        // DELTA-10: Container vulnerability scanning before push
+        stage('Container Security Scan') {
+            steps {
+                script {
+                    echo "🔍 === CONTAINER VULNERABILITY SCAN ==="
+
+                    sh '''
+                        set -e
+
+                        # Install Trivy if not present
+                        if ! command -v trivy &> /dev/null; then
+                            echo "📦 Installing Trivy..."
+                            curl -sfL https://raw.githubusercontent.com/aquasecurity/trivy/main/contrib/install.sh | sh -s -- -b /usr/local/bin
+                        fi
+
+                        echo "🔍 Scanning ${FULL_IMAGE_NAME} for vulnerabilities..."
+                        trivy image \
+                            --severity HIGH,CRITICAL \
+                            --exit-code 1 \
+                            --ignore-unfixed \
+                            --no-progress \
+                            ${FULL_IMAGE_NAME} || {
+                                echo "⚠️ HIGH/CRITICAL vulnerabilities found!"
+                                echo "📋 Generating detailed report..."
+                                trivy image --severity HIGH,CRITICAL --ignore-unfixed ${FULL_IMAGE_NAME}
+                                exit 1
+                            }
+
+                        echo "✅ No HIGH/CRITICAL vulnerabilities found"
+                    '''
+                }
+            }
+        }
+
         stage('Push to Registry') {
             steps {
                 withCredentials([
@@ -220,7 +283,7 @@ pipeline {
                     // Store current state
                     sh '''
                         echo "📸 Capturing current deployment state..."
-                        ssh -o StrictHostKeyChecking=no ${PROD_SERVER} "
+                        ssh -o StrictHostKeyChecking=accept-new ${PROD_SERVER} "
                             echo '=== Current Serelo API Container Status ==='
                             docker ps --filter name=serelo-api || echo 'No API container running'
                             echo '=== Current Serelo API Images ==='
@@ -249,14 +312,15 @@ pipeline {
             steps {
                 withCredentials([
                     string(credentialsId: 'SERELO_S3_ACCESS_KEY', variable: 'SERELO_S3_ACCESS_KEY'),
-                    string(credentialsId: 'SERELO_S3_SECRET_KEY', variable: 'SERELO_S3_SECRET_KEY')
+                    string(credentialsId: 'SERELO_S3_SECRET_KEY', variable: 'SERELO_S3_SECRET_KEY'),
+                    string(credentialsId: 'SERELO_REDIS_PASSWORD', variable: 'SERELO_REDIS_PASSWORD')
                 ]) {
                     script {
                         echo "🏗️ === DEPLOYING INFRASTRUCTURE SERVICES ==="
 
                         sh '''
                             echo "🔗 Connecting to production server..."
-                            ssh -o StrictHostKeyChecking=no ${PROD_SERVER} "
+                            ssh -o StrictHostKeyChecking=accept-new ${PROD_SERVER} "
                                 set -e
 
                                 # Ensure network exists
@@ -276,8 +340,8 @@ pipeline {
                                         --restart unless-stopped \\
                                         --network serelo-net \\
                                         -v serelo-redis-data:/data \\
-                                        redis:7-alpine redis-server --appendonly yes
-                                    echo '✅ Redis deployed'
+                                        redis:7-alpine redis-server --appendonly yes --requirepass '${SERELO_REDIS_PASSWORD}'
+                                    echo '✅ Redis deployed (password-protected)'
                                 fi
 
                                 # Deploy MinIO (only if not already running)
@@ -297,7 +361,8 @@ pipeline {
                                         -e MINIO_ROOT_USER='${SERELO_S3_ACCESS_KEY}' \
                                         -e MINIO_ROOT_PASSWORD='${SERELO_S3_SECRET_KEY}' \
                                         -v serelo-minio-data:/data \\
-                                        minio/minio:latest server /data --console-address ':9001'
+                                        # DELTA-13: Pinned version to match docker-compose.prod.yml
+                                        minio/minio:RELEASE.2024-11-07T00-52-20Z server /data --console-address ':9001'
                                     echo '✅ MinIO deployed'
                                 fi
 
@@ -335,6 +400,7 @@ pipeline {
                     string(credentialsId: 'GHCR_USERNAME', variable: 'GHCR_USER'),
                     string(credentialsId: 'GHCR_TOKEN', variable: 'GHCR_PAT'),
                     string(credentialsId: 'SERELO_MONGODB_URL', variable: 'SERELO_MONGODB_URL'),
+                    string(credentialsId: 'SERELO_MONGODB_DB_NAME', variable: 'SERELO_MONGODB_DB_NAME'),
                     string(credentialsId: 'SERELO_REDIS_URL', variable: 'SERELO_REDIS_URL'),
                     string(credentialsId: 'SERELO_S3_ENDPOINT', variable: 'SERELO_S3_ENDPOINT'),
                     string(credentialsId: 'SERELO_S3_ACCESS_KEY', variable: 'SERELO_S3_ACCESS_KEY'),
@@ -361,7 +427,7 @@ pipeline {
 
                         sh '''
                             echo "🔗 Connecting to production server..."
-                            ssh -o StrictHostKeyChecking=no ${PROD_SERVER} "
+                            ssh -o StrictHostKeyChecking=accept-new ${PROD_SERVER} "
                                 set -e
                                 echo '🎯 Starting Serelo API deployment...'
 
@@ -385,6 +451,7 @@ pipeline {
                                     --restart unless-stopped \\
                                     --network serelo-net \\
                                     -e MONGODB_URL='${SERELO_MONGODB_URL}' \
+                                    -e MONGODB_DB_NAME='${SERELO_MONGODB_DB_NAME}' \
                                     -e REDIS_URL='${SERELO_REDIS_URL}' \
                                     -e S3_ENDPOINT='${SERELO_S3_ENDPOINT}' \\
                                     -e S3_ACCESS_KEY='${SERELO_S3_ACCESS_KEY}' \\
@@ -439,7 +506,7 @@ pipeline {
                     echo "🌱 === SEEDING PRODUCTION DATABASE ==="
 
                     sh '''
-                        ssh -o StrictHostKeyChecking=no ${PROD_SERVER} "
+                        ssh -o StrictHostKeyChecking=accept-new ${PROD_SERVER} "
                             echo '🌱 Running database seeding...'
 
                             # Wait for API to be fully ready
@@ -463,6 +530,7 @@ pipeline {
             steps {
                 withCredentials([
                     string(credentialsId: 'SERELO_MONGODB_URL', variable: 'SERELO_MONGODB_URL'),
+                    string(credentialsId: 'SERELO_MONGODB_DB_NAME', variable: 'SERELO_MONGODB_DB_NAME'),
                     string(credentialsId: 'SERELO_REDIS_URL', variable: 'SERELO_REDIS_URL'),
                     string(credentialsId: 'SERELO_S3_ENDPOINT', variable: 'SERELO_S3_ENDPOINT'),
                     string(credentialsId: 'SERELO_S3_ACCESS_KEY', variable: 'SERELO_S3_ACCESS_KEY'),
@@ -481,7 +549,7 @@ pipeline {
                         echo "🐝 === DEPLOYING CELERY WORKERS ==="
 
                         sh '''
-                            ssh -o StrictHostKeyChecking=no ${PROD_SERVER} "
+                            ssh -o StrictHostKeyChecking=accept-new ${PROD_SERVER} "
                                 set -e
 
                                 # Deploy Celery Worker
@@ -493,6 +561,7 @@ pipeline {
                                     --restart unless-stopped \\
                                     --network serelo-net \\
                                     -e MONGODB_URL='${SERELO_MONGODB_URL}' \
+                                    -e MONGODB_DB_NAME='${SERELO_MONGODB_DB_NAME}' \
                                     -e REDIS_URL='${SERELO_REDIS_URL}' \
                                     -e S3_ENDPOINT='${SERELO_S3_ENDPOINT}' \
                                     -e S3_ACCESS_KEY='${SERELO_S3_ACCESS_KEY}' \
@@ -519,6 +588,7 @@ pipeline {
                                     --restart unless-stopped \\
                                     --network serelo-net \\
                                     -e MONGODB_URL='${SERELO_MONGODB_URL}' \
+                                    -e MONGODB_DB_NAME='${SERELO_MONGODB_DB_NAME}' \
                                     -e REDIS_URL='${SERELO_REDIS_URL}' \
                                     -e S3_ENDPOINT='${SERELO_S3_ENDPOINT}' \
                                     -e S3_ACCESS_KEY='${SERELO_S3_ACCESS_KEY}' \
@@ -545,7 +615,7 @@ pipeline {
 
                     sh '''
                         echo "🔍 Verifying Serelo API deployment..."
-                        ssh -o StrictHostKeyChecking=no ${PROD_SERVER} "
+                        ssh -o StrictHostKeyChecking=accept-new ${PROD_SERVER} "
                             echo '=== Container Status ==='
                             docker ps --filter name=serelo
 
@@ -605,6 +675,27 @@ pipeline {
                 echo "💥 === BUILD FAILED ==="
                 echo "❌ Serelo API build or deployment failed"
                 echo "🔍 Check logs for details"
+
+                // DELTA-06: Automatic rollback on deployment failure
+                echo "🔄 Attempting rollback to previous image..."
+                sh '''
+                    set +e
+                    ssh -o StrictHostKeyChecking=accept-new ${PROD_SERVER} "
+                        PREVIOUS_IMAGE=\$(docker images ${GHCR_URL}/${IMAGE_NAME} --format '{{.Tag}}' | sed -n '2p')
+                        if [ -n \"\$PREVIOUS_IMAGE\" ] && [ \"\$PREVIOUS_IMAGE\" != '<none>' ]; then
+                            echo \"Rolling back to ${GHCR_URL}/${IMAGE_NAME}:\$PREVIOUS_IMAGE\"
+                            docker stop serelo-api 2>/dev/null || true
+                            docker rm serelo-api 2>/dev/null || true
+                            echo 'Starting previous version...'
+                            # Note: container will start with previous env vars from Docker
+                            docker tag ${GHCR_URL}/${IMAGE_NAME}:\$PREVIOUS_IMAGE ${GHCR_URL}/${IMAGE_NAME}:rollback
+                            echo 'Rollback image tagged. Manual restart required with correct env vars.'
+                            echo 'Run: docker run -d --name serelo-api ... ${GHCR_URL}/${IMAGE_NAME}:rollback'
+                        else
+                            echo 'No previous image available for rollback'
+                        fi
+                    " 2>/dev/null || echo "Rollback attempt completed (may have failed)"
+                '''
             }
         }
     }

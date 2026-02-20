@@ -9,7 +9,7 @@ Provides real-time status of:
 from fastapi import APIRouter, Depends
 import logging
 
-from app.api.v1.users import get_current_user
+from app.api.deps import get_current_user
 from app.db.redis_client import get_redis_client, check_redis_health
 from app.db.mongodb import get_database
 from app.services.circuit_breaker_service import get_circuit_breaker

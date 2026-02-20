@@ -150,7 +150,9 @@ export function AuthProvider({ children }: AuthProviderProps) {
   // Initialize auth state on mount
   useEffect(() => {
     const initializeAuth = async () => {
-      const isReload = performance.navigation.type === 1;
+      // ALPHA-07: Use modern Performance Navigation Timing API instead of deprecated performance.navigation
+      const navEntries = performance.getEntriesByType('navigation') as PerformanceNavigationTiming[];
+      const isReload = navEntries.length > 0 ? navEntries[0].type === 'reload' : false;
       const pageLoadType = isReload ? 'reload' : 'initial load';
 
       log.info('Initializing auth state', {

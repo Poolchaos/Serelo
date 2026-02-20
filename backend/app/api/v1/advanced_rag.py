@@ -17,7 +17,7 @@ from datetime import datetime
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
 
-from app.api.v1.users import get_current_user
+from app.api.deps import get_current_user
 from app.services.vector_db_service import vector_db_service
 from app.services.hybrid_search_service import hybrid_search_service
 from app.services.knowledge_graph_service import knowledge_graph_service, EntityType, RelationType

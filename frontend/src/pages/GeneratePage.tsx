@@ -21,6 +21,7 @@ import type { Template, VariableValues } from '../types/template';
 import type { PromptTemplate } from '../types/promptTemplate';
 import { promptTemplateService } from '../services/promptTemplateService';
 import { logger } from '../utils/logger';
+import { httpClient } from '../services/httpClient';
 
 const log = logger.child({ component: 'GeneratePage' });
 
@@ -135,25 +136,12 @@ export function GeneratePage() {
 
     setIsGenerating(true);
     try {
-      const response = await fetch('/api/v1/generation/generate', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${localStorage.getItem('access_token')}`,
-        },
-        body: JSON.stringify({
-          prompt,
-          tone,
-          content_type: contentType,
-        }),
+      const response = await httpClient.post<{ content: string }>('/api/v1/generation/generate', {
+        prompt,
+        tone,
+        content_type: contentType,
       });
-
-      if (response.ok) {
-        const data = await response.json();
-        setGeneratedContent(data.content);
-      } else {
-        throw new Error('Failed to generate content');
-      }
+      setGeneratedContent(response.data.content);
     } catch (error) {
       log.error('Error generating content', { error });
       setAlertMessage('Failed to generate content. Please try again.');

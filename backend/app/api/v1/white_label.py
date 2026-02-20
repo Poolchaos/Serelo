@@ -6,11 +6,12 @@
 
 """White-label and client management API endpoints."""
 from typing import Annotated, Optional, List
+from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException, status, Body
 from pydantic import BaseModel, Field, HttpUrl
 
-from app.api.v1.users import get_current_user
+from app.api.deps import get_current_user
 from app.api.v1.organizations import get_user_organization_role, OrganizationMemberRole
 from app.db.mongodb import get_database
 from app.models.organization import OrganizationBranding, Client

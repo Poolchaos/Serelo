@@ -23,6 +23,7 @@ import { Link } from 'react-router-dom';
 import { Card } from '../components/common';
 import { AccessibleButton } from '../components/AccessibleButton';
 import { logger } from '../utils/logger';
+import { authService } from '../services/authService';
 
 const log = logger.child({ component: 'BillingPage' });
 
@@ -62,6 +63,7 @@ export function BillingPage() {
   const [isPendingDeletion, setIsPendingDeletion] = useState(false);
   const [deletionScheduledAt, setDeletionScheduledAt] = useState<string | null>(null);
 
+  // ALPHA-09: Removed duplicate useEffect (was calling loadPlans twice on mount)
   useEffect(() => {
     document.title = 'Billing - Serelo';
     loadPlans();
@@ -79,11 +81,6 @@ export function BillingPage() {
       log.debug('Could not fetch user profile for deletion status', { error });
     }
   };
-
-  useEffect(() => {
-    document.title = 'Billing - Serelo';
-    loadPlans();
-  }, []);
 
   const loadPlans = async () => {
     try {
@@ -142,29 +139,11 @@ export function BillingPage() {
 
     setIsLoading(true);
     try {
-      const response = await fetch('/api/v1/billing/checkout', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${localStorage.getItem('access_token')}`,
-        },
-        body: JSON.stringify({ plan_type: planId }),
-      });
-
-      if (!response.ok) {
-        const errorData = await response.json().catch(() => ({}));
-        // Handle both string and object detail formats
-        let errorMessage = 'Failed to create checkout session';
-        if (typeof errorData.detail === 'string') {
-          errorMessage = errorData.detail;
-        } else if (errorData.detail?.message) {
-          errorMessage = errorData.detail.message;
-        }
-        toast.error(errorMessage);
-        return;
-      }
-
-      const data = await response.json();
+      const { data } = await httpClient.post<{
+        downgrade_scheduled?: boolean;
+        message?: string;
+        checkout_url?: string;
+      }>('/api/v1/billing/checkout', { plan_type: planId });
 
       // Handle downgrade response (no payment required)
       if (data.downgrade_scheduled) {
@@ -187,7 +166,8 @@ export function BillingPage() {
       }
     } catch (error) {
       log.error('Error creating checkout', { error, planId });
-      toast.error('Unable to connect to payment service. Please check your connection and try again.');
+      const errorMessage = error instanceof Error ? error.message : null;
+      toast.error(errorMessage || 'Unable to connect to payment service. Please check your connection and try again.');
     } finally {
       setIsLoading(false);
     }

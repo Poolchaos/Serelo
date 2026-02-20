@@ -29,7 +29,7 @@ async def starter_subscription(authenticated_client, db):
     token = auth_header.replace("Bearer ", "")
 
     # Decode token to get user_id
-    from jose import jwt
+    import jwt
     from app.core.config import settings
     payload = jwt.decode(token, settings.JWT_SECRET_KEY, algorithms=[settings.JWT_ALGORITHM])
     user_id = ObjectId(payload["sub"])
@@ -65,7 +65,7 @@ async def second_user_subscription(second_user_client, db):
     token = auth_header.replace("Bearer ", "")
 
     # Decode token to get user_id
-    from jose import jwt
+    import jwt
     from app.core.config import settings
     payload = jwt.decode(token, settings.JWT_SECRET_KEY, algorithms=[settings.JWT_ALGORITHM])
     user_id = ObjectId(payload["sub"])

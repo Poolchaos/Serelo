@@ -54,10 +54,12 @@ export const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
 
   const styles = variantStyles[variant];
 
+  // ALPHA-17: Prevent accidental closure on backdrop click for destructive actions
   const handleBackdropClick = (e: React.MouseEvent) => {
-    if (e.target === e.currentTarget && !isLoading) {
+    if (e.target === e.currentTarget && !isLoading && variant === 'info') {
       onClose();
     }
+    // For danger/warning variants, require explicit button click to close
   };
 
   const handleConfirm = () => {

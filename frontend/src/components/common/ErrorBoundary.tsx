@@ -13,6 +13,7 @@
 import { Component, ErrorInfo, ReactNode } from 'react';
 import { siteConfig } from '../../config/site';
 import { logger } from '../../utils/logger';
+import { captureException } from '../../services/sentry';
 
 const log = logger.child({ component: 'ErrorBoundary' });
 
@@ -68,24 +69,16 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
   }
 
   private logErrorToService(error: Error, errorInfo: ErrorInfo) {
-    // This would integrate with your error tracking service
-    // For example: Sentry, LogRocket, etc.
+    // ALPHA-10: Integrate with Sentry for production error tracking
     try {
-      const errorData = {
-        message: error.message,
-        stack: error.stack,
-        componentStack: errorInfo.componentStack,
-        timestamp: new Date().toISOString(),
-        userAgent: navigator.userAgent,
+      captureException(error, {
+        componentStack: errorInfo.componentStack || undefined,
         url: window.location.href,
-      };
-
-      // Example: Send to error tracking service
-      // errorTrackingService.captureException(errorData);
-
-      log.warn('Error logged to service', { errorData });
+        userAgent: navigator.userAgent,
+      });
+      log.info('Error reported to Sentry');
     } catch (loggingError) {
-      log.error('Failed to log error to service', { loggingError });
+      log.error('Failed to log error to Sentry', { loggingError });
     }
   }
 

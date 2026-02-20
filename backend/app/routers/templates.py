@@ -13,7 +13,7 @@ from typing import Optional, List, Annotated
 from fastapi import APIRouter, Depends, Query, status
 from fastapi.responses import JSONResponse
 
-from app.api.v1.users import get_current_user
+from app.api.deps import get_current_user
 from app.core.plan_gating import require_feature, Feature, get_template_limit
 from app.schemas.template import (
     TemplateCreate,

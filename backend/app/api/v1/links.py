@@ -14,7 +14,7 @@ import logging
 from fastapi import APIRouter, HTTPException, status, Depends, Request, UploadFile, File, Query
 from bson import ObjectId
 
-from app.api.v1.users import get_current_user
+from app.api.deps import get_current_user
 from app.core.strings import SUCCESS_STRINGS, ERROR_STRINGS
 from app.db.mongodb import get_database
 from app.models.internal_link import InternalLink, LinkPriority

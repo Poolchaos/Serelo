@@ -260,15 +260,17 @@ async def global_exception_handler(request: Request, exc: Exception):
     logger.error(f"Exception message: {str(exc)}")
     logger.error(f"Full traceback:\n{traceback.format_exc()}")
 
+    # GAMMA-16: Only include error detail in development; omit key entirely in production
+    error_content = {
+        "code": "INTERNAL_SERVER_ERROR",
+        "message": "An internal server error occurred",
+    }
+    if settings.ENVIRONMENT == "development":
+        error_content["error"] = str(exc)
+
     return JSONResponse(
         status_code=500,
-        content={
-            "detail": {
-                "code": "INTERNAL_SERVER_ERROR",
-                "message": "An internal server error occurred",
-                "error": str(exc) if settings.ENVIRONMENT == "development" else None
-            }
-        }
+        content={"detail": error_content}
     )
 
 # CORS middleware configuration
@@ -298,8 +300,9 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=allowed_origins,
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    # GAMMA-14: Explicit methods and headers instead of wildcard
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type", "X-Requested-With", "Accept", "X-CSRF-Token", "X-CSRFToken"],
 )
 
 # Security headers middleware - adds CSP, X-Frame-Options, etc.
