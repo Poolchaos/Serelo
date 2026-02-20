@@ -1,10 +1,20 @@
-version: '3.8'
-
+# DELTA-24: version key removed (deprecated in Compose V2)
 services:
   web:
     image: ${WEB_IMAGE:-ghcr.io/poolchaos/serelo-web:latest}
     container_name: serelo-web-prod
     restart: unless-stopped
+    # DELTA-14: Security hardening
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    # DELTA-20: Log rotation
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
     ports:
       - '127.0.0.1:3001:80'
     networks:
@@ -28,6 +38,13 @@ services:
     image: ${API_IMAGE:-ghcr.io/poolchaos/serelo-api:latest}
     container_name: serelo-api-prod
     restart: unless-stopped
+    # DELTA-15: Graceful shutdown
+    stop_grace_period: 30s
+    # DELTA-14: Security hardening
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
     ports:
       - '127.0.0.1:8000:8000'
     environment:
@@ -63,6 +80,12 @@ services:
       - TANDS_MODERATION_INPUT=true
       - TANDS_MODERATION_OUTPUT=true
       - TANDS_MODERATION_MONITOR_ONLY=false
+    # DELTA-20: Log rotation
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
     networks:
       - serelo-net
     depends_on:
@@ -86,7 +109,27 @@ services:
     image: ${API_IMAGE:-ghcr.io/poolchaos/serelo-api:latest}
     container_name: serelo-celery-worker-prod
     restart: unless-stopped
+    # DELTA-15: Graceful shutdown (allow tasks to complete)
+    stop_grace_period: 120s
+    # DELTA-14: Security hardening
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
     command: celery -A app.core.celery_app worker --loglevel=info --queues=parsing,generation,maintenance
+    # DELTA-20: Log rotation
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+    # DELTA-19: Celery worker health check
+    healthcheck:
+      test: ['CMD-SHELL', 'celery -A app.core.celery_app inspect ping --timeout 10 2>/dev/null | grep -q OK']
+      interval: 60s
+      timeout: 15s
+      retries: 3
+      start_period: 30s
     environment:
       - MONGODB_URL=${MONGODB_URL}
       - MONGODB_DB_NAME=${MONGODB_DB_NAME}
@@ -122,7 +165,27 @@ services:
     image: ${API_IMAGE:-ghcr.io/poolchaos/serelo-api:latest}
     container_name: serelo-celery-beat-prod
     restart: unless-stopped
-    command: celery -A app.core.celery_app beat --loglevel=info
+    # DELTA-15: Graceful shutdown
+    stop_grace_period: 15s
+    # DELTA-14: Security hardening
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    command: celery -A app.core.celery_app beat --loglevel=info --schedule=/tmp/celerybeat-schedule
+    # DELTA-20: Log rotation
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+    # DELTA-19: Celery beat health check (verify schedule file is being updated recently)
+    healthcheck:
+      test: ['CMD-SHELL', 'test -f /tmp/celerybeat-schedule && find /tmp/celerybeat-schedule -mmin -5 | grep -q .']
+      interval: 60s
+      timeout: 15s
+      retries: 3
+      start_period: 30s
     environment:
       - MONGODB_URL=${MONGODB_URL}
       - MONGODB_DB_NAME=${MONGODB_DB_NAME}
@@ -162,8 +225,9 @@ services:
     networks:
       - serelo-net
     command: --auth --bind_ip_all
+    # Auth-aware healthcheck: uses container env vars to authenticate before pinging
     healthcheck:
-      test: ['CMD', 'mongosh', '--eval', "db.adminCommand('ping')"]
+      test: ['CMD-SHELL', 'mongosh --username $$MONGO_INITDB_ROOT_USERNAME --password $$MONGO_INITDB_ROOT_PASSWORD --authenticationDatabase admin --eval "db.adminCommand({ping:1})" --quiet || exit 1']
       interval: 30s
       timeout: 10s
       retries: 3
@@ -186,8 +250,9 @@ services:
     networks:
       - serelo-net
     command: redis-server --appendonly yes --requirepass ${REDIS_PASSWORD}
+    # DELTA-17: Use env var for Redis auth to avoid password in process args
     healthcheck:
-      test: ['CMD', 'redis-cli', '-a', '${REDIS_PASSWORD}', 'ping']
+      test: ['CMD-SHELL', 'REDISCLI_AUTH=${REDIS_PASSWORD} redis-cli ping']
       interval: 30s
       timeout: 10s
       retries: 3
@@ -199,7 +264,8 @@ services:
           memory: 256M
 
   minio:
-    image: minio/minio:latest
+    # DELTA-13: Pinned MinIO version (avoid unpredictable latest tag)
+    image: minio/minio:RELEASE.2024-11-07T00-52-20Z
     container_name: serelo-minio-prod
     restart: unless-stopped
     ports:

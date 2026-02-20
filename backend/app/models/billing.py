@@ -3,7 +3,7 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Optional, Any
 
-from pydantic import BaseModel, Field, GetCoreSchemaHandler, field_validator
+from pydantic import BaseModel, Field, GetCoreSchemaHandler, field_validator, ConfigDict
 from pydantic_core import core_schema
 from bson import ObjectId
 
@@ -110,11 +110,12 @@ class PaymentTransaction(BaseModel):
     updated_at: datetime = Field(default_factory=datetime.utcnow)
     webhook_data: Optional[dict] = None
 
-    class Config:
-        """Pydantic config."""
-        allow_population_by_field_name = True
-        arbitrary_types_allowed = True
-        json_encoders = {ObjectId: str}
+    # BETA-19: Migrated to Pydantic V2 config
+    model_config = ConfigDict(
+        populate_by_name=True,
+        arbitrary_types_allowed=True,
+        json_encoders={ObjectId: str},
+    )
 
 
 class UsageRecord(BaseModel):
@@ -135,11 +136,12 @@ class UsageRecord(BaseModel):
     billing_cycle_start: datetime
     billing_cycle_end: datetime
 
-    class Config:
-        """Pydantic config."""
-        allow_population_by_field_name = True
-        arbitrary_types_allowed = True
-        json_encoders = {ObjectId: str}
+    # BETA-19: Migrated to Pydantic V2 config
+    model_config = ConfigDict(
+        populate_by_name=True,
+        arbitrary_types_allowed=True,
+        json_encoders={ObjectId: str},
+    )
 
 
 # Plan definitions with ZAR pricing (word-based quotas)

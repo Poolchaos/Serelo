@@ -2211,7 +2211,8 @@ def generate_post(
                 organization_id=organization_id
             )
             if usage_recorded:
-                logger.info(f"✓ Recorded {total_words} characters usage for user {user_id}" +
+                # EPSILON-18: Fixed log message — variable is total_words, not characters
+                logger.info(f"✓ Recorded {total_words} words usage for user {user_id}" +
                            (f" (org: {organization_id})" if organization_id else ""))
             else:
                 logger.warning(f"Failed to record usage for user {user_id}")

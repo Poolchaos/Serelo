@@ -12,6 +12,7 @@ import { Sparkles, FileText } from 'lucide-react';
 import { PostsList } from '../../components/posts/PostsList';
 import { ProjectContextType } from './ProjectLayout';
 import { logger } from '../../utils/logger';
+import { authService } from '../../services/authService';
 
 const log = logger.child({ component: 'ProjectPosts' });
 
@@ -62,7 +63,7 @@ export function ProjectPosts() {
     }
 
     try {
-      const token = localStorage.getItem('access_token');
+      const token = authService.getAccessToken();
       if (!token) {
         toast.error('Please log in to export');
         return;

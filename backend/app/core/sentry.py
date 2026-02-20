@@ -36,6 +36,9 @@ SENSITIVE_FIELDS = {
     "openai_api_key",
     "smtp_password",
     "oauth_state_secret",
+    # GAMMA-07: Include email in PII scrubbing
+    "email",
+    "email_address",
 }
 
 

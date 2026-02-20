@@ -100,7 +100,7 @@ async def cleanup_expired_data():
     logger.info("Starting database cleanup...")
 
     try:
-        db = await get_database()
+        db = get_database()
 
         # Calculate cutoff dates
         ninety_days_ago = datetime.utcnow() - timedelta(days=90)

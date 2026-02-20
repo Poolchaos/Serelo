@@ -20,14 +20,17 @@ interface SkeletonProps {
 
 /**
  * Base Skeleton component with shimmer animation
+ * ALPHA-18: Added aria-live wrapper for screen reader announcements
  */
 export function Skeleton({ className = '', style }: SkeletonProps) {
   return (
-    <div
-      className={`animate-pulse bg-gray-200 rounded ${className}`}
-      style={style}
-      aria-hidden="true"
-    />
+    <div role="status" aria-live="polite" aria-label="Loading">
+      <div
+        className={`animate-pulse bg-gray-200 rounded ${className}`}
+        style={style}
+        aria-hidden="true"
+      />
+    </div>
   );
 }
 

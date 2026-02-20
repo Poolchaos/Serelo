@@ -16,6 +16,7 @@ import { Layout } from '../components/layout/Layout';
 import { toast } from 'react-hot-toast';
 import { siteConfig } from '../config/site';
 import { logger } from '../utils/logger';
+import { httpClient } from '../services/httpClient';
 
 const log = logger.child({ component: 'BillingSuccessPage' });
 
@@ -28,31 +29,16 @@ export function BillingSuccessPage() {
 
   const verifyPayment = useCallback(async (reference: string) => {
     try {
-      const response = await fetch(`/api/v1/billing/verify-payment/${reference}`, {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${localStorage.getItem('access_token')}`,
-        },
-      });
-
-      if (response.ok) {
-        setVerificationStatus('success');
-        toast.success('Payment successful! Your subscription has been activated.');
-        // Notify other components (e.g. Header) to refresh plan data
-        window.dispatchEvent(new Event('subscription-updated'));
-      } else {
-        const errorData = await response.json().catch(() => ({}));
-        const detail = errorData.detail;
-        const errorMessage = typeof detail === 'string'
-          ? detail
-          : (detail?.message || 'Payment verification failed');
-        setVerificationStatus('failed');
-        toast.error(errorMessage);
-      }
+      await httpClient.post(`/api/v1/billing/verify-payment/${reference}`);
+      setVerificationStatus('success');
+      toast.success('Payment successful! Your subscription has been activated.');
+      // Notify other components (e.g. Header) to refresh plan data
+      window.dispatchEvent(new Event('subscription-updated'));
     } catch (error) {
       log.error('Error verifying payment', { error, reference });
       setVerificationStatus('failed');
-      toast.error('Unable to verify payment. Please contact support.');
+      const errorMessage = error instanceof Error ? error.message : null;
+      toast.error(errorMessage || 'Unable to verify payment. Please contact support.');
     } finally {
       setIsVerifying(false);
     }

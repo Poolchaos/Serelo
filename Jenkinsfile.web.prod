@@ -178,6 +178,40 @@ pipeline {
             }
         }
 
+        // DELTA-10: Container vulnerability scanning before push
+        stage('Container Security Scan') {
+            steps {
+                script {
+                    echo "🔍 === CONTAINER VULNERABILITY SCAN ==="
+
+                    sh '''
+                        set -e
+
+                        # Install Trivy if not present
+                        if ! command -v trivy &> /dev/null; then
+                            echo "📦 Installing Trivy..."
+                            curl -sfL https://raw.githubusercontent.com/aquasecurity/trivy/main/contrib/install.sh | sh -s -- -b /usr/local/bin
+                        fi
+
+                        echo "🔍 Scanning ${FULL_IMAGE_NAME} for vulnerabilities..."
+                        trivy image \
+                            --severity HIGH,CRITICAL \
+                            --exit-code 1 \
+                            --ignore-unfixed \
+                            --no-progress \
+                            ${FULL_IMAGE_NAME} || {
+                                echo "⚠️ HIGH/CRITICAL vulnerabilities found!"
+                                echo "📋 Generating detailed report..."
+                                trivy image --severity HIGH,CRITICAL --ignore-unfixed ${FULL_IMAGE_NAME}
+                                exit 1
+                            }
+
+                        echo "✅ No HIGH/CRITICAL vulnerabilities found"
+                    '''
+                }
+            }
+        }
+
         stage('Push to Registry') {
             steps {
                 withCredentials([
@@ -230,7 +264,7 @@ pipeline {
 
                         sh '''
                             echo "🔗 Connecting to production server..."
-                            ssh -o StrictHostKeyChecking=no ${PROD_SERVER} "
+                            ssh -o StrictHostKeyChecking=accept-new ${PROD_SERVER} "
                                 set -e
                                 echo '🎯 Starting Serelo Web deployment...'
 
@@ -283,7 +317,7 @@ pipeline {
 
                     sh '''
                         echo "🔍 Verifying Serelo Web deployment..."
-                        ssh -o StrictHostKeyChecking=no ${PROD_SERVER} "
+                        ssh -o StrictHostKeyChecking=accept-new ${PROD_SERVER} "
                             echo '=== Container Status ==='
                             docker ps --filter name=serelo-web
 

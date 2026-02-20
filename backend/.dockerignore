@@ -1,10 +1,8 @@
+# DELTA-22: Comprehensive .dockerignore for backend
 node_modules
 npm-debug.log
 .env
-.env.local
-.env.development.local
-.env.test.local
-.env.production.local
+.env.*
 dist
 build
 .git
@@ -15,3 +13,34 @@ README.md
 coverage
 .DS_Store
 *.log
+
+# Python
+__pycache__
+*.pyc
+*.pyo
+.pytest_cache
+.mypy_cache
+
+# Test files (not needed in production image)
+test_*.py
+tests/
+scripts/
+
+# Debug and migration scripts
+check_*.py
+debug_*.py
+fix_*.py
+migrate_*.py
+cleanup_*.py
+remove_*.py
+reset_*.py
+create_mock_*.py
+verify_*.py
+diagnose_*.py
+
+# CI/CD files
+Jenkinsfile*
+docker-compose*
+*.md
+*.sh
+!startup.sh

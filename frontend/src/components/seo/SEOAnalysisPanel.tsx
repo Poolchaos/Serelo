@@ -16,6 +16,7 @@
 import { useState, useEffect } from 'react';
 import { toast } from 'react-hot-toast';
 import { logger } from '../../utils/logger';
+import { httpClient } from '../../services/httpClient';
 
 const log = logger.child({ component: 'SEOAnalysisPanel' });
 
@@ -80,18 +81,9 @@ export function SEOAnalysisPanel({
   const loadAnalysis = async () => {
     setIsLoading(true);
     try {
-      const token = localStorage.getItem('access_token');
-      const response = await fetch(`/api/v1/posts/${postId}/seo-analysis`, {
-        headers: {
-          'Authorization': `Bearer ${token}`,
-        },
-      });
-
-      if (response.ok) {
-        const data = await response.json();
-        if (data.analysis) {
-          setAnalysis(data.analysis);
-        }
+      const response = await httpClient.get<{ analysis: SEOAnalysisResult | null }>(`/api/v1/posts/${postId}/seo-analysis`);
+      if (response.data.analysis) {
+        setAnalysis(response.data.analysis);
       }
     } catch (error) {
       log.error('Failed to load SEO analysis', { error, postId });
@@ -104,25 +96,12 @@ export function SEOAnalysisPanel({
     setIsAnalyzing(true);
 
     try {
-      const token = localStorage.getItem('access_token');
       const url = keyword
         ? `/api/v1/posts/${postId}/analyze-seo?target_keyword=${encodeURIComponent(keyword)}`
         : `/api/v1/posts/${postId}/analyze-seo`;
 
-      const response = await fetch(url, {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${token}`,
-        },
-      });
-
-      if (!response.ok) {
-        const error = await response.json();
-        throw new Error(error.detail || 'Analysis failed');
-      }
-
-      const data = await response.json();
-      setAnalysis(data.analysis);
+      const response = await httpClient.post<{ analysis: SEOAnalysisResult }>(url);
+      setAnalysis(response.data.analysis);
 
       if (onAnalysisComplete) {
         onAnalysisComplete(data.analysis);
