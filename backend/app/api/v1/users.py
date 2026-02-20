@@ -5,6 +5,7 @@
 # ARTEMIS INNOVATIONS (PTY) LTD.
 
 """User management endpoints."""
+import asyncio
 from typing import Annotated, Optional
 
 from fastapi import APIRouter, HTTPException, status, Depends, Body
@@ -65,22 +66,32 @@ async def get_me(
     db = get_database()
     user_id = ObjectId(current_user["_id"])
 
-    # Get usage statistics
-    total_projects = await db.projects.count_documents({"userId": user_id})
-    total_sources = await db.sources.count_documents({"userId": user_id})
-    # Only count successful posts (generated, published, scheduled)
-    total_posts = await db.posts.count_documents({
-        "userId": user_id,
-        "deletedAt": None,
-        "status": {"$in": ["generated", "published", "scheduled"]}
-    })
-
-    # Calculate storage usage (sum of all source file sizes)
+    # BETA-08: Parallelize independent queries to eliminate N+1 sequential round-trips
     storage_pipeline = [
         {"$match": {"userId": user_id}},
         {"$group": {"_id": None, "total": {"$sum": "$fileSize"}}}
     ]
-    storage_result = await db.sources.aggregate(storage_pipeline).to_list(length=1)
+
+    (
+        total_projects,
+        total_sources,
+        total_posts,
+        storage_result,
+        subscription,
+    ) = await asyncio.gather(
+        db.projects.count_documents({"userId": user_id}),
+        db.sources.count_documents({"userId": user_id}),
+        db.posts.count_documents({
+            "userId": user_id,
+            "deletedAt": None,
+            "status": {"$in": ["generated", "published", "scheduled"]}
+        }),
+        db.sources.aggregate(storage_pipeline).to_list(length=1),
+        db.subscriptions.find_one({
+            "user_id": user_id,
+            "status": {"$in": ["active", "pending"]}
+        }),
+    )
     storage_bytes = storage_result[0]["total"] if storage_result else 0
     storage_mb = round(storage_bytes / (1024 * 1024), 2)
 
@@ -97,12 +108,7 @@ async def get_me(
 
     updated_at = current_user.get("updated_at", created_at)
 
-    # Get active subscription information for UI display
-    subscription = await db.subscriptions.find_one({
-        "user_id": user_id,
-        "status": {"$in": ["active", "pending"]}
-    })
-
+    # Subscription already fetched in parallel above
     subscription_tier = None
     posts_used = None
     posts_limit = None
@@ -756,13 +762,15 @@ async def export_user_data(
         profile.pop(field, None)
 
     # Fetch user's projects
-    projects = await db.projects.find({"userId": user_oid}).to_list(None)
+    # BETA-15: Cap export queries to prevent unbounded response size
+    EXPORT_LIMIT = 1000
+    projects = await db.projects.find({"userId": user_oid}).to_list(EXPORT_LIMIT)
     project_ids = [p["_id"] for p in projects]
 
     # Fetch posts
     posts = []
     if project_ids:
-        posts = await db.posts.find({"projectId": {"$in": project_ids}}).to_list(None)
+        posts = await db.posts.find({"projectId": {"$in": project_ids}}).to_list(EXPORT_LIMIT)
 
     # Fetch sources (metadata only, not full parsed text)
     sources = []
@@ -771,20 +779,21 @@ async def export_user_data(
             {"projectId": {"$in": project_ids}},
             {"parsedText": 0}  # Exclude large text blobs
         )
-        sources = await sources_cursor.to_list(None)
+        sources = await sources_cursor.to_list(EXPORT_LIMIT)
 
     # Fetch other user data
-    templates = await db.templates.find({"userId": user_oid}).to_list(None)
-    prompt_templates = await db.prompt_templates.find({"userId": user_oid}).to_list(None)
+    templates = await db.templates.find({"userId": user_oid}).to_list(EXPORT_LIMIT)
+    prompt_templates = await db.prompt_templates.find({"userId": user_oid}).to_list(EXPORT_LIMIT)
     connected_accounts = await db.connected_accounts.find(
         {"userId": user_oid},
         {"access_token": 0, "refresh_token": 0}  # Exclude tokens
-    ).to_list(None)
-    subscriptions = await db.subscriptions.find({"userId": user_oid}).to_list(None)
-    jobs = await db.jobs.find({"userId": user_oid}).to_list(None)
+    ).to_list(EXPORT_LIMIT)
+    # EPSILON-13: Fixed field name from "userId" to "user_id" (matches Subscription model)
+    subscriptions = await db.subscriptions.find({"user_id": user_oid}).to_list(EXPORT_LIMIT)
+    jobs = await db.jobs.find({"userId": user_oid}).to_list(EXPORT_LIMIT)
 
     # Organizations where user is a member
-    memberships = await db.organization_members.find({"userId": user_oid}).to_list(None)
+    memberships = await db.organization_members.find({"userId": user_oid}).to_list(EXPORT_LIMIT)
     org_ids = [m.get("organizationId") for m in memberships if m.get("organizationId")]
     organizations = []
     if org_ids:

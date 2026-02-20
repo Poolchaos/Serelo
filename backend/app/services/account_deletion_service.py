@@ -74,6 +74,17 @@ class AccountDeletionService:
                 "message": "Account deletion already requested"
             }
 
+        # EPSILON-10: Block deletion while content generation is in progress
+        active_jobs = await self.db.jobs.count_documents({
+            "userId": user_oid,
+            "status": {"$in": ["pending", "processing", "in_progress"]}
+        })
+        if active_jobs > 0:
+            raise ValueError(
+                f"Cannot delete account while {active_jobs} generation job(s) are in progress. "
+                "Please wait for all jobs to complete before requesting deletion."
+            )
+
         # CRITICAL: Check for active or cancelled subscriptions with remaining paid time
         now = datetime.utcnow()
         subscription = await self.db.subscriptions.find_one({
@@ -576,9 +587,12 @@ class AccountDeletionService:
 _deletion_service: Optional[AccountDeletionService] = None
 
 
+# EPSILON-19: Fixed — always use provided db reference (avoids stale singleton)
 def get_deletion_service(db: AsyncIOMotorDatabase) -> AccountDeletionService:
     """Get or create deletion service instance."""
     global _deletion_service
     if _deletion_service is None:
         _deletion_service = AccountDeletionService(db)
+    else:
+        _deletion_service.db = db  # Update DB reference to avoid stale connection
     return _deletion_service

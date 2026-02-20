@@ -19,6 +19,7 @@ import { User, Lock, Bell, Copy, Trash2, AlertTriangle, Check } from 'lucide-rea
 import { SkeletonStatCard, SkeletonInput, SkeletonButton } from '../components/common/Skeleton';
 import { ConnectedAccounts } from '../components/ConnectedAccounts';
 import { logger } from '../utils/logger';
+import { httpClient } from '../services/httpClient';
 
 const log = logger.child({ component: 'ProfilePage' });
 
@@ -359,33 +360,17 @@ export function ProfilePage() {
                           <button
                             onClick={async () => {
                               try {
-                                const response = await fetch('/api/v1/auth/resend-verification', {
-                                  method: 'POST',
-                                  headers: {
-                                    'Content-Type': 'application/json',
-                                    'Authorization': `Bearer ${localStorage.getItem('access_token')}`,
-                                  },
-                                  body: JSON.stringify({ email: profile?.email }),
-                                });
-
-                                if (response.ok) {
-                                  toast.success('Verification email sent! Please check your inbox.');
-                                } else {
-                                  // Parse error response
-                                  const errorData = await response.json();
-                                  const errorMessage = errorData?.detail || 'Failed to send verification email.';
-
-                                  // If already verified, reload profile to sync state
-                                  if (errorMessage.toLowerCase().includes('already verified')) {
-                                    toast.success('Your email is already verified!');
-                                    await loadProfile(); // Refresh to sync state
-                                  } else {
-                                    toast.error(errorMessage);
-                                  }
-                                }
+                                await httpClient.post('/api/v1/auth/resend-verification', { email: profile?.email });
+                                toast.success('Verification email sent! Please check your inbox.');
                               } catch (error) {
-                                log.error('Error resending verification', { error });
-                                toast.error('Failed to send verification email. Please try again later.');
+                                const errorMessage = error instanceof Error ? error.message : '';
+                                if (errorMessage.toLowerCase().includes('already verified')) {
+                                  toast.success('Your email is already verified!');
+                                  await loadProfile();
+                                } else {
+                                  log.error('Error resending verification', { error });
+                                  toast.error(errorMessage || 'Failed to send verification email. Please try again later.');
+                                }
                               }
                             }}
                             className="text-xs text-blue-600 hover:text-blue-700 font-medium"

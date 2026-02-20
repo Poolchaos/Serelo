@@ -127,8 +127,16 @@ async def create_organization(
         Created organization
 
     Raises:
-        HTTPException: If slug already exists (400)
+        HTTPException: If slug already exists (400) or user is on free plan (403)
     """
+    # EPSILON-14: Prevent free plan users from creating organizations
+    user_plan = current_user.get("plan", "free")
+    if user_plan == "free":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Organization creation requires a paid plan. Please upgrade to Starter or Pro."
+        )
+
     org_service = OrganizationService()
 
     try:
@@ -563,12 +571,28 @@ async def remove_member(
         )
 
     # EPSILON-07: Prevent removing the organization owner/creator
+    # Note: Organization model stores this as "createdBy" (alias) via model_dump(by_alias=True)
     db = get_database()
     org_doc = await db.organizations.find_one({"_id": ObjectId(org_id)})
-    if org_doc and str(org_doc.get("owner_id")) == user_id:
+    if org_doc and str(org_doc.get("createdBy")) == user_id:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Cannot remove the organization owner. Transfer ownership first."
+        )
+
+    # EPSILON-08: Prevent removing the last owner-role member
+    owner_count = await db.organization_members.count_documents({
+        "organizationId": ObjectId(org_id),
+        "role": OrganizationMemberRole.OWNER.value
+    })
+    target_member = await db.organization_members.find_one({
+        "organizationId": ObjectId(org_id),
+        "userId": ObjectId(user_id)
+    })
+    if target_member and target_member.get("role") == OrganizationMemberRole.OWNER.value and owner_count <= 1:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Cannot remove the last owner. Promote another member to owner first."
         )
 
     removed = await org_service.remove_member(

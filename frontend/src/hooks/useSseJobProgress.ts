@@ -9,6 +9,7 @@
 import { useState, useEffect, useRef } from 'react';
 import toast from 'react-hot-toast';
 import { logger } from '../utils/logger';
+import { authService } from '../services/authService';
 
 const log = logger.child({ component: 'useSseJobProgress' });
 
@@ -67,7 +68,7 @@ export function useSseJobProgress(bulkJobId: string | null): UseSseJobProgressRe
       return;
     }
 
-    const token = localStorage.getItem('access_token');
+    const token = authService.getAccessToken();
     if (!token) {
       setError('Authentication token not found');
       setIsLoading(false);

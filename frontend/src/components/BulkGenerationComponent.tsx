@@ -16,6 +16,7 @@ import type { Template, VariableValues } from '../types/template';
 import { CSVErrorModal, type CSVError, type ErrorSummary } from './bulk/CSVErrorModal';
 import { logger } from '../utils/logger';
 import { ConfirmationModal } from './ConfirmationModal';
+import { authService } from '../services/authService';
 
 const log = logger.child({ component: 'BulkGenerationComponent' });
 
@@ -80,7 +81,7 @@ export function BulkGenerationComponent({ projectId, onJobCreated }: BulkGenerat
   useEffect(() => {
     const checkActiveJob = async () => {
       try {
-        const token = localStorage.getItem('access_token');
+        const token = authService.getAccessToken();
         if (!token) return;
 
         // Check if user has an active bulk job for this project
@@ -117,7 +118,7 @@ export function BulkGenerationComponent({ projectId, onJobCreated }: BulkGenerat
 
     setCancelling(true);
     try {
-      const token = localStorage.getItem('access_token');
+      const token = authService.getAccessToken();
       if (!token) {
         toast.error('Authentication required');
         return;
@@ -227,7 +228,7 @@ export function BulkGenerationComponent({ projectId, onJobCreated }: BulkGenerat
     setUploading(true);
 
     try {
-      const token = localStorage.getItem('access_token');
+      const token = authService.getAccessToken();
       const response = await fetch(`/api/v1/posts/bulk-jobs/${activeBulkJobId}/retry-failed`, {
         method: 'POST',
         headers: {
@@ -294,7 +295,7 @@ export function BulkGenerationComponent({ projectId, onJobCreated }: BulkGenerat
   // Download CSV template
   const downloadTemplate = async () => {
     try {
-      const token = localStorage.getItem('access_token');
+      const token = authService.getAccessToken();
       if (!token) {
         toast.error('Please log in to download template');
         return;
@@ -325,7 +326,7 @@ export function BulkGenerationComponent({ projectId, onJobCreated }: BulkGenerat
   // Download Excel template with dropdown validation
   const downloadExcelTemplate = async () => {
     try {
-      const token = localStorage.getItem('access_token');
+      const token = authService.getAccessToken();
       if (!token) {
         toast.error('Please log in to download template');
         return;
@@ -363,7 +364,7 @@ export function BulkGenerationComponent({ projectId, onJobCreated }: BulkGenerat
     setUploading(true);
 
     try {
-      const token = localStorage.getItem('access_token');
+      const token = authService.getAccessToken();
       const formData = new FormData();
       formData.append('csv_file', csvFile);
 

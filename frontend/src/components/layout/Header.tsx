@@ -103,7 +103,7 @@ export function Header({ className = '' }: HeaderProps) {
             </div>
 
             {/* Desktop Navigation - Only visible on large screens */}
-            <nav className="hidden lg:ml-8 lg:flex lg:space-x-6">
+            <nav aria-label="Main navigation" className="hidden lg:ml-8 lg:flex lg:space-x-6">
               {primaryNavItems.map((item) => (
                 <Link
                   key={item.path}
@@ -319,7 +319,7 @@ export function Header({ className = '' }: HeaderProps) {
               <OrganizationSwitcher />
             </div>
 
-            <nav className="px-4 py-2 space-y-1">
+            <nav aria-label="Mobile navigation" className="px-4 py-2 space-y-1">
               {navItems.map((item) => (
                 <Link
                   key={item.path}

@@ -24,6 +24,7 @@ import { LinkingConfigForm } from '../components/generation/LinkingConfigForm';
 import { Skeleton } from '../components/common/Skeleton';
 import { getVoiceOptions, VoicePreset } from '../config/voices';
 import { logger } from '../utils/logger';
+import { authService } from '../services/authService';
 
 const log = logger.child({ component: 'ProjectDetailPage' });
 
@@ -495,7 +496,7 @@ export function ProjectDetailPage() {
     }
 
     try {
-      const token = localStorage.getItem('access_token');
+      const token = authService.getAccessToken();
       if (!token) {
         toast.error('Please log in to export');
         return;

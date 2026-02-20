@@ -18,7 +18,7 @@ from motor.motor_asyncio import AsyncIOMotorDatabase
 
 from app.api.deps import get_current_user
 from app.core.config import settings
-from app.core.rate_limit import limiter, RATE_LIMITS
+from app.core.rate_limit import limiter, RATE_LIMITS, get_rate_limit
 from app.db.mongodb import get_database
 from app.models.user import User, PyObjectId
 from app.models.billing import (
@@ -42,7 +42,9 @@ router = APIRouter(prefix="/billing", tags=["billing"])
 
 
 @router.get("/exchange-rates")
+@limiter.limit(get_rate_limit("api_read"))
 async def get_exchange_rates(
+    request: Request,
     base_currency: str = "ZAR",
     target_currencies: Optional[str] = None
 ):
@@ -102,6 +104,7 @@ async def get_exchange_rates(
 
 
 @router.get("/plans", response_model=List[PlanDetails])
+@limiter.limit(get_rate_limit("api_read"))
 async def get_plans(
     request: Request,
     currency: Optional[str] = None
@@ -1750,6 +1753,7 @@ async def _handle_payment_failed(payment_data: dict):
                 {"paystack_subscription_code": subscription_code}
             )
 
+            result = None
             if existing and existing.get("status") == SubscriptionStatus.ACTIVE:
                 result = await subscriptions_collection.update_one(
                     {"paystack_subscription_code": subscription_code},
@@ -1762,8 +1766,9 @@ async def _handle_payment_failed(payment_data: dict):
                         }
                     }
                 )
-                logger.info(f"Subscription moved to PAST_DUE (grace period): {subscription_code}")
-            elif existing and existing.get("status") == SubscriptionStatus.PAST_DUE.value:
+                if result.modified_count > 0:
+                    logger.info(f"Subscription moved to PAST_DUE (grace period): {subscription_code}")
+            elif existing and existing.get("status") == SubscriptionStatus.PAST_DUE:
                 # Second failure — now cancel
                 result = await subscriptions_collection.update_one(
                     {"paystack_subscription_code": subscription_code},
@@ -1776,12 +1781,10 @@ async def _handle_payment_failed(payment_data: dict):
                         }
                     }
                 )
-                logger.info(f"Subscription CANCELLED after second payment failure: {subscription_code}")
-            else:
-                result = type('obj', (object,), {'modified_count': 0})()
+                if result.modified_count > 0:
+                    logger.info(f"Subscription CANCELLED after second payment failure: {subscription_code}")
 
-            if result.modified_count > 0:
-                logger.info(f"✅ Subscription cancelled due to payment failure: {subscription_code}")
+            if result and result.modified_count > 0:
 
                 # Send payment failure email to user
                 try:

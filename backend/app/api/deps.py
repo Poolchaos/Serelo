@@ -18,9 +18,9 @@ from app.models.user import UserRole
 security = HTTPBearer()
 
 # EPSILON-01: User statuses that are blocked from API access
-BLOCKED_STATUSES = {"pending_deletion", "deleted", "suspended"}
-# Endpoints that deleted/suspended users may still access
-DELETION_SAFE_PATHS = {"/api/v1/users/me/deletion-status", "/api/v1/users/me/cancel-deletion"}
+# Note: "pending_deletion" is NOT blocked — users must be able to cancel deletion.
+# Only fully deleted or suspended accounts are blocked.
+BLOCKED_STATUSES = {"deleted", "suspended"}
 
 
 async def get_current_user(
