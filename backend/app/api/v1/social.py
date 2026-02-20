@@ -24,6 +24,8 @@ from pydantic import BaseModel
 
 from app.db.mongodb import get_database
 from app.core.security import decode_token
+# BETA-09: Import centralized auth dependency instead of duplicating it
+from app.api.deps import get_current_user
 from app.models.social_media import (
     ConnectedAccount,
     SocialPlatform,
@@ -44,50 +46,9 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/social", tags=["Social Media"])
 
-
 # ============================================================================
-# Dependency: Get current user from JWT token
+# BETA-09: get_current_user imported from app.api.deps (single source of truth)
 # ============================================================================
-
-async def get_current_user(
-    authorization: Optional[str] = Header(None, alias="Authorization"),
-    db: AsyncIOMotorDatabase = Depends(get_database),
-):
-    """Extract and validate user from JWT token."""
-    if not authorization or not authorization.startswith("Bearer "):
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Missing or invalid authorization header"
-        )
-
-    token = authorization.replace("Bearer ", "")
-
-    try:
-        payload = decode_token(token)
-        user_id = payload.get("sub")
-
-        if not user_id:
-            raise HTTPException(
-                status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Invalid token payload"
-            )
-
-        # Get user from database
-        user = await db.users.find_one({"_id": ObjectId(user_id)})
-        if not user:
-            raise HTTPException(
-                status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="User not found"
-            )
-
-        return user
-
-    except Exception as e:
-        logger.error(f"Token validation error: {e}")
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid or expired token"
-        )
 
 
 async def get_or_create_quota(

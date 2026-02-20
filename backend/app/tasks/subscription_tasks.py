@@ -22,6 +22,7 @@ from datetime import datetime, timedelta
 from motor.motor_asyncio import AsyncIOMotorClient
 
 from app.core.config import settings
+from app.core.celery_app import celery_app
 from app.db.mongodb import get_database
 from app.services.cancellation_enforcement_service import get_cancellation_enforcement_service
 from app.services.email_service import EmailService
@@ -156,6 +157,46 @@ async def cleanup_expired_data():
             "expired_subscriptions_deleted": 0,
             "error": str(e)
         }
+
+
+# ============================================================================
+# EPSILON-02: Celery task wrappers for Beat scheduling
+# ============================================================================
+
+@celery_app.task(name="process_subscription_downgrades_task", queue="maintenance")
+def process_subscription_downgrades_task():
+    """Celery task wrapper for process_subscription_downgrades.
+
+    Runs the async downgrade enforcement in a synchronous context
+    so Celery Beat can schedule it.
+    """
+    logger.info("Celery Beat: Running scheduled subscription downgrade processing")
+    try:
+        loop = asyncio.new_event_loop()
+        asyncio.set_event_loop(loop)
+        result = loop.run_until_complete(process_subscription_downgrades())
+        loop.close()
+        logger.info(f"Celery Beat: Downgrade processing complete — {result}")
+        return result
+    except Exception as e:
+        logger.error(f"Celery Beat: Downgrade processing failed — {e}", exc_info=True)
+        return {"error": str(e)}
+
+
+@celery_app.task(name="cleanup_expired_subscription_data", queue="maintenance")
+def cleanup_expired_subscription_data():
+    """Celery task wrapper for cleanup_expired_data."""
+    logger.info("Celery Beat: Running expired data cleanup")
+    try:
+        loop = asyncio.new_event_loop()
+        asyncio.set_event_loop(loop)
+        result = loop.run_until_complete(cleanup_expired_data())
+        loop.close()
+        logger.info(f"Celery Beat: Cleanup complete — {result}")
+        return result
+    except Exception as e:
+        logger.error(f"Celery Beat: Cleanup failed — {e}", exc_info=True)
+        return {"error": str(e)}
 
 
 async def main_async():

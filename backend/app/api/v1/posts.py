@@ -16,7 +16,7 @@ import asyncio
 import json
 from motor.motor_asyncio import AsyncIOMotorDatabase
 
-from app.api.v1.users import get_current_user
+from app.api.deps import get_current_user
 from app.db.mongodb import get_database
 from app.models.job import JobType, JobStatus
 from app.models.post import PostStatus, PostVersion

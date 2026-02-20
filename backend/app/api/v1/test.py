@@ -10,7 +10,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel
 from bson import ObjectId
 
-from app.api.v1.users import get_current_user
+from app.api.deps import get_current_user
 from app.db.mongodb import get_database
 
 router = APIRouter(prefix="/test", tags=["test"])

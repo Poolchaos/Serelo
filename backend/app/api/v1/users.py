@@ -21,6 +21,8 @@ from app.schemas.user import (
     PasswordChangeResponse,
 )
 from app.services.account_deletion_service import get_deletion_service
+# BETA-01: Import centralized auth dependency instead of duplicating it
+from app.api.deps import get_current_user
 from bson import ObjectId
 from datetime import datetime
 import logging
@@ -31,56 +33,7 @@ router = APIRouter(prefix="/users", tags=["Users"])
 security = HTTPBearer()
 
 
-async def get_current_user(
-    credentials: Annotated[HTTPAuthorizationCredentials, Depends(security)]
-) -> dict:
-    """Dependency to get current authenticated user from JWT token.
-
-    Args:
-        credentials: HTTP Bearer token from Authorization header
-
-    Returns:
-        User document from database
-
-    Raises:
-        HTTPException: If token is invalid or user not found (401)
-    """
-    token = credentials.credentials
-    payload = decode_token(token)
-
-    if not payload or payload.get("type") != "access":
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail={
-                "code": "TOKEN_INVALID",
-                "message": AUTH_STRINGS["TOKEN_INVALID"],
-            },
-        )
-
-    user_id = payload.get("sub")
-    if not user_id:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail={
-                "code": "UNAUTHORIZED",
-                "message": AUTH_STRINGS["UNAUTHORIZED"],
-            },
-        )
-
-    # Fetch user from database
-    db = get_database()
-    user_doc = await db.users.find_one({"_id": ObjectId(user_id)})
-
-    if not user_doc:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail={
-                "code": "UNAUTHORIZED",
-                "message": AUTH_STRINGS["UNAUTHORIZED"],
-            },
-        )
-
-    return user_doc
+# BETA-01: get_current_user imported from app.api.deps (single source of truth)
 
 
 @router.get(

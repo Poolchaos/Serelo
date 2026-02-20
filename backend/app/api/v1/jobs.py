@@ -11,7 +11,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from bson import ObjectId
 from celery.result import AsyncResult
 
-from app.api.v1.users import get_current_user
+from app.api.deps import get_current_user
 from app.db.mongodb import get_database
 from app.schemas.job import JobResponse, JobStatus
 from app.core.strings import JOB_STRINGS

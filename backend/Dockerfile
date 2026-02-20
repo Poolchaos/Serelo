@@ -1,8 +1,9 @@
-FROM python:3.11-slim
+# ---- Build stage (compile dependencies, then discard gcc) ----
+FROM python:3.11-slim AS builder
 
 WORKDIR /app
 
-# Install system dependencies
+# Install system dependencies needed for compilation only
 RUN apt-get update && apt-get install -y \
     gcc \
     && rm -rf /var/lib/apt/lists/*
@@ -21,14 +22,21 @@ RUN pip install --no-cache-dir \
 RUN --mount=type=cache,target=/root/.cache/pip \
     pip install -r requirements.txt
 
-# Copy application code and tests
+# ---- Runtime stage (no gcc, no test files, no debug scripts) ----
+FROM python:3.11-slim AS runtime
+
+WORKDIR /app
+
+# Copy installed Python packages from builder
+COPY --from=builder /usr/local/lib/python3.11/site-packages /usr/local/lib/python3.11/site-packages
+COPY --from=builder /usr/local/bin /usr/local/bin
+
+# Copy ONLY production application code — no tests, no debug scripts
+# (DELTA-05: multi-stage build, GAMMA-12: exclude debug scripts, BETA-22: exclude test utils)
 COPY app/ ./app/
-COPY tests/ ./tests/
 COPY pyproject.toml .
-COPY verify_setup.py .
-COPY seed_test_data.py .
-COPY update_quota_from_subscription.py .
-COPY test_sentry_integration.py .
+COPY seed_system_templates.py .
+COPY download_models.py .
 COPY startup.sh .
 
 # Make startup script executable
@@ -38,9 +46,13 @@ RUN chmod +x startup.sh
 RUN useradd -m -r appuser && chown -R appuser:appuser /app
 USER appuser
 
+# DELTA-15: Graceful shutdown signal
+STOPSIGNAL SIGTERM
+
 # Expose port
 EXPOSE 8000
 
 # Run the application with startup script
 ENTRYPOINT ["./startup.sh"]
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
+# DELTA-01: Remove --reload, use multi-worker for production concurrency
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "4"]

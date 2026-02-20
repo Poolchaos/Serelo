@@ -11,7 +11,7 @@ from typing import Optional
 from bson import ObjectId
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile, status
 
-from app.api.v1.users import get_current_user
+from app.api.deps import get_current_user
 from app.core.s3 import s3_client
 from app.core.strings import SOURCE_STRINGS, ERROR_STRINGS
 from app.db.mongodb import get_database

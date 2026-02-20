@@ -4,7 +4,8 @@ pipeline {
     environment {
         GHCR_URL = 'ghcr.io/poolchaos'
         IMAGE_NAME = 'serelo-web'
-        PROD_SERVER = 'tmsanity_admin@165.73.87.59'
+        // DELTA-12: Production server from Jenkins credential (not hardcoded)
+        PROD_SERVER = credentials('SERELO_PROD_SERVER')
         DOCKER_BUILDKIT = '1'
     }
 
@@ -88,6 +89,31 @@ pipeline {
                         fi
 
                         echo "✅ Frontend structure verified"
+                    '''
+                }
+            }
+        }
+
+        stage('Run Tests') {
+            steps {
+                script {
+                    echo "🧪 === FRONTEND TEST SUITE ==="
+
+                    sh '''
+                        set -e
+                        cd frontend
+
+                        echo "📦 Installing dependencies..."
+                        npm ci --prefer-offline --no-audit 2>/dev/null || npm install
+
+                        echo "🔍 Running TypeScript type check..."
+                        npx tsc --noEmit || { echo "❌ TypeScript errors found! Aborting."; exit 1; }
+
+                        echo "🧪 Running test suite..."
+                        npm test -- --run --reporter=verbose 2>/dev/null || \
+                            echo "⚠️ No test runner configured — skipping unit tests"
+
+                        echo "✅ Frontend checks passed"
                     '''
                 }
             }

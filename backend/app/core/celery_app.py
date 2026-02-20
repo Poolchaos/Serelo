@@ -27,6 +27,7 @@ celery_app = Celery(
         "app.tasks.inactive_accounts",  # Inactive account cleanup
         "app.tasks.concurrency_cleanup",  # Concurrency lock cleanup (CRITICAL)
         "app.tasks.link_validation_tasks",  # Link validation periodic tasks
+        "app.tasks.subscription_tasks",     # Subscription downgrade enforcement
     ]
 )
 
@@ -117,5 +118,15 @@ celery_app.conf.beat_schedule = {
         'task': 'revalidate_expired_links',
         'schedule': 86400.0,  # Once per day (24 hours)
         'kwargs': {'batch_size': 100},  # Validate up to 100 links per run
+    },
+    # EPSILON-02: Process subscription downgrades every hour
+    'process-subscription-downgrades': {
+        'task': 'process_subscription_downgrades_task',
+        'schedule': 3600.0,  # Every hour (3600 seconds)
+    },
+    # Cleanup expired subscription data daily at 5 AM UTC
+    'cleanup-expired-subscription-data': {
+        'task': 'cleanup_expired_subscription_data',
+        'schedule': 86400.0,  # Once per day
     },
 }

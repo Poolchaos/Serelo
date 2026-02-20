@@ -34,6 +34,7 @@ class PaymentStatus(str, Enum):
 class SubscriptionStatus(str, Enum):
     """Subscription statuses."""
     ACTIVE = "active"
+    PAST_DUE = "past_due"  # EPSILON-06: Grace period after payment failure
     CANCELLED = "cancelled"
     EXPIRED = "expired"
     PENDING = "pending"

@@ -367,7 +367,7 @@ async def login_user(request: Request, body: LoginRequest, response: Response, d
         # Clear failed attempts on successful login (skip if Redis unavailable)
         if lockout_service:
             try:
-                await lockout_service.clear_failed_attempts(credentials.email)
+                await lockout_service.clear_failed_attempts(body.email)
             except Exception as e:
                 logger.warning(f"Failed to clear lockout attempts: {e}")
 

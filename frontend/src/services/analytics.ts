@@ -11,6 +11,9 @@
  */
 
 import posthog from 'posthog-js';
+import { logger } from '../utils/logger';
+
+const log = logger.child({ component: 'Analytics' });
 
 /**
  * Initialize PostHog for product analytics.
@@ -58,7 +61,7 @@ export function initPostHog(): void {
     // Performance
     loaded: (_posthog: unknown) => {
       if (environment === 'development') {
-        console.log('PostHog initialized', { environment });
+        log.debug('PostHog initialized', { environment });
       }
 
       // Check consent after PostHog loads

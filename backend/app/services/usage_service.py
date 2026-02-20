@@ -10,7 +10,7 @@ from typing import Optional
 
 from fastapi import HTTPException, status
 from bson import ObjectId
-from pymongo import MongoClient
+from pymongo import MongoClient, ReturnDocument
 
 from app.db.mongodb import get_database
 from app.core.config import settings
@@ -46,18 +46,20 @@ class UsageService:
         subscriptions_collection = db.subscriptions
 
         # Check organization subscription first if organization_id provided
+        # EPSILON-06: Include PAST_DUE subscriptions (grace period)
+        active_statuses = {SubscriptionStatus.ACTIVE, SubscriptionStatus.PAST_DUE}
         subscription_doc = None
         if organization_id:
             subscription_doc = await subscriptions_collection.find_one({
                 "organization_id": PyObjectId(organization_id),
-                "status": SubscriptionStatus.ACTIVE
+                "status": {"$in": [s.value for s in active_statuses]}
             })
 
         # Fall back to user subscription if no organization subscription
         if not subscription_doc:
             subscription_doc = await subscriptions_collection.find_one({
                 "user_id": PyObjectId(user_id),
-                "status": SubscriptionStatus.ACTIVE
+                "status": {"$in": [s.value for s in active_statuses]}
             })
 
         # Default to free plan if no subscription
@@ -210,6 +212,168 @@ class UsageService:
 
         await usage_collection.insert_one(usage_record.dict())
         return True
+
+    async def atomic_reserve_words(
+        self,
+        user_id: str,
+        word_count: int,
+        action: str = "post_generated",
+        resource_type: str = "blog_post",
+        resource_id: Optional[str] = None,
+        organization_id: Optional[str] = None
+    ) -> dict:
+        """Atomically check AND deduct words in a single MongoDB operation.
+
+        EPSILON-03: Fixes the race condition where two concurrent requests both
+        pass check_usage_limit and then both call record_usage, allowing
+        over-consumption beyond the plan limit.
+
+        Uses findOneAndUpdate with a conditional $expr so the increment only
+        succeeds if the resulting words_used <= words_limit.
+
+        Args:
+            user_id: User ID
+            word_count: Number of words to reserve
+            action: Action type
+            resource_type: Type of resource
+            resource_id: ID of the resource created
+            organization_id: Optional organization ID
+
+        Returns:
+            dict with 'allowed', 'usage', 'limit', 'remaining' keys
+
+        Raises:
+            HTTPException: If reservation fails due to limits or inactive subscription
+        """
+        db = get_database()
+        subscriptions_collection = db.subscriptions
+        usage_collection = db.usage_records
+
+        # Build the atomic filter: subscription must be active AND
+        # either unlimited OR have enough remaining capacity
+        def _build_filter(id_field: str, id_value) -> dict:
+            return {
+                id_field: id_value,
+                "status": SubscriptionStatus.ACTIVE,
+                "$or": [
+                    {"words_limit": -1},  # Unlimited plan
+                    {
+                        "$expr": {
+                            "$lte": [
+                                {"$add": ["$words_used", word_count]},
+                                "$words_limit"
+                            ]
+                        }
+                    }
+                ]
+            }
+
+        update_op = {
+            "$inc": {"words_used": word_count},
+            "$set": {"updated_at": datetime.utcnow()}
+        }
+
+        # Try organization subscription first
+        updated_doc = None
+        if organization_id:
+            updated_doc = await subscriptions_collection.find_one_and_update(
+                _build_filter("organization_id", PyObjectId(organization_id)),
+                update_op,
+                return_document=ReturnDocument.AFTER
+            )
+
+        # Fall back to user subscription
+        if not updated_doc:
+            updated_doc = await subscriptions_collection.find_one_and_update(
+                _build_filter("user_id", PyObjectId(user_id)),
+                update_op,
+                return_document=ReturnDocument.AFTER
+            )
+
+        if not updated_doc:
+            # Atomic update failed — either no subscription, inactive, or limit exceeded
+            existing = await subscriptions_collection.find_one({
+                "user_id": PyObjectId(user_id),
+                "status": SubscriptionStatus.ACTIVE
+            })
+
+            if existing:
+                # Subscription exists but limit would be exceeded
+                words_used = existing.get("words_used", 0)
+                words_limit = existing.get("words_limit", 0)
+                remaining = max(0, words_limit - words_used)
+                raise HTTPException(
+                    status_code=status.HTTP_402_PAYMENT_REQUIRED,
+                    detail={
+                        "code": "USAGE_LIMIT_EXCEEDED",
+                        "message": f"Monthly limit of {words_limit:,} words exceeded. {remaining:,} words remaining.",
+                        "usage": words_used,
+                        "limit": words_limit,
+                        "remaining": remaining,
+                        "upgrade_url": "/billing"
+                    }
+                )
+
+            # No active subscription — treat as free user with lifetime cap
+            current_usage = await self.get_current_usage(user_id)
+            free_limit = get_word_limit_for_plan(PlanType.FREE)
+
+            if current_usage + word_count > free_limit:
+                remaining = max(0, free_limit - current_usage)
+                raise HTTPException(
+                    status_code=status.HTTP_402_PAYMENT_REQUIRED,
+                    detail={
+                        "code": "USAGE_LIMIT_EXCEEDED",
+                        "message": f"Free plan limit of {free_limit:,} words exceeded. {remaining:,} words remaining. Upgrade to continue.",
+                        "usage": current_usage,
+                        "limit": free_limit,
+                        "remaining": remaining,
+                        "upgrade_url": "/billing"
+                    }
+                )
+
+            # Free user within limits — record usage
+            usage_record = UsageRecord(
+                user_id=PyObjectId(user_id),
+                organization_id=PyObjectId(organization_id) if organization_id else None,
+                subscription_id=None,
+                action=action,
+                resource_type=resource_type,
+                resource_id=PyObjectId(resource_id) if resource_id else None,
+                word_count=word_count,
+                billing_cycle_start=datetime.utcnow(),
+                billing_cycle_end=datetime.utcnow()
+            )
+            await usage_collection.insert_one(usage_record.dict())
+            return {
+                "allowed": True,
+                "usage": current_usage + word_count,
+                "limit": free_limit,
+                "remaining": max(0, free_limit - current_usage - word_count)
+            }
+
+        # Atomic update succeeded — record the detailed usage entry
+        subscription = Subscription(**updated_doc)
+        usage_record = UsageRecord(
+            user_id=PyObjectId(user_id),
+            organization_id=PyObjectId(organization_id) if organization_id else None,
+            subscription_id=subscription.id,
+            action=action,
+            resource_type=resource_type,
+            resource_id=PyObjectId(resource_id) if resource_id else None,
+            word_count=word_count,
+            billing_cycle_start=subscription.billing_cycle_start,
+            billing_cycle_end=subscription.billing_cycle_end
+        )
+        await usage_collection.insert_one(usage_record.dict())
+
+        remaining = max(0, subscription.words_limit - subscription.words_used) if subscription.words_limit != -1 else -1
+        return {
+            "allowed": True,
+            "usage": subscription.words_used,
+            "limit": subscription.words_limit,
+            "remaining": remaining
+        }
 
     def record_usage_sync(
         self,
