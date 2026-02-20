@@ -13,7 +13,7 @@ from bson import ObjectId
 from app.models.organization import OrganizationMemberRole
 from app.services.organization_service import OrganizationService
 from app.models.user import User
-from app.api.v1.users import get_current_user
+from app.api.deps import get_current_user
 
 
 class PermissionChecker:

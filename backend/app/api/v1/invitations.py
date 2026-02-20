@@ -11,7 +11,7 @@ from fastapi import APIRouter, HTTPException, status, Depends
 from bson import ObjectId
 from pydantic import BaseModel, Field, EmailStr
 
-from app.api.v1.users import get_current_user
+from app.api.deps import get_current_user
 from app.api.dependencies.rbac import require_owner, require_member
 from app.core.feature_utils import get_user_plan
 from app.db.mongodb import get_database

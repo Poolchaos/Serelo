@@ -13,7 +13,8 @@ from typing import Annotated, Optional
 
 from bson import ObjectId
 from fastapi import APIRouter, HTTPException, status, Depends, Request, Response, Cookie
-from fastapi.responses import RedirectResponse
+from fastapi.encoders import jsonable_encoder
+from fastapi.responses import RedirectResponse, JSONResponse
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from fastapi_csrf_protect import CsrfProtect
 
@@ -367,7 +368,7 @@ async def login_user(request: Request, body: LoginRequest, response: Response, d
         # Clear failed attempts on successful login (skip if Redis unavailable)
         if lockout_service:
             try:
-                await lockout_service.clear_failed_attempts(credentials.email)
+                await lockout_service.clear_failed_attempts(body.email)
             except Exception as e:
                 logger.warning(f"Failed to clear lockout attempts: {e}")
 
@@ -1028,7 +1029,6 @@ async def check_password_strength(
 # OAuth 2.0 Authentication Endpoints (Google/GitHub/Microsoft)
 # ============================================================================
 
-from fastapi.responses import RedirectResponse
 from app.schemas.oauth import OAuthProvider, OAuthCallbackResponse
 from app.services.auth_oauth_service import get_auth_oauth_service
 from app.services.oauth_state_manager import get_oauth_state_manager
@@ -1298,11 +1298,11 @@ async def oauth_callback(
 
             logger.info(f"OAuth login successful for user: {redact_user_id(user.id)}")
 
-            return OAuthCallbackResponse(
+            oauth_body = jsonable_encoder(OAuthCallbackResponse(
                 success=True,
                 message="Login successful",
                 access_token=access_token,
-                refresh_token=refresh_token,
+                refresh_token=None,
                 user=UserResponse(
                     id=str(user.id),
                     email=user.email,
@@ -1312,7 +1312,18 @@ async def oauth_callback(
                     is_verified=user.is_verified,
                     created_at=user.created_at
                 ).model_dump()
+            ))
+            response = JSONResponse(content=oauth_body)
+            response.set_cookie(
+                key="refresh_token",
+                value=refresh_token,
+                httponly=True,
+                secure=settings.ENVIRONMENT == "production",
+                samesite="lax",
+                max_age=30 * 24 * 60 * 60,
+                path="/",
             )
+            return response
 
         # Scenario: Email exists with password (auto-link OAuth)
         existing_email = await users_collection.find_one({"email": email})
@@ -1371,11 +1382,11 @@ async def oauth_callback(
 
             logger.info(f"Linked {provider.value} to existing OAuth user: {redact_user_id(user.id)}")
 
-            return OAuthCallbackResponse(
+            oauth_body = jsonable_encoder(OAuthCallbackResponse(
                 success=True,
                 message="Login successful",
                 access_token=access_token,
-                refresh_token=refresh_token,
+                refresh_token=None,
                 user=UserResponse(
                     id=str(user.id),
                     email=user.email,
@@ -1385,7 +1396,18 @@ async def oauth_callback(
                     is_verified=user.is_verified,
                     created_at=user.created_at
                 ).model_dump()
+            ))
+            response = JSONResponse(content=oauth_body)
+            response.set_cookie(
+                key="refresh_token",
+                value=refresh_token,
+                httponly=True,
+                secure=settings.ENVIRONMENT == "production",
+                samesite="lax",
+                max_age=30 * 24 * 60 * 60,
+                path="/",
             )
+            return response
 
         # Scenario: New user registration via OAuth
         from app.models.user import SocialConnection
@@ -1443,11 +1465,11 @@ async def oauth_callback(
 
         logger.info(f"New user registered via {provider.value}: {redact_user_id(new_user.id)}")
 
-        return OAuthCallbackResponse(
+        oauth_body = jsonable_encoder(OAuthCallbackResponse(
             success=True,
             message="Account created successfully",
             access_token=access_token,
-            refresh_token=refresh_token,
+            refresh_token=None,
             user=UserResponse(
                 id=str(new_user.id),
                 email=new_user.email,
@@ -1457,7 +1479,18 @@ async def oauth_callback(
                 is_verified=new_user.is_verified,
                 created_at=new_user.created_at
             ).model_dump()
+        ))
+        response = JSONResponse(content=oauth_body)
+        response.set_cookie(
+            key="refresh_token",
+            value=refresh_token,
+            httponly=True,
+            secure=settings.ENVIRONMENT == "production",
+            samesite="lax",
+            max_age=30 * 24 * 60 * 60,
+            path="/",
         )
+        return response
 
     except HTTPException:
         raise

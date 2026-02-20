@@ -42,8 +42,9 @@ async def refund_quota_for_failed_post(
         user_obj_id = ObjectId(user_id)
 
         # Find user's current subscription to get quota collection
+        # EPSILON-04: Use "user_id" (snake_case) to match Subscription model field
         subscription = await db.subscriptions.find_one({
-            "userId": user_obj_id,
+            "user_id": user_obj_id,
             "status": {"$in": ["active", "trialing", "cancelled"]}
         })
 
@@ -98,8 +99,9 @@ async def check_user_quota(
         # Convert user_id string to ObjectId for MongoDB query
         user_obj_id = ObjectId(user_id)
 
+        # EPSILON-04: Use "user_id" (snake_case) to match Subscription model field
         subscription = await db.subscriptions.find_one({
-            "userId": user_obj_id,
+            "user_id": user_obj_id,
             "status": {"$in": ["active", "trialing", "cancelled"]}
         })
 
@@ -144,8 +146,9 @@ async def deduct_quota(
         # Convert user_id string to ObjectId for MongoDB query
         user_obj_id = ObjectId(user_id)
 
+        # EPSILON-04: Use "user_id" (snake_case) to match Subscription model field
         subscription = await db.subscriptions.find_one({
-            "userId": user_obj_id,
+            "user_id": user_obj_id,
             "status": {"$in": ["active", "trialing", "cancelled"]}
         })
 

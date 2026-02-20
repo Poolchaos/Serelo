@@ -7,7 +7,8 @@
 """Diagnostic script to check JWT token issues in production."""
 import os
 import sys
-from jose import jwt, JWTError
+from jwt.exceptions import PyJWTError
+import jwt as jwt_module
 
 def diagnose_jwt_token(token: str):
     """Diagnose JWT token issues."""
@@ -18,7 +19,7 @@ def diagnose_jwt_token(token: str):
     # Try to decode without verification first
     print("\n1. Decoding token WITHOUT verification:")
     try:
-        unverified = jwt.get_unverified_claims(token)
+        unverified = jwt_module.decode(token, options={"verify_signature": False}, algorithms=["HS256"])
         print(f"   ✓ Token structure is valid")
         print(f"   Payload: {unverified}")
         print(f"   'sub' field: {unverified.get('sub')}")
@@ -42,7 +43,7 @@ def diagnose_jwt_token(token: str):
     print("\n3. Decoding token WITH verification:")
     try:
         algorithm = os.getenv("JWT_ALGORITHM", "HS256")
-        payload = jwt.decode(token, jwt_secret, algorithms=[algorithm])
+        payload = jwt_module.decode(token, jwt_secret, algorithms=[algorithm])
         print(f"   ✓ Token verification successful")
         print(f"   Payload: {payload}")
 

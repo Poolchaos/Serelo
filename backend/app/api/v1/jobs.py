@@ -11,13 +11,36 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from bson import ObjectId
 from celery.result import AsyncResult
 
-from app.api.v1.users import get_current_user
+from app.api.deps import get_current_user
 from app.db.mongodb import get_database
 from app.schemas.job import JobResponse, JobStatus
 from app.core.strings import JOB_STRINGS
 from app.core.celery_app import celery_app
 
 router = APIRouter(prefix="/jobs", tags=["jobs"])
+
+
+# BETA-17: Shared job transformation helper (replaces duplicated code)
+def _transform_job(job: dict) -> dict:
+    """Convert MongoDB job document to API response format."""
+    return {
+        "id": str(job["_id"]),
+        "user_id": str(job["userId"]),
+        "project_id": str(job["projectId"]) if job.get("projectId") else None,
+        "job_type": job["jobType"],
+        "status": job["status"],
+        "celery_task_id": job.get("celeryTaskId"),
+        "progress": job.get("progress", 0),
+        "total_items": job.get("totalItems"),
+        "completed_items": job.get("completedItems", 0),
+        "result": job.get("result"),
+        "result_post_ids": [str(pid) for pid in job.get("resultPostIds", [])],
+        "error_message": job.get("errorMessage"),
+        "logs": job.get("logs", []),
+        "created_at": job["createdAt"],
+        "updated_at": job["updatedAt"],
+        "completed_at": job.get("completedAt"),
+    }
 
 
 @router.get("/{job_id}", response_model=JobResponse, response_model_by_alias=True)
@@ -55,24 +78,7 @@ async def get_job_status(
         )
 
     # Convert ObjectIds to strings and transform field names from camelCase to snake_case
-    transformed_job = {
-        "id": str(job["_id"]),
-        "user_id": str(job["userId"]),
-        "project_id": str(job["projectId"]) if job.get("projectId") else None,
-        "job_type": job["jobType"],
-        "status": job["status"],
-        "celery_task_id": job.get("celeryTaskId"),
-        "progress": job.get("progress", 0),
-        "total_items": job.get("totalItems"),
-        "completed_items": job.get("completedItems", 0),
-        "result": job.get("result"),
-        "result_post_ids": [str(pid) for pid in job.get("resultPostIds", [])],
-        "error_message": job.get("errorMessage"),
-        "logs": job.get("logs", []),
-        "created_at": job["createdAt"],
-        "updated_at": job["updatedAt"],
-        "completed_at": job.get("completedAt")
-    }
+    transformed_job = _transform_job(job)
 
     return JobResponse(**transformed_job)
 
@@ -124,27 +130,7 @@ async def get_jobs(
     jobs = await jobs_cursor.to_list(length=50)
 
     # Transform jobs
-    transformed_jobs = []
-    for job in jobs:
-        transformed_job = {
-            "id": str(job["_id"]),
-            "user_id": str(job["userId"]),
-            "project_id": str(job["projectId"]) if job.get("projectId") else None,
-            "job_type": job["jobType"],
-            "status": job["status"],
-            "celery_task_id": job.get("celeryTaskId"),
-            "progress": job.get("progress", 0),
-            "total_items": job.get("totalItems"),
-            "completed_items": job.get("completedItems", 0),
-            "result": job.get("result"),
-            "result_post_ids": [str(pid) for pid in job.get("resultPostIds", [])],
-            "error_message": job.get("errorMessage"),
-            "logs": job.get("logs", []),
-            "created_at": job["createdAt"],
-            "updated_at": job["updatedAt"],
-            "completed_at": job.get("completedAt")
-        }
-        transformed_jobs.append(JobResponse(**transformed_job))
+    transformed_jobs = [JobResponse(**_transform_job(job)) for job in jobs]
 
     return transformed_jobs
 

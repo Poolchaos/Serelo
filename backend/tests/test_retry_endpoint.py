@@ -39,7 +39,7 @@ async def pro_subscription(authenticated_client, db):
     token = auth_header.replace("Bearer ", "")
 
     # Decode token to get user_id
-    from jose import jwt
+    import jwt
     from app.core.config import settings
     payload = jwt.decode(token, settings.JWT_SECRET_KEY, algorithms=[settings.JWT_ALGORITHM])
     user_id = ObjectId(payload["sub"])
@@ -75,7 +75,7 @@ async def bulk_job_with_failed_posts(db, authenticated_client, test_project, pro
     # Get user ID from token
     auth_header = authenticated_client.headers.get("Authorization", "")
     token = auth_header.replace("Bearer ", "")
-    from jose import jwt
+    import jwt
     from app.core.config import settings
     payload = jwt.decode(token, settings.JWT_SECRET_KEY, algorithms=[settings.JWT_ALGORITHM])
     user_id = ObjectId(payload["sub"])

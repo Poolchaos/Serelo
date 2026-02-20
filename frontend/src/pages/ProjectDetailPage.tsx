@@ -24,6 +24,7 @@ import { LinkingConfigForm } from '../components/generation/LinkingConfigForm';
 import { Skeleton } from '../components/common/Skeleton';
 import { getVoiceOptions, VoicePreset } from '../config/voices';
 import { logger } from '../utils/logger';
+import { authService } from '../services/authService';
 
 const log = logger.child({ component: 'ProjectDetailPage' });
 
@@ -495,7 +496,7 @@ export function ProjectDetailPage() {
     }
 
     try {
-      const token = localStorage.getItem('access_token');
+      const token = authService.getAccessToken();
       if (!token) {
         toast.error('Please log in to export');
         return;
@@ -503,8 +504,10 @@ export function ProjectDetailPage() {
 
       toast.loading('Preparing ZIP export...', { id: 'zip-export' });
 
+      // ALPHA-01: Use relative URL — proxied in dev, direct in prod
+      const apiBase = import.meta.env.VITE_API_URL || '';
       const response = await fetch(
-        `http://localhost:8000/api/v1/posts/projects/${projectId}/export?format=${format}`,
+        `${apiBase}/api/v1/posts/projects/${projectId}/export?format=${format}`,
         {
           method: 'GET',
           headers: {

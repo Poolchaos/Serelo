@@ -10,6 +10,8 @@
  * Application Footer
  * Contains legal links, company information, and compliance elements
  */
+// ALPHA-20: Use Link for internal routes (SPA navigation, no full page reload)
+import { Link } from 'react-router-dom';
 import { siteConfig } from '../../config/site';
 
 interface FooterProps {
@@ -42,34 +44,28 @@ export function Footer({ className = '' }: FooterProps) {
             </h4>
             <ul className="space-y-2">
               <li>
-                <a
-                  href="/legal/terms"
-                  target="_blank"
-                  rel="noopener noreferrer"
+                <Link
+                  to="/legal/terms"
                   className="text-gray-600 hover:text-gray-900 text-sm transition-colors"
                 >
                   Terms of Service
-                </a>
+                </Link>
               </li>
               <li>
-                <a
-                  href="/legal/privacy"
-                  target="_blank"
-                  rel="noopener noreferrer"
+                <Link
+                  to="/legal/privacy"
                   className="text-gray-600 hover:text-gray-900 text-sm transition-colors"
                 >
                   Privacy Policy
-                </a>
+                </Link>
               </li>
               <li>
-                <a
-                  href="/legal/cookies"
-                  target="_blank"
-                  rel="noopener noreferrer"
+                <Link
+                  to="/legal/cookies"
                   className="text-gray-600 hover:text-gray-900 text-sm transition-colors"
                 >
                   Cookie Policy
-                </a>
+                </Link>
               </li>
               <li>
                 <button
@@ -87,20 +83,20 @@ export function Footer({ className = '' }: FooterProps) {
                 </button>
               </li>
               <li>
-                <a
-                  href="/legal/paia-manual"
+                <Link
+                  to="/legal/paia-manual"
                   className="text-gray-600 hover:text-gray-900 text-sm transition-colors"
                 >
                   PAIA Manual
-                </a>
+                </Link>
               </li>
               <li>
-                <a
-                  href="/security"
+                <Link
+                  to="/security"
                   className="text-gray-600 hover:text-gray-900 text-sm transition-colors"
                 >
                   Security
-                </a>
+                </Link>
               </li>
             </ul>
           </div>
@@ -112,36 +108,36 @@ export function Footer({ className = '' }: FooterProps) {
             </h4>
             <ul className="space-y-2">
               <li>
-                <a
-                  href="/help"
+                <Link
+                  to="/help"
                   className="text-gray-600 hover:text-gray-900 text-sm transition-colors"
                 >
                   Help Center
-                </a>
+                </Link>
               </li>
               <li>
-                <a
-                  href="/contact"
+                <Link
+                  to="/contact"
                   className="text-gray-600 hover:text-gray-900 text-sm transition-colors"
                 >
                   Contact Us
-                </a>
+                </Link>
               </li>
               <li>
-                <a
-                  href="/careers"
+                <Link
+                  to="/careers"
                   className="text-gray-600 hover:text-gray-900 text-sm transition-colors"
                 >
                   Careers
-                </a>
+                </Link>
               </li>
               <li>
-                <a
-                  href="/billing"
+                <Link
+                  to="/billing"
                   className="text-gray-600 hover:text-gray-900 text-sm transition-colors"
                 >
                   Billing
-                </a>
+                </Link>
               </li>
             </ul>
           </div>

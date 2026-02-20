@@ -12,6 +12,7 @@ import { Sparkles, FileText } from 'lucide-react';
 import { PostsList } from '../../components/posts/PostsList';
 import { ProjectContextType } from './ProjectLayout';
 import { logger } from '../../utils/logger';
+import { authService } from '../../services/authService';
 
 const log = logger.child({ component: 'ProjectPosts' });
 
@@ -62,7 +63,7 @@ export function ProjectPosts() {
     }
 
     try {
-      const token = localStorage.getItem('access_token');
+      const token = authService.getAccessToken();
       if (!token) {
         toast.error('Please log in to export');
         return;
@@ -70,8 +71,10 @@ export function ProjectPosts() {
 
       toast.loading('Preparing ZIP export...', { id: 'zip-export' });
 
+      // ALPHA-01: Use relative URL — proxied in dev, direct in prod
+      const apiBase = import.meta.env.VITE_API_URL || '';
       const response = await fetch(
-        `http://localhost:8000/api/v1/posts/projects/${projectId}/export?format=${format}`,
+        `${apiBase}/api/v1/posts/projects/${projectId}/export?format=${format}`,
         {
           method: 'GET',
           headers: { 'Authorization': `Bearer ${token}` },
