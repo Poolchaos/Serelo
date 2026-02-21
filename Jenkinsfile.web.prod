@@ -107,7 +107,7 @@ pipeline {
                             -v "$(pwd)/frontend:/app" \
                             -w /app \
                             node:20-alpine \
-                            sh -c "npm ci --prefer-offline --no-audit && npx tsc --noEmit && echo '✅ Frontend checks passed'"
+                            sh -c "npm install --no-audit && npx tsc --noEmit && echo '✅ Frontend checks passed'"
                     '''
                 }
             }
