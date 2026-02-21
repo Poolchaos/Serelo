@@ -36,7 +36,7 @@ export default defineConfig({
         manualChunks: {
           // Vendor chunks — split heavy dependencies
           'vendor-react': ['react', 'react-dom', 'react-router-dom'],
-          'vendor-ui': ['react-hot-toast', 'react-icons'],
+          'vendor-ui': ['react-hot-toast'],
           // Group pages for predictable chunk naming
           'pages-auth': [
             './src/pages/LoginPage',
