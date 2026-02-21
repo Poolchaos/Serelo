@@ -619,6 +619,48 @@ pipeline {
                 }
             }
         }
+
+        stage('Deploy Server Monitor') {
+            steps {
+                script {
+                    echo "📊 === DEPLOYING SERVER RESOURCE MONITOR ==="
+
+                    sh '''
+                        echo "📊 Installing server monitor script..."
+                        cat scripts/server-monitor.sh | ssh -o StrictHostKeyChecking=accept-new ${PROD_SERVER} "
+                            cat > /tmp/serelo-monitor.sh
+                            chmod +x /tmp/serelo-monitor.sh
+                            sudo mv /tmp/serelo-monitor.sh /usr/local/bin/serelo-monitor.sh
+
+                            # Set up cron jobs if not already present
+                            if ! crontab -l 2>/dev/null | grep -q 'serelo-monitor'; then
+                                echo '📅 Adding monitor cron jobs...'
+                                (crontab -l 2>/dev/null; echo '# Serelo resource monitor - every 15 minutes'; echo '*/15 * * * * /usr/local/bin/serelo-monitor.sh >> /var/log/serelo-monitor.log 2>&1') | crontab -
+                            else
+                                echo '✅ Monitor cron already configured'
+                            fi
+
+                            if ! crontab -l 2>/dev/null | grep -q 'docker image prune'; then
+                                echo '📅 Adding Docker cleanup cron jobs...'
+                                (crontab -l 2>/dev/null; echo '# Docker image cleanup - daily 3am'; echo '0 3 * * * docker image prune -a --filter until=24h -f >> /var/log/serelo-docker-cleanup.log 2>&1'; echo '# Full Docker system prune - Sunday 2am'; echo '0 2 * * 0 docker system prune -f >> /var/log/serelo-docker-cleanup.log 2>&1') | crontab -
+                            else
+                                echo '✅ Docker cleanup cron already configured'
+                            fi
+
+                            sudo touch /var/log/serelo-monitor.log /var/log/serelo-docker-cleanup.log 2>/dev/null || true
+                            sudo chmod 644 /var/log/serelo-monitor.log /var/log/serelo-docker-cleanup.log 2>/dev/null || true
+
+                            echo '📋 Active cron jobs:'
+                            crontab -l
+
+                            echo '✅ Server monitor deployed'
+                        "
+                    '''
+
+                    echo "✅ Server monitor deployment completed"
+                }
+            }
+        }
     }
 
     post {
