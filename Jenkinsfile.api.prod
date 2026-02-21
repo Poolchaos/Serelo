@@ -128,20 +128,13 @@ pipeline {
 
                     sh '''
                         set -e
-                        cd backend
 
-                        echo "📦 Installing test dependencies..."
-                        python3 -m ensurepip --default-pip 2>/dev/null || true
-                        python3 -m pip install --quiet -r requirements.txt
-
-                        echo "🧪 Running pytest..."
-                        python3 -m pytest tests/ \
-                            --tb=short \
-                            --no-header \
-                            -q \
-                            --timeout=120 \
-                            --ignore=tests/integration \
-                            || { echo "❌ Tests failed! Aborting pipeline."; exit 1; }
+                        echo "📦 Running backend tests inside Python container..."
+                        docker run --rm \
+                            -v "$(pwd)/backend:/app" \
+                            -w /app \
+                            python:3.11-slim \
+                            sh -c "pip install --quiet -r requirements.txt && python -m pytest tests/ --tb=short --no-header -q --timeout=120 --ignore=tests/integration || { echo 'Tests failed'; exit 1; }"
 
                         echo "✅ All tests passed"
                     '''
