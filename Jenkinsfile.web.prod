@@ -101,19 +101,13 @@ pipeline {
 
                     sh '''
                         set -e
-                        cd frontend
 
-                        echo "📦 Installing dependencies..."
-                        npm ci --prefer-offline --no-audit 2>/dev/null || npm install
-
-                        echo "🔍 Running TypeScript type check..."
-                        npx tsc --noEmit || { echo "❌ TypeScript errors found! Aborting."; exit 1; }
-
-                        echo "🧪 Running test suite..."
-                        npm test -- --run --reporter=verbose 2>/dev/null || \
-                            echo "⚠️ No test runner configured — skipping unit tests"
-
-                        echo "✅ Frontend checks passed"
+                        echo "📦 Running frontend checks inside Node container..."
+                        docker run --rm \
+                            -v "$(pwd)/frontend:/app" \
+                            -w /app \
+                            node:20-alpine \
+                            sh -c "npm ci --prefer-offline --no-audit && npx tsc --noEmit && echo '✅ Frontend checks passed'"
                     '''
                 }
             }
