@@ -385,7 +385,7 @@ pipeline {
                     string(credentialsId: 'GHCR_USERNAME', variable: 'GHCR_USER'),
                     string(credentialsId: 'GHCR_TOKEN', variable: 'GHCR_PAT'),
                     string(credentialsId: 'SERELO_MONGODB_URL', variable: 'SERELO_MONGODB_URL'),
-                    string(credentialsId: 'SERELO_MONGODB_DB_NAME', variable: 'SERELO_MONGODB_DB_NAME'),
+                    string(credentialsId: 'SERELO_MONGO_DB', variable: 'SERELO_MONGODB_DB_NAME'),
                     string(credentialsId: 'SERELO_REDIS_URL', variable: 'SERELO_REDIS_URL'),
                     string(credentialsId: 'SERELO_S3_ENDPOINT', variable: 'SERELO_S3_ENDPOINT'),
                     string(credentialsId: 'SERELO_S3_ACCESS_KEY', variable: 'SERELO_S3_ACCESS_KEY'),
@@ -515,7 +515,7 @@ pipeline {
             steps {
                 withCredentials([
                     string(credentialsId: 'SERELO_MONGODB_URL', variable: 'SERELO_MONGODB_URL'),
-                    string(credentialsId: 'SERELO_MONGODB_DB_NAME', variable: 'SERELO_MONGODB_DB_NAME'),
+                    string(credentialsId: 'SERELO_MONGO_DB', variable: 'SERELO_MONGODB_DB_NAME'),
                     string(credentialsId: 'SERELO_REDIS_URL', variable: 'SERELO_REDIS_URL'),
                     string(credentialsId: 'SERELO_S3_ENDPOINT', variable: 'SERELO_S3_ENDPOINT'),
                     string(credentialsId: 'SERELO_S3_ACCESS_KEY', variable: 'SERELO_S3_ACCESS_KEY'),
