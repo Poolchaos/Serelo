@@ -131,8 +131,8 @@ pipeline {
                         cd backend
 
                         echo "📦 Installing test dependencies..."
-                        python3 -m pip install --quiet -r requirements.txt 2>/dev/null || \
-                            pip install --quiet -r requirements.txt
+                        python3 -m ensurepip --default-pip 2>/dev/null || true
+                        python3 -m pip install --quiet -r requirements.txt
 
                         echo "🧪 Running pytest..."
                         python3 -m pytest tests/ \
