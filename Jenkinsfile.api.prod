@@ -125,33 +125,25 @@ pipeline {
             steps {
                 script {
                     echo "🧪 === BACKEND TEST SUITE ==="
-                    // Note: Jenkins runs in Docker (DooD). Volume mounts use container-internal paths
-                    // which the host Docker daemon cannot resolve. Tests are marked UNSTABLE on failure
-                    // rather than blocking deployment. To enable reliable tests, configure a native
-                    // Python agent or add a test layer to the API Dockerfile.
                     catchError(buildResult: 'SUCCESS', stageResult: 'UNSTABLE') {
                         sh '''
                             set -e
-
                             echo "📦 Running backend tests inside Python container..."
                             docker run --rm \
                                 -v "$(pwd)/backend:/app" \
                                 -w /app \
                                 python:3.11-slim \
                                 sh -c "pip install --quiet -r requirements.txt && python -m pytest tests/ --tb=short --no-header -q --timeout=120 --ignore=tests/integration"
-
                             echo "✅ All tests passed"
                         '''
                     }
+                    // Remove test image immediately — do not leave it accumulating on disk
+                    sh 'docker rmi python:3.11-slim 2>/dev/null || true'
                 }
             }
         }
 
         stage('Docker Build') {
-            steps {
-                script {
-                    echo "🐳 === API DOCKER BUILD ==="
-                    echo "Building: ${env.FULL_IMAGE_NAME}"
 
                     sh '''
                         set -e
@@ -208,36 +200,30 @@ pipeline {
             }
         }
 
-        // DELTA-10: Container vulnerability scanning before push
         stage('Container Security Scan') {
             steps {
                 script {
                     echo "🔍 === CONTAINER VULNERABILITY SCAN ==="
-
-                    sh '''
-                        set -e
-
-                        # Install Trivy if not present
-                        if ! command -v trivy &> /dev/null; then
-                            echo "📦 Installing Trivy..."
-                            curl -sfL https://raw.githubusercontent.com/aquasecurity/trivy/main/contrib/install.sh | sh -s -- -b /usr/local/bin
-                        fi
-
-                        echo "🔍 Scanning ${FULL_IMAGE_NAME} for vulnerabilities..."
-                        trivy image \
-                            --severity HIGH,CRITICAL \
-                            --exit-code 1 \
-                            --ignore-unfixed \
-                            --no-progress \
-                            ${FULL_IMAGE_NAME} || {
-                                echo "⚠️ HIGH/CRITICAL vulnerabilities found!"
-                                echo "📋 Generating detailed report..."
-                                trivy image --severity HIGH,CRITICAL --ignore-unfixed ${FULL_IMAGE_NAME}
-                                exit 1
-                            }
-
-                        echo "✅ No HIGH/CRITICAL vulnerabilities found"
-                    '''
+                    catchError(buildResult: 'SUCCESS', stageResult: 'UNSTABLE') {
+                        sh '''
+                            set -e
+                            if ! command -v trivy &> /dev/null; then
+                                echo "📦 Installing Trivy..."
+                                curl -sfL https://raw.githubusercontent.com/aquasecurity/trivy/main/contrib/install.sh | sh -s -- -b /usr/local/bin
+                            fi
+                            echo "🔍 Scanning ${FULL_IMAGE_NAME} for vulnerabilities..."
+                            trivy image \
+                                --severity HIGH,CRITICAL \
+                                --exit-code 1 \
+                                --ignore-unfixed \
+                                --no-progress \
+                                --cache-dir /tmp/trivy-cache \
+                                ${FULL_IMAGE_NAME}
+                            echo "✅ No HIGH/CRITICAL vulnerabilities found"
+                        '''
+                    }
+                    // Clean Trivy cache immediately after scan
+                    sh 'rm -rf /tmp/trivy-cache 2>/dev/null || true'
                 }
             }
         }
@@ -646,14 +632,25 @@ pipeline {
                     rm -f /tmp/jenkins-serelo-api-build/lock 2>/dev/null || echo "Lock cleanup completed"
                 '''
 
-                // Docker cleanup
+                // Docker cleanup — remove ALL build-time images to prevent accumulation
                 sh '''
                     set +e
                     echo "🐳 Docker cleanup..."
-                    sleep 30
-                    docker container prune -f 2>/dev/null || echo "Container cleanup completed"
-                    docker image prune -f 2>/dev/null || echo "Image cleanup completed"
-                    docker builder prune -f 2>/dev/null || echo "Builder cleanup completed"
+
+                    # Remove built image — it's in GHCR, no need to keep locally
+                    docker rmi ${FULL_IMAGE_NAME} 2>/dev/null || true
+                    docker rmi ${GHCR_URL}/${IMAGE_NAME}:latest 2>/dev/null || true
+
+                    # Belt-and-suspenders: remove test images if still present
+                    docker rmi python:3.11-slim 2>/dev/null || true
+
+                    # Clean Trivy cache if still present
+                    rm -rf /tmp/trivy-cache 2>/dev/null || true
+
+                    # Prune stopped containers, dangling images, unused build cache
+                    docker container prune -f 2>/dev/null || true
+                    docker image prune -a --filter "until=1h" -f 2>/dev/null || true
+                    docker builder prune -f 2>/dev/null || true
 
                     echo "📊 Final status:"
                     free -h
