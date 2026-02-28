@@ -34,7 +34,7 @@ export default defineConfig({
     rollupOptions: {
       output: {
         manualChunks: {
-          // Vendor chunks — split heavy dependencies
+          // Vendor chunks - split heavy dependencies
           'vendor-react': ['react', 'react-dom', 'react-router-dom'],
           'vendor-ui': ['react-hot-toast'],
           // Group pages for predictable chunk naming

@@ -9,7 +9,7 @@
 
 ## Executive Summary
 
-The Social Publishing Suite transforms Serelo from a content **generator** into a content **orchestration platform**. This feature enables users to manage the entire lifecycle of social media content—from ideation to generation to multi-platform publishing—without leaving the application.
+The Social Publishing Suite transforms Serelo from a content **generator** into a content **orchestration platform**. This feature enables users to manage the entire lifecycle of social media content-from ideation to generation to multi-platform publishing-without leaving the application.
 
 **Core Value Proposition:** Save time, ensure brand consistency, and close the loop on the content workflow by integrating creation, scheduling, and distribution into one seamless experience.
 

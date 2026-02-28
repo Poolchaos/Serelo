@@ -128,11 +128,11 @@ async def vectorize_document(
     for semantic search.
     """
     try:
-        # Get document from MongoDB — ownership check FIRST (Zero Trust)
+        # Get document from MongoDB - ownership check FIRST (Zero Trust)
         db = get_database()
         from bson import ObjectId
 
-        # RT-02 FIX: Enforce document ownership — filter by current user's ID
+        # RT-02 FIX: Enforce document ownership - filter by current user's ID
         user_id = current_user["_id"]
         document = await db.sources.find_one({
             "_id": ObjectId(request.document_id),

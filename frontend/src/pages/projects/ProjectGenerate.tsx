@@ -352,7 +352,7 @@ export function ProjectGenerate() {
       const axiosErr = err as { response?: { status?: number; data?: { detail?: { jobId?: string; message?: string; code?: string; remaining?: number; limit?: number; upgrade_url?: string } | string } } };
 
       if (axiosErr?.response?.status === 409 && axiosErr.response.data?.detail) {
-        // Handle 409 — an existing generation is already in progress
+        // Handle 409 - an existing generation is already in progress
         const detail = axiosErr.response.data.detail as { jobId?: string };
         if (detail.jobId) {
           setActiveJobId(detail.jobId);
@@ -364,7 +364,7 @@ export function ProjectGenerate() {
       }
 
       if (axiosErr?.response?.status === 402) {
-        // Handle 402 — quota/payment required with a proper modal
+        // Handle 402 - quota/payment required with a proper modal
         const detail = axiosErr.response.data?.detail;
         const parsed = typeof detail === 'object' ? detail : { message: typeof detail === 'string' ? detail : 'Usage limit reached' };
         setQuotaDetail({

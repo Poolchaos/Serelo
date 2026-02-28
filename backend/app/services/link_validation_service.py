@@ -137,7 +137,7 @@ class LinkValidationService:
             try:
                 addr_infos = socket.getaddrinfo(hostname, None)
             except socket.gaierror:
-                # Cannot resolve — allow (will fail at HTTP level anyway)
+                # Cannot resolve - allow (will fail at HTTP level anyway)
                 return False
 
             for addr_info in addr_infos:

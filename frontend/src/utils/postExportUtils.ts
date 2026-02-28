@@ -2,7 +2,7 @@
  * Copyright (c) 2024-2025 ARTEMIS INNOVATIONS (PTY) LTD
  * All Rights Reserved
  *
- * Post export utilities — download/copy handlers for various formats.
+ * Post export utilities - download/copy handlers for various formats.
  */
 
 import jsPDF from 'jspdf';

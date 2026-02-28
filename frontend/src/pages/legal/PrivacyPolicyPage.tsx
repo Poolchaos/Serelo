@@ -153,13 +153,13 @@ export function PrivacyPolicyPage() {
                 <div className="mt-4">
                   <p className="font-semibold text-gray-900">Purpose–Basis Mapping:</p>
                   <ul className="list-disc list-inside space-y-1 mt-1">
-                    <li>Account creation & management — <strong>Performance of a contract</strong> (required)</li>
-                    <li>Payment processing — <strong>Performance of a contract</strong> (required for paid plans)</li>
-                    <li>Service analytics to improve the product — <strong>Legitimate interests</strong> (we minimize and aggregate where possible)</li>
-                    <li>Marketing communications — <strong>Consent</strong> (optional; withdraw any time)</li>
-                    <li>Transactional emails (e.g., password reset) — <strong>Performance of a contract</strong></li>
-                    <li>Security & fraud prevention — <strong>Legitimate interests</strong> (required)</li>
-                    <li>AI content generation — <strong>Performance of a contract</strong> (required)</li>
+                    <li>Account creation & management - <strong>Performance of a contract</strong> (required)</li>
+                    <li>Payment processing - <strong>Performance of a contract</strong> (required for paid plans)</li>
+                    <li>Service analytics to improve the product - <strong>Legitimate interests</strong> (we minimize and aggregate where possible)</li>
+                    <li>Marketing communications - <strong>Consent</strong> (optional; withdraw any time)</li>
+                    <li>Transactional emails (e.g., password reset) - <strong>Performance of a contract</strong></li>
+                    <li>Security & fraud prevention - <strong>Legitimate interests</strong> (required)</li>
+                    <li>AI content generation - <strong>Performance of a contract</strong> (required)</li>
                   </ul>
                   <p className="mt-2">You may withdraw consent at any time without affecting processing based on consent before its withdrawal.</p>
                 </div>
@@ -192,11 +192,11 @@ export function PrivacyPolicyPage() {
                   <p className="font-semibold text-yellow-900 mb-2">We share data with trusted partners:</p>
                   <ul className="space-y-2 text-yellow-800">
                     <li>
-                      <strong>Paystack (Paystack (Pty) Ltd) — ZA:</strong> Payment processing (PCI-DSS compliant). We share billing metadata
+                      <strong>Paystack (Paystack (Pty) Ltd) - ZA:</strong> Payment processing (PCI-DSS compliant). We share billing metadata
                       to process payments securely; card details are handled by Paystack.
                     </li>
                     <li>
-                      <strong>OpenAI (OpenAI, L.L.C.) — US:</strong> We send your Input Content (prompts and selected file text) for content generation under a DPA.
+                      <strong>OpenAI (OpenAI, L.L.C.) - US:</strong> We send your Input Content (prompts and selected file text) for content generation under a DPA.
                       Training is disabled under our agreement. Data is processed transiently and not stored by OpenAI.
                     </li>
                     <li>
@@ -204,16 +204,16 @@ export function PrivacyPolicyPage() {
                       to create your account.
                     </li>
                     <li>
-                      <strong>Afrihost (Afrihost (Pty) Ltd) — ZA:</strong> Hosting and database services to store your data securely in South Africa.
+                      <strong>Afrihost (Afrihost (Pty) Ltd) - ZA:</strong> Hosting and database services to store your data securely in South Africa.
                     </li>
                     <li>
-                      <strong>Resend (Resend Inc.) — US:</strong> Transactional email delivery.
+                      <strong>Resend (Resend Inc.) - US:</strong> Transactional email delivery.
                     </li>
                     <li>
-                      <strong>PostHog (PostHog Inc.) — US/EU:</strong> Product analytics and user behavior tracking. We collect anonymized usage data to improve the Service. You can opt out via cookie preferences.
+                      <strong>PostHog (PostHog Inc.) - US/EU:</strong> Product analytics and user behavior tracking. We collect anonymized usage data to improve the Service. You can opt out via cookie preferences.
                     </li>
                     <li>
-                      <strong>Sentry (Functional Software, Inc.) — US:</strong> Application error monitoring and performance tracking. Error reports may include technical data but exclude personal information where possible.
+                      <strong>Sentry (Functional Software, Inc.) - US:</strong> Application error monitoring and performance tracking. Error reports may include technical data but exclude personal information where possible.
                     </li>
                   </ul>
                 </div>
@@ -226,8 +226,8 @@ export function PrivacyPolicyPage() {
                       incorporated into our Data Processing Agreements. We conduct Transfer Impact Assessments (TIAs) to ensure adequate data protection.
                     </p>
                     <p>
-                      <strong>Data locations by type:</strong> Core application data (database, user content) — South Africa (Afrihost); AI prompts/outputs — transiently processed in the US by OpenAI;
-                      Transactional email — processed in the US by Resend; Analytics — processed in the US/EU by PostHog; Error monitoring — processed in the US by Sentry.
+                      <strong>Data locations by type:</strong> Core application data (database, user content) - South Africa (Afrihost); AI prompts/outputs - transiently processed in the US by OpenAI;
+                      Transactional email - processed in the US by Resend; Analytics - processed in the US/EU by PostHog; Error monitoring - processed in the US by Sentry.
                     </p>
                   </div>
                 </div>
@@ -270,15 +270,15 @@ export function PrivacyPolicyPage() {
                       We retain your personal data only for as long as necessary for the purposes outlined in this Policy. Retention by category:
                     </p>
                     <ul className="list-disc list-inside space-y-1">
-                      <li><strong>Account Data & User-Generated Content</strong> — retained for the lifetime of your active account. Upon account deletion,
+                      <li><strong>Account Data & User-Generated Content</strong> - retained for the lifetime of your active account. Upon account deletion,
                       data is scheduled for irreversible deletion from active systems within <strong>30 days</strong> and from backups within <strong>90 days</strong>.</li>
-                      <li><strong>Server logs (including IP addresses)</strong> — retained for <strong>90 days</strong> for security and troubleshooting purposes,
+                      <li><strong>Server logs (including IP addresses)</strong> - retained for <strong>90 days</strong> for security and troubleshooting purposes,
                       after which they are deleted.</li>
-                      <li><strong>Payment records</strong> — retained for the legally required financial record-keeping period in South Africa
+                      <li><strong>Payment records</strong> - retained for the legally required financial record-keeping period in South Africa
                       (typically <strong>5–7 years</strong>), even after account deletion.</li>
-                      <li><strong>Support tickets</strong> — retained for <strong>2 years</strong> after resolution to maintain a history of user interactions.</li>
-                      <li><strong>OAuth tokens</strong> — retained until you disconnect the provider or the token is revoked.</li>
-                      <li><strong>Analytics</strong> — aggregated/anonymized data retained indefinitely; user-identifiable analytics deleted upon account deletion.</li>
+                      <li><strong>Support tickets</strong> - retained for <strong>2 years</strong> after resolution to maintain a history of user interactions.</li>
+                      <li><strong>OAuth tokens</strong> - retained until you disconnect the provider or the token is revoked.</li>
+                      <li><strong>Analytics</strong> - aggregated/anonymized data retained indefinitely; user-identifiable analytics deleted upon account deletion.</li>
                     </ul>
                   </div>
                 </div>
@@ -345,7 +345,7 @@ export function PrivacyPolicyPage() {
                 </div>
 
                 <div className="bg-yellow-50 border-l-4 border-yellow-600 p-4 rounded mt-2">
-                  <p className="font-semibold text-yellow-900 mb-2">Lodge a Complaint — South Africa</p>
+                  <p className="font-semibold text-yellow-900 mb-2">Lodge a Complaint - South Africa</p>
                   <p className="text-yellow-800">
                     If you are not satisfied with how we process your personal information, you may lodge a complaint
                     with the Information Regulator (South Africa):
@@ -369,10 +369,10 @@ export function PrivacyPolicyPage() {
               </div>
             </section>
 
-            {/* Section 6A: Your Rights — California (CPRA) */}
+            {/* Section 6A: Your Rights - California (CPRA) */}
             <section className="pb-10 border-b border-gray-200">
               <h2 className="text-2xl font-bold text-gray-900 mb-4 pb-2 border-b-2 border-blue-600 inline-block">
-                6A. Your Rights — California (CPRA)
+                6A. Your Rights - California (CPRA)
               </h2>
               <div className="mt-6 space-y-4 text-gray-700">
                 <p>

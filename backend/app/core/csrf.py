@@ -22,7 +22,7 @@ class CsrfSettings(BaseModel):
     Doppler, HashiCorp Vault, etc.) to manage this value.
     """
 
-    # Secret key for signing CSRF tokens — RT-23: use settings instead of hardcoded fallback
+    # Secret key for signing CSRF tokens - RT-23: use settings instead of hardcoded fallback
     secret_key: str = os.getenv("JWT_SECRET_KEY", "")
 
     # Cookie settings

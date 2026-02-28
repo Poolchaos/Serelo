@@ -3,7 +3,7 @@
 
 """RT-02/RT-06/RT-07/RT-08 Exploit Tests: Advanced RAG access control.
 
-RT-02: IDOR — Any user can vectorize another user's document.
+RT-02: IDOR - Any user can vectorize another user's document.
 RT-06: Search returns documents from ALL users (no userId filter).
 RT-07: Knowledge graph entities shared globally (no user scoping).
 RT-08: Global RAG stats exposed to non-admin users.
@@ -107,7 +107,7 @@ class TestRT06SearchUserIsolation:
         app.dependency_overrides[real_get_current_user] = _override_user(USER_B)
 
         mock_db = AsyncMock()
-        # The mock cursor returns no documents — we're checking the query
+        # The mock cursor returns no documents - we're checking the query
         mock_cursor = AsyncMock()
         mock_cursor.to_list = AsyncMock(return_value=[])
         mock_db.sources.find = MagicMock(return_value=mock_cursor)

@@ -103,7 +103,7 @@ These elements must ONLY appear in Stage 5. Do NOT mention them in other stages.
 
         framework_enforcement = f"""
 ═══════════════════════════════════════════════════════════════════════════
-INSTRUCTION: ZERO-DEVIATION CONTRACT — FRAMEWORK STAGE (STRICT ENFORCEMENT)
+INSTRUCTION: ZERO-DEVIATION CONTRACT - FRAMEWORK STAGE (STRICT ENFORCEMENT)
 THIS IS AN INSTRUCTION BLOCK. DO NOT COPY THIS HEADING INTO YOUR OUTPUT.
 DO NOT USE EMOJIS IN YOUR OUTPUT UNLESS SPECIFICALLY REQUESTED.
 ═══════════════════════════════════════════════════════════════════════════
@@ -137,7 +137,7 @@ ABSOLUTE RULES (ANY VIOLATION = REJECTION):
 5. Your KPI must be UNIQUE to this stage (not duplicated across stages)
 {stage_specific_note}
 EXAMPLE OF PERFECT OUTPUT:
-Select a high-impact clinical or operational problem that can be tackled in 30-45 days—ideally one where existing data pipelines are stable and stakeholders are aligned. Choosing a low-impact use case or one with fragmented data will prolong time-to-value and erode confidence in your AI roadmap. **KPI**: Time-to-Go-Live (e.g., < 30-45 days from concept to pilot)
+Select a high-impact clinical or operational problem that can be tackled in 30-45 days-ideally one where existing data pipelines are stable and stakeholders are aligned. Choosing a low-impact use case or one with fragmented data will prolong time-to-value and erode confidence in your AI roadmap. **KPI**: Time-to-Go-Live (e.g., < 30-45 days from concept to pilot)
 
 YOUR OUTPUT MUST MATCH THIS EXACT STRUCTURE: 2 sentences + 1 KPI line. NOTHING MORE.
 ═══════════════════════════════════════════════════════════════════════════
@@ -290,15 +290,15 @@ Follow these instructions precisely while maintaining the structure and requirem
 
     # Voice-specific section drafting guidance
     voice_section_guidance = {
-        "Professional": "Clear, authoritative tone. Use third-person. Include data/statistics where available. Keep sentences to 15-20 words. Use plain language — replace jargon with simpler alternatives ('use' not 'utilize', 'help' not 'facilitate'). One idea per sentence.",
+        "Professional": "Clear, authoritative tone. Use third-person. Include data/statistics where available. Keep sentences to 15-20 words. Use plain language - replace jargon with simpler alternatives ('use' not 'utilize', 'help' not 'facilitate'). One idea per sentence.",
         "Casual": "Write like talking to a friend. Use 'you' frequently. Include relatable examples. Ask rhetorical questions. Keep paragraphs short (2-3 sentences).",
-        "Witty": "Start with a clever hook or wordplay. Include 1-2 pop culture references or puns. Balance humor with substance. Don't force jokes—be naturally playful.",
+        "Witty": "Start with a clever hook or wordplay. Include 1-2 pop culture references or puns. Balance humor with substance. Don't force jokes-be naturally playful.",
         "Technical": "Include code snippets or technical examples. Use precise terminology. Add 'Note:' or 'Important:' callouts for key technical points. Assume expert-level audience.",
         "Gen Z": "Short sentences (under 15 words). Use current slang naturally ('no cap', 'lowkey', 'it's giving'). Avoid capitalization for casual feel. High energy. Use sentence fragments if natural.",
         "Academic": "Begin with topic sentence. Include evidence with citations (Author, Year). Use hedging language ('suggests', 'indicates', 'may'). Conclude with scholarly implications. Complex sentence structure.",
         "Corporate": "Lead with key insight/takeaway. Use bullet points for metrics or action items. Reference business outcomes/ROI. Include strategic implications. Data-driven language.",
         "Storytelling": "Use narrative elements: character, conflict, resolution. Include sensory details. Show don't tell. Create emotional connection. Use dialogue or quotes where appropriate.",
-        "Humorous": "Open with comedic observation. Use satire or irony. Self-deprecating humor okay. Balance comedy with information—reader should learn AND laugh. Avoid offensive topics.",
+        "Humorous": "Open with comedic observation. Use satire or irony. Self-deprecating humor okay. Balance comedy with information-reader should learn AND laugh. Avoid offensive topics.",
         "Inspirational": "Start with empowering statement. Challenge reader to envision possibilities. Use aspirational language. Include powerful quotes. End with call to action or encouragement.",
         "Conversational": "Write like chatting over coffee. Use questions to engage reader. Simple vocabulary (6-8th grade level). Short paragraphs. Warm, encouraging tone. Use transitions like 'So,', 'Here's the thing...'."
     }

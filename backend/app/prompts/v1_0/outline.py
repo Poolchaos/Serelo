@@ -74,7 +74,7 @@ def get_outline_prompt(
         }
         framework_instructions = f"""
 ═══════════════════════════════════════════════════════════════════════════
-INSTRUCTION: ZERO-DEVIATION CONTRACT — FRAMEWORK POST (STRICT ENFORCEMENT)
+INSTRUCTION: ZERO-DEVIATION CONTRACT - FRAMEWORK POST (STRICT ENFORCEMENT)
 THIS IS AN INSTRUCTION BLOCK. DO NOT COPY THIS HEADING INTO YOUR OUTPUT.
 DO NOT USE EMOJIS IN YOUR OUTPUT UNLESS SPECIFICALLY REQUESTED.
 ═══════════════════════════════════════════════════════════════════════════
@@ -86,11 +86,11 @@ MANDATORY OUTPUT STRUCTURE (NOTHING ELSE):
   "h1": "Title (50-70 chars, NO EMOJIS)",
   "coreAngle": "Brief angle description",
   "sections": [
-    {{"h2": "Stage 1 — Use Case Selection", "h3s": [], "needsTechnicalDetails": false}},
-    {{"h2": "Stage 2 — Data Access & Integration", "h3s": [], "needsTechnicalDetails": false}},
-    {{"h2": "Stage 3 — Pilot Build or Configure", "h3s": [], "needsTechnicalDetails": false}},
-    {{"h2": "Stage 4 — Deploy + Monitor", "h3s": [], "needsTechnicalDetails": false}},
-    {{"h2": "Stage 5 — Scale Decision", "h3s": [], "needsTechnicalDetails": false}}
+    {{"h2": "Stage 1 - Use Case Selection", "h3s": [], "needsTechnicalDetails": false}},
+    {{"h2": "Stage 2 - Data Access & Integration", "h3s": [], "needsTechnicalDetails": false}},
+    {{"h2": "Stage 3 - Pilot Build or Configure", "h3s": [], "needsTechnicalDetails": false}},
+    {{"h2": "Stage 4 - Deploy + Monitor", "h3s": [], "needsTechnicalDetails": false}},
+    {{"h2": "Stage 5 - Scale Decision", "h3s": [], "needsTechnicalDetails": false}}
   ]
 }}
 
@@ -101,7 +101,7 @@ CRITICAL: DO NOT USE EMOJIS unless user explicitly requests them in Additional I
 
 IF YOU RETURN MORE THAN 5 SECTIONS, YOUR OUTPUT WILL BE REJECTED.
 IF YOU ADD ANY H3 SUBSECTIONS, YOUR OUTPUT WILL BE REJECTED.
-IF YOU ADD SECTIONS LIKE "KPI Alignment", "Data Availability", "FHIR/HL7", "Claims Feeds", "Model Setup", "Workflow Fit", "Real-Time Feedback", "Audit Trail", "ROI Analysis", "Change Management", "Governance" — YOUR OUTPUT WILL BE REJECTED.
+IF YOU ADD SECTIONS LIKE "KPI Alignment", "Data Availability", "FHIR/HL7", "Claims Feeds", "Model Setup", "Workflow Fit", "Real-Time Feedback", "Audit Trail", "ROI Analysis", "Change Management", "Governance" - YOUR OUTPUT WILL BE REJECTED.
 
 THE 5 STAGES ARE THE ENTIRE BODY. NOTHING ELSE.
 

@@ -176,10 +176,10 @@ def process_subscription_downgrades_task():
         asyncio.set_event_loop(loop)
         result = loop.run_until_complete(process_subscription_downgrades())
         loop.close()
-        logger.info(f"Celery Beat: Downgrade processing complete — {result}")
+        logger.info(f"Celery Beat: Downgrade processing complete - {result}")
         return result
     except Exception as e:
-        logger.error(f"Celery Beat: Downgrade processing failed — {e}", exc_info=True)
+        logger.error(f"Celery Beat: Downgrade processing failed - {e}", exc_info=True)
         return {"error": str(e)}
 
 
@@ -192,10 +192,10 @@ def cleanup_expired_subscription_data():
         asyncio.set_event_loop(loop)
         result = loop.run_until_complete(cleanup_expired_data())
         loop.close()
-        logger.info(f"Celery Beat: Cleanup complete — {result}")
+        logger.info(f"Celery Beat: Cleanup complete - {result}")
         return result
     except Exception as e:
-        logger.error(f"Celery Beat: Cleanup failed — {e}", exc_info=True)
+        logger.error(f"Celery Beat: Cleanup failed - {e}", exc_info=True)
         return {"error": str(e)}
 
 

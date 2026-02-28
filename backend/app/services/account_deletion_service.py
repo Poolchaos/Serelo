@@ -501,7 +501,7 @@ class AccountDeletionService:
                 try:
                     access_token = encryption.decrypt(encrypted_token)
                 except Exception:
-                    logger.warning(f"Cannot decrypt {platform} token for {redact_user_id(account_id)} — skipping revocation")
+                    logger.warning(f"Cannot decrypt {platform} token for {redact_user_id(account_id)} - skipping revocation")
                     continue
 
                 if platform == "facebook":
@@ -529,7 +529,7 @@ class AccountDeletionService:
                         else:
                             logger.warning(f"LinkedIn token revocation returned {resp.status_code} for {redact_user_id(account_id)}")
                 else:
-                    logger.info(f"No revocation endpoint for {platform} — token will expire naturally")
+                    logger.info(f"No revocation endpoint for {platform} - token will expire naturally")
 
             except Exception as e:
                 logger.error(f"Failed to revoke {platform} token for account {redact_user_id(account_id)}: {e}")
@@ -587,7 +587,7 @@ class AccountDeletionService:
 _deletion_service: Optional[AccountDeletionService] = None
 
 
-# EPSILON-19: Fixed — always use provided db reference (avoids stale singleton)
+# EPSILON-19: Fixed - always use provided db reference (avoids stale singleton)
 def get_deletion_service(db: AsyncIOMotorDatabase) -> AccountDeletionService:
     """Get or create deletion service instance."""
     global _deletion_service

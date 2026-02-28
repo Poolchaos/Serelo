@@ -794,7 +794,7 @@ async def test_free_user_cannot_create_prompt_template(test_db, redis):
     ac = AsyncClient(app=app, base_url="http://test")
 
     try:
-        # Register and login — no subscription => defaults to FREE
+        # Register and login - no subscription => defaults to FREE
         await ac.post(
             "/api/v1/auth/register",
             json={

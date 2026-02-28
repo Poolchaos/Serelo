@@ -325,14 +325,14 @@ export function ProjectDetailPage() {
       log.debug('Post generation started', { jobId: response.jobId });
 
     } catch (err: unknown) {
-      // Handle 409 — an existing generation is already in progress
+      // Handle 409 - an existing generation is already in progress
       const axiosErr = err as { response?: { status?: number; data?: { detail?: { jobId?: string } } } };
       if (axiosErr?.response?.status === 409 && axiosErr.response.data?.detail?.jobId) {
         const existingJobId = axiosErr.response.data.detail.jobId;
         setActiveJobId(existingJobId);
         setProgress(0);
         setProgressMessage('Resuming existing generation...');
-        toast.success('A generation is already in progress — resuming tracking', { duration: 3000 });
+        toast.success('A generation is already in progress - resuming tracking', { duration: 3000 });
       } else {
         toast.error(err instanceof Error ? err.message : 'Failed to generate post');
         setGenerating(false);
@@ -504,7 +504,7 @@ export function ProjectDetailPage() {
 
       toast.loading('Preparing ZIP export...', { id: 'zip-export' });
 
-      // ALPHA-01: Use relative URL — proxied in dev, direct in prod
+      // ALPHA-01: Use relative URL - proxied in dev, direct in prod
       const apiBase = import.meta.env.VITE_API_URL || '';
       const response = await fetch(
         `${apiBase}/api/v1/posts/projects/${projectId}/export?format=${format}`,

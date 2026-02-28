@@ -13,7 +13,7 @@ if [ "$ENVIRONMENT" != "production" ]; then
     echo "Seeding database with test data (non-production)..."
     python seed_test_data.py || echo "Test data seeding skipped"
 else
-    echo "Production environment detected — skipping test data seeding"
+    echo "Production environment detected - skipping test data seeding"
 fi
 
 # Seed system templates (safe for all environments)

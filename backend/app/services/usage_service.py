@@ -291,7 +291,7 @@ class UsageService:
             )
 
         if not updated_doc:
-            # Atomic update failed — either no subscription, inactive, or limit exceeded
+            # Atomic update failed - either no subscription, inactive, or limit exceeded
             existing = await subscriptions_collection.find_one({
                 "user_id": PyObjectId(user_id),
                 "status": SubscriptionStatus.ACTIVE
@@ -314,7 +314,7 @@ class UsageService:
                     }
                 )
 
-            # No active subscription — treat as free user with lifetime cap
+            # No active subscription - treat as free user with lifetime cap
             current_usage = await self.get_current_usage(user_id)
             free_limit = get_word_limit_for_plan(PlanType.FREE)
 
@@ -332,7 +332,7 @@ class UsageService:
                     }
                 )
 
-            # Free user within limits — record usage
+            # Free user within limits - record usage
             usage_record = UsageRecord(
                 user_id=PyObjectId(user_id),
                 organization_id=PyObjectId(organization_id) if organization_id else None,
@@ -352,7 +352,7 @@ class UsageService:
                 "remaining": max(0, free_limit - current_usage - word_count)
             }
 
-        # Atomic update succeeded — record the detailed usage entry
+        # Atomic update succeeded - record the detailed usage entry
         subscription = Subscription(**updated_doc)
         usage_record = UsageRecord(
             user_id=PyObjectId(user_id),

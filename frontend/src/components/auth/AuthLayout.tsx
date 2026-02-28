@@ -42,7 +42,7 @@ export const AuthLayout: React.FC<AuthLayoutProps> = ({
 
   return (
     <div className="min-h-screen flex">
-      {/* Left panel — brand showcase (hidden on small screens) */}
+      {/* Left panel - brand showcase (hidden on small screens) */}
       <div className="hidden lg:flex lg:w-[45%] xl:w-[40%] relative overflow-hidden bg-gradient-to-br from-primary-800 via-primary-700 to-primary-900">
         {/* Decorative circles */}
         <div className="absolute -top-24 -left-24 w-96 h-96 rounded-full bg-primary-600/20 blur-3xl" aria-hidden="true" />
@@ -89,7 +89,7 @@ export const AuthLayout: React.FC<AuthLayoutProps> = ({
               <div>
                 <h3 className="text-white font-semibold text-sm">One-Click Publishing</h3>
                 <p className="text-primary-200/80 text-sm mt-1 leading-relaxed">
-                  Publish directly to WordPress with SEO metadata, categories, and tags — instantly.
+                  Publish directly to WordPress with SEO metadata, categories, and tags - instantly.
                 </p>
               </div>
             </div>
@@ -121,7 +121,7 @@ export const AuthLayout: React.FC<AuthLayoutProps> = ({
         </div>
       </div>
 
-      {/* Right panel — auth form */}
+      {/* Right panel - auth form */}
       <div className="flex-1 flex items-center justify-center px-4 py-12 sm:px-6 lg:px-12 bg-gradient-to-br from-gray-50 via-white to-primary-50/30">
         <div className={`w-full ${widths[maxWidth]} animate-slide-up`}>
           {/* Mobile logo (only shown when left panel is hidden) */}

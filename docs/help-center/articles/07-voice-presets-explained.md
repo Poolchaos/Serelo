@@ -110,7 +110,7 @@ Available on all plans including FREE:
 - Attention-grabbing posts
 
 **Example Opening:**
-> "Content marketing: It's like dating, but for businesses and customers. You can't just show up and ask for their money—you need to woo them with valuable content first. Let's talk strategy."
+> "Content marketing: It's like dating, but for businesses and customers. You can't just show up and ask for their money-you need to woo them with valuable content first. Let's talk strategy."
 
 **When to Choose:**
 - Standing out from competitors
@@ -271,7 +271,7 @@ Available on STARTER, PRO, BUSINESS, and ENTERPRISE plans:
 - Impact stories
 
 **Example Opening:**
-> "Sarah stared at her website analytics, frustrated. Three months of publishing content, and nothing was moving. Then she discovered a strategy that changed everything. This is her story—and it could be yours too."
+> "Sarah stared at her website analytics, frustrated. Three months of publishing content, and nothing was moving. Then she discovered a strategy that changed everything. This is her story-and it could be yours too."
 
 **When to Choose:**
 - Building emotional connection
@@ -335,7 +335,7 @@ Available on STARTER, PRO, BUSINESS, and ENTERPRISE plans:
 - Motivational posts
 
 **Example Opening:**
-> "Every great brand starts with a story worth sharing. Your story. Your vision. Your impact. Content marketing isn't just about visibility—it's about making a difference. Here's how to amplify your message and inspire action."
+> "Every great brand starts with a story worth sharing. Your story. Your vision. Your impact. Content marketing isn't just about visibility-it's about making a difference. Here's how to amplify your message and inspire action."
 
 **When to Choose:**
 - Motivational content
@@ -367,7 +367,7 @@ Available on STARTER, PRO, BUSINESS, and ENTERPRISE plans:
 - Personal connection
 
 **Example Opening:**
-> "You might be wondering: 'What exactly is content marketing?' Great question! Think of it this way—instead of interrupting people with ads, you're attracting them with valuable content. Sound better? It is. Let me explain why."
+> "You might be wondering: 'What exactly is content marketing?' Great question! Think of it this way-instead of interrupting people with ads, you're attracting them with valuable content. Sound better? It is. Let me explain why."
 
 **When to Choose:**
 - Making content accessible

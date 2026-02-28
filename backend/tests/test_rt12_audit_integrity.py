@@ -19,7 +19,7 @@ class TestRT12AuditTamperResistance:
         source = inspect.getsource(AuditLogService.log_event)
 
         assert "integrity_hash" in source, (
-            "log_event() does NOT include an integrity_hash field — "
+            "log_event() does NOT include an integrity_hash field - "
             "audit logs have no tamper detection"
         )
 

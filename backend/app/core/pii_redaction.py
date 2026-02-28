@@ -283,7 +283,7 @@ def scrub_pii_for_llm(text: str) -> str:
     if not text:
         return text
     text = _EMAIL_RE.sub('[EMAIL_REDACTED]', text)
-    # SA ID before phone — 13-digit numbers are more specific
+    # SA ID before phone - 13-digit numbers are more specific
     text = _SA_ID_RE.sub('[ID_REDACTED]', text)
     text = _PHONE_RE.sub('[PHONE_REDACTED]', text)
     return text

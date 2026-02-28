@@ -460,7 +460,7 @@ async def publish_post_to_wordpress(
     wp_service = WordPressService(connection)
 
     try:
-        # Convert markdown to HTML — WordPress REST API expects HTML content
+        # Convert markdown to HTML - WordPress REST API expects HTML content
         raw_md = post_doc.get("bodyMd", "")
         content = markdown.markdown(
             raw_md,
@@ -566,14 +566,14 @@ async def publish_post_to_wordpress(
             # Use detected_plugin from auto-detection above
 
             if detected_plugin == "rankmath":
-                # Rank Math ignores standard WP meta — use its own API after post creation
+                # Rank Math ignores standard WP meta - use its own API after post creation
                 rankmath_seo = {
                     "title": seo_title,
                     "description": seo_desc,
                     "focus_keyword": focus_kw,
                     "canonical_url": canonical_url or "",
                 }
-                # Don't set seo_meta — Rank Math REST API handles it separately
+                # Don't set seo_meta - Rank Math REST API handles it separately
             elif detected_plugin == "aioseo":
                 seo_meta = {
                     "_aioseo_title": seo_title,

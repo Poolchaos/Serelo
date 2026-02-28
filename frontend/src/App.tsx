@@ -21,7 +21,7 @@ import { useAuth } from './hooks/useAuth';
 import { ConsentProvider, CookieBanner, CookieSettingsModal } from './components/cookie/ConsentContext';
 
 // ============================================================================
-// ALPHA-02: React.lazy() code splitting — each page is a separate chunk
+// ALPHA-02: React.lazy() code splitting - each page is a separate chunk
 // ============================================================================
 
 // Auth pages

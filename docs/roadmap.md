@@ -1,6 +1,6 @@
 # Serelo - Product Roadmap
 
-> **ROADMAP PRINCIPLE**: This document represents the complete truth of all work done and planned. Completed work is never removed—only marked as DONE. This serves as both our planning document and our permanent record of progress.
+> **ROADMAP PRINCIPLE**: This document represents the complete truth of all work done and planned. Completed work is never removed-only marked as DONE. This serves as both our planning document and our permanent record of progress.
 
 **Last Updated**: November 13, 2025
 **Methodology**: Scrum with incremental, releasable modules

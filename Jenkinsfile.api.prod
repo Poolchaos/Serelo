@@ -137,7 +137,7 @@ pipeline {
                             echo "✅ All tests passed"
                         '''
                     }
-                    // Remove test image immediately — do not leave it accumulating on disk
+                    // Remove test image immediately - do not leave it accumulating on disk
                     sh 'docker rmi python:3.11-slim 2>/dev/null || true'
                 }
             }
@@ -316,7 +316,7 @@ pipeline {
                                 # Deploy Redis (only if not already running)
                                 echo '🗄️ Checking Redis...'
                                 if docker ps --filter name=serelo-redis --format '{{.Status}}' | grep -q 'Up'; then
-                                    echo '✅ Redis already running — skipping restart'
+                                    echo '✅ Redis already running - skipping restart'
                                 else
                                     echo '🗄️ Starting Redis...'
                                     docker stop serelo-redis 2>/dev/null || true
@@ -333,7 +333,7 @@ pipeline {
                                 # Deploy MinIO (only if not already running)
                                 echo '📦 Checking MinIO...'
                                 if docker ps --filter name=serelo-minio --format '{{.Status}}' | grep -q 'Up'; then
-                                    echo '✅ MinIO already running — skipping restart'
+                                    echo '✅ MinIO already running - skipping restart'
                                 else
                                     echo '📦 Starting MinIO...'
                                     docker stop serelo-minio 2>/dev/null || true
@@ -675,12 +675,12 @@ pipeline {
                     rm -f /tmp/jenkins-serelo-api-build/lock 2>/dev/null || echo "Lock cleanup completed"
                 '''
 
-                // Docker cleanup — remove ALL build-time images to prevent accumulation
+                // Docker cleanup - remove ALL build-time images to prevent accumulation
                 sh '''
                     set +e
                     echo "🐳 Docker cleanup..."
 
-                    # Remove built image — it's in GHCR, no need to keep locally
+                    # Remove built image - it's in GHCR, no need to keep locally
                     docker rmi ${FULL_IMAGE_NAME} 2>/dev/null || true
                     docker rmi ${GHCR_URL}/${IMAGE_NAME}:latest 2>/dev/null || true
 
