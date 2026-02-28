@@ -4,10 +4,6 @@
 
 A production-grade content generation platform that turns source documents into publish-ready blog posts using AI — with strict source-first methodology to eliminate hallucinations. Built for content teams and agencies.
 
-[![Tests & Coverage](https://github.com/Poolchaos/serelo/actions/workflows/tests-docs.yml/badge.svg)](https://github.com/Poolchaos/serelo/actions/workflows/tests-docs.yml)
-[![Generation Quality](https://github.com/Poolchaos/serelo/actions/workflows/generation-quality.yml/badge.svg)](https://github.com/Poolchaos/serelo/actions/workflows/generation-quality.yml)
-[![Frontend E2E](https://github.com/Poolchaos/serelo/actions/workflows/frontend-e2e.yml/badge.svg)](https://github.com/Poolchaos/serelo/actions/workflows/frontend-e2e.yml)
-![Coverage](./docs/coverage.svg)
 ![Python 3.11](https://img.shields.io/badge/python-3.11-blue)
 ![FastAPI](https://img.shields.io/badge/FastAPI-0.115-009688)
 ![React 18](https://img.shields.io/badge/React-18-61dafb)
