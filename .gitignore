@@ -54,3 +54,16 @@ playwright-report/
 test-output/
 
 z-logs.txt
+
+# Temp/output files
+_temp*.txt
+temp_*.json
+test_output*.txt
+test_results*.txt
+chromium-results*.txt
+LAUNCH_TRACKER.md
+
+# Frontend env (keep .env.example only)
+frontend/.env
+frontend/.env.development
+frontend/.env.production

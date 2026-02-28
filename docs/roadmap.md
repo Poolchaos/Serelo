@@ -1356,7 +1356,7 @@ Note: Full integration tests with live WordPress instance pending
 - Incident response
 
 #### Production Environment:
-**Server**: 165.73.87.59 (Ubuntu + Docker)
+**Server**: [production server] (Ubuntu + Docker)
 **Registry**: ghcr.io/poolchaos
 **Services**: API (8000), Web (3001→80), MongoDB, Redis, MinIO, Celery
 **Network**: serelo-net (Docker bridge)
@@ -1387,7 +1387,7 @@ Note: Full integration tests with live WordPress instance pending
 #### Dependencies Resolved:
 - ✅ Jenkins server configured and operational
 - ✅ GitHub Container Registry access
-- ✅ Production server provisioned (165.73.87.59)
+- ✅ Production server provisioned
 - ✅ Docker + Docker Compose installed
 - ✅ SSL certificates (assumed via reverse proxy)
 - ✅ Secrets stored in Jenkins

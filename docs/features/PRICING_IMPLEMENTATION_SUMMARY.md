@@ -286,7 +286,7 @@ async def migrate_to_usd_with_credit():
 ### **Step 1: Backup Current Production Data**
 ```bash
 # SSH into production server
-ssh user@165.73.87.59
+ssh user@<production-server>
 
 # Backup MongoDB
 docker exec serelo-mongo mongodump --out=/data/backup/pre-usd-migration

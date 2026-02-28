@@ -23,7 +23,7 @@ MEMORY_THRESHOLD=80                        # Alert if memory usage % exceeds thi
 DISK_THRESHOLD=85                          # Alert if disk usage % exceeds this
 COOLDOWN_DIR="/tmp/serelo-monitor-locks"   # Directory for cooldown state files
 COOLDOWN_SECONDS=3600                      # Minimum seconds between repeat alerts (1 hour)
-HOSTNAME_LABEL="serelo-prod (165.73.87.59)"
+HOSTNAME_LABEL="serelo-prod"
 # --------------- End Configuration -------------------------------------------
 
 mkdir -p "$COOLDOWN_DIR"
