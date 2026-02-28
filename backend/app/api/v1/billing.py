@@ -1513,7 +1513,7 @@ async def _handle_payment_success(payment_data: dict):
         if reference:
             existing_txn = await transactions_collection.find_one({"reference": reference, "status": PaymentStatus.SUCCESS})
             if existing_txn:
-                logger.info(f"Duplicate webhook detected for reference: {reference} — skipping")
+                logger.info(f"Duplicate webhook detected for reference: {reference} - skipping")
                 return
 
         # Check if this is a renewal (subscription already exists with this subscription_code)
@@ -1746,9 +1746,9 @@ async def _handle_payment_failed(payment_data: dict):
         logger.warning(f"Processing failed payment for reference: {reference}, subscription: {subscription_code}")
 
         # If this is a subscription renewal failure, mark as PAST_DUE (grace period)
-        # EPSILON-06: Don't immediately cancel — give the user a retry window
+        # EPSILON-06: Don't immediately cancel - give the user a retry window
         if subscription_code:
-            # Check current status — only transition ACTIVE → PAST_DUE
+            # Check current status - only transition ACTIVE → PAST_DUE
             existing = await subscriptions_collection.find_one(
                 {"paystack_subscription_code": subscription_code}
             )
@@ -1761,7 +1761,7 @@ async def _handle_payment_failed(payment_data: dict):
                         "$set": {
                             "status": SubscriptionStatus.PAST_DUE,
                             "payment_failed_at": datetime.utcnow(),
-                            "cancellation_reason": "Payment failed — grace period active",
+                            "cancellation_reason": "Payment failed - grace period active",
                             "updated_at": datetime.utcnow()
                         }
                     }
@@ -1769,7 +1769,7 @@ async def _handle_payment_failed(payment_data: dict):
                 if result.modified_count > 0:
                     logger.info(f"Subscription moved to PAST_DUE (grace period): {subscription_code}")
             elif existing and existing.get("status") == SubscriptionStatus.PAST_DUE:
-                # Second failure — now cancel
+                # Second failure - now cancel
                 result = await subscriptions_collection.update_one(
                     {"paystack_subscription_code": subscription_code},
                     {

@@ -105,9 +105,9 @@ class AccountService {
    * Get the current deletion status of the authenticated account.
    *
    * Possible states:
-   *   - `active`            — no deletion in progress
-   *   - `pending_deletion`  — grace period countdown (can_cancel = true)
-   *   - `deleted`           — account has been permanently removed
+   *   - `active`            - no deletion in progress
+   *   - `pending_deletion`  - grace period countdown (can_cancel = true)
+   *   - `deleted`           - account has been permanently removed
    */
   async getDeletionStatus(): Promise<DeletionStatus> {
     const response = await apiClient.get<DeletionStatus>(

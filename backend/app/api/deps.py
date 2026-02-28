@@ -18,7 +18,7 @@ from app.models.user import UserRole
 security = HTTPBearer()
 
 # EPSILON-01: User statuses that are blocked from API access
-# Note: "pending_deletion" is NOT blocked — users must be able to cancel deletion.
+# Note: "pending_deletion" is NOT blocked - users must be able to cancel deletion.
 # Only fully deleted or suspended accounts are blocked.
 BLOCKED_STATUSES = {"deleted", "suspended"}
 
@@ -28,7 +28,7 @@ async def get_current_user(
 ) -> dict:
     """Dependency to get current authenticated user from JWT token.
 
-    BETA-01: Single source of truth for auth — all routes import from here.
+    BETA-01: Single source of truth for auth - all routes import from here.
     EPSILON-01: Checks user status (blocks deleted/suspended users).
 
     Args:

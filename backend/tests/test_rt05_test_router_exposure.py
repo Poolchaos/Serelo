@@ -19,10 +19,10 @@ class TestRT05TestRouterExposure:
         route_paths = [r.path for r in app.routes if hasattr(r, "path")]
 
         assert "/api/v1/test/seed-post" in route_paths, (
-            "seed-post route not found — test utilities should be available in dev"
+            "seed-post route not found - test utilities should be available in dev"
         )
         assert "/api/v1/test/cleanup/{post_id}" in route_paths, (
-            "cleanup route not found — test utilities should be available in dev"
+            "cleanup route not found - test utilities should be available in dev"
         )
 
     def test_test_router_guarded_by_environment(self):

@@ -238,7 +238,7 @@ const PublisherModal: React.FC<PublisherModalProps> = ({
             <h3 className="text-lg font-semibold text-gray-900 mb-3">Content Preview</h3>
             <p className="text-xs text-gray-500 mb-2 flex items-center gap-1">
               <span className="inline-block w-2 h-2 bg-green-500 rounded-full"></span>
-              Formatted for social media — markdown has been removed
+              Formatted for social media - markdown has been removed
             </p>
             <div className="bg-gray-50 rounded-lg p-4 max-h-64 overflow-y-auto">
               <pre className="whitespace-pre-wrap text-sm text-gray-700 font-sans">

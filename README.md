@@ -2,7 +2,7 @@
 
 > **Content, orchestrated.**
 
-A production-grade content generation platform that turns source documents into publish-ready blog posts using AI — with strict source-first methodology to eliminate hallucinations. Built for content teams and agencies.
+A production-grade content generation platform that turns source documents into publish-ready blog posts using AI - with strict source-first methodology to eliminate hallucinations. Built for content teams and agencies.
 
 ![Python 3.11](https://img.shields.io/badge/python-3.11-blue)
 ![FastAPI](https://img.shields.io/badge/FastAPI-0.115-009688)
@@ -12,9 +12,9 @@ A production-grade content generation platform that turns source documents into 
 
 ## What it does
 
-1. **Upload your source material** — PDFs, DOCX, Markdown, or CSV files
-2. **Generate content** — AI produces SEO-optimised blog posts grounded in your sources (no hallucinations)
-3. **Review and publish** — Publish directly to WordPress with one click
+1. **Upload your source material** - PDFs, DOCX, Markdown, or CSV files
+2. **Generate content** - AI produces SEO-optimised blog posts grounded in your sources (no hallucinations)
+3. **Review and publish** - Publish directly to WordPress with one click
 
 ---
 
@@ -27,7 +27,7 @@ A production-grade content generation platform that turns source documents into 
 | Database | MongoDB 7.0 with Motor async driver |
 | Queue | Celery + Redis |
 | Storage | MinIO (S3-compatible) |
-| AI | OpenAI GPT-4o (provider-agnostic adapter — Anthropic/Google ready) |
+| AI | OpenAI GPT-4o (provider-agnostic adapter - Anthropic/Google ready) |
 | Auth | JWT (HTTPOnly cookies) + Google/GitHub OAuth |
 | Billing | Paystack |
 | Infra | Docker, Jenkins CI/CD, GitHub Container Registry |
@@ -38,41 +38,41 @@ A production-grade content generation platform that turns source documents into 
 ## Features
 
 ### Core Platform
-- **Source-first AI generation** — 3-stage pipeline (Outline → Drafting → Metadata) grounded in uploaded documents
-- **Document parsing** — Async Celery workers parse PDF, DOCX, Markdown, and CSV
-- **Post generation** — GPT-4o with 4 voice presets (Professional, Casual, Witty, Technical)
-- **SEO metadata** — Auto-generated title, description, and slug per post
-- **Bulk generation** — CSV-driven batch posting
-- **Internal linking** — SEO-aware automatic link suggestions
-- **Real-time progress** — Per-section generation progress tracking
+- **Source-first AI generation** - 3-stage pipeline (Outline → Drafting → Metadata) grounded in uploaded documents
+- **Document parsing** - Async Celery workers parse PDF, DOCX, Markdown, and CSV
+- **Post generation** - GPT-4o with 4 voice presets (Professional, Casual, Witty, Technical)
+- **SEO metadata** - Auto-generated title, description, and slug per post
+- **Bulk generation** - CSV-driven batch posting
+- **Internal linking** - SEO-aware automatic link suggestions
+- **Real-time progress** - Per-section generation progress tracking
 
 ### Publishing
-- **WordPress integration** — Direct publish via REST API + Application Passwords
+- **WordPress integration** - Direct publish via REST API + Application Passwords
 - Draft or publish, categories & tags supported
 - Organization-wide WordPress connections for agencies
 
 ### Platform
-- **Multi-tenant organizations** — Teams, invitations, role-based access
-- **Subscription billing** — Free / Starter / Pro tiers with word-based quotas
-- **Content templates** — Reusable generation briefs
-- **Scheduled posts** — Publishing calendar
-- **Account management** — Full OAuth, account deletion with GDPR compliance
+- **Multi-tenant organizations** - Teams, invitations, role-based access
+- **Subscription billing** - Free / Starter / Pro tiers with word-based quotas
+- **Content templates** - Reusable generation briefs
+- **Scheduled posts** - Publishing calendar
+- **Account management** - Full OAuth, account deletion with GDPR compliance
 
 ### Trust & Safety
-- **CAPTCHA** — Google reCAPTCHA v3 with bot scoring
-- **Content moderation** — OpenAI moderation API (input + output)
-- **Email validation** — Format validation + disposable domain detection
-- **Audit logging** — Centralized event log with 90-day TTL
-- **Prompt injection protection** — Input sanitization layer
+- **CAPTCHA** - Google reCAPTCHA v3 with bot scoring
+- **Content moderation** - OpenAI moderation API (input + output)
+- **Email validation** - Format validation + disposable domain detection
+- **Audit logging** - Centralized event log with 90-day TTL
+- **Prompt injection protection** - Input sanitization layer
 
 ---
 
 ## Architecture
 
-- **[Content Generation Flow](./docs/diagrams/content-generation-flow.svg)** — Sequence diagram of the full generation pipeline
-- **[Trust & Safety Architecture](./docs/diagrams/trust-and-safety-architecture.svg)** — Service layer overview
-- **[Service Classes](./docs/diagrams/service-classes.svg)** — Class relationships and structure
-- **[Decision Flow](./docs/diagrams/decision-flow.svg)** — Trust & Safety decision tree
+- **[Content Generation Flow](./docs/diagrams/content-generation-flow.svg)** - Sequence diagram of the full generation pipeline
+- **[Trust & Safety Architecture](./docs/diagrams/trust-and-safety-architecture.svg)** - Service layer overview
+- **[Service Classes](./docs/diagrams/service-classes.svg)** - Class relationships and structure
+- **[Decision Flow](./docs/diagrams/decision-flow.svg)** - Trust & Safety decision tree
 
 ---
 
@@ -104,7 +104,7 @@ E2E coverage via Playwright (289 scenarios: auth, generation, billing, accessibi
 git clone https://github.com/Poolchaos/serelo.git
 cd serelo
 cp .env.example .env
-# Edit .env — set JWT_SECRET_KEY and OPENAI_API_KEY at minimum
+# Edit .env - set JWT_SECRET_KEY and OPENAI_API_KEY at minimum
 ```
 
 ### 2. Start
@@ -182,16 +182,16 @@ REDIS_URL=redis://localhost:6379/0
 - Input sanitization + prompt injection detection
 - Rate limiting per endpoint
 - Content moderation on AI inputs and outputs
-- All secrets via environment variables — never committed
+- All secrets via environment variables - never committed
 
 ---
 
 ## Documentation
 
-- **[API Reference](./docs/API_DOCUMENTATION.md)** — Full endpoint reference
-- **[Development Guide](./docs/DEVELOPMENT_GUIDE.md)** — Local setup, testing, contribution guide
-- **[WordPress Integration](./docs/WORDPRESS_INTEGRATION.md)** — Setup and usage
-- **[Help Center](./docs/help-center/)** — User-facing articles
+- **[API Reference](./docs/API_DOCUMENTATION.md)** - Full endpoint reference
+- **[Development Guide](./docs/DEVELOPMENT_GUIDE.md)** - Local setup, testing, contribution guide
+- **[WordPress Integration](./docs/WORDPRESS_INTEGRATION.md)** - Setup and usage
+- **[Help Center](./docs/help-center/)** - User-facing articles
 
 ---
 

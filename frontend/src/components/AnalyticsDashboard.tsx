@@ -48,7 +48,7 @@ function BarRow({ label, value, maxValue }: { label: string; value: number; maxV
 }
 
 /**
- * Quota gauge component — shows usage progress against limit.
+ * Quota gauge component - shows usage progress against limit.
  */
 function QuotaGauge({ used, limit, label }: { used: number; limit: number; label: string }) {
   const isUnlimited = limit === -1;

@@ -344,7 +344,7 @@ def _get_source_content(source_ids: List[str]) -> List[Dict[str, str]]:
             "Please wait for parsing to complete before generating posts."
         )
 
-    # Prepare source content for LLM — with prompt injection scanning
+    # Prepare source content for LLM - with prompt injection scanning
     from app.security.prompt_injection import PromptInjectionFilter
 
     source_filter = PromptInjectionFilter(strict_mode=True)
@@ -355,7 +355,7 @@ def _get_source_content(source_ids: List[str]) -> List[Dict[str, str]]:
         if info:
             logger.warning(
                 f"Source '{src.get('fileName', 'Untitled')}' "
-                f"contained injection patterns — sanitized: {info}"
+                f"contained injection patterns - sanitized: {info}"
             )
         source_data.append({
             "title": src.get("fileName", "Untitled"),
@@ -1951,7 +1951,7 @@ def generate_post(
             f"Decision: {output_moderation_result.decision}"
         )
 
-        # SEO analysis variables — populated by auto-SEO block after save
+        # SEO analysis variables - populated by auto-SEO block after save
         seo_analysis_result = None
         seo_target_keyword = None
         seo_suggested_keywords = None
@@ -2211,7 +2211,7 @@ def generate_post(
                 organization_id=organization_id
             )
             if usage_recorded:
-                # EPSILON-18: Fixed log message — variable is total_words, not characters
+                # EPSILON-18: Fixed log message - variable is total_words, not characters
                 logger.info(f"✓ Recorded {total_words} words usage for user {user_id}" +
                            (f" (org: {organization_id})" if organization_id else ""))
             else:

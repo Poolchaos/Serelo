@@ -756,7 +756,7 @@ def get_audit_log_service() -> AuditLogService:
             from app.db.mongodb import get_database
             db = get_database()
         except RuntimeError:
-            # Celery worker context — no shared DB. Create a standalone connection.
+            # Celery worker context - no shared DB. Create a standalone connection.
             from app.core.config import settings
             client = AsyncIOMotorClient(
                 settings.MONGODB_URL,

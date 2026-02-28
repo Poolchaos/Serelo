@@ -229,7 +229,7 @@ services:
     image: prom/prometheus:v2.48.0
     container_name: serelo_prometheus
     ports:
-      # Bind to localhost only — metrics not exposed to external networks
+      # Bind to localhost only - metrics not exposed to external networks
       - "127.0.0.1:9090:9090"
     volumes:
       - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml
@@ -245,10 +245,10 @@ services:
     image: grafana/grafana:10.2.2
     container_name: serelo_grafana
     ports:
-      # Bind to localhost only — dashboards not exposed to external networks
+      # Bind to localhost only - dashboards not exposed to external networks
       - "127.0.0.1:3001:3000"
     environment:
-      # DELTA-21: No default admin password — must be set via env var
+      # DELTA-21: No default admin password - must be set via env var
       - GF_SECURITY_ADMIN_USER=${GRAFANA_ADMIN_USER:-admin}
       - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_ADMIN_PASSWORD:?GRAFANA_ADMIN_PASSWORD must be set}
       - GF_USERS_ALLOW_SIGN_UP=false

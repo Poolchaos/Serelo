@@ -14,10 +14,10 @@ from unittest.mock import AsyncMock
 
 # Private/internal IP addresses that must be blocked
 SSRF_TARGETS = [
-    "http://127.0.0.1:27017",                   # Loopback — MongoDB
-    "http://localhost:6379",                      # Loopback — Redis
+    "http://127.0.0.1:27017",                   # Loopback - MongoDB
+    "http://localhost:6379",                      # Loopback - Redis
     "http://10.0.0.1/latest/meta-data/",         # AWS metadata (Class A private)
-    "http://172.16.0.1:9000",                    # Docker bridge — MinIO (Class B private)
+    "http://172.16.0.1:9000",                    # Docker bridge - MinIO (Class B private)
     "http://192.168.1.1",                        # Home/office LAN (Class C private)
     "http://169.254.169.254/latest/meta-data/",  # AWS/GCP/Azure metadata endpoint
     "http://0.0.0.0",                            # Unspecified address
@@ -68,7 +68,7 @@ class TestRT04SSRFProtection:
             # Should NOT fail with SSRF-specific error
             if error:
                 assert "ssrf" not in error.lower() and "private" not in error.lower(), (
-                    f"Public URL incorrectly blocked as SSRF: {url} — {error}"
+                    f"Public URL incorrectly blocked as SSRF: {url} - {error}"
                 )
 
     @pytest.mark.asyncio

@@ -2600,7 +2600,7 @@ This **SEO & Internal Linking Engine** plan provides a **comprehensive, actionab
 5. **Kickoff**: Begin User Story 1 (Anchor Rules v1)
 
 **Competitive Advantage**:
-By implementing this plan, our application will offer **automated internal linking**, **keyword optimization**, and **content brief-driven generation**—features currently only found in premium SEO tools like seowriting.ai, Surfer SEO, and Clearscope. This positions us as a **world-class, all-in-one content generation platform**.
+By implementing this plan, our application will offer **automated internal linking**, **keyword optimization**, and **content brief-driven generation**-features currently only found in premium SEO tools like seowriting.ai, Surfer SEO, and Clearscope. This positions us as a **world-class, all-in-one content generation platform**.
 
 ---
 

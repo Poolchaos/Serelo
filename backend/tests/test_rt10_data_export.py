@@ -44,7 +44,7 @@ class TestRT10DataExport:
         """GET /api/v1/users/me/export-data must exist."""
         route_paths = [r.path for r in app.routes if hasattr(r, "path")]
         assert "/api/v1/users/me/export-data" in route_paths, (
-            "Data export endpoint not found — GDPR Art. 20 violation"
+            "Data export endpoint not found - GDPR Art. 20 violation"
         )
 
     def test_export_returns_required_sections(self):

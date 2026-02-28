@@ -385,7 +385,7 @@ class PromptInjectionFilter:
         """Filter source document content (parsedText) for prompt injection.
 
         Unlike filter_input() which rejects in strict mode, source content
-        is always sanitized rather than rejected — we cannot discard an
+        is always sanitized rather than rejected - we cannot discard an
         entire user-uploaded document. Instead we neutralize any injection
         patterns while preserving legitimate content.
 

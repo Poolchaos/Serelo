@@ -13,7 +13,7 @@ COPY requirements.txt .
 
 # Install CPU-only PyTorch FIRST to prevent sentence-transformers
 # from pulling the full CUDA build (~4 GB of GPU libraries).
-# CPU-only torch is ~200 MB — this server has no GPU.
+# CPU-only torch is ~200 MB - this server has no GPU.
 RUN pip install --no-cache-dir \
     torch --index-url https://download.pytorch.org/whl/cpu
 
@@ -31,7 +31,7 @@ WORKDIR /app
 COPY --from=builder /usr/local/lib/python3.11/site-packages /usr/local/lib/python3.11/site-packages
 COPY --from=builder /usr/local/bin /usr/local/bin
 
-# Copy ONLY production application code — no tests, no debug scripts
+# Copy ONLY production application code - no tests, no debug scripts
 # (DELTA-05: multi-stage build, GAMMA-12: exclude debug scripts, BETA-22: exclude test utils)
 COPY app/ ./app/
 COPY pyproject.toml .

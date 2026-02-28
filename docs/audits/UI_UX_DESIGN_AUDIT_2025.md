@@ -43,15 +43,15 @@ The Serelo platform demonstrates a **strong foundation** with modern UI principl
 
 | Element Type | Padding | Margin | Gap |
 |-------------|---------|--------|-----|
-| **Cards (default)** | p-6 | mb-6 | — |
-| **Cards (compact)** | p-4 | mb-4 | — |
-| **Cards (spacious)** | p-8 | mb-8 | — |
-| **Forms - Field groups** | — | space-y-4 | — |
-| **Forms - Form sections** | — | space-y-6 | — |
-| **Buttons in groups** | — | — | gap-3 |
-| **Icon + text** | — | — | gap-2 |
-| **Section spacing** | — | mb-8 | — |
-| **Layout containers** | px-6 py-8 | — | — |
+| **Cards (default)** | p-6 | mb-6 | - |
+| **Cards (compact)** | p-4 | mb-4 | - |
+| **Cards (spacious)** | p-8 | mb-8 | - |
+| **Forms - Field groups** | - | space-y-4 | - |
+| **Forms - Form sections** | - | space-y-6 | - |
+| **Buttons in groups** | - | - | gap-3 |
+| **Icon + text** | - | - | gap-2 |
+| **Section spacing** | - | mb-8 | - |
+| **Layout containers** | px-6 py-8 | - | - |
 
 **Design Token (Tailwind Extension):**
 ```javascript
@@ -85,7 +85,7 @@ spacing: {
 | **Body (emphasis)** | text-base (16px) | font-medium | leading-relaxed | text-gray-900 |
 | **Small text** | text-sm (14px) | font-normal | leading-normal | text-gray-600 |
 | **Caption/meta** | text-xs (12px) | font-normal | leading-tight | text-gray-500 |
-| **Button text** | text-sm (14px) | font-medium | leading-none | — |
+| **Button text** | text-sm (14px) | font-medium | leading-none | - |
 
 **Implementation:**
 Create utility classes in `index.css`:
@@ -284,11 +284,11 @@ Use `AuthFormField` component (rename to `FormField`) everywhere.
 Current `Modal` component is well-designed. Suggested refinements:
 
 **Size consistency:**
-- `sm` → max-w-md (400px) — confirmations
-- `md` (default) → max-w-2xl (672px) — forms
-- `lg` → max-w-4xl (896px) — content previews
-- `xl` → max-w-6xl (1152px) — full editors
-- `full` → max-w-[95vw] — full-screen modals
+- `sm` → max-w-md (400px) - confirmations
+- `md` (default) → max-w-2xl (672px) - forms
+- `lg` → max-w-4xl (896px) - content previews
+- `xl` → max-w-6xl (1152px) - full editors
+- `full` → max-w-[95vw] - full-screen modals
 
 **Visual improvements:**
 - Add subtle animation on open (slide up + fade in)

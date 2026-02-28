@@ -716,7 +716,7 @@ async def get_deletion_status(
 
 
 # ============================================================================
-# DATA EXPORT / PORTABILITY (GDPR Art. 20 / POPIA s. 23) — RT-10
+# DATA EXPORT / PORTABILITY (GDPR Art. 20 / POPIA s. 23) - RT-10
 # ============================================================================
 
 @router.get("/me/export-data")
@@ -840,7 +840,7 @@ async def withdraw_consent(
 
     Args:
         reason: Optional reason for consent withdrawal.
-        confirm: Must be True to proceed — destructive operation.
+        confirm: Must be True to proceed - destructive operation.
     """
     if not confirm:
         raise HTTPException(
@@ -884,7 +884,7 @@ async def withdraw_consent(
             },
         )
     except Exception:
-        # Audit logging is best-effort — don't fail the consent withdrawal
+        # Audit logging is best-effort - don't fail the consent withdrawal
         pass
 
     return {

@@ -179,11 +179,11 @@ class TestEnvConfiguration:
         """The .env file must declare TANDS_MODERATION_INPUT."""
         env_path = Path(__file__).resolve().parents[2] / ".env"
         if not env_path.exists():
-            # In CI, .env may not exist — skip gracefully
+            # In CI, .env may not exist - skip gracefully
             pytest.skip(".env file not present (CI environment)")
         content = env_path.read_text()
         assert "TANDS_MODERATION_INPUT=" in content, \
-            "TANDS_MODERATION_INPUT missing from .env — moderation will default to OFF"
+            "TANDS_MODERATION_INPUT missing from .env - moderation will default to OFF"
 
     def test_env_file_contains_moderation_output_var(self):
         """The .env file must declare TANDS_MODERATION_OUTPUT."""
@@ -192,7 +192,7 @@ class TestEnvConfiguration:
             pytest.skip(".env file not present (CI environment)")
         content = env_path.read_text()
         assert "TANDS_MODERATION_OUTPUT=" in content, \
-            "TANDS_MODERATION_OUTPUT missing from .env — moderation will default to OFF"
+            "TANDS_MODERATION_OUTPUT missing from .env - moderation will default to OFF"
 
     def test_env_file_contains_moderation_monitor_only_var(self):
         """The .env file must declare TANDS_MODERATION_MONITOR_ONLY."""
@@ -201,7 +201,7 @@ class TestEnvConfiguration:
             pytest.skip(".env file not present (CI environment)")
         content = env_path.read_text()
         assert "TANDS_MODERATION_MONITOR_ONLY=" in content, \
-            "TANDS_MODERATION_MONITOR_ONLY missing from .env — monitor_only will default to true"
+            "TANDS_MODERATION_MONITOR_ONLY missing from .env - monitor_only will default to true"
 
     def test_env_example_contains_moderation_vars(self):
         """The .env.example template must document all moderation vars."""
@@ -210,7 +210,7 @@ class TestEnvConfiguration:
             pytest.skip(".env.example not present")
         content = env_example_path.read_text()
         for var in ["TANDS_MODERATION_INPUT", "TANDS_MODERATION_OUTPUT", "TANDS_MODERATION_MONITOR_ONLY"]:
-            assert var in content, f"{var} missing from .env.example — new devs won't know it exists"
+            assert var in content, f"{var} missing from .env.example - new devs won't know it exists"
 
 
 # ============================================================================
@@ -250,7 +250,7 @@ class TestServiceInitialization:
 
 
 # ============================================================================
-# TEST: Enforcement Mode — decision="block" (THE MISSING GAP)
+# TEST: Enforcement Mode - decision="block" (THE MISSING GAP)
 # ============================================================================
 
 class TestEnforcementModeBlocks:
@@ -455,7 +455,7 @@ class TestUserFriendlyErrors:
 
 
 # ============================================================================
-# TEST: Disabled Mode Bypass (Negative — No API Call)
+# TEST: Disabled Mode Bypass (Negative - No API Call)
 # ============================================================================
 
 class TestDisabledModeBehavior:
@@ -464,7 +464,7 @@ class TestDisabledModeBehavior:
     @pytest.mark.asyncio
     async def test_disabled_input_skips_api_call(self, disabled_service):
         """Disabled input moderation returns allow without calling OpenAI."""
-        # Do NOT mock the client — if it's called, it would fail (no real API key)
+        # Do NOT mock the client - if it's called, it would fail (no real API key)
         result = await disabled_service.check_generation_input(
             topic="Anything", user_id="u1", ip_address="127.0.0.1"
         )
@@ -482,7 +482,7 @@ class TestDisabledModeBehavior:
 
 
 # ============================================================================
-# TEST: Edge Cases — Null/None Inputs
+# TEST: Edge Cases - Null/None Inputs
 # ============================================================================
 
 class TestNullInputEdgeCases:

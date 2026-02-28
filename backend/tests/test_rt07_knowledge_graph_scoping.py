@@ -1,7 +1,7 @@
 # Copyright (c) 2024-2025 ARTEMIS INNOVATIONS (PTY) LTD
 # All Rights Reserved
 
-"""RT-07 Exploit Test: Knowledge graph shared globally — no user scoping.
+"""RT-07 Exploit Test: Knowledge graph shared globally - no user scoping.
 
 Knowledge graph operations (store, query, enrich) have no userId
 filtering. Any authenticated user can read another user's entities

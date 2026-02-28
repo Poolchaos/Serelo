@@ -33,17 +33,17 @@
 
 ### Testing
 - [x] All 8 integration tests implemented and documented:
-  1. `test_password_hashing()` — Verify bcrypt hash/verify cycle
-  2. `test_jwt_token_generation()` — Validate token structure & expiry
-  3. `test_token_validation()` — Decode valid token; reject expired/invalid
-  4. `test_register_success()` — POST `/register` → 201 + user in DB
-  5. `test_register_duplicate_email()` — POST `/register` existing email → 400
-  6. `test_login_success()` — POST `/login` correct credentials → 200 + tokens
-  7. `test_login_invalid_credentials()` — POST `/login` wrong password → 401
-  8. `test_me_endpoint_authorized()` — GET `/me` valid JWT → 200 + user data
-  9. `test_me_endpoint_unauthorized()` — GET `/me` without JWT → 401/403
-  10. `test_token_refresh()` — POST `/refresh` valid token → 200 + new access
-  11. `test_health_check()` — GET `/health` → 200 + service status
+  1. `test_password_hashing()` - Verify bcrypt hash/verify cycle
+  2. `test_jwt_token_generation()` - Validate token structure & expiry
+  3. `test_token_validation()` - Decode valid token; reject expired/invalid
+  4. `test_register_success()` - POST `/register` → 201 + user in DB
+  5. `test_register_duplicate_email()` - POST `/register` existing email → 400
+  6. `test_login_success()` - POST `/login` correct credentials → 200 + tokens
+  7. `test_login_invalid_credentials()` - POST `/login` wrong password → 401
+  8. `test_me_endpoint_authorized()` - GET `/me` valid JWT → 200 + user data
+  9. `test_me_endpoint_unauthorized()` - GET `/me` without JWT → 401/403
+  10. `test_token_refresh()` - POST `/refresh` valid token → 200 + new access
+  11. `test_health_check()` - GET `/health` → 200 + service status
 - [x] Test fixtures configured (async client, test database cleanup)
 - [x] pytest configuration in `pyproject.toml`
 

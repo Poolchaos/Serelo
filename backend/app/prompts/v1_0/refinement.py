@@ -57,7 +57,7 @@ def get_refinement_prompt(
 
     if readability_score < 75:
         issues.append(
-            f"**Readability ({readability_score:.0f}/100 — {reading_level})**: "
+            f"**Readability ({readability_score:.0f}/100 - {reading_level})**: "
             f"The content is difficult to read. Improve it by:"
             f"\n     a) Breaking sentences longer than 25 words into two shorter sentences."
             f"\n     b) Using active voice: 'The team built X' not 'X was built by the team'"
@@ -72,7 +72,7 @@ def get_refinement_prompt(
             f"**Keyword Stuffing ({keyword_density:.2f}% density)**: "
             f"The keyword \"{target_keyword}\" appears too frequently. "
             f"Reduce usage to 1-3% density by replacing some instances with synonyms, "
-            f"related terms, or pronouns. The content should read naturally — not like it was "
+            f"related terms, or pronouns. The content should read naturally - not like it was "
             f"written for a search engine."
         )
     elif keyword_density < 0.5 and keyword_score < 70:
@@ -107,9 +107,9 @@ def get_refinement_prompt(
 1. **Preserve Structure**: Keep ALL headings (H1, H2, H3) exactly as they are. Do not add, remove, or rename sections.
 2. **Preserve Facts**: Do NOT change any facts, statistics, examples, or claims. Only rephrase for clarity and readability.
 3. **Preserve Length**: The refined version should be within ±5% of the original word count. Do not significantly shorten or pad the content.
-4. **Natural Flow**: All changes must read naturally. The refinement should be invisible to readers — it should feel like the original was simply well-written.
+4. **Natural Flow**: All changes must read naturally. The refinement should be invisible to readers - it should feel like the original was simply well-written.
 5. **Maintain Voice**: Keep the {voice} tone throughout. Do not shift register.
-6. **Markdown Format**: Return ONLY the refined Markdown content. No explanations, comments, or metadata — just the article.
+6. **Markdown Format**: Return ONLY the refined Markdown content. No explanations, comments, or metadata - just the article.
 7. **No Code Fences**: Do NOT wrap your response in ``` or ```markdown. Return raw Markdown directly.
 
 **ORIGINAL CONTENT TO REFINE**:

@@ -515,7 +515,7 @@ export function PostDetailPage() {
           <LinkHealthPanel postId={postId!} onHealthChange={setLinkHealth} />
         </div>
 
-        {/* Right sidebar — actions */}
+        {/* Right sidebar - actions */}
         <PostActionSidebar
           post={post}
           onPublish={() => setShowPublisherModal(true)}

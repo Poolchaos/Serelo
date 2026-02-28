@@ -76,10 +76,10 @@ check_memory() {
 
     if (( pct >= MEMORY_THRESHOLD )); then
         if ! cooldown_active "memory"; then
-            local subject="⚠️ HIGH MEMORY ALERT — ${HOSTNAME_LABEL} (${pct}% used)"
+            local subject="⚠️ HIGH MEMORY ALERT - ${HOSTNAME_LABEL} (${pct}% used)"
             local body
             body=$(cat <<EOF
-[Serelo Production Server — Resource Alert]
+[Serelo Production Server - Resource Alert]
 
 Host       : ${HOSTNAME_LABEL}
 Alert Type : HIGH MEMORY USAGE
@@ -131,10 +131,10 @@ check_disk() {
         if (( pct >= DISK_THRESHOLD )); then
             local cooldown_key="disk_${mount//\//_}"
             if ! cooldown_active "$cooldown_key"; then
-                local subject="⚠️ HIGH DISK ALERT — ${HOSTNAME_LABEL} ${mount} (${pct}% full)"
+                local subject="⚠️ HIGH DISK ALERT - ${HOSTNAME_LABEL} ${mount} (${pct}% full)"
                 local body
                 body=$(cat <<EOF
-[Serelo Production Server — Resource Alert]
+[Serelo Production Server - Resource Alert]
 
 Host       : ${HOSTNAME_LABEL}
 Alert Type : HIGH DISK USAGE
@@ -167,7 +167,7 @@ EOF
 }
 
 # -----------------------------------------------------------------------------
-# Swap Check (bonus: alert if swap > 70% — indicates memory pressure before OOM)
+# Swap Check (bonus: alert if swap > 70% - indicates memory pressure before OOM)
 # -----------------------------------------------------------------------------
 
 check_swap() {
@@ -185,10 +185,10 @@ check_swap() {
 
     if (( pct >= 70 )); then
         if ! cooldown_active "swap"; then
-            local subject="⚠️ HIGH SWAP ALERT — ${HOSTNAME_LABEL} (${pct}% swap used)"
+            local subject="⚠️ HIGH SWAP ALERT - ${HOSTNAME_LABEL} (${pct}% swap used)"
             local body
             body=$(cat <<EOF
-[Serelo Production Server — Resource Alert]
+[Serelo Production Server - Resource Alert]
 
 Host       : ${HOSTNAME_LABEL}
 Alert Type : HIGH SWAP USAGE (memory pressure warning)

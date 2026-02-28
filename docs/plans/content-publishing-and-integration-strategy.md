@@ -52,7 +52,7 @@ This is where we will build our competitive advantage and drive upgrades. These 
 
 #### **Phase 3: The Powerhouse - API & Programmatic Access (Pro/Enterprise Plan Feature)**
 
-For our most advanced users—agencies, developers, and those doing programmatic SEO—we will provide full API access.
+For our most advanced users-agencies, developers, and those doing programmatic SEO-we will provide full API access.
 
 *   **3.1. Public REST API:**
     *   **Purpose:** To allow any part of the Artemis generation process to be controlled programmatically.

@@ -37,17 +37,17 @@
 
 #### 5. **Testing** ✅
 **11/11 tests passing:**
-- ✅ `test_password_hashing` — bcrypt hash/verify cycle
-- ✅ `test_jwt_token_generation` — Token structure validation
-- ✅ `test_token_validation` — Decode valid/invalid tokens
-- ✅ `test_register_success` — User registration flow
-- ✅ `test_register_duplicate_email` — Duplicate prevention
-- ✅ `test_login_success` — Successful authentication
-- ✅ `test_login_invalid_credentials` — Failed login handling
-- ✅ `test_me_endpoint_authorized` — Protected endpoint access
-- ✅ `test_me_endpoint_unauthorized` — Unauthorized access rejection
-- ✅ `test_token_refresh` — Token refresh flow
-- ✅ `test_health_check` — Health endpoint validation
+- ✅ `test_password_hashing` - bcrypt hash/verify cycle
+- ✅ `test_jwt_token_generation` - Token structure validation
+- ✅ `test_token_validation` - Decode valid/invalid tokens
+- ✅ `test_register_success` - User registration flow
+- ✅ `test_register_duplicate_email` - Duplicate prevention
+- ✅ `test_login_success` - Successful authentication
+- ✅ `test_login_invalid_credentials` - Failed login handling
+- ✅ `test_me_endpoint_authorized` - Protected endpoint access
+- ✅ `test_me_endpoint_unauthorized` - Unauthorized access rejection
+- ✅ `test_token_refresh` - Token refresh flow
+- ✅ `test_health_check` - Health endpoint validation
 
 #### 6. **Documentation** ✅
 - Comprehensive README with setup instructions
@@ -138,32 +138,32 @@
 **Lines of Code:** ~1,900+
 
 ### Backend Application
-- `backend/app/main.py` — FastAPI application
-- `backend/app/core/config.py` — Settings management
-- `backend/app/core/security.py` — JWT & password utils
-- `backend/app/core/strings.py` — Centralized text resources
-- `backend/app/db/mongodb.py` — Database connection
-- `backend/app/models/user.py` — User data model
-- `backend/app/schemas/auth.py` — Request/response schemas
-- `backend/app/api/v1/auth.py` — Authentication endpoints
-- `backend/app/api/v1/users.py` — User management endpoints
+- `backend/app/main.py` - FastAPI application
+- `backend/app/core/config.py` - Settings management
+- `backend/app/core/security.py` - JWT & password utils
+- `backend/app/core/strings.py` - Centralized text resources
+- `backend/app/db/mongodb.py` - Database connection
+- `backend/app/models/user.py` - User data model
+- `backend/app/schemas/auth.py` - Request/response schemas
+- `backend/app/api/v1/auth.py` - Authentication endpoints
+- `backend/app/api/v1/users.py` - User management endpoints
 
 ### Infrastructure
-- `docker-compose.yml` — Service orchestration
-- `backend/Dockerfile` — API container definition
-- `backend/requirements.txt` — Python dependencies
-- `backend/pyproject.toml` — Testing & linting config
-- `.env.example` — Environment variable template
-- `.gitignore` — Git exclusions
+- `docker-compose.yml` - Service orchestration
+- `backend/Dockerfile` - API container definition
+- `backend/requirements.txt` - Python dependencies
+- `backend/pyproject.toml` - Testing & linting config
+- `.env.example` - Environment variable template
+- `.gitignore` - Git exclusions
 
 ### Testing
-- `tests/conftest.py` — Pytest fixtures & configuration
-- `tests/test_auth.py` — 11 comprehensive tests
+- `tests/conftest.py` - Pytest fixtures & configuration
+- `tests/test_auth.py` - 11 comprehensive tests
 
 ### Documentation
-- `README.md` — Complete project documentation
-- `FEATURE_1_CHECKLIST.md` — Exit criteria checklist
-- `FEATURE_1_SUMMARY.md` — This file
+- `README.md` - Complete project documentation
+- `FEATURE_1_CHECKLIST.md` - Exit criteria checklist
+- `FEATURE_1_SUMMARY.md` - This file
 
 ---
 

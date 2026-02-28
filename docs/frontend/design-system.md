@@ -8,7 +8,7 @@
 
 Our design will not shout for attention. It will be a calm, focused, and professional workspace for writers and marketers. It should feel less like a flashy SaaS app and more like a high-quality piece of professional software.
 
-1.  **Content-First, Chrome-Second:** The user's content—their sources, their drafts—is the hero. The application's interface (the "chrome") must be secondary. It should be present and helpful when needed, but recede into the background when the user is focused on their text.
+1.  **Content-First, Chrome-Second:** The user's content-their sources, their drafts-is the hero. The application's interface (the "chrome") must be secondary. It should be present and helpful when needed, but recede into the background when the user is focused on their text.
 2.  **Clarity Through Contrast:** We will use strong typography and a limited, high-contrast color palette to create a clear visual hierarchy. This guides the user's eye naturally to the most important actions and information without relying on clutter.
 3.  **A Touch of Ink & Paper:** To create a unique identity, our aesthetic will be inspired by classic, high-quality print and editorial design. We will use an off-white background, a dark charcoal text color (like ink), and a serif font for major headings to evoke a sense of authority and timelessness.
 4.  **Fluid & Responsive, Never Jarring:** All interactions and animations will be subtle, smooth, and functional. They should provide feedback, not distraction. Page loads should feel instant, and transitions should be gentle.
