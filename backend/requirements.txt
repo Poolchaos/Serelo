@@ -31,7 +31,7 @@ sse-starlette==2.0.0
 # Monitoring & Metrics
 prometheus-client==0.19.0
 prometheus-fastapi-instrumentator==6.1.0
-sentry-sdk[fastapi,celery]==1.40.0  # Error tracking and performance monitoring
+sentry-sdk[fastapi,celery]==2.53.0  # Error tracking and performance monitoring
 posthog==3.1.0  # Product analytics and feature flags
 
 # Async task queue
