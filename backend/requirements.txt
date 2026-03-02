@@ -40,7 +40,7 @@ celery==5.3.4
 # Document parsing
 python-docx==1.1.0
 pypdf==3.17.4
-pandas==2.1.4
+pandas==3.0.1
 chardet==5.2.0
 reportlab==4.0.7
 openpyxl==3.1.2  # Excel template generation with data validation
